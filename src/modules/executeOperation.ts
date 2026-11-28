@@ -9,6 +9,7 @@ import {
   invalidatePostgrestToken,
   requirePostgrestToken,
 } from './fetchPostgrestToken.ts'
+import { withoutClientOnlyColumns } from './clientOnlyColumns.ts'
 
 export const executeOperation = async (o: QueuedOperation) => {
   if (!o) return
@@ -65,10 +66,11 @@ export const executeOperation = async (o: QueuedOperation) => {
     rowId,
     filter,
     filters,
-    draft = {},
     column,
     newValue,
   } = o
+  // a draft must not name a column the server does not have
+  const draft = withoutClientOnlyColumns(o.draft ?? {})
 
   // console.log('executeOperation', {
   //   id,

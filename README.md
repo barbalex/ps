@@ -42,6 +42,10 @@ arten-fördern.app adapts to any screen size. Work efficiently on your phone, ta
 
 You're offline? Just keep working. Back online, your data will be synchronized.
 
+### Global Search
+
+Type a name, a species or a year and jump straight to it: a place, its checks and reports, anywhere in your data. Press `/` or Ctrl+K to start.
+
 ### Flexible Configuration
 
 You can adapt arten-fördern.app to your own needs. Missing a feature? I'm interested!

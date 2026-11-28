@@ -82,6 +82,13 @@ export default defineConfig({
         // from the precache on repeat visits, not from a revalidating fetch
         globPatterns: [
           '**/*.{js,jsx,ts,tsx,css,html,ico,png,jpg,svg,webp,avif,json,woff2,woff,wasm}',
+          // the two small extension bundles of the browser database
+          // (src/sql/searchText.sql, 30 KB together; vite puts the hash
+          // before the .gz). Like the wasm they are needed at every
+          // database start, and an app that updated in the background must
+          // open offline before ever having fetched them. postgis's 20 MB
+          // bundle is deliberately not here.
+          '**/{unaccent,pg_trgm}.tar-*.gz',
         ],
         // version.json must always come from the network (see
         // emit-version-json above)

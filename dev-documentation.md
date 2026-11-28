@@ -1956,3 +1956,113 @@ pieces are versioned with the code:
   sitting untested for months.
 - Exception (§15 checklist item 2): start earlier if real, non-test
   data accumulates in the preview production before launch.
+
+# 17 Global Search
+
+A search palette in the header finds rows across every entity and opens the
+form of the hit that is chosen. It runs one query over the rows the browser
+already holds, so it works offline and can only ever find what the user may
+see. Design and measurements: [global-search-proposal.md](global-search-proposal.md).
+
+## How a search works
+
+- **Open it** with the magnifier in the header, or with `/` or Ctrl+K from
+  anywhere outside a text field.
+- **Every word must occur** in a row's own label or in its `search_text`.
+  One word finds an entity itself and, for a place name, everything below
+  it; two words narrow: `Hohwülflingen Süd 2015` is that place's checks and
+  reports from 2015.
+- **Case and accents do not matter** for place names: the stored text and
+  the term are both folded by `ps_fold()`. A date matches in any notation
+  (`19.3.2015`, `2015-03-19`), because checks, actions and reports are
+  labelled by their date or year.
+- **At most 8 hits per group**, best matches first (exact, prefix, word
+  start, inside); the heading shows the group's full size. Each hit names
+  what lies above it, to tell same-labelled rows apart.
+- **Choosing a hit** navigates to its form. On a phone that also switches to
+  the data pane, otherwise the form would open behind the map or the tree.
+
+## The column: `search_text`, in the browser only
+
+The server has no `search_text`. [src/sql/searchText.sql](src/sql/searchText.sql)
+(client-only, not mirrored) creates it on `places`, `checks`, `actions`,
+`check_reports` and `action_reports`, with a trigram index on each and on
+the `label` of the four date-labelled tables.
+
+- `places.search_text` holds the folded subproject label, the parent
+  place's label and name, and the place's own label and name. The four
+  other tables copy their place's value. The project name is left out on
+  purpose.
+- **It is computed as a row arrives.** Rows come in with their ancestors
+  already local (the sync applies parents before children, and the foreign
+  keys insist), so a `BEFORE` trigger sets the value while the row is
+  written. These are the only triggers that do real work while
+  `electric.syncing` is set: there is no server value to receive.
+- **A rename rewrites what sits below it**, in an `AFTER` trigger (in
+  `BEFORE` the renamed row is not visible yet), only when a name-bearing
+  column actually changed (a synced update lists every column), and only
+  rows whose value differs.
+- **A rewrite by the cascade is not an edit.** The `updated_at` triggers of
+  the four tables get `WHEN (pg_trigger_depth() < 1)`. `places` compares the
+  row instead: its label trigger relabels every place of the project from
+  inside a trigger, and the map layer must still redraw.
+- A row's own label is **not** copied into `search_text`: on these tables
+  `label` is a generated column, which does not exist yet when a `BEFORE
+INSERT` trigger reads `NEW`.
+
+Costs, measured on the dev data: about +30 µs per row applied (the five
+tables take about twice as long in the worker), and a renamed subproject
+holds the worker for its cascade (0.5 s for the biggest one, 7,988 rows).
+
+## Existing browsers
+
+`SqlInitializer` runs the file in both branches, after
+`triggersUpdatedAt.sql` (that file recreates the `updated_at` triggers
+without their `WHEN`). On a database from before the column, it adds the
+column, fills the rows that are already local, and builds the indexes. The
+backfill disables the `updated_at` triggers around itself, so filling does
+not stamp the rows. The whole file is one transaction.
+
+## Keeping the column out of the server's way
+
+The server rejects a payload that names `search_text`, so
+[src/modules/clientOnlyColumns.ts](src/modules/clientOnlyColumns.ts) strips
+it from every draft the two senders hand to PostgREST. No code builds such
+a draft today; the strip guards the day someone spreads a row read from
+PGlite into one.
+
+## Where things live
+
+| Concern                                            | Location                                                                                                                                                                                                |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Column, fold function, triggers, indexes, backfill | [src/sql/searchText.sql](src/sql/searchText.sql)                                                                                                                                                        |
+| Extensions in the browser worker                   | [src/pglite-worker.ts](src/pglite-worker.ts) (`unaccent`, `pg_trgm`)                                                                                                                                    |
+| Loading on fresh and existing databases            | [src/components/SqlInitializer.tsx](src/components/SqlInitializer.tsx)                                                                                                                                  |
+| Term, query, routes, breadcrumbs, highlighting     | [src/modules/globalSearch.ts](src/modules/globalSearch.ts)                                                                                                                                              |
+| Palette and shortcuts                              | [src/components/GlobalSearch/index.tsx](src/components/GlobalSearch/index.tsx)                                                                                                                          |
+| Header wiring                                      | [src/components/LayoutProtected/Header/Menu.tsx](src/components/LayoutProtected/Header/Menu.tsx)                                                                                                        |
+| Open state                                         | `globalSearchOpenAtom` in [src/store.ts](src/store.ts)                                                                                                                                                  |
+| Payload guard                                      | [src/modules/clientOnlyColumns.ts](src/modules/clientOnlyColumns.ts)                                                                                                                                    |
+| Tests                                              | [tests/searchText.test.ts](tests/searchText.test.ts) (triggers), [tests/globalSearch.test.ts](tests/globalSearch.test.ts) (term, query, routes), [e2e/global-search.spec.ts](e2e/global-search.spec.ts) |
+
+## Adding an entity to the search
+
+1. Add a `SELECT … AS ord, 'entity' AS entity, … AS id, … AS label, … AS
+rank, ${above({ … })}` arm to `buildSearchSql` and its key to
+   `SearchEntityKey` and `searchEntityHeadings` (with en/fr/it entries).
+2. Give it a branch in `searchTarget` that returns a const-asserted route.
+   The typed `to` is checked by the compiler against the registered routes
+   — and it names the form of an index route **without** its trailing slash.
+3. Say which row's names lie above it in `pathSource`.
+
+## Caveats
+
+- **The in-app browser of the agent environment** may hang on this app's
+  initial sync regardless of this feature; Playwright (the e2e suite) is the
+  supported way to look at it.
+- **A stale dev server**: Vite's watcher has missed an edit to the header
+  module once. When a change to an existing file does not show up in a
+  test, check what the server returns before debugging the app.
+- Two-character terms cannot use the trigram index and fall back to a scan.
+- Typo tolerance is not built in; a trigram-similarity second tier is
+  sketched in the proposal.

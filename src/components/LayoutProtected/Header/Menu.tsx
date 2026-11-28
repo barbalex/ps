@@ -28,6 +28,10 @@ import { LanguageChooser } from '../../shared/LanguageChooser.tsx'
 import { ThemeChooser } from '../../shared/ThemeChooser.tsx'
 import { MenuBar as MenuBarWithRequiredProps } from '../../MenuBar/index.tsx'
 import { signOut, useSession } from '../../../modules/authClient.ts'
+import {
+  GlobalSearchButton,
+  GlobalSearchDialog,
+} from '../../GlobalSearch/index.tsx'
 
 const { Button } = fluentUiReactComponents
 
@@ -162,6 +166,9 @@ export const Menu = () => {
         onClickMapView={onClickMapView}
       />
       <MenuBar addMargin={false} showBorder={false} grow={false}>
+        {/* first: the bar folds its children into the hamburger from the
+            right, so the search stays visible the longest */}
+        <GlobalSearchButton />
         <LanguageChooser width={44} />
         <ThemeChooser />
         {isAuthenticated ? (
@@ -216,6 +223,7 @@ export const Menu = () => {
         <OfflineFiles width={44} />
         <Online width={44} />
       </MenuBar>
+      <GlobalSearchDialog />
     </div>
   )
 }

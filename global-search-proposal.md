@@ -1,17 +1,33 @@
 # Proposal: global search across entities
 
-Status: **proposal** (2026-11-28, nothing implemented). Revised the same
-day, three times. The first draft matched ancestors by joining at query
-time, too slow as data grows. The second kept them in a column on the
-server and the browser, which makes every rename rewrite descendants on
-the server and ship them through Electric. The third kept the column **in
-the browser only**. Decided since: the text holds the subproject and the
-places, not the project.
+Status: **implemented** (2026-11-28), not committed. Where things live
+and how to extend it: dev-documentation.md §17. Four deviations from the
+text below:
+
+- The `updated_at` trigger of `places` compares the row's columns instead
+  of the trigger depth — and one by one, not with `to_jsonb(OLD)`. Casting
+  a row turns its geometry into GeoJSON, which fails for the nested
+  GeometryCollections older draw controls made; that made every update of
+  such a place fail, until `tests/geoQueries.test.ts` caught it.
+- The backfill of an existing database disables the `updated_at` triggers
+  around itself. The `WHEN` clauses only recognise a rewrite that comes out
+  of a trigger, so until then the backfill stamped every row it filled.
+- A typed `to` names the form of an index route without its trailing
+  slash; the compiler rejects the slash.
+- The palette is a Fluent `Listbox` in a `Dialog`. The shortcuts ignore
+  fields and editors, where Ctrl+K inserts a link.
+
+Revised three times before that, all on the same day. The first draft
+matched ancestors by joining at query time, too slow as data grows. The
+second kept them in a column on the server and the browser, which makes
+every rename rewrite descendants on the server and ship them through
+Electric. The third kept the column **in the browser only**. Decided since:
+the text holds the subproject and the places, not the project.
 
 All numbers below were measured, not estimated. The app's real schema —
-the nine `src/sql/` files `tests/helpers/createTestDb.ts` loads — with the
-dev database's rows in an in-memory PGlite under Node, the same WASM build
-the browser runs in its worker: 17,047 rows, larger sizes being synthetic
+the `src/sql/` files `tests/helpers/createTestDb.ts` loads — with the dev
+database's rows in an in-memory PGlite under Node, the same WASM build the
+browser runs in its worker: 17,047 rows, larger sizes being synthetic
 copies.
 
 ## Goal

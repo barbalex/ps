@@ -180,6 +180,9 @@ export const isMobileViewAtom = atom(
   (get) => !get(isDesktopViewAtom) || get(enforceMobileNavigationAtom),
 )
 export const docsReturnUrlAtom = atom<string | null>(null)
+// the global search palette. An atom, not component state: the header
+// re-mounts its children when they move between the bar and the hamburger
+export const globalSearchOpenAtom = atom(false)
 
 export const hideBookmarksAtom = atom((get) => {
   const isDesktopView = get(isDesktopViewAtom)
