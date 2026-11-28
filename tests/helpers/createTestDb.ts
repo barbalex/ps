@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { PGlite } from '@electric-sql/pglite'
 import { postgis } from '@electric-sql/pglite-postgis'
+import { unaccent } from '@electric-sql/pglite/contrib/unaccent'
+import { pg_trgm } from '@electric-sql/pglite/contrib/pg_trgm'
 
 /**
  * A real in-memory Postgres loaded with the app's actual SQL schema
@@ -8,6 +10,8 @@ import { postgis } from '@electric-sql/pglite-postgis'
  * Order matters: immutableDate defines the function used by
  * generated columns in createTables.sql. uuidv7() is native since
  * Postgres 18 (both the server image and PGlite are ≥18).
+ * searchText.sql comes last: it replaces the updated_at triggers
+ * that triggersUpdatedAt.sql creates.
  */
 const SQL_FILES = [
   'immutableDate.sql',
@@ -20,6 +24,7 @@ const SQL_FILES = [
   'projectAreaLayer.sql',
   'writeAccessHelpers.sql',
   'triggersUpdatedAt.sql',
+  'searchText.sql',
 ] as const
 
 export type TestFixture = {
@@ -48,8 +53,10 @@ export type TestFixture = {
 export async function createTestDb(
   extraSqlFiles: string[] = [],
 ): Promise<TestFixture> {
+  // unaccent and pg_trgm are created by searchText.sql, not here: existing
+  // browser databases get them from that file too
   const db = await PGlite.create({
-    extensions: { postgis },
+    extensions: { postgis, unaccent, pg_trgm },
   })
   await db.exec('CREATE EXTENSION IF NOT EXISTS postgis;')
   // roles that backend init files grant/revoke to (absent in a fresh pglite)

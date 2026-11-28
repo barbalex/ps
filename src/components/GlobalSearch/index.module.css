@@ -1,0 +1,78 @@
+/* the global search palette. Fluent sizes a DialogSurface itself, hence the
+   !important — the same way QcsResultDialog does it */
+.surface {
+  width: calc(100vw - 32px) !important;
+  max-width: 640px !important;
+  margin-top: 8vh !important;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  /* the list scrolls, never the page behind it */
+  max-height: 80vh;
+}
+
+.title {
+  font-size: var(--fontSizeBase300);
+}
+
+.input {
+  width: 100%;
+}
+
+.inputIcon {
+  color: var(--colorNeutralForeground2);
+}
+
+.listbox {
+  max-height: 60vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.count {
+  color: var(--colorNeutralForeground2);
+  font-weight: 400;
+  margin-left: 6px;
+}
+
+/* a hit is two lines: its label, and the names above it */
+.label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* the names above the hit, set off from its label by a dot. The dot is
+   css, so the text — and with it the accessible name — stays the path */
+.path {
+  color: var(--colorNeutralForeground2);
+  font-size: var(--fontSizeBase200);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+
+  &::before {
+    content: '· ';
+  }
+}
+
+/* the option the arrow keys are on; hovering is Fluent's own */
+.activeOption {
+  background-color: var(--colorNeutralBackground1Hover);
+}
+
+.mark {
+  background: var(--colorBrandBackground2);
+  color: inherit;
+  padding: 0 1px;
+  border-radius: 2px;
+}
+
+.message {
+  color: var(--colorNeutralForeground2);
+  margin: 0;
+  padding: 8px 0 4px;
+}

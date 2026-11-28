@@ -2072,6 +2072,21 @@
   "gjvJCk": {
     "defaultMessage": "arten-fördern.app funktioniert auf jedem Betriebs­system: Windows, Mac­OS, Linux, Android, iOS..."
   },
+  "globalSearchButton": {
+    "defaultMessage": "Suchen"
+  },
+  "globalSearchNoResults": {
+    "defaultMessage": "Keine Resultate"
+  },
+  "globalSearchPlaceholder": {
+    "defaultMessage": "Suchen nach Orten, Arten, Jahren…"
+  },
+  "globalSearchTooShort": {
+    "defaultMessage": "Mindestens 2 Zeichen"
+  },
+  "globalSearchUnavailable": {
+    "defaultMessage": "Die Suche ist gerade nicht verfügbar"
+  },
   "gpsAccuracy": {
     "defaultMessage": "Horizontale Genauigkeit: ±{meters, number} m"
   },

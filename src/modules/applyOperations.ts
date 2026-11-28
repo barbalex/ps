@@ -4,6 +4,7 @@ import {
   invalidatePostgrestToken,
   requirePostgrestToken,
 } from './fetchPostgrestToken.ts'
+import { withoutClientOnlyColumns } from './clientOnlyColumns.ts'
 
 /**
  * Flushes queued operations through the server's apply_operations function
@@ -41,7 +42,8 @@ const toPayload = (o: QueuedOperation) => ({
   rowId: o.rowId == null ? null : String(o.rowId),
   filter: o.filter ?? null,
   filters: o.filters ?? null,
-  draft: o.draft ?? null,
+  // and never a column the server does not have
+  draft: o.draft ? withoutClientOnlyColumns(o.draft) : null,
   time: o.time,
 })
 

@@ -632,6 +632,7 @@ export const SqlInitializer = () => {
           syncIgnoreDuplicateInsertTriggersSql,
           syncReplaceStaleUniqueRowsSql,
           triggersUpdatedAtSql,
+          searchTextSql,
           immutableDateSql,
           createTablesSql,
           numericFieldSettingsSql,
@@ -653,6 +654,7 @@ export const SqlInitializer = () => {
             (m) => m.default,
           ),
           import(`../sql/triggersUpdatedAt.sql?raw`).then((m) => m.default),
+          import(`../sql/searchText.sql?raw`).then((m) => m.default),
           import(`../sql/immutableDate.sql?raw`).then((m) => m.default),
           import(`../sql/createTables.sql?raw`).then((m) => m.default),
           import(`../sql/numericFieldSettings.sql?raw`).then((m) => m.default),
@@ -676,6 +678,7 @@ export const SqlInitializer = () => {
             syncIgnoreDuplicateInsertTriggersSql,
             syncReplaceStaleUniqueRowsSql,
             triggersUpdatedAtSql,
+            searchTextSql,
             immutableDateSql,
             createTablesSql,
             numericFieldSettingsSql,
@@ -789,6 +792,11 @@ export const SqlInitializer = () => {
             triggersUpdatedAtSql,
             'triggersUpdatedAt.sql (updated_at bump on local writes)',
           )
+          // after triggersUpdatedAt.sql in both branches: it recreates the
+          // updated_at triggers without their WHEN clause, which this file
+          // puts back. It also fills search_text on rows that were already
+          // local, and is a no-op for those when nothing is missing.
+          await exec(searchTextSql, 'searchText.sql (global search)')
 
           // flatten nested GeometryCollections created by older versions of
           // the draw control — ST_AsGeoJSON fails on them
@@ -826,6 +834,8 @@ export const SqlInitializer = () => {
           triggersUpdatedAtSql,
           'triggersUpdatedAt.sql (updated_at bump on local writes)',
         )
+        // after triggersUpdatedAt.sql, see the existing-db branch above
+        await exec(searchTextSql, 'searchText.sql (global search)')
         await exec(
           syncIgnoreDuplicateInsertTriggersSql,
           'syncIgnoreDuplicateInsertTriggersSql',
