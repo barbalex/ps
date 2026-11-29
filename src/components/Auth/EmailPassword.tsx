@@ -545,11 +545,15 @@ export const EmailPassword = ({
             setIsSignUp(false)
             setPassword('')
             setConfirmPassword('')
+            // With e-mail confirmation required (production) the server answers
+            // a registration for an address that has an account like any other:
+            // nobody may probe which addresses have one. So this text is the
+            // same for both cases and tells the way forward in either.
             setPasswordResetMessage(
               formatMessage({
                 id: 'authSignUpSucceededCheckEmail',
                 defaultMessage:
-                  'Registrierung erfolgreich. Bitte E-Mail-Bestätigung abschliessen und danach anmelden.',
+                  'Noch kein Konto mit dieser Adresse? Dann haben wir dir eine E-Mail zur Bestätigung geschickt. Schon ein Konto? Dann melde dich an – mit Google, Microsoft, einem Passkey oder deinem Passwort. Kein Passwort? Setze es über «Neues Passwort setzen» zurück.',
               }),
             )
           }
