@@ -1,0 +1,16 @@
+/* the signed-in user's e-mail, heading the menu.
+   The colors are Fluent tokens: they follow the theme inside the popover's
+   portal too (FluentProvider applies its css variables to portals) */
+.email {
+  padding: 8px 8px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--colorNeutralForeground2);
+  border-bottom: 1px solid var(--colorNeutralStroke2);
+}
+
+/* dark theme: white, the primary text color (the items use Fluent's dimmer
+   secondary grey) */
+:global(html[data-theme='dark']) .email {
+  color: var(--colorNeutralForeground1);
+}

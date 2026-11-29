@@ -5,6 +5,8 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { MdFingerprint, MdLock, MdLogout, MdVerifiedUser } from 'react-icons/md'
 import { useAtom } from 'jotai'
 
+import styles from './UserMenu.module.css'
+
 import { operationsQueueAtom, store } from '../../../../store.ts'
 import { authStatusAtom, userDialogAtom } from './userDialog.ts'
 
@@ -106,17 +108,7 @@ export const UserMenu = ({ authUser, session, buttonClassName }: Props) => {
       </Tooltip>
       <MenuPopover>
         <MenuList>
-          <div
-            style={{
-              padding: '8px 8px',
-              fontSize: '0.875rem',
-              fontWeight: 500,
-              color: '#424242',
-              borderBottom: '1px solid #e0e0e0',
-            }}
-          >
-            {authUser?.email}
-          </div>
+          <div className={styles.email}>{authUser?.email}</div>
           <MenuItem
             icon={<MdLock />}
             onClick={() => setUserDialog({ dialog: 'password' })}
