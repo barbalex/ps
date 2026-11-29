@@ -121,7 +121,7 @@
   "themeModeSystem": "Appearance: as in system settings",
   "themeModeLight": "Appearance: light",
   "themeModeDark": "Appearance: dark",
-  "authSignUpSucceededCheckEmail": "Registration successful. Please complete email verification and then sign in.",
+  "authSignUpSucceededCheckEmail": "No account with this address yet? Then we have sent you an e-mail to confirm it. Already have an account? Then sign in – with Google, Microsoft, a passkey or your password. No password? Reset it via “Set new password”.",
   "bQuantityNumeric": "Quantity (numeric)",
   "bQuantityText": "Quantity (text)",
   "+EKK8l": "Population",

@@ -124,7 +124,7 @@
   "themeModeSystem": "Apparence selon les paramètres système",
   "themeModeLight": "Apparence claire",
   "themeModeDark": "Apparence sombre",
-  "authSignUpSucceededCheckEmail": "Inscription réussie. Veuillez terminer la vérification de l'e-mail puis vous connecter.",
+  "authSignUpSucceededCheckEmail": "Pas encore de compte avec cette adresse? Alors nous t'avons envoyé un e-mail pour la confirmer. Déjà un compte? Alors connecte-toi – avec Google, Microsoft, une passkey ou ton mot de passe. Pas de mot de passe? Réinitialise-le via «Définir un nouveau mot de passe».",
   "bQuantityNumeric": "Quantité (numérique)",
   "bQuantityText": "Quantité (texte)",
   "+EKK8l": "Population",

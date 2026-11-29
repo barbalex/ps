@@ -936,7 +936,7 @@
     "defaultMessage": "Kein Passwort? Reset-Link senden"
   },
   "authSignUpSucceededCheckEmail": {
-    "defaultMessage": "Registrierung erfolgreich. Bitte E-Mail-Bestätigung abschliessen und danach anmelden."
+    "defaultMessage": "Noch kein Konto mit dieser Adresse? Dann haben wir dir eine E-Mail zur Bestätigung geschickt. Schon ein Konto? Dann melde dich an – mit Google, Microsoft, einem Passkey oder deinem Passwort. Kein Passwort? Setze es über «Neues Passwort setzen» zurück."
   },
   "authSignUpToStart": {
     "defaultMessage": "Registrieren, um loszulegen"
