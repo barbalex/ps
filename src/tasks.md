@@ -42,9 +42,11 @@ All are ordinary assertion failures in areas we never touched:
 
 ---
 
-lets enable designers and owners to serve vector layers as wfs: Add menu to vector layers (type: own and upload) to configure this: OGC API – Features (OAPIF). Use basic auth to protect? Should we use pg_featureserv for this? We have to ensure that multiple wfs layers (configured from different accounts) do not have name conflicts or whatever could make things break.
+on with WFS proposal
 
 ---
+
+soft deletes? Syncing can get fucked up without...
 
 ---
 
