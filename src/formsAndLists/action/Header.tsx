@@ -135,6 +135,12 @@ export const Header = ({
     }
   }
 
+  // the form follows the header on the form routes: plain and in a table
+  // view (isForm covers the plain ones only)
+  const formDesignTable = from.endsWith('/actions/$actionId_/action') ?
+      'actions'
+    : undefined
+
   return (
     <FormHeader
       title={
@@ -148,6 +154,7 @@ export const Header = ({
       toNextDisabled={rowCount <= 1}
       toPreviousDisabled={rowCount <= 1}
       tableName="action"
+      formDesignTable={formDesignTable}
       siblings={
         <>
           <Geometry

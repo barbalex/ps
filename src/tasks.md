@@ -46,20 +46,9 @@ Offline navigation to a never-visited route fails in dev. The router reloads the
 
 ---
 
-Email one-time code
-
 ---
 
-Microsoft (Entra ID)
-
----
-
-Still open
-
-- The password policy (needs your decision).
-- The login page order.
-- The reset message that promises a sign-in.
-- The missing CORS header on the sync host's 502.
+two-factor auth?
 
 ---
 

@@ -60,6 +60,7 @@ export const SubprojectTableView = () => {
       <FormHeader
         title={title}
         tableName="tableView"
+        formDesignTable={notFound ? undefined : 'subprojects'}
       />
       <div className="form-container">
         {loading ?

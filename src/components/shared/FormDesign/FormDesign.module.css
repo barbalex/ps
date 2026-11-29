@@ -6,6 +6,33 @@
   margin-bottom: 12px;
 }
 
+/* the toggle between the auto-generated and the custom form and the button
+   opening its design are ONE control: two joined segments (like the rich
+   text controls). The segments overlap by the border width, so the shared
+   edge is a single line */
+.designGroup {
+  display: inline-flex;
+  align-items: stretch;
+}
+
+/* element selectors: the radii must also win over Fluent's focus style */
+.designGroup > button:first-child {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.designGroup > button:last-child {
+  margin-left: -1px;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+/* the hovered or focused segment owns the shared edge */
+.designGroup > button:hover,
+.designGroup > button:focus-visible {
+  z-index: 1;
+}
+
 /* the editor takes over the whole form area: root, toolbar row and the
    Puck layout form a flex chain so DesignEditorLayout's height:100% gets
    a definite height (auto-height wrappers would collapse its panes) */
@@ -73,13 +100,6 @@
 
 .printLock {
   pointer-events: none;
-}
-
-.printToolbar {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-bottom: 12px;
 }
 
 .warning {

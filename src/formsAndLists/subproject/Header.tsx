@@ -120,6 +120,7 @@ export const Header = ({
       toNextDisabled={rowCount <= 1}
       toPreviousDisabled={rowCount <= 1}
       tableName={nameSingularLower}
+      formDesignTable={isForm ? 'subprojects' : undefined}
       siblings={
         <HistoryToggleButton
           historiesPath={`${basePath}/histories`}
