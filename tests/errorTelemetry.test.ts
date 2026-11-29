@@ -24,7 +24,7 @@ beforeEach(() => {
     // a production host: the endpoint must resolve through
     // constants.getPostgrestUri(), not a baked-in URL
     location: {
-      hostname: 'arten-fördern.app',
+      hostname: 'promote-species.app',
       pathname: '/data/Projekte',
       search: '',
     },
@@ -49,7 +49,7 @@ describe('errorTelemetry', () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(1)
     const [url, init] = fetchMock.mock.calls[0] ?? []
-    expect(url).toBe('https://api.arten-fördern.app/error_report')
+    expect(url).toBe('https://api.promote-species.app/error_report')
     expect(init?.method).toBe('POST')
     expect(init?.keepalive).toBe(true)
     const body = JSON.parse(init?.body as string)

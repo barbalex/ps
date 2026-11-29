@@ -19,20 +19,13 @@ import { getMicrosoftUserInfo } from './microsoftIdentity.mjs'
 
 const DATABASE_URL = process.env.DATABASE_URL
 const AUTH_FALLBACK_BASE_URL =
-  process.env.BETTER_AUTH_URL?.trim() || 'https://auth.xn--arten-frdern-bjb.app'
-// Dynamic baseURL: the auth server is reached directly at auth.…app and,
-// proxied same-origin, via arten-fördern.ch (Netlify _redirects). OAuth
-// callbacks must return to the origin the sign-in started from, so the
-// base URL is resolved per request from Host / x-forwarded-host against
-// this allow-list (advanced.trustedProxyHeaders enables the forwarded
-// header, which the Netlify proxy sets).
+  process.env.BETTER_AUTH_URL?.trim() || 'https://auth.promote-species.app'
+// Dynamic baseURL: the auth server sits behind Caddy, which passes the
+// public address on in x-forwarded-host. The base URL is therefore resolved
+// per request from Host / x-forwarded-host against this allow-list
+// (advanced.trustedProxyHeaders lets the forwarded header through).
 const baseURL = {
-  allowedHosts: [
-    'auth.xn--arten-frdern-bjb.app',
-    'auth.promote-species.app',
-    'xn--arten-frdern-bjb.ch',
-    'www.xn--arten-frdern-bjb.ch',
-  ],
+  allowedHosts: ['auth.promote-species.app'],
   fallback: AUTH_FALLBACK_BASE_URL,
   // resolve https even when the internal proxy hop speaks plain http and no
   // x-forwarded-proto is present
@@ -70,10 +63,6 @@ const MAILGUN_DOMAIN = process.env.MAILGUN_DOMAIN?.trim()
 const MAILGUN_FROM = process.env.MAILGUN_FROM?.trim()
 const requiredTrustedOrigins = [
   'http://localhost:5176',
-  'https://arten-fördern.app',
-  'https://xn--arten-frdern-bjb.app',
-  'https://arten-fördern.ch',
-  'https://xn--arten-frdern-bjb.ch',
   'https://promote-species.app',
 ]
 const configuredTrustedOrigins = [
@@ -348,8 +337,7 @@ export const auth = betterAuth({
       generateId: false,
       // experimental: { joins: true },
     },
-    // resolve the per-request baseURL from x-forwarded-host when the
-    // request arrives through the arten-fördern.ch proxy
+    // resolve the per-request baseURL from x-forwarded-host (see baseURL)
     trustedProxyHeaders: true,
     // Caddy (docker network) appends the real client IP to x-forwarded-for;
     // trusting it lets rate limiting key per client instead of one shared bucket

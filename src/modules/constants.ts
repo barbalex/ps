@@ -416,29 +416,19 @@ export const projectTypeOptions: {
 import { isLocalDevHost } from './isLocalDevHost.ts'
 
 // TODO: most of these constants are not used yet
-const isPromoteSpeciesHost = () =>
-  window?.location?.hostname?.endsWith('promote-species.app')
-
-// arten-fördern.ch: /api is proxied same-origin by Netlify (_redirects);
-// the PostgREST host only sends CORS headers for .app origins
-const isArtenFoerdernChHost = () => {
-  const host = window?.location?.hostname?.toLowerCase() ?? ''
-  return host.endsWith('xn--arten-frdern-bjb.ch') || host === 'arten-fördern.ch'
-}
-
 export const constants = {
   titleRowHeight: 52,
   mobileViewMaxWidth: 999,
+  // production, Netlify deploy previews included
   getPostgrestUri: () =>
-    isLocalDevHost() ? `http://${window.location.hostname}:3002`
-    : isPromoteSpeciesHost() ? 'https://api.promote-species.app'
-    : isArtenFoerdernChHost() ? `${window.location.origin}/api`
-    : 'https://api.arten-fördern.app',
+    isLocalDevHost() ?
+      `http://${window.location.hostname}:3002`
+    : 'https://api.promote-species.app',
   // set 3001 to go via caddy, 3004 to go directly to electric backend
   getElectricUri: () =>
-    isLocalDevHost() ? `https://${window.location.hostname}:3001/v1/shape`
-    : isPromoteSpeciesHost() ? 'https://sync.promote-species.app/v1/shape'
-    : 'https://sync.arten-fördern.app/v1/shape',
+    isLocalDevHost() ?
+      `https://${window.location.hostname}:3001/v1/shape`
+    : 'https://sync.promote-species.app/v1/shape',
   getAppUri: () =>
     isLocalDevHost() ?
       `http://${window.location.hostname}:${window.location.port}`

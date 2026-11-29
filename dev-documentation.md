@@ -1498,8 +1498,7 @@ ported from apflora (apf2).
   `VITE_ERROR_TELEMETRY=true` is set at build time (Netlify env var). In dev
   nothing is ever sent. The endpoint resolves through
   `constants.getPostgrestUri()` at runtime, so it is correct on every host
-  (localhost:3002 in dev, same-origin `/api` on arten-fördern.ch,
-  `api.<domain>` otherwise).
+  (localhost:3002 in dev, `api.promote-species.app` in production).
 - **Payload:** message, stack, url (path + search), user agent and the
   bundle version (`__APP_VERSION__` from package.json) — no user identity.
   The client caps itself at 25 reports per session and 3 per distinct

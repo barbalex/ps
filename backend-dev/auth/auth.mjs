@@ -52,10 +52,6 @@ const REQUIRE_EMAIL_VERIFICATION =
   process.env.REQUIRE_EMAIL_VERIFICATION?.trim().toLowerCase() === 'true'
 const requiredTrustedOrigins = [
   'http://localhost:5176',
-  'https://arten-fördern.app',
-  'https://xn--arten-frdern-bjb.app',
-  'https://arten-fördern.ch',
-  'https://xn--arten-frdern-bjb.ch',
   'https://promote-species.app',
 ]
 const configuredTrustedOrigins = [

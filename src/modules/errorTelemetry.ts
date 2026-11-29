@@ -4,9 +4,8 @@
 // and nothing leaves the browser.
 //
 // The endpoint is derived from constants.getPostgrestUri() at runtime
-// instead of a baked-in URL: the app is served from several hosts and each
-// resolves its PostgREST base differently (localhost:3002 in dev,
-// same-origin /api on arten-fördern.ch, api.<domain> otherwise).
+// instead of a baked-in URL, so that it is right on the dev stack too
+// (localhost:3002 in dev, api.promote-species.app in production).
 //
 // Payload discipline — send only what is needed to reproduce an error:
 // message, stack, url (path + search), user agent, release. No user id, no
