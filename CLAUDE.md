@@ -207,7 +207,7 @@ Conceptually: reader (`read-*`) < writer (`write-*`) < designer (`design`) < own
 
 ### Authentication & Email Verification
 
-- **better-auth** with OAuth (GitHub, Google) and email/password
+- **better-auth** with OAuth (GitHub, Google, Microsoft Entra ID) and email/password. A provider is on only with its credentials, and the login page offers it only when the server lists it (`/auth/sso-providers`). The Microsoft sign-in trusts an e-mail only when Microsoft or the organisation vouches for it (`backend/auth/microsoftIdentity.mjs`); setup under "OAuth, Social sign-on" in dev-documentation.md
 - **Email verification grace period:** 1 hour from account creation
 - Unverified users see countdown banner; expired verification forces logout
 - Dev env: verification **disabled by default** (set `REQUIRE_EMAIL_VERIFICATION=true` to test)
@@ -218,6 +218,7 @@ Conceptually: reader (`read-*`) < writer (`write-*`) < designer (`design`) < own
 - `src/modules/emailVerificationGrace.ts` — Grace deadline logic
 - `src/components/EmailVerificationBanner.tsx` — Countdown banner with OTP flow
 - `backend/auth/passwordPolicy.mjs` — Password rules and sign-in throttle (mirrored to `backend-dev/auth/` and `src/modules/` by `npm run sync-sql`)
+- `backend/auth/microsoftIdentity.mjs` — Which e-mail a Microsoft sign-in vouches for (mirrored to `backend-dev/auth/`)
 - `src/routes/data/route.tsx` — Route guard enforcing expiry
 
 ### Styling Conventions

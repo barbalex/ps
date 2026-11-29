@@ -839,6 +839,12 @@
   "authInvalidEmail": {
     "defaultMessage": "Bitte gültige E-Mail eingeben"
   },
+  "authMicrosoftBtn": {
+    "defaultMessage": "Mit Microsoft anmelden"
+  },
+  "authMicrosoftFailed": {
+    "defaultMessage": "Microsoft-Anmeldung fehlgeschlagen. Bitte erneut versuchen."
+  },
   "authNoAccount": {
     "defaultMessage": "Noch kein Konto?"
   },
@@ -925,6 +931,15 @@
   },
   "authSignUpToStart": {
     "defaultMessage": "Registrieren, um loszulegen"
+  },
+  "authSsoAccountNotLinked": {
+    "defaultMessage": "Für diese E-Mail-Adresse besteht bereits ein Konto. Bitte melde dich so an wie bisher."
+  },
+  "authSsoFailed": {
+    "defaultMessage": "Die Anmeldung ist fehlgeschlagen. Bitte erneut versuchen."
+  },
+  "authSsoNoVerifiedEmail": {
+    "defaultMessage": "Mit diesem Konto wurde keine bestätigte E-Mail-Adresse übermittelt. Bitte melde dich mit E-Mail und Passwort an."
   },
   "authTooManyAttempts": {
     "defaultMessage": "Zu viele fehlgeschlagene Anmeldungen. Bitte warte bis zu 15 Minuten und versuche es dann erneut."

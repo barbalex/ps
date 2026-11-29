@@ -400,6 +400,41 @@ historization.
 
 ## OAuth, Social sign-on (SSO)
 
+A provider is enabled by its credentials in the auth server's environment. Without them the server starts without it, does not list it at `GET /auth/sso-providers`, and the login page shows no button for it.
+
+| Provider             | Environment                                      | Button                   |
+| -------------------- | ------------------------------------------------ | ------------------------ |
+| Google               | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`       | "Mit Google anmelden"    |
+| Microsoft (Entra ID) | `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET` | "Mit Microsoft anmelden" |
+
+A sign-in that fails comes back to the login page with `?error=<code>`, which the page turns into a message (`getOAuthErrorKind` in `src/modules/signInError.ts`). A provider whose sign-in presents an e-mail that already belongs to a verified account links the two (the library's rule); an account whose e-mail was never verified is left alone and the user is told to sign in as before.
+
+### Microsoft (Entra ID)
+
+**App registration** — one, by the owner (Entra admin center → App registrations → New registration):
+
+1. Supported account types: "Accounts in any organizational directory and personal Microsoft accounts". That matches the default `MICROSOFT_TENANT_ID=common`.
+2. Redirect URI, type Web: `https://auth.promote-species.app/auth/callback/microsoft`. For the dev stack add `http://localhost:3003/auth/callback/microsoft`.
+3. Certificates & secrets → New client secret. Its **value** is `MICROSOFT_CLIENT_SECRET`; the application (client) ID is `MICROSOFT_CLIENT_ID`.
+4. API permissions: the sign-in asks for `openid profile email` only. Remove the preselected `User.Read` if the consent screen should show nothing else.
+5. Organisations whose tenants do not let users consent need an administrator to allow the app once: `https://login.microsoftonline.com/<tenant-id>/adminconsent?client_id=<MICROSOFT_CLIENT_ID>`.
+
+**Server environment** — `backend/.env` on the production VM or `backend-dev/.env` locally, then restart the auth service:
+
+```
+MICROSOFT_CLIENT_ID=
+MICROSOFT_CLIENT_SECRET=
+# optional: which accounts may sign in — common (default), organizations or consumers
+MICROSOFT_TENANT_ID=
+```
+
+**Which e-mail is trusted** (`backend/auth/microsoftIdentity.mjs`): the library's stock rule takes the e-mail claim of the token, which for work accounts repeats an attribute the organisation's administrators may set to any address — a way to take over existing accounts, since accounts are linked on that address. The sign-in therefore trusts:
+
+- personal Microsoft accounts: the e-mail Microsoft confirmed when the account was created;
+- work and school accounts: the sign-in name, when it is an e-mail at the organisation's own domain (a domain can only be added to a tenant by proving it is owned).
+
+Anything else is refused with the message about the missing confirmed e-mail: names at `tenant.onmicrosoft.com`, guest names (`#EXT#`) and accounts without an e-mail as sign-in name. These users sign in with password, Google or a passkey. Profile photos are not imported.
+
 ## Add password after registering with OAuth
 
 # 4. App Admin Access

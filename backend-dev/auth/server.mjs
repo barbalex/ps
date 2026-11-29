@@ -247,6 +247,13 @@ app.post(
   },
 )
 
+// which sign-in providers this server has credentials for; the login page
+// offers a provider only when it is in this list
+app.get('/auth/sso-providers', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store')
+  res.json({ providers: Object.keys(auth.options.socialProviders ?? {}) })
+})
+
 app.get('/auth/two-factor/status', authActionRateLimiter, async (req, res) => {
   try {
     const session = await auth.api.getSession({
