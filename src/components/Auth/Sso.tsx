@@ -11,6 +11,8 @@ import styles from './Auth.module.css'
 
 type SsoProps = {
   redirectTo: string
+  /** registering: the first sign-in with a provider creates the account */
+  signUp?: boolean
   /** why a sign-in that started here came back */
   failedSignIn: OAuthErrorKind | null
   clearFailedSignIn: () => void
@@ -26,15 +28,20 @@ export const Sso = ({
   redirectTo,
   failedSignIn,
   clearFailedSignIn,
+  signUp = false,
 }: SsoProps) => {
   const { formatMessage } = useIntl()
   const googleSignInLabel = formatMessage({
-    id: 'authGoogleBtn',
-    defaultMessage: 'Mit Google anmelden',
+    id: signUp ? 'authGoogleSignUpBtn' : 'authGoogleBtn',
+    defaultMessage: signUp ?
+      'Mit Google registrieren'
+    : 'Mit Google anmelden',
   })
   const microsoftSignInLabel = formatMessage({
-    id: 'authMicrosoftBtn',
-    defaultMessage: 'Mit Microsoft anmelden',
+    id: signUp ? 'authMicrosoftSignUpBtn' : 'authMicrosoftBtn',
+    defaultMessage: signUp ?
+      'Mit Microsoft registrieren'
+    : 'Mit Microsoft anmelden',
   })
   const [providers, setProviders] = useState<Provider[]>(DEFAULT_PROVIDERS)
   const [isLoading, setIsLoading] = useState(false)
@@ -65,14 +72,16 @@ export const Sso = ({
   const failedMessage = (provider: Provider) =>
     provider === 'google' ?
       formatMessage({
-        id: 'authGoogleFailed',
-        defaultMessage:
-          'Google-Anmeldung fehlgeschlagen. Bitte erneut versuchen.',
+        id: signUp ? 'authGoogleSignUpFailed' : 'authGoogleFailed',
+        defaultMessage: signUp ?
+          'Google-Registrierung fehlgeschlagen. Bitte erneut versuchen.'
+        : 'Google-Anmeldung fehlgeschlagen. Bitte erneut versuchen.',
       })
     : formatMessage({
-        id: 'authMicrosoftFailed',
-        defaultMessage:
-          'Microsoft-Anmeldung fehlgeschlagen. Bitte erneut versuchen.',
+        id: signUp ? 'authMicrosoftSignUpFailed' : 'authMicrosoftFailed',
+        defaultMessage: signUp ?
+          'Microsoft-Registrierung fehlgeschlagen. Bitte erneut versuchen.'
+        : 'Microsoft-Anmeldung fehlgeschlagen. Bitte erneut versuchen.',
       })
 
   const handleSignIn = async (provider: Provider) => {
