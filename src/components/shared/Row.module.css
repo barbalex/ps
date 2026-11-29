@@ -27,6 +27,30 @@
   transition: none;
 }
 
+/* desktop controls at both ends of the row: the checkbox (left) selects the
+   row for the list's bulk delete, the bin (right) deletes it. each holds its
+   column and fades in when the row is hovered or focused; the checkbox
+   stays visible while the row is selected */
+.control {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 36px;
+}
+
+.control > * {
+  opacity: 0;
+  transition: opacity 0.15s ease;
+  pointer-events: none;
+}
+
+.rowContent:hover .control > *,
+.rowContent:focus-within .control > *,
+.control > .controlSelected {
+  opacity: 1;
+  pointer-events: auto;
+}
+
 .deleteBackground {
   position: absolute;
   top: 0;

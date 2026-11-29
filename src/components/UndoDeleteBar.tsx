@@ -9,9 +9,10 @@ import {
 } from '../modules/undoDelete.ts'
 import styles from './UndoDeleteBar.module.css'
 
-// gmail-style undo bar for swipe-to-delete and form-header deletes:
-// slides up from the bottom when a row is deleted, auto-hides after a few
-// seconds — on all viewports (bottom-left snackbar on wide screens)
+// gmail-style undo bar for list deletes (swipe, bin, bulk selection) and
+// form-header deletes: slides up from the bottom when a row is deleted,
+// auto-hides after a few seconds — on all viewports (bottom-left snackbar on
+// wide screens)
 export const UndoDeleteBar: React.FC = () => {
   const ctx = useAtomValue(undoDeleteAtom)
   const { formatMessage } = useIntl()
@@ -36,14 +37,25 @@ export const UndoDeleteBar: React.FC = () => {
     void undoDeleteRow(display)
   }
 
-  return (
-    <div className={styles.bar} data-visible={visible} data-testid="undo-delete-bar">
-      <span className={styles.text}>
-        {formatMessage(
+  // a single row is named, a bulk delete is counted
+  const text =
+    display.rowIds.length > 1
+      ? formatMessage(
+          {
+            id: 'undoDeleteManyText',
+            defaultMessage:
+              '{count, plural, one {# Eintrag} other {# Einträge}} gelöscht',
+          },
+          { count: display.rowIds.length },
+        )
+      : formatMessage(
           { id: 'undoDeleteText', defaultMessage: '{name} gelöscht' },
           { name: display.label },
-        )}
-      </span>
+        )
+
+  return (
+    <div className={styles.bar} data-visible={visible} data-testid="undo-delete-bar">
+      <span className={styles.text}>{text}</span>
       <button className={styles.undoButton} onClick={undo} type="button">
         {formatMessage({ id: 'undoDeleteUndo', defaultMessage: 'Rückgängig' })}
       </button>

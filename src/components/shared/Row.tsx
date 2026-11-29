@@ -1,8 +1,56 @@
 import { useNavigate } from '@tanstack/react-router'
+import * as fluentUiReactComponents from '@fluentui/react-components'
+const { Checkbox } = fluentUiReactComponents
+import { useAtomValue } from 'jotai'
 import { useContext, useRef, useState } from 'react'
-import { MapInfoNavigation } from '../../modules/mapInfoFormContext.ts'
+import { FaTrash } from 'react-icons/fa'
+import { useIntl } from 'react-intl'
 
+import { MapInfoNavigation } from '../../modules/mapInfoFormContext.ts'
+import { isDesktopViewAtom } from '../../store.ts'
+import { TooltipButton } from './TooltipButton.tsx'
 import styles from './Row.module.css'
+
+// Desktop-only controls, each in its own column of the row (a desktop has no
+// swipe): the bin deletes the row like one, the checkbox selects it for the
+// list's bulk delete — a shift-click selects the range from the last clicked
+// row. Both fade in when the row is hovered or focused (see Row.module.css).
+// They are components of their own so rows without them carry no extra hooks.
+
+const Bin: React.FC<{ onDelete: () => void }> = ({ onDelete }) => {
+  const isDesktopView = useAtomValue(isDesktopViewAtom)
+  const { formatMessage } = useIntl()
+  if (!isDesktopView) return null
+  return (
+    <div className={styles.control}>
+      <TooltipButton
+        icon={<FaTrash />}
+        label={formatMessage({ id: 'Zv6sNt', defaultMessage: 'löschen' })}
+        onClick={onDelete}
+      />
+    </div>
+  )
+}
+
+const SelectBox: React.FC<{
+  isSelected: boolean
+  onSelect: (shiftKey: boolean) => void
+}> = ({ isSelected, onSelect }) => {
+  const isDesktopView = useAtomValue(isDesktopViewAtom)
+  const { formatMessage } = useIntl()
+  if (!isDesktopView) return null
+  return (
+    <div className={styles.control}>
+      <Checkbox
+        className={isSelected ? styles.controlSelected : undefined}
+        checked={isSelected}
+        // click, not change: it carries the shift key for range selection
+        onClick={(event) => onSelect(event.shiftKey)}
+        aria-label={formatMessage({ id: 'rowSelect', defaultMessage: 'Auswählen' })}
+      />
+    </div>
+  )
+}
 
 type Props = {
   // can be an element (e.g. observations' Absenz badge next to the label)
@@ -13,6 +61,11 @@ type Props = {
   imgPlaceholder?: React.ReactNode
   lastHasImages?: boolean
   onDelete?: () => void | Promise<unknown>
+  // desktop bulk delete (see modules/useRowSelection.ts): the row gets a
+  // checkbox that selects it and collapses while the selection is deleted
+  isSelected?: boolean
+  onSelect?: (shiftKey: boolean) => void
+  isSelectionDeleting?: boolean
   isActive?: boolean
 }
 
@@ -24,13 +77,16 @@ export const Row = ({
   imgPlaceholder,
   lastHasImages = false,
   onDelete,
+  isSelected = false,
+  onSelect,
+  isSelectionDeleting = false,
   isActive = false,
 }: Props) => {
   const navigate = useNavigate()
   const mapForm = useContext(MapInfoNavigation)
   const [swipeOffset, setSwipeOffset] = useState(0)
   const [isSwiping, setIsSwiping] = useState(false)
-  const [isDeleting, setIsDeleting] = useState(false)
+  const [isDeletingSelf, setIsDeletingSelf] = useState(false)
   const [rowWidth, setRowWidth] = useState(0)
   const startXRef = useRef(0)
   const rowRef = useRef<HTMLDivElement>(null)
@@ -67,25 +123,30 @@ export const Row = ({
     setSwipeOffset(offset)
   }
 
+  // the swipe release past the threshold (red bin) and the desktop bin
+  // share this: gmail-style delete — the row collapses (rows below slide
+  // up, the bin gets squished) and the live query removes it once the
+  // delete lands. if the delete does not land (e.g. permission denied and
+  // reverted, or the cascade confirm canceled), the promise settling
+  // slides the row back open.
+  const triggerDelete = () => {
+    if (!onDelete) return
+    setIsDeletingSelf(true)
+    Promise.resolve(onDelete()).finally(() => {
+      setIsDeletingSelf(false)
+      setSwipeOffset(0)
+    })
+  }
+
   const handleTouchEnd = () => {
     setIsSwiping(false)
     if (!onDelete) return
 
-    // released past the threshold (red bin): gmail-style delete — the row
-    // collapses (rows below slide up, the bin gets squished) and the live
-    // query removes it once the delete lands. if the delete does not land
-    // (e.g. permission denied and reverted), the promise settling slides
-    // the row back open. released before the threshold: nothing deleted,
-    // the row slides back to the resting position.
+    // released past the threshold (red bin): delete
     const swipePercentage = (swipeOffsetRef.current / rowWidth) * 100
-    if (swipePercentage >= 30) {
-      setIsDeleting(true)
-      Promise.resolve(onDelete()).finally(() => {
-        setIsDeleting(false)
-        setSwipeOffset(0)
-      })
-      return
-    }
+    if (swipePercentage >= 30) return triggerDelete()
+    // released before the threshold: nothing deleted, the row slides back
+    // to the resting position
     setSwipeOffset(0)
   }
 
@@ -99,6 +160,9 @@ export const Row = ({
 
   const swipePercentage = rowWidth > 0 ? (swipeOffset / rowWidth) * 100 : 0
   const isOverThreshold = swipePercentage >= 30
+  // collapsed while its own delete runs, or while the list's bulk delete
+  // runs and the row is part of the selection
+  const isDeleting = isDeletingSelf || (isSelectionDeleting && isSelected)
 
   return (
     <div
@@ -125,7 +189,7 @@ export const Row = ({
         </div>
       )}
       <div
-        className={`${styles.rowContent}${isSwiping ? ` ${styles.rowContentNoTransition}` : ''}${isActive ? ` ${styles.rowContentActive}` : ''}`}
+        className={`${styles.rowContent}${isSwiping ? ` ${styles.rowContentNoTransition}` : ''}${isActive || isSelected ? ` ${styles.rowContentActive}` : ''}`}
       >
         {imgSrc ? (
           <img
@@ -141,6 +205,9 @@ export const Row = ({
         ) : (
           <div />
         )}
+        {onSelect && (
+          <SelectBox isSelected={isSelected} onSelect={onSelect} />
+        )}
         <div
           onClick={onClickLabel}
           className={styles.label}
@@ -155,6 +222,7 @@ export const Row = ({
         >
           {label}
         </div>
+        {onDelete && <Bin onDelete={triggerDelete} />}
       </div>
     </div>
   )

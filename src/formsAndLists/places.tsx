@@ -10,6 +10,7 @@ import { GeometryListTools } from '../components/shared/GeometryImport.tsx'
 import { ListRecordImport } from '../components/shared/ListRecordImport.tsx'
 import { Loading } from '../components/shared/Loading.tsx'
 import { usePlacesNavData } from '../modules/usePlacesNavData.ts'
+import { useRowSelection } from '../modules/useRowSelection.ts'
 
 import '../form.css'
 
@@ -41,6 +42,11 @@ export const Places = ({ from }: Props) => {
   const { navs, label, nameSingular, namePlural } = navData
 
   const requestDelete = useRequestRowDelete()
+  const selection = useRowSelection(
+    (navs as NavDataOpen).map((row) => row.id),
+    (rowIds) =>
+      requestDelete({ table: 'places', rowIdName: 'place_id', rowIds }),
+  )
 
   const add = async () => {
     const placeIdNew = await createPlace({
@@ -70,6 +76,7 @@ export const Places = ({ from }: Props) => {
         label={label}
         nameSingular={nameSingular}
         addRow={add}
+        selection={selection}
         menus={
           <>
             <LayerMenu
@@ -95,6 +102,9 @@ export const Places = ({ from }: Props) => {
               onDelete={() =>
                 requestDelete({ table: 'places', rowIdName: 'place_id', rowId: id })
               }
+              isSelected={selection.selected.has(id)}
+              onSelect={(shiftKey) => selection.toggle(id, shiftKey)}
+              isSelectionDeleting={selection.isDeleting}
             />
           ))
         }
