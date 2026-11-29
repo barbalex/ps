@@ -197,6 +197,18 @@ export const ChangePasswordDialog = ({
           return
         }
 
+        // the server only sets a password for a session from a recent sign-in
+        if (!hasPassword && errorCode === 'SESSION_NOT_FRESH') {
+          setChangePasswordError(
+            intl.formatMessage({
+              id: 'setPasswordNeedsRecentSignIn',
+              defaultMessage:
+                'Bitte melde dich erneut an und setze das Passwort danach.',
+            }),
+          )
+          return
+        }
+
         setChangePasswordError(
           result.error.message ||
             intl.formatMessage({

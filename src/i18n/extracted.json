@@ -2768,11 +2768,26 @@
   "passkeyAddFailed": {
     "defaultMessage": "Passkey konnte nicht hinzugefügt werden. Bitte erneut versuchen."
   },
-  "passkeyAddMenuItem": {
-    "defaultMessage": "Passkey hinzufügen"
+  "passkeyAddNamePlaceholder": {
+    "defaultMessage": "Name, z. B. Arbeitstelefon (optional)"
   },
   "passkeyAddSuccess": {
     "defaultMessage": "Passkey erfolgreich hinzugefügt."
+  },
+  "passkeyAddedOn": {
+    "defaultMessage": "Hinzugefügt am {date}"
+  },
+  "passkeyDeleteBtn": {
+    "defaultMessage": "Löschen"
+  },
+  "passkeyDeleteConfirm": {
+    "defaultMessage": "Passkey \"{name}\" entfernen? Ohne ihn kannst du dich mit diesem Gerät nur noch anmelden, wenn du ein Passwort oder einen anderen Passkey hast."
+  },
+  "passkeyDeleteConfirmBtn": {
+    "defaultMessage": "Entfernen"
+  },
+  "passkeyDeletedSuccess": {
+    "defaultMessage": "Passkey entfernt."
   },
   "passkeyDialogAddBtn": {
     "defaultMessage": "Passkey registrieren"
@@ -2783,8 +2798,41 @@
   "passkeyDialogDescription": {
     "defaultMessage": "Passkeys ermöglichen eine sichere, passwortlose Anmeldung mit Fingerabdruck, Gesichtserkennung oder PIN."
   },
-  "passkeyDialogTitle": {
-    "defaultMessage": "Passkey hinzufügen"
+  "passkeyListEmpty": {
+    "defaultMessage": "Noch kein Passkey registriert."
+  },
+  "passkeyListFailed": {
+    "defaultMessage": "Passkeys konnten nicht geladen werden."
+  },
+  "passkeyListLoading": {
+    "defaultMessage": "Lade Passkeys…"
+  },
+  "passkeyRenameBtn": {
+    "defaultMessage": "Umbenennen"
+  },
+  "passkeyRenameNameLabel": {
+    "defaultMessage": "Neuer Name"
+  },
+  "passkeyRenameSaveBtn": {
+    "defaultMessage": "Speichern"
+  },
+  "passkeyRenamedSuccess": {
+    "defaultMessage": "Name geändert."
+  },
+  "passkeySynced": {
+    "defaultMessage": "synchronisiert"
+  },
+  "passkeyUnnamed": {
+    "defaultMessage": "Passkey ohne Name"
+  },
+  "passkeyUpdateFailed": {
+    "defaultMessage": "Passkey konnte nicht geändert werden."
+  },
+  "passkeysDialogTitle": {
+    "defaultMessage": "Passkeys"
+  },
+  "passkeysMenuItem": {
+    "defaultMessage": "Passkeys verwalten"
   },
   "pdExportDone": {
     "defaultMessage": "{count} Zeilen aus {tables} Tabellen exportiert (die lokal synchronisierten Daten)."
@@ -3280,6 +3328,9 @@
   },
   "setPasswordMenuItem": {
     "defaultMessage": "Passwort setzen"
+  },
+  "setPasswordNeedsRecentSignIn": {
+    "defaultMessage": "Bitte melde dich erneut an und setze das Passwort danach."
   },
   "setPasswordSaveBtn": {
     "defaultMessage": "Passwort setzen"

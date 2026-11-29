@@ -40,6 +40,34 @@ registerRoute(
   }),
 )
 
+// The PostGIS bundle of the browser database (20 MB) is too large for the
+// precache, which every visit downloads up front. It is needed at every
+// database start, though, so it is cached on first use like the cold chunks:
+// an offline start then no longer depends on the browser's HTTP cache still
+// holding it. It gets a cache of its own that holds exactly one copy — when
+// a dependency upgrade changes the bundle, the previous one is dropped
+// (cacheDidUpdate runs after each write, and CacheFirst only writes on a
+// miss). The request comes from the database's web worker, which the service
+// worker controls together with its page.
+registerRoute(
+  /\/assets\/postgis[A-Za-z0-9_.-]*\.gz$/,
+  new CacheFirst({
+    cacheName: 'pglite-postgis',
+    plugins: [
+      new CacheableResponsePlugin({ statuses: [200] }),
+      {
+        cacheDidUpdate: async ({ cacheName, request }) => {
+          const cache = await caches.open(cacheName)
+          const previous = (await cache.keys()).filter(
+            (key) => key.url !== request.url,
+          )
+          await Promise.all(previous.map((key) => cache.delete(key)))
+        },
+      },
+    ],
+  }),
+)
+
 // On arten-fördern.ch the OAuth callback is a same-origin navigation
 // to /auth/callback/google that the Netlify edge function must proxy
 // to the auth server — without the denylist the navigation fallback

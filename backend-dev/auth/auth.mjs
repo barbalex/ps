@@ -308,6 +308,8 @@ export const auth = betterAuth({
     enabled: true,
     minPasswordLength: 8,
     requireEmailVerification: REQUIRE_EMAIL_VERIFICATION,
+    // a reset is what people do when they suspect a leak: end every session
+    revokeSessionsOnPasswordReset: true,
     async sendResetPassword({ user, url, token }, request) {
       const { subject, text } = buildResetPasswordMessage({
         url,
@@ -448,10 +450,10 @@ export const auth = betterAuth({
     },
   },
   account: {
-    // The auth UI can start on one app origin while OAuth callbacks land on the
-    // auth host. Persist state in the database and skip the extra cookie check.
+    // OAuth state is persisted in the database, and the state cookie binds the
+    // callback to the browser that started the sign-in — the same as
+    // production (backend/auth/auth.mjs).
     storeStateStrategy: 'database',
-    skipStateCookieCheck: true,
     modelName: 'auth_accounts',
     fields: {
       id: 'auth_account_id',
