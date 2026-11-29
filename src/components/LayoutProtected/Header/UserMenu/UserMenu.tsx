@@ -2,7 +2,13 @@ import * as fluentUiReactComponents from '@fluentui/react-components'
 import type { TooltipProps } from '@fluentui/react-components'
 import type { ComponentType } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { MdFingerprint, MdLock, MdLogout, MdVerifiedUser } from 'react-icons/md'
+import {
+  MdFingerprint,
+  MdLock,
+  MdLogout,
+  MdManageAccounts,
+  MdVerifiedUser,
+} from 'react-icons/md'
 import { useAtom } from 'jotai'
 
 import styles from './UserMenu.module.css'
@@ -109,6 +115,15 @@ export const UserMenu = ({ authUser, session, buttonClassName }: Props) => {
       <MenuPopover>
         <MenuList>
           <div className={styles.email}>{authUser?.email}</div>
+          <MenuItem
+            icon={<MdManageAccounts />}
+            onClick={() => setUserDialog({ dialog: 'methods' })}
+          >
+            <FormattedMessage
+              id="signInMethodsMenuItem"
+              defaultMessage="Anmeldemethoden"
+            />
+          </MenuItem>
           <MenuItem
             icon={<MdLock />}
             onClick={() => setUserDialog({ dialog: 'password' })}

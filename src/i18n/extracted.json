@@ -3377,6 +3377,84 @@
   "setPasswordSuccess": {
     "defaultMessage": "Passwort erfolgreich gesetzt. Du kannst dich jetzt mit E-Mail und Passwort anmelden."
   },
+  "signInMethodsActionFailed": {
+    "defaultMessage": "Das hat nicht geklappt. Bitte erneut versuchen."
+  },
+  "signInMethodsChange": {
+    "defaultMessage": "ändern"
+  },
+  "signInMethodsDialogDescription": {
+    "defaultMessage": "Mit jeder verknüpften Methode öffnest du dasselbe Konto."
+  },
+  "signInMethodsDialogTitle": {
+    "defaultMessage": "Anmeldemethoden"
+  },
+  "signInMethodsLastMethod": {
+    "defaultMessage": "Die letzte Möglichkeit, dich anzumelden, kann nicht entfernt werden."
+  },
+  "signInMethodsLink": {
+    "defaultMessage": "Verknüpfen"
+  },
+  "signInMethodsLinkFailedTitle": {
+    "defaultMessage": "Verknüpfung fehlgeschlagen"
+  },
+  "signInMethodsLinkSucceededBody": {
+    "defaultMessage": "{provider} ist jetzt mit deinem Konto verknüpft."
+  },
+  "signInMethodsLinkSucceededTitle": {
+    "defaultMessage": "Verknüpft"
+  },
+  "signInMethodsLinked": {
+    "defaultMessage": "verknüpft"
+  },
+  "signInMethodsLoadFailed": {
+    "defaultMessage": "Die Anmeldemethoden konnten nicht geladen werden."
+  },
+  "signInMethodsLoading": {
+    "defaultMessage": "Lade Anmeldemethoden…"
+  },
+  "signInMethodsManage": {
+    "defaultMessage": "verwalten"
+  },
+  "signInMethodsMenuItem": {
+    "defaultMessage": "Anmeldemethoden"
+  },
+  "signInMethodsNotLinked": {
+    "defaultMessage": "nicht verknüpft"
+  },
+  "signInMethodsOtherAccount": {
+    "defaultMessage": "Dieses {provider}-Konto gehört schon zu einem anderen Konto und kann nicht verknüpft werden."
+  },
+  "signInMethodsPasskeysCount": {
+    "defaultMessage": "{count} eingerichtet"
+  },
+  "signInMethodsPassword": {
+    "defaultMessage": "Passwort"
+  },
+  "signInMethodsPasswordNone": {
+    "defaultMessage": "keins"
+  },
+  "signInMethodsPasswordSet": {
+    "defaultMessage": "gesetzt"
+  },
+  "signInMethodsSet": {
+    "defaultMessage": "setzen"
+  },
+  "signInMethodsUnlink": {
+    "defaultMessage": "Verknüpfung aufheben"
+  },
+  "signInMethodsUnlinkCancel": {
+    "defaultMessage": "Abbrechen"
+  },
+  "signInMethodsUnlinkConfirm": {
+    "defaultMessage": "{provider} wirklich abtrennen? Damit kannst du dich nicht mehr damit anmelden."
+  },
+  "signInMethodsUnlinkConfirmBtn": {
+    "defaultMessage": "Abtrennen"
+  },
+  "signInMethodsUnlinked": {
+    "defaultMessage": "{provider} ist abgetrennt."
+  },
   "specificRoleConfirmBtn": {
     "defaultMessage": "Rolle setzen"
   },

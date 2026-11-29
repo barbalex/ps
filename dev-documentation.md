@@ -407,7 +407,9 @@ A provider is enabled by its credentials in the auth server's environment. Witho
 | Google               | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`       | "Mit Google anmelden"    |
 | Microsoft (Entra ID) | `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET` | "Mit Microsoft anmelden" |
 
-A sign-in that fails comes back to the login page with `?error=<code>`, which the page turns into a message (`getOAuthErrorKind` in `src/modules/signInError.ts`). A provider whose sign-in presents an e-mail that already belongs to a verified account links the two (the library's rule); an account whose e-mail was never verified is left alone and the user is told to sign in as before.
+A sign-in that fails comes back to the login page with `?error=<code>`, which the page turns into a message (`getOAuthErrorKind` in `src/modules/signInError.ts`).
+
+"Anmeldemethoden" in the user menu lists the ways into the account and lets users link or unlink Google and Microsoft themselves (`account.accountLinking.allowDifferentEmails`: the provider's address may differ from the account's — for this explicit, authenticated flow only; linking at sign-in still needs matching addresses). A provider account that already has an account of its own is refused by the library (`account_already_linked_to_different_user`); uniting two accounts would be a merge. A provider whose sign-in presents an e-mail that already belongs to a verified account links the two (the library's rule); an account whose e-mail was never verified is left alone and the user is told to sign in as before.
 
 ### Microsoft (Entra ID)
 

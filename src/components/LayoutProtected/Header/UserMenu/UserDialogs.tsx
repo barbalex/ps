@@ -5,6 +5,7 @@ import { getAuthBaseUrl } from '../../../../modules/authClient.ts'
 import { ChangePasswordDialog } from './ChangePasswordDialog.tsx'
 import { LogoutDialogs } from './LogoutDialogs.tsx'
 import { PasskeyDialog } from './PasskeyDialog.tsx'
+import { SignInMethodsDialog } from './SignInMethodsDialog.tsx'
 import { TwoFactorDialog } from './TwoFactorDialog.tsx'
 import { authStatusAtom, userDialogAtom } from './userDialog.ts'
 
@@ -118,6 +119,12 @@ export const UserDialogs = ({ session, onConfirmLogout }: Props) => {
       <PasskeyDialog
         open={request?.dialog === 'passkey'}
         onClose={close}
+      />
+
+      <SignInMethodsDialog
+        open={request?.dialog === 'methods'}
+        onClose={close}
+        openDialog={setRequest}
       />
 
       <TwoFactorDialog
