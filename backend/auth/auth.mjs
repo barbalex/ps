@@ -574,6 +574,14 @@ export const auth = betterAuth({
     // retired, and the check was confirmed with a real Google sign-in
     // (29.11.2026, on the dev stack).
     storeStateStrategy: 'database',
+    // A signed-in user may link a Google or Microsoft account whose address
+    // differs from the account's own ("Anmeldemethoden" in the user menu).
+    // This is the explicit, authenticated linking flow only — the user proves
+    // the session and the provider account. Linking at sign-in stays bound to
+    // matching e-mails.
+    accountLinking: {
+      allowDifferentEmails: true,
+    },
     modelName: 'auth_accounts',
     fields: {
       id: 'auth_account_id',

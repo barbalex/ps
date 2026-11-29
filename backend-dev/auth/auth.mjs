@@ -558,6 +558,14 @@ export const auth = betterAuth({
     // callback to the browser that started the sign-in — the same as
     // production (backend/auth/auth.mjs).
     storeStateStrategy: 'database',
+    // A signed-in user may link a Google or Microsoft account whose address
+    // differs from the account's own ("Anmeldemethoden" in the user menu).
+    // This is the explicit, authenticated linking flow only — the user proves
+    // the session and the provider account. Linking at sign-in stays bound to
+    // matching e-mails.
+    accountLinking: {
+      allowDifferentEmails: true,
+    },
     modelName: 'auth_accounts',
     fields: {
       id: 'auth_account_id',
