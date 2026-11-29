@@ -1073,6 +1073,49 @@ same data takes ~1 min). The importing tab pauses its shape streams during
 the upload (`syncPausedAtom`), otherwise the rows would arrive
 child-before-parent across stages and abort the applies.
 
+### User data export (own profile)
+
+Own profile → “Daten” → “Alle Daten herunterladen” offers two files with the
+same rows: the user's **owned data** of the local database
+(`src/modules/userDump/`).
+
+- **Scope** (`ownedData.ts`, `pruneToOwnedData`): the user's own user and
+  account rows and the projects attached to their accounts, with everything
+  that belongs to those projects. Other users' rows go first and take their
+  accounts and projects with them (the foreign keys cascade); projects
+  without an account go too. The kept projects lose their other
+  collaborators: their directory rows and, by cascade, their roles. Global
+  catalogs (field types, widgets, crs, qcs, exports, messages) stay. The
+  login tables (`auth_*`) go entirely, the user's own rows included:
+  sessions, tokens, passkeys and e-mail codes are of no use in a file that
+  gets passed around. `exportableTables()` lists what is exported: the public
+  schema, parents before children, without partitions (read through their
+  parent), extension tables (`spatial_ref_sys`) and `_ps_local_meta`.
+- **SQL file** (`exportUserSql.ts`): `psql -v ON_ERROR_STOP=1 -f` into an
+  empty database restores it (PostgreSQL 18+ with PostGIS, unaccent and
+  pg_trgm). It holds the extensions, the schema sources `SqlInitializer`
+  creates a new local database from, then — from “the data” on, which is all
+  a database with the app's schema needs — the rows in the project dump's
+  format (`tableDump`) inside `BEGIN … SET LOCAL electric.syncing = 'true' …
+  COMMIT`. Without the flag the owner trigger creates a directory row before
+  the dumped one arrives; that is then skipped by `ON CONFLICT DO NOTHING`
+  and the roles pointing at its id fail.
+- **SQLite file** (`exportUserSqlite.ts`): the same tables through the
+  project snapshot's copy routine (`copyTablesToSqlite`), for SQLite tools.
+- Pruning and reading run in one `db.transaction` that is rolled back.
+  Never a manual `BEGIN`: other callers' statements run inside it, and one
+  that commits — a sync batch uses `db.transaction` — commits the deletions
+  (`tests/userDump.test.ts` keeps a regression test). The lock keeps those
+  callers waiting for the duration, as for the project exports.
+- No pg_dump (the export's original form; it had been failing since the
+  collaborator tables lost their `user_id` columns): pg_dump 19 opens a
+  transaction of its own (`BEGIN`, `SET TRANSACTION ISOLATION LEVEL …`),
+  which the server rejects inside the pruning one, and leaves it open,
+  read-only, on the shared connection; it needs the instance's filesystem,
+  which only exists in the worker; and `@electric-sql/pglite-tools` 0.5.x
+  hands libpq's 8 KiB write chunks to the database one by one, so a longer
+  statement (pg_dump's for `spatial_ref_sys`) hangs the thread.
+
 ## Known limitations (v1)
 
 - only `checks` (the `table_name` column and UI structure are prepared for
@@ -1144,11 +1187,54 @@ Three creation paths, all idempotent:
      `vector-layers/<new-id>/vector-layer`, also when a display subform is open.
    - creating a place ensures the level's places layer exists
      (`src/formsAndLists/places.tsx`, `src/formsAndLists/place/Header.tsx`)
-   - `src/components/TableLayersProvider.tsx` creates the observation layers
-     once observations exist: `observations_assigned_<level>` and
-     `observations_assigned_lines_<level>` per place level with
-     `place_levels.observations = true`, plus `observations_to_assess` and
-     `observations_not_to_assign` (level-less).
+   - `src/components/TableLayersProvider.tsx` completes every project's own
+     layers by the triggers' rules once the initial sync is done
+     (`ensureOwnVectorLayers` in `src/modules/`): the level-1 `places_1`,
+     `actions_1`, `checks_1` whatever the place levels say; `places_2` once a
+     level-2 `place_levels` row exists, `actions_2` and `checks_2` when it
+     has them on; and the observation layers once observations exist —
+     `observations_assigned_<level>` and `observations_assigned_lines_<level>`
+     per place level with `place_levels.observations = true`, plus
+     `observations_to_assess` and `observations_not_to_assign` (level-less).
+     This is what gives fixtures, seeds and imports (path 3) their
+     checks/actions layers, which no trigger made. A layer counts as present
+     by `own_table` + level, whatever its name. Only for users with write-all+
+     on the project (`user_can_write_project`, the server's rule for
+     `vector_layers`): without the check a lesser role's insert is reverted —
+     by the client's write check or by the server's rejection — and queued
+     again each time the queue changes.
+     - **"Done" is `initialSyncAppliedAtom`** (set by the last stage's
+       `onInitialSync`), not the boot gate `initialSyncingAtom`: the gate also
+       opens on a database still syncing (inactivity fallback, sync error, a
+       tab that does not sync). On such a database the provider rebuilt
+       layers the server has, under new ids — see the next point.
+       `AutoFetchCapabilities` waits for the same atom: it asks the local
+       database whether a service has layers, and until they arrive every
+       service looks layer-less — each was fetched from its map server and
+       had its layers deleted and rebuilt.
+     - **The server's layers are the measure**
+       (`fetchServerVectorLayers`: one read of `vector_layers` per run, its
+       displays along). A layer the server has is not built again, here or
+       there: its queued insert was a *duplicate* on the server, which passes
+       as done, and the display's insert — for a layer id the server never
+       got — was refused by `enforce_vector_layer_child_write` with "Project
+       write permission required" (the trigger's check is false for a missing
+       layer too). The user saw: *Not authorized — You do not have permission
+       to insert in "vector_layer_displays"*. Nothing is built while the
+       server cannot be read.
+     - **Leftovers are removed** (`repairOwnVectorLayers` →
+       `removeOrphanOwnVectorLayers`, as soon as the app is usable, gate or
+       no gate): an own layer that exists here only, under a name the server
+       gives a layer of its own, blocks that layer's arrival — every name is
+       taken once per project here too — so the sync stopped on it. With the
+       initial sync not applied the page then starts over, once per session.
+     - **A layer the server holds without any display gets one**
+       (`createVectorLayerDefaultDisplay`): a layer and its display are two
+       operations, flushed in separate batches, and a client that closed
+       between them left the layer alone on the server — it draws nothing,
+       for everyone. Measured like the layers: only when the server has no
+       display for it, the copy has none and none is queued here. A layer
+       displayed by a field keeps to its per-value displays.
 3. **Seeds/imports replicate the triggers by hand** — because the triggers
    skip while syncing. `backend/db/generate_apflora_example_sql.mjs` inserts
    the apflora project's layers plus one display and one presentation each
@@ -1157,10 +1243,11 @@ Three creation paths, all idempotent:
    Massnahmen and Kontrollen carry no own geometries (apflora.ch presents
    them at their TPop's location), so actions/checks layers would stay
    empty; level-1 ones anyway, as apf2 has no pop-level Massnahmen or
-   Kontrollen at all. The observation layers are client-created (path 2) —
-   the import seeds the species' Beobachtungen (apf2: `beob`) as
-   observations, so those layers appear as soon as a client opens the
-   project.
+   Kontrollen at all. A client with write-all+ on the project adds them when
+   it opens the project (path 2) — empty ones, here. The observation layers
+   are client-created too (path 2) — the import seeds the species'
+   Beobachtungen (apf2: `beob`) as observations, so those layers appear as
+   soon as a client opens the project.
 
 ## Labels are derived, not stored
 

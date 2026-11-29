@@ -631,6 +631,7 @@ export const SqlInitializer = () => {
           healTableViewRenameSql,
           syncIgnoreDuplicateInsertTriggersSql,
           syncReplaceStaleUniqueRowsSql,
+          syncParkOrphanedRowsSql,
           triggersUpdatedAtSql,
           searchTextSql,
           immutableDateSql,
@@ -653,6 +654,7 @@ export const SqlInitializer = () => {
           import(`../sql/syncReplaceStaleUniqueRows.sql?raw`).then(
             (m) => m.default,
           ),
+          import(`../sql/syncParkOrphanedRows.sql?raw`).then((m) => m.default),
           import(`../sql/triggersUpdatedAt.sql?raw`).then((m) => m.default),
           import(`../sql/searchText.sql?raw`).then((m) => m.default),
           import(`../sql/immutableDate.sql?raw`).then((m) => m.default),
@@ -677,6 +679,7 @@ export const SqlInitializer = () => {
             healExistingDbSql,
             syncIgnoreDuplicateInsertTriggersSql,
             syncReplaceStaleUniqueRowsSql,
+            syncParkOrphanedRowsSql,
             triggersUpdatedAtSql,
             searchTextSql,
             immutableDateSql,
@@ -786,6 +789,10 @@ export const SqlInitializer = () => {
             syncReplaceStaleUniqueRowsSql,
             'syncReplaceStaleUniqueRowsSql',
           )
+          await exec(
+            syncParkOrphanedRowsSql,
+            'syncParkOrphanedRowsSql (replayed rows without a parent)',
+          )
           // local edits must bump updated_at like the server's triggers do —
           // after the heal script so tables it may create are covered too
           await exec(
@@ -843,6 +850,10 @@ export const SqlInitializer = () => {
         await exec(
           syncReplaceStaleUniqueRowsSql,
           'syncReplaceStaleUniqueRowsSql',
+        )
+        await exec(
+          syncParkOrphanedRowsSql,
+          'syncParkOrphanedRowsSql (replayed rows without a parent)',
         )
 
         await stamp()

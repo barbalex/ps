@@ -1,10 +1,11 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { startSyncing } from '../src/modules/startSyncing.ts'
 
-const { subscribe } = vi.hoisted(() => ({
+const { subscribe, set } = vi.hoisted(() => ({
   subscribe: vi.fn(async (_options: { onInitialSync: () => void }) => ({
     isUpToDate: true, streams: {}, unsubscribe: vi.fn(),
   })),
+  set: vi.fn(),
 }))
 
 vi.mock('../src/store.ts', () => ({
@@ -13,9 +14,10 @@ vi.mock('../src/store.ts', () => ({
       electric: { syncShapesToTables: subscribe },
       query: async () => ({ rows: [{ table_name: 'check_taxa', references_table: 'checks' }] }),
     } : null,
-    set: vi.fn(),
+    set,
   },
   pgliteDbAtom: 'db', syncObjectAtom: 'sync', initialSyncingAtom: 'initial',
+  initialSyncAppliedAtom: 'applied',
   onlineAtom: 'online', addNotificationAtom: 'notify',
 }))
 vi.mock('../src/modules/constants.ts', () => ({ constants: { getElectricUri: () => '/sync' } }))
@@ -25,9 +27,12 @@ vi.mock('../src/modules/shapeDefinitions.mjs', () => ({
   shapeDefinitions: { checks: { primaryKey: ['check_id'] }, check_taxa: { primaryKey: ['check_taxon_id'] } },
 }))
 
+const applied = () => set.mock.calls.filter(([atom]) => atom === 'applied').map(([, value]) => value)
+
 afterEach(() => {
   vi.useRealTimers()
   subscribe.mockClear()
+  set.mockReset()
 })
 
 it.each([false, true])('waits for checks to commit before subscribing to check_taxa (stopped: %s)', async stopped => {
@@ -41,5 +46,21 @@ it.each([false, true])('waits for checks to commit before subscribing to check_t
   await vi.advanceTimersByTimeAsync(500)
   expect(subscribe).toHaveBeenCalledTimes(stopped ? 1 : 2)
   if (!stopped) expect(subscribe.mock.calls[1][0]).toMatchObject({ shapes: { check_taxa: {} } })
+  sync!.unsubscribe()
+})
+
+it('reports the initial sync as applied only once the last stage committed', async () => {
+  vi.useFakeTimers()
+  const sync = await startSyncing('user')
+  // a new sync starts out as not applied, whatever an earlier one left
+  expect(applied()).toEqual([false])
+
+  await vi.advanceTimersByTimeAsync(2000)
+  subscribe.mock.calls[0][0].onInitialSync() // checks: not the last stage
+  await vi.advanceTimersByTimeAsync(500)
+  expect(applied()).toEqual([false])
+
+  subscribe.mock.calls[1][0].onInitialSync() // check_taxa: the last one
+  expect(applied()).toEqual([false, true])
   sync!.unsubscribe()
 })

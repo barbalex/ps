@@ -1705,24 +1705,35 @@ export const createVectorLayer = async ({
     },
   })
 
-  // The layer's display: one without a value, with the table's defaults —
-  // what the insert trigger used to create
+  // The layer's display, as a queued operation
+  await createVectorLayerDefaultDisplay(vector_layer_id)
+
+  return vector_layer_id
+}
+
+// The one display a layer needs to be drawn: without a value, with the
+// table's defaults — what the insert trigger used to create. A queued
+// operation of its own: createVectorLayer queues the layer as another one.
+// (createVectorLayerDisplay below adds a styled one from the display form.)
+export const createVectorLayerDefaultDisplay = async (
+  vectorLayerId: string,
+) => {
+  const db = store.get(pgliteDbAtom)!
   const vector_layer_display_id = uuidv7()
   await db.query(
     `insert into vector_layer_displays (vector_layer_display_id, vector_layer_id)
      values ($1, $2)`,
-    [vector_layer_display_id, vector_layer_id],
+    [vector_layer_display_id, vectorLayerId],
   )
   store.set(addOperationAtom, {
     table: 'vector_layer_displays',
     operation: 'insert',
     draft: {
       vector_layer_display_id,
-      vector_layer_id,
+      vector_layer_id: vectorLayerId,
     },
   })
-
-  return vector_layer_id
+  return vector_layer_display_id
 }
 
 export const createWfsService = async ({

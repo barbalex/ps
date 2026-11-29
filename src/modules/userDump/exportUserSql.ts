@@ -1,0 +1,105 @@
+import type { PGlite } from '@electric-sql/pglite'
+import { validate as isUuid } from 'uuid'
+
+import { tableDump } from '../projectDump/exportProjectDump.ts'
+import { exportableTables, pruneToOwnedData } from './ownedData.ts'
+
+export const DUMP_FORMAT_LINE = '-- arten-fördern.app user data dump v1'
+
+// what a new local database is created from, in the order SqlInitializer
+// creates it (createTables.sql manages its own transaction)
+const schemaSources = [
+  'immutableDate',
+  'createTables',
+  'numericFieldSettings',
+  'fieldFollowups',
+  'fieldSortItems',
+  'projectArea',
+  'triggers',
+  'projectAreaLayer',
+  'writeAccessHelpers',
+  'triggersUpdatedAt',
+  'searchText',
+  'syncIgnoreDuplicateInsertTriggers',
+  'syncReplaceStaleUniqueRows',
+]
+
+const schema = async () => {
+  const parts: string[] = []
+  for (const source of schemaSources) {
+    const { default: sql } = await import(`../../sql/${source}.sql?raw`)
+    parts.push(`${sql.trim()};\n`)
+  }
+  return parts.join('\n')
+}
+
+/**
+ * The user's owned data (see ownedData.ts) of the local database as an SQL
+ * file that restores itself: the extensions, the schema of a new local
+ * database, then the rows in the project dump's format (exportProjectDump.ts),
+ * parents before children — the same rows as the SQLite export.
+ *
+ * Not pg_dump's: that opens a transaction of its own (BEGIN, SET TRANSACTION
+ * ISOLATION LEVEL …), which the server rejects inside the one that holds the
+ * pruning — and leaves it open, read-only, on the shared connection.
+ */
+export async function dumpOwnedDataSql(
+  db: Pick<PGlite, 'transaction'>,
+  userId: string,
+) {
+  if (!isUuid(userId)) throw new Error('Invalid user UUID')
+  return [
+    `${DUMP_FORMAT_LINE}\n`,
+    `-- exported: ${new Date().toISOString()}\n`,
+    `-- One user's own data of their local database: the projects of their\n`,
+    `-- accounts, without other users, other collaborators and login internals.\n`,
+    `--\n`,
+    `-- Restore into an empty database (PostgreSQL 18 or newer with the extensions\n`,
+    `-- PostGIS, unaccent and pg_trgm): psql -v ON_ERROR_STOP=1 -f <this file>\n`,
+    `-- Into a database that has the app's schema: only the part from "the data" on.\n`,
+    `\n`,
+    `-- the extensions the schema needs\n`,
+    `CREATE EXTENSION IF NOT EXISTS postgis;\n`,
+    `CREATE EXTENSION IF NOT EXISTS unaccent;\n`,
+    `CREATE EXTENSION IF NOT EXISTS pg_trgm;\n`,
+    `\n`,
+    `-- the schema of a new database\n`,
+    await schema(),
+    await ownedDataDump(db, userId),
+  ].join('')
+}
+
+/**
+ * The owned rows as statements, parents before children, in one transaction
+ * with SET LOCAL electric.syncing = 'true': that keeps the triggers from
+ * deriving rows the dump brings along — a derived directory row would take
+ * the unique key of the dumped one, which is then skipped, and the roles
+ * pointing at it fail.
+ *
+ * Pruning and reading share one transaction of the local database, rolled
+ * back at the end. It has to be db.transaction: its lock keeps sync batches
+ * and edits out until then — with a manual BEGIN a sync batch would commit
+ * the pruning.
+ */
+export async function ownedDataDump(
+  db: Pick<PGlite, 'transaction'>,
+  userId: string,
+) {
+  if (!isUuid(userId)) throw new Error('Invalid user UUID')
+  const parts = await db.transaction(async (tx) => {
+    await pruneToOwnedData(tx, userId)
+    const parts: string[] = []
+    for (const table of await exportableTables(tx)) {
+      parts.push(...((await tableDump(tx, table, 'TRUE'))?.parts ?? []))
+    }
+    await tx.rollback()
+    return parts
+  })
+  return [
+    `\n-- the data\n`,
+    `BEGIN;\n`,
+    `SET LOCAL electric.syncing = 'true';\n`,
+    ...parts,
+    `\nCOMMIT;\n`,
+  ].join('')
+}

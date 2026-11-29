@@ -497,7 +497,13 @@ test('create on map: cancel creates nothing; drawing opens the new place form', 
   await toggleOf(page, OWN_LABEL).click()
   const add = page.getByLabel(`Add to ${OWN_LABEL}`, { exact: true })
   await expect(add).toBeVisible({ timeout: 30_000 })
-  await page.getByRole('button', { name: 'Zoom to layer', exact: true }).hover()
+  // the active layer's, the first in the drawer: once the project area's
+  // row is listed, that brings a disabled "Zoom to layer" of its own —
+  // depending on timing, which made the unscoped locator ambiguous
+  await page
+    .getByRole('button', { name: 'Zoom to layer', exact: true })
+    .first()
+    .hover()
   await expect(page.getByText('Zoom to layer', { exact: true })).toBeVisible()
   await add.hover()
   await expect(page.getByText(`Add to ${OWN_LABEL}`, { exact: true })).toBeVisible()
