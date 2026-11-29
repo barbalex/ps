@@ -31,7 +31,7 @@ export const exportableTables = async (tx: Pick<PGlite, 'query'>) => {
     LEFT JOIN pg_class p ON p.oid = k.confrelid
     WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p')
       AND NOT c.relispartition
-      AND c.relname <> '_ps_local_meta'
+      AND c.relname !~ '^_ps_'
       AND NOT (c.relname = ANY($1))
       AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = c.oid AND d.deptype = 'e')
     GROUP BY c.relname`,
