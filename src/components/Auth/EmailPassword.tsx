@@ -63,9 +63,9 @@ export const EmailPassword = ({
   const hidePasswordLabel = formatMessage({
     defaultMessage: 'Passwort verbergen',
   })
-  const emailPasswordSectionLabel = formatMessage({
-    id: 'authSectionEmailPassword',
-    defaultMessage: '1. Email & Password',
+  const orDividerLabel = formatMessage({
+    id: 'authOrDivider',
+    defaultMessage: 'oder',
   })
   const [showForgotPassword, setShowForgotPassword] = useState(false)
   const [email, setEmail] = useState('')
@@ -749,8 +749,11 @@ export const EmailPassword = ({
         <div className={styles.successMessage}>{passwordResetMessage}</div>
       )}
       <form className={styles.authForm} onSubmit={handleSubmit}>
+        {/* comes after the passkey and Google buttons */}
         {!isSignUp && (
-          <h2 className={styles.sectionTitle}>{emailPasswordSectionLabel}</h2>
+          <div className={styles.socialDivider}>
+            <span>{orDividerLabel}</span>
+          </div>
         )}
         <div className={styles.formGroup}>
           <label htmlFor="email" className={styles.formLabel}>

@@ -4,6 +4,7 @@ import { useIntl } from 'react-intl'
 
 import { getSession } from '../../modules/authClient.ts'
 import { useMarkBootDone } from '../../modules/bootDone.ts'
+import { passkeysSupported } from '../../modules/passkeysSupported.ts'
 import { EmailPassword } from './EmailPassword.tsx'
 import { Sso } from './Sso.tsx'
 import { Passkeys } from './Passkeys.tsx'
@@ -111,6 +112,13 @@ export const Auth = () => {
           </p>
         </div>
 
+        {/* the one-click ways first; the e-mail form below asks for a
+            password, which nobody with a passkey or Google needs */}
+        {!isSignUp && passkeysSupported() && (
+          <Passkeys onLoggedIn={onLoggedIn} />
+        )}
+        {!isSignUp && <Sso redirectTo={redirectTo} />}
+
         <EmailPassword
           onLoggedIn={onLoggedIn}
           isSignUp={isSignUp}
@@ -118,13 +126,6 @@ export const Auth = () => {
           redirectTo={redirectTo}
           verificationExpired={verificationExpired}
         />
-
-        {!isSignUp && (
-          <>
-            <Sso redirectTo={redirectTo} />
-            <Passkeys onLoggedIn={onLoggedIn} />
-          </>
-        )}
       </div>
     </div>
   )
