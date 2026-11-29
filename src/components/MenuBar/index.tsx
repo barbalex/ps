@@ -329,6 +329,12 @@ export const MenuBar = ({
     observer.observe(outerContainerRef.current)
   }, [rerenderer, observer, outerContainerRef])
 
+  // The folded children live inside this popover, which removes them when it
+  // closes — including on a click in a nested popover of theirs (that counts
+  // as outside). A dialog must therefore never belong to a folded child
+  // itself: render it outside the bar (see UserDialogs and GlobalSearchDialog
+  // in the header). A child's own button, clicked inside the popover, and a
+  // nested menu that only calls back are fine.
   const hamburger =
     !!menus.length && (
       <Menu className="menubar-menu">

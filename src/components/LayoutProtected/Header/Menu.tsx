@@ -22,7 +22,7 @@ import { constants } from '../../../modules/constants.ts'
 import { Online } from './Online.tsx'
 import { OfflineFiles } from './OfflineFiles.tsx'
 import styles from './Menu.module.css'
-import { UserMenu } from './UserMenu/index.tsx'
+import { UserDialogs, UserMenu } from './UserMenu/index.tsx'
 import { Tabs } from './Tabs.tsx'
 import { LanguageChooser } from '../../shared/LanguageChooser.tsx'
 import { ThemeChooser } from '../../shared/ThemeChooser.tsx'
@@ -176,7 +176,6 @@ export const Menu = () => {
             authUser={authUser}
             session={session}
             buttonClassName={styles.button}
-            onConfirmLogout={onConfirmLogout}
           />
         ) : (
           <Tooltip
@@ -224,6 +223,11 @@ export const Menu = () => {
         <Online width={44} />
       </MenuBar>
       <GlobalSearchDialog />
+      {/* outside the menu bar: its hamburger menu unmounts whatever it folded
+          away when it closes, and that is the very click that opens a dialog */}
+      {isAuthenticated ? (
+        <UserDialogs session={session} onConfirmLogout={onConfirmLogout} />
+      ) : null}
     </div>
   )
 }
