@@ -32,15 +32,9 @@ All are ordinary assertion failures in areas we never touched:
 
 ---
 
-form designing: the custom form button and the design form button should be grouped together. goal: make it clear that they belong together
-
 ---
 
-forms: the printing button(s) should be placed in the form header
-
 ---
-
-Offline navigation to a never-visited route fails in dev. The router reloads the page when a route's components can't be fetched. It happens through the tree too, without the search.
 
 ---
 
