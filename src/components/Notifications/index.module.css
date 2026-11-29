@@ -5,6 +5,14 @@
   position: absolute;
   bottom: 10px;
   left: 10px;
+  transition: bottom 0.3s ease-out;
+}
+
+/* the undo bar (components/UndoDeleteBar) slides in at this very spot.
+   while it shows, the notifications sit above it — otherwise they cover
+   its "Rückgängig" button (48px bar, 10px above the edge, 10px gap) */
+:global(body):has([data-testid='undo-delete-bar'][data-visible='true']) .container {
+  bottom: 68px;
 }
 
 .button {
