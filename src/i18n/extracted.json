@@ -917,14 +917,23 @@
   "authSignInBtn": {
     "defaultMessage": "Anmelden"
   },
+  "authSignInOtherMethodsHint": {
+    "defaultMessage": "Mit Google, Microsoft oder einem Passkey angemeldet? Dann bitte so – oder setze dir mit «Neues Passwort setzen» ein Passwort."
+  },
   "authSignInToContinue": {
     "defaultMessage": "Benutzer haben massgeschneiderte Rechte"
+  },
+  "authSignUpAccountExists": {
+    "defaultMessage": "Für diese Adresse gibt es schon ein Konto. Melde dich an – mit Google, Microsoft, einem Passkey oder deinem Passwort."
   },
   "authSignUpBtn": {
     "defaultMessage": "Registrieren"
   },
   "authSignUpFailed": {
     "defaultMessage": "Registrierung fehlgeschlagen. Bitte erneut versuchen."
+  },
+  "authSignUpForgotPassword": {
+    "defaultMessage": "Kein Passwort? Reset-Link senden"
   },
   "authSignUpSucceededCheckEmail": {
     "defaultMessage": "Registrierung erfolgreich. Bitte E-Mail-Bestätigung abschliessen und danach anmelden."

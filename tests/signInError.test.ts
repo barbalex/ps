@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   getOAuthErrorKind,
   getSignInErrorKind,
+  isExistingAccountError,
 } from '../src/modules/signInError.ts'
 
 describe('getOAuthErrorKind', () => {
@@ -87,5 +88,26 @@ describe('getSignInErrorKind', () => {
     ).toBe('other')
     expect(getSignInErrorKind(null)).toBe('other')
     expect(getSignInErrorKind(undefined)).toBe('other')
+  })
+})
+
+describe('isExistingAccountError', () => {
+  it('recognises the library answer for an address that has an account', () => {
+    expect(
+      isExistingAccountError({
+        body: { code: 'USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL' },
+        message: 'User already exists. Use another email.',
+      }),
+    ).toBe(true)
+    expect(isExistingAccountError({ message: 'User already exists' })).toBe(
+      true,
+    )
+  })
+
+  it('is false for every other failure', () => {
+    expect(
+      isExistingAccountError({ body: { code: 'PASSWORD_COMPROMISED' } }),
+    ).toBe(false)
+    expect(isExistingAccountError(null)).toBe(false)
   })
 })

@@ -17,6 +17,17 @@ export const getAuthErrorCode = (error: AuthError): string =>
 export type OAuthErrorKind =
   'accountNotLinked' | 'noVerifiedEmail' | 'cancelled' | 'failed'
 
+/** true when someone tried to register an address that already has an account */
+export const isExistingAccountError = (error: AuthError): boolean => {
+  const code = getAuthErrorCode(error)
+  const message = (error?.message ?? '').toLowerCase()
+  return (
+    code === 'USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL' ||
+    code === 'USER_ALREADY_EXISTS' ||
+    message.includes('user already exists')
+  )
+}
+
 /**
  * A sign-in with Google or Microsoft that failed comes back to the login
  * page with `?error=…`. Only some codes tell the user what to do next;
