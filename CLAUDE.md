@@ -110,7 +110,7 @@ Depending on what the pull changed:
 compose up -d --build`. This wipes dev data; re-import the apflora demo data if you need it
   (`npm run apflora:import:test`, requires the local apf2 dump).
 - **After a dev-database rebuild**: reset the local browser client too — log out (logout wipes the
-  local synced data) and back in (`test@test.ch` / `test-test`). Smaller schema changes heal
+  local synced data) and back in (`test@test.ch` / `test-test-2026`). Smaller schema changes heal
   themselves on the next load (`src/components/SqlInitializer.tsx`).
 - **`@playwright/test` bumped** and you plan to run e2e: `npx playwright install`.
 - Generated files (`src/sql/`, `src/models/`, `docs/docs/`, `src/routeTree.gen.ts`) are committed or
@@ -211,11 +211,13 @@ Conceptually: reader (`read-*`) < writer (`write-*`) < designer (`design`) < own
 - **Email verification grace period:** 1 hour from account creation
 - Unverified users see countdown banner; expired verification forces logout
 - Dev env: verification **disabled by default** (set `REQUIRE_EMAIL_VERIFICATION=true` to test)
+- **Password policy:** a password that is set from now on needs 12 characters and must not appear in a known data breach (k-anonymity lookup at Have I Been Pwned; accepted when that service is unreachable). Shorter existing passwords stay valid. After 5 failed password sign-ins for one account from one address inside 10 minutes, that address waits 15 minutes for that account — Google, passkeys and e-mail codes are not affected.
 
 **Relevant files:**
 
 - `src/modules/emailVerificationGrace.ts` — Grace deadline logic
 - `src/components/EmailVerificationBanner.tsx` — Countdown banner with OTP flow
+- `backend/auth/passwordPolicy.mjs` — Password rules and sign-in throttle (mirrored to `backend-dev/auth/` and `src/modules/` by `npm run sync-sql`)
 - `src/routes/data/route.tsx` — Route guard enforcing expiry
 
 ### Styling Conventions
@@ -316,7 +318,7 @@ Conceptually: reader (`read-*`) < writer (`write-*`) < designer (`design`) < own
 | 3003  | Auth server (better-auth)                                      |
 | 54321 | PostgreSQL (not 5432 — must coexist with other local projects) |
 
-**Dev login:** `test@test.ch` / `test-test` — the dev auth server provisions this preview user automatically and idempotently (email verified, `own` role on every project, so all seeded data is visible). Override via `PREVIEW_TEST_EMAIL` / `PREVIEW_TEST_PASSWORD` in `backend-dev/.env`.
+**Dev login:** `test@test.ch` / `test-test-2026` — the dev auth server provisions this preview user automatically and idempotently (email verified, `own` role on every project, so all seeded data is visible). Override via `PREVIEW_TEST_EMAIL` / `PREVIEW_TEST_PASSWORD` in `backend-dev/.env`.
 
 Other dev accounts stop working after the 1-hour email-verification grace period; fix with:
 

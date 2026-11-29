@@ -7,6 +7,10 @@ import { toNodeHandler, fromNodeHeaders } from 'better-auth/node'
 import { hashPassword } from '@better-auth/utils/password'
 import { auth, pool } from './auth.mjs' // Your configured Better Auth instance
 import { authorizeShapeRequest } from './shapeDefinitions.mjs'
+import {
+  MIN_PASSWORD_LENGTH,
+  isKnownBreachedPassword,
+} from './passwordPolicy.mjs'
 import { startPdfThumbnails } from './pdfThumbnails.mjs'
 
 const app = express()
@@ -184,9 +188,21 @@ app.post(
       )
 
       // Check password requirements
-      if (!newPassword || newPassword.length < 8) {
+      if (
+        typeof newPassword !== 'string' ||
+        newPassword.length < MIN_PASSWORD_LENGTH
+      ) {
         return res.status(400).json({
           error: { code: 'INVALID_PASSWORD' },
+        })
+      }
+
+      // same rule as sign-up, change and reset: no password from a known data
+      // breach (the lookup sends only a hash prefix; when the service is
+      // unreachable the password is accepted)
+      if (await isKnownBreachedPassword(newPassword)) {
+        return res.status(400).json({
+          error: { code: 'PASSWORD_COMPROMISED' },
         })
       }
 
@@ -409,7 +425,8 @@ app.get('/health', (_req, res) => {
 app.use(express.json())
 
 const PREVIEW_TEST_EMAIL = process.env.PREVIEW_TEST_EMAIL ?? 'test@test.ch'
-const PREVIEW_TEST_PASSWORD = process.env.PREVIEW_TEST_PASSWORD ?? 'test-test'
+const PREVIEW_TEST_PASSWORD =
+  process.env.PREVIEW_TEST_PASSWORD ?? 'test-test-2026'
 const PREVIEW_TEST_NAME = process.env.PREVIEW_TEST_NAME ?? 'Preview Test User'
 const PREVIEW_TRUSTED_ORIGIN =
   process.env.PREVIEW_TRUSTED_ORIGIN ??

@@ -10,7 +10,13 @@ import {
   getAuthBaseUrl,
   getAuthRequestHeaders,
 } from '../../modules/authClient.ts'
-import { getSignInErrorKind, type SignInErrorKind } from '../../modules/signInError.ts'
+import { MIN_PASSWORD_LENGTH } from '../../modules/passwordPolicy.mjs'
+import {
+  getAuthErrorCode,
+  getSignInErrorKind,
+  type AuthError,
+  type SignInErrorKind,
+} from '../../modules/signInError.ts'
 import styles from './Auth.module.css'
 
 type TwoFactorMethod = 'otp' | 'totp'
@@ -178,6 +184,14 @@ export const EmailPassword = ({
       })
     }
 
+    if (kind === 'throttled') {
+      return formatMessage({
+        id: 'authTooManyAttempts',
+        defaultMessage:
+          'Zu viele fehlgeschlagene Anmeldungen. Bitte warte bis zu 15 Minuten und versuche es dann erneut.',
+      })
+    }
+
     return (
       message ||
       formatMessage({
@@ -186,6 +200,17 @@ export const EmailPassword = ({
       })
     )
   }
+
+  // the rule for every new password (sign-up, change, reset): it must not
+  // come from a known data breach
+  const isBreachedPassword = (error: AuthError) =>
+    getAuthErrorCode(error) === 'PASSWORD_COMPROMISED'
+  const breachedPasswordMessage = () =>
+    formatMessage({
+      id: 'authPasswordBreached',
+      defaultMessage:
+        'Dieses Passwort stammt aus einem bekannten Datenleck. Bitte ein anderes wählen.',
+    })
 
   const validateForm = () => {
     const errors: typeof fieldErrors = {}
@@ -207,10 +232,11 @@ export const EmailPassword = ({
         id: 'authPasswordRequired',
         defaultMessage: 'Passwort ist erforderlich',
       })
-    } else if (password.length < 8) {
+    } else if (isSignUp && password.length < MIN_PASSWORD_LENGTH) {
+      // only for a new password: shorter existing ones stay valid
       errors.password = formatMessage({
         id: 'authPasswordTooShort',
-        defaultMessage: 'Passwort muss mindestens 8 Zeichen lang sein',
+        defaultMessage: 'Passwort muss mindestens 12 Zeichen lang sein',
       })
     }
 
@@ -306,10 +332,10 @@ export const EmailPassword = ({
         id: 'authPasswordRequired',
         defaultMessage: 'Passwort ist erforderlich',
       })
-    } else if (passwordResetNewPassword.length < 8) {
+    } else if (passwordResetNewPassword.length < MIN_PASSWORD_LENGTH) {
       errors.passwordResetNewPassword = formatMessage({
         id: 'authPasswordTooShort',
-        defaultMessage: 'Passwort muss mindestens 8 Zeichen lang sein',
+        defaultMessage: 'Passwort muss mindestens 12 Zeichen lang sein',
       })
     }
     setFieldErrors(errors)
@@ -324,11 +350,13 @@ export const EmailPassword = ({
 
       if (result.error) {
         setError(
-          result.error.message ||
-            formatMessage({
-              id: 'authPasswordResetFailed',
-              defaultMessage: 'Passwort-Reset fehlgeschlagen.',
-            }),
+          isBreachedPassword(result.error)
+            ? breachedPasswordMessage()
+            : result.error.message ||
+              formatMessage({
+                id: 'authPasswordResetFailed',
+                defaultMessage: 'Passwort-Reset fehlgeschlagen.',
+              }),
         )
         return
       }
@@ -479,12 +507,14 @@ export const EmailPassword = ({
 
         if (result.error) {
           setError(
-            result.error.message ||
-              formatMessage({
-                id: 'authSignUpFailed',
-                defaultMessage:
-                  'Registrierung fehlgeschlagen. Bitte erneut versuchen.',
-              }),
+            isBreachedPassword(result.error)
+              ? breachedPasswordMessage()
+              : result.error.message ||
+                formatMessage({
+                  id: 'authSignUpFailed',
+                  defaultMessage:
+                    'Registrierung fehlgeschlagen. Bitte erneut versuchen.',
+                }),
           )
         } else {
           const sessionResult = await getSession({

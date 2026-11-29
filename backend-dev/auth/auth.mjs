@@ -4,6 +4,17 @@ import { passkey } from '@better-auth/passkey'
 import FormData from 'form-data'
 import Mailgun from 'mailgun.js'
 import { Pool } from 'pg'
+import {
+  APIError,
+  createAuthMiddleware,
+  getIP,
+  isAPIError,
+} from 'better-auth/api'
+import {
+  MIN_PASSWORD_LENGTH,
+  createSignInThrottle,
+  isKnownBreachedPassword,
+} from './passwordPolicy.mjs'
 
 const DATABASE_URL = process.env.DATABASE_URL
 const AUTH_BASE_URL = process.env.BETTER_AUTH_URL?.trim()
@@ -270,6 +281,17 @@ const sendOtpEmail = async ({ email, otp, type, source }) => {
 
 export const pool = new Pool({ connectionString: DATABASE_URL })
 
+// Password policy (passwordPolicy.mjs). Kept in memory, like the limiter:
+// fine for the single auth instance.
+const signInThrottle = createSignInThrottle()
+const clientAddress = (ctx) =>
+  getIP(ctx.request, ctx.context.options) ?? 'unknown'
+const PASSWORD_SETTING_PATHS = [
+  '/sign-up/email',
+  '/change-password',
+  '/reset-password',
+]
+
 export const auth = betterAuth({
   ...(AUTH_BASE_URL ? { baseURL: AUTH_BASE_URL } : {}),
   appName: 'Promote Species',
@@ -300,13 +322,72 @@ export const auth = betterAuth({
     max: 100,
     storage: 'memory',
   },
+  // Password policy, on top of the limiter above (which only counts per
+  // address). See passwordPolicy.mjs for the rules.
+  // - guessing one account: after 5 failed passwords for one account from one
+  //   address inside 10 minutes, that address waits 15 minutes for that
+  //   account. Checked before the sign-in, counted in the after hook.
+  // - new passwords (sign-up, change, reset) must not come from a known data
+  //   breach. The length is checked by the endpoints themselves.
+  hooks: {
+    before: createAuthMiddleware(async (ctx) => {
+      if (ctx.path === '/sign-in/email') {
+        const email = ctx.body?.email
+        if (typeof email === 'string' && email.trim()) {
+          const address = clientAddress(ctx)
+          if (signInThrottle.isBlocked(email.trim().toLowerCase(), address)) {
+            throw APIError.from('TOO_MANY_REQUESTS', {
+              code: 'TOO_MANY_ATTEMPTS',
+              message:
+                'Too many failed sign-in attempts. Try again in 15 minutes.',
+            })
+          }
+        }
+        return
+      }
+      if (!PASSWORD_SETTING_PATHS.includes(ctx.path)) return
+      const password = ctx.body?.newPassword ?? ctx.body?.password
+      if (
+        typeof password === 'string' &&
+        password.length >= MIN_PASSWORD_LENGTH &&
+        (await isKnownBreachedPassword(password, {
+          url: process.env.PWNED_PASSWORDS_API_URL?.trim() || undefined,
+        }))
+      ) {
+        throw APIError.from('BAD_REQUEST', {
+          code: 'PASSWORD_COMPROMISED',
+          message:
+            'This password appears in a known data breach. Please choose another one.',
+        })
+      }
+    }),
+    // Counts a failed sign-in and forgets the failures after a successful
+    // one. Runs for a rejected sign-in too: the endpoint's error is then
+    // `returned` (onAPIError gets the library's context, not the request).
+    after: createAuthMiddleware(async (ctx) => {
+      if (ctx.path !== '/sign-in/email') return
+      const email = ctx.body?.email
+      if (typeof email !== 'string') return
+      const account = email.trim().toLowerCase()
+      const address = clientAddress(ctx)
+      if (isAPIError(ctx.context.returned)) {
+        if (ctx.context.returned.body?.code === 'INVALID_EMAIL_OR_PASSWORD') {
+          signInThrottle.recordFailure(account, address)
+        }
+        return
+      }
+      // anything but an error means the password was right — also when a
+      // second factor is still ahead (that plugin withdraws `newSession`)
+      signInThrottle.reset(account, address)
+    }),
+  },
   // joins causing error thus uncommented.
   // TODO: test later and consider re-enabling if it can be made to work
   // experimental: { joins: true },
   trustedOrigins,
   emailAndPassword: {
     enabled: true,
-    minPasswordLength: 8,
+    minPasswordLength: MIN_PASSWORD_LENGTH,
     requireEmailVerification: REQUIRE_EMAIL_VERIFICATION,
     // a reset is what people do when they suspect a leak: end every session
     revokeSessionsOnPasswordReset: true,
