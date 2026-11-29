@@ -1,6 +1,6 @@
 import * as fluentUiReactComponents from '@fluentui/react-components'
 import type { TooltipProps } from '@fluentui/react-components'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import type { ComponentType, MouseEvent, ReactNode } from 'react'
 import { MdLogin, MdHome, MdMenuBook } from 'react-icons/md'
 import { useNavigate, useLocation } from '@tanstack/react-router'
@@ -51,6 +51,28 @@ const MenuBar = MenuBarWithRequiredProps as ComponentType<{
   children?: ReactNode
 }>
 
+// mirrors the title link's breakpoint (index.module.css, .link): from 650px
+// up that link is visible and is the way home, below it the home button is.
+// The button has to leave the menu bar's children rather than be hidden by
+// css: the bar sizes itself from its children, so a hidden one would keep
+// its slot reserved
+const titleLinkMediaQuery = '(min-width: 650px)'
+
+const useTitleLinkIsVisible = () => {
+  const [isVisible, setIsVisible] = useState(
+    () => window.matchMedia(titleLinkMediaQuery).matches,
+  )
+
+  useEffect(() => {
+    const mediaQueryList = window.matchMedia(titleLinkMediaQuery)
+    const onChange = (event: MediaQueryListEvent) => setIsVisible(event.matches)
+    mediaQueryList.addEventListener('change', onChange)
+    return () => mediaQueryList.removeEventListener('change', onChange)
+  }, [])
+
+  return isVisible
+}
+
 export const Menu = () => {
   const intl = useIntl()
   // url panes win, the tabsAtom is the fallback (see the hook)
@@ -73,6 +95,8 @@ export const Menu = () => {
   const isAuthenticated = Boolean(authUser)
 
   const [mapIsMaximized, setMapIsMaximized] = useAtom(mapMaximizedAtom)
+
+  const titleLinkIsVisible = useTitleLinkIsVisible()
 
   // persist the compacted single tab (effectiveTabsOf already renders it;
   // this keeps the panes state/localStorage in sync)
@@ -193,23 +217,25 @@ export const Menu = () => {
             />
           </Tooltip>
         )}
-        <Tooltip
-          content={intl.formatMessage({
-            id: 'navigationHome',
-            defaultMessage: 'Home',
-          })}
-        >
-          <Button
-            size="medium"
-            icon={<MdHome />}
-            onClick={onClickHome}
-            className={`${styles.button} ${styles.homeButtonMobileOnly}`}
-            aria-label={intl.formatMessage({
+        {titleLinkIsVisible ? null : (
+          <Tooltip
+            content={intl.formatMessage({
               id: 'navigationHome',
               defaultMessage: 'Home',
             })}
-          />
-        </Tooltip>
+          >
+            <Button
+              size="medium"
+              icon={<MdHome />}
+              onClick={onClickHome}
+              className={styles.button}
+              aria-label={intl.formatMessage({
+                id: 'navigationHome',
+                defaultMessage: 'Home',
+              })}
+            />
+          </Tooltip>
+        )}
         <Tooltip content={docsLabel}>
           <Button
             size="medium"

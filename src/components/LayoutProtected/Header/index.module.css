@@ -18,7 +18,8 @@
   white-space: nowrap;
 }
 
-/* hide the link when it starts causing issues */
+/* hide the link when it starts causing issues.
+   Menu.tsx renders the home button only below this breakpoint (keep in sync) */
 .link {
   display: none;
   color: white;

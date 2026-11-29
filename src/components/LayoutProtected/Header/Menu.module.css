@@ -55,10 +55,6 @@
   color: white;
 }
 
-.homeButtonMobileOnly {
-  display: inline-flex !important;
-}
-
 @media (max-width: 649px) {
   .container {
     justify-content: space-between;
