@@ -140,6 +140,7 @@ export const Header = ({ autoFocusRef, from, nameSingular }: Props) => {
       toNext={toNext}
       toPrevious={toPrevious}
       tableName={nameSingular}
+      formDesignTable={isForm ? 'places' : undefined}
       siblings={
         <>
           <Geometry

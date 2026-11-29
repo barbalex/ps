@@ -3,7 +3,6 @@ import { usePGlite } from '@electric-sql/pglite-react'
 import { useSetAtom } from 'jotai'
 import { useIntl } from 'react-intl'
 import * as fluentUiReactComponents from '@fluentui/react-components'
-import { PrintRegular } from '@fluentui/react-icons'
 import { MdDesignServices, MdEdit } from 'react-icons/md'
 
 import { createFormDesign } from '../../../modules/createRows.ts'
@@ -17,8 +16,8 @@ const { Button, ToggleButton, Tooltip } = fluentUiReactComponents
 /**
  * The design controls shown at the top of a form while the project is in
  * editing mode: create/edit the form design and toggle between the
- * auto-generated and the designed form (project-wide). Also carries the
- * print button of the designed form (visible without editing mode).
+ * auto-generated and the designed form (project-wide). The print button of
+ * the designed form sits in the form header (useFormDesignPrintMenu).
  */
 export const FormDesignToolbar = ({
   designRow,
@@ -44,6 +43,10 @@ export const FormDesignToolbar = ({
 
   const openEditor = () =>
     navigate({ search: { ...currentSearch, formDesign: '1' } as never })
+
+  // nothing to show outside editing mode, nor for users who may not design
+  // (the print button of the designed form sits in the form header)
+  if (!userMayDesign || !designing) return null
 
   const startDesigning = async () => {
     if (!projectId) return
@@ -101,76 +104,53 @@ export const FormDesignToolbar = ({
     })
   }
 
-  const openPrint = () =>
-    navigate({ search: { ...currentSearch, formPrint: '1' } as never })
-
   return (
     <div className={`${styles.toolbar} print-hide`}>
-      {userMayDesign && designing ?
-        designRow ?
-          <div className={styles.designGroup}>
-            <Tooltip
-              content={formatMessage({
-                id: 'bFsTuM',
-                defaultMessage:
-                  'Zwischen automatisch generiertem und eigenem Formular wechseln (für alle)',
-              })}
-              relationship="label"
-            >
-              <ToggleButton
-                checked={designRow.active}
-                onClick={onToggleActive}
-              >
-                {formatMessage({
-                  id: 'bFtUvN',
-                  defaultMessage: 'Eigenes Formular',
-                })}
-              </ToggleButton>
-            </Tooltip>
-            <Tooltip
-              content={formatMessage({
-                id: 'bFuVwO',
-                defaultMessage: 'Formular gestalten',
-              })}
-              relationship="label"
-            >
-              <Button
-                size="medium"
-                icon={<MdEdit />}
-                onClick={openEditor}
-              />
-            </Tooltip>
-          </div>
-        : <Button
-            size="medium"
-            icon={<MdDesignServices />}
-            onClick={startDesigning}
+      {designRow ?
+        <div className={styles.designGroup}>
+          <Tooltip
+            content={formatMessage({
+              id: 'bFsTuM',
+              defaultMessage:
+                'Zwischen automatisch generiertem und eigenem Formular wechseln (für alle)',
+            })}
+            relationship="label"
           >
-            {formatMessage({
+            <ToggleButton
+              checked={designRow.active}
+              onClick={onToggleActive}
+            >
+              {formatMessage({
+                id: 'bFtUvN',
+                defaultMessage: 'Eigenes Formular',
+              })}
+            </ToggleButton>
+          </Tooltip>
+          <Tooltip
+            content={formatMessage({
               id: 'bFuVwO',
               defaultMessage: 'Formular gestalten',
             })}
-          </Button>
-
-      : null}
-      {designRow?.active && userMayDesign && designing && (
-        <div className={styles.divider} />
-      )}
-      {designRow?.active && (
-        <Tooltip
-          content={formatMessage({
-            id: 'bFvWxP',
-            defaultMessage: 'Formular drucken',
-          })}
-          relationship="label"
+            relationship="label"
+          >
+            <Button
+              size="medium"
+              icon={<MdEdit />}
+              onClick={openEditor}
+            />
+          </Tooltip>
+        </div>
+      : <Button
+          size="medium"
+          icon={<MdDesignServices />}
+          onClick={startDesigning}
         >
-          <Button
-            size="medium"
-            icon={<PrintRegular />}
-            onClick={openPrint}
-          />
-        </Tooltip>
-      )}
+          {formatMessage({
+            id: 'bFuVwO',
+            defaultMessage: 'Formular gestalten',
+          })}
+        </Button>
+      }
     </div>
   )
 }

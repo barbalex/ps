@@ -720,6 +720,17 @@ html[data-theme='dark'] .leaflet-tooltip {
     overflow: visible !important;
   }
 
+  /* a form header's buttons are screen controls — its title prints */
+  .form-header > :not(h1) {
+    display: none !important;
+  }
+
+  /* a tooltip open when printing (the mouse rests on a header button) is
+     screen only too */
+  [role='tooltip'] {
+    display: none !important;
+  }
+
   .print-hide {
     display: none !important;
   }

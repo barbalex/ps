@@ -151,6 +151,7 @@ export const Header = ({
       toNextDisabled={rowCount <= 1}
       toPreviousDisabled={rowCount <= 1}
       tableName={checkTitle}
+      formDesignTable={isForm ? 'checks' : undefined}
       siblings={
         <>
           <Geometry

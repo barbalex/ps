@@ -23,6 +23,9 @@ import styles from './index.module.css'
 import type ProjectCrs from '../../../../models/public/ProjectCrs.ts'
 import type Projects from '../../../../models/public/Projects.ts'
 
+/** the tables of the forms a map hit can belong to */
+const formTables = { place: 'places', check: 'checks', action: 'actions' } as const
+
 const RoutedInfo = () => {
   const root = useMatches({
     select: (matches) => matches.findLast((match) =>
@@ -127,6 +130,13 @@ export const Info = () => {
     : layer.label || 'Unknown'
   }
   const backLabel = formatMessage({ id: 'bFyZsS', defaultMessage: 'Zurück' })
+  // the form of a hit follows the header: the chosen hit's, or the only
+  // hit's. An active custom form puts its print controls here
+  const formHit = selected ?? (hits.length === 1 ? hits[0] : undefined)
+  const formDesignTable =
+    formHit?.ownTable && formHit.formActive && !mapInfo?.browsing ?
+      formTables[formHit.ownTable]
+    : undefined
 
   return (
     <ErrorBoundary>
@@ -135,6 +145,7 @@ export const Info = () => {
         <DrawerHeader className={styles.header}>
           <FormHeader
             title="Info"
+            formDesignTable={formDesignTable}
             siblings={
               <Button
                 size="medium"

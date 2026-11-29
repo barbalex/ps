@@ -61,6 +61,7 @@ export const PlaceTableView = () => {
       <FormHeader
         title={title}
         tableName="tableView"
+        formDesignTable={notFound ? undefined : 'places'}
       />
       <div className="form-container">
         {loading ?

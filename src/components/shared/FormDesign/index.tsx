@@ -1,9 +1,5 @@
-import { useNavigate, useParams, useSearch } from '@tanstack/react-router'
+import { useParams, useSearch } from '@tanstack/react-router'
 import { useAtom } from 'jotai'
-import { useIntl } from 'react-intl'
-import * as fluentUiReactComponents from '@fluentui/react-components'
-import { PrintRegular } from '@fluentui/react-icons'
-import { MdArrowBack } from 'react-icons/md'
 
 import { Jsonb } from '../Jsonb/index.tsx'
 import { designingAtom } from '../../../store.ts'
@@ -13,8 +9,6 @@ import { FormDesignToolbar } from './FormDesignToolbar.tsx'
 import { useFormDesignBinding } from './FormDesignBindingContext.tsx'
 import { useFormFields } from './useFormFields.ts'
 import styles from './FormDesign.module.css'
-
-const { Button } = fluentUiReactComponents
 
 type Props = {
   table: string
@@ -56,8 +50,6 @@ export const JsonbOrFormDesign = ({
   fieldIds,
 }: Props) => {
   const { projectId, tableViewId } = useParams({ strict: false })
-  const navigate = useNavigate()
-  const { formatMessage } = useIntl()
   const [designingMap] = useAtom(designingAtom)
   const designing = designingMap[projectId ?? ''] ?? false
 
@@ -76,30 +68,11 @@ export const JsonbOrFormDesign = ({
 
   const fields = useFormFields(table) ?? []
 
-  // print view of the designed form: read-only, with a print button
+  // print view of the designed form: read-only. Back and Print sit in the
+  // form header (useFormDesignPrintMenu)
   if (formPrint && designApplies && designRow) {
-    const closePrint = () => {
-      const { formPrint: _, ...rest } = currentSearch
-      navigate({ search: rest as never })
-    }
     return (
       <div className={styles.printForm}>
-        <div className={`${styles.printToolbar} print-hide`}>
-          <Button
-            size="medium"
-            icon={<MdArrowBack />}
-            onClick={closePrint}
-          >
-            {formatMessage({ id: 'bFyZsS', defaultMessage: 'Zurück' })}
-          </Button>
-          <Button
-            size="medium"
-            icon={<PrintRegular />}
-            onClick={() => window.print()}
-          >
-            {formatMessage({ id: 'bFzAtT', defaultMessage: 'Drucken' })}
-          </Button>
-        </div>
         <FormFromDesign
           design={designRow.design}
           fields={fields}

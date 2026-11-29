@@ -33,13 +33,6 @@
   z-index: 1;
 }
 
-/* printing the custom form is not designing it */
-.divider {
-  align-self: stretch;
-  width: 1px;
-  background: var(--colorNeutralStroke2);
-}
-
 /* the editor takes over the whole form area: root, toolbar row and the
    Puck layout form a flex chain so DesignEditorLayout's height:100% gets
    a definite height (auto-height wrappers would collapse its panes) */
@@ -107,13 +100,6 @@
 
 .printLock {
   pointer-events: none;
-}
-
-.printToolbar {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-bottom: 12px;
 }
 
 .warning {
