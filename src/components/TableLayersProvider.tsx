@@ -5,9 +5,13 @@ import { useLiveQuery } from '@electric-sql/pglite-react'
 
 import { ensureOwnVectorLayers } from '../modules/ensureOwnVectorLayers.ts'
 import { dedupeVectorLayerDisplays } from '../modules/dedupeVectorLayerDisplays.ts'
+import { fetchServerVectorLayers } from '../modules/fetchServerVectorLayers.ts'
+import { repairOwnVectorLayers } from '../modules/ownLayerRepair.ts'
 import { useFirstRender } from '../modules/useFirstRender.ts'
 import {
+  initialSyncAppliedAtom,
   initialSyncingAtom,
+  onlineAtom,
   sqlInitializingAtom,
   operationsQueueAtom,
   userIdAtom,
@@ -19,12 +23,19 @@ import {
 // layers need observations to exist first. So once the initial sync is done
 // the client completes every project's set by the triggers' rules — see
 // modules/ensureOwnVectorLayers.ts.
+// "Done" is initialSyncAppliedAtom, not the boot gate: that also opens on a
+// database still syncing (inactivity fallback, sync error, a tab that does
+// not sync) — and on such a one this used to rebuild layers the server has,
+// under new ids. Their leftovers are removed as soon as the app is usable,
+// gate or no gate: the server's layers cannot arrive while they are.
 // Own layers carry a stable, language-neutral `name` (e.g. 'observations_assigned_1');
 // their localized display label is derived at render time (see vectorLayerLabel.ts),
 // so there is nothing to "correct" or sync here anymore.
 export const TableLayersProvider = () => {
   const initialSyncing = useAtomValue(initialSyncingAtom)
+  const initialSyncApplied = useAtomValue(initialSyncAppliedAtom)
   const sqlInitializing = useAtomValue(sqlInitializingAtom)
+  const online = useAtomValue(onlineAtom)
   const userId = useAtomValue(userIdAtom)
 
   // every project needs vector_layers and vector_layer_displays for the geometry tables
@@ -60,6 +71,20 @@ export const TableLayersProvider = () => {
   )
 
   const firstRender = useFirstRender()
+
+  // leftover own layers of a run on a database that was still syncing
+  // (see modules/ensureOwnVectorLayers.ts). On the first render too: with
+  // such a layer around the sync stops, nothing changes afterwards — and
+  // the boot gate has opened by then in any case
+  useEffect(() => {
+    if (sqlInitializing || initialSyncing) return
+    repairOwnVectorLayers(projectIds).catch((error) => {
+      console.error('repairOwnVectorLayers failed', error)
+    })
+    // use projects.length as dependency to run this effect only when projects change
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialSyncing, sqlInitializing, online, userId, projectIds.length])
+
   // Prevent concurrent effect runs: a second fire while run() is awaiting a db
   // query would see count=0 and create duplicate vector layers / 409 conflicts.
   const isRunningRef = useRef(false)
@@ -68,9 +93,10 @@ export const TableLayersProvider = () => {
   useEffect(() => {
     // if this runs on first render it can race with triggers and lead to multiple vector_layers
     if (firstRender) return
-    // only run after syncing is done
+    // only once the boot gate is open and the initial sync's last stage applied
     if (sqlInitializing) return
     if (initialSyncing) return
+    if (!initialSyncApplied) return
 
     if (isRunningRef.current) {
       // Another invocation is already in flight — schedule a re-run once it finishes.
@@ -94,7 +120,7 @@ export const TableLayersProvider = () => {
     }
 
     const run = async () => {
-      await ensureOwnVectorLayers(projectIds, userId)
+      await ensureOwnVectorLayers(projectIds, userId, fetchServerVectorLayers)
     }
     runOnce()
     // use projects.length as dependency to run this effect only when projects change
@@ -103,6 +129,7 @@ export const TableLayersProvider = () => {
     projectIds.length,
     hasObservations,
     initialSyncing,
+    initialSyncApplied,
     sqlInitializing,
     firstRender,
     pendingVLProjectIds.size,
@@ -114,10 +141,11 @@ export const TableLayersProvider = () => {
   // with one — here and on the server
   useEffect(() => {
     if (firstRender || sqlInitializing || initialSyncing) return
+    if (!initialSyncApplied) return
     dedupeVectorLayerDisplays().catch((error) => {
       console.error('dedupeVectorLayerDisplays failed', error)
     })
-  }, [firstRender, initialSyncing, sqlInitializing])
+  }, [firstRender, initialSyncing, initialSyncApplied, sqlInitializing])
 
   return null
 }

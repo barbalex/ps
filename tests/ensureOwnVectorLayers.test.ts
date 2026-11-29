@@ -29,6 +29,8 @@ type Db = Awaited<
 >['db']
 type StoreModule = typeof import('../src/store.ts')
 type EnsureModule = typeof import('../src/modules/ensureOwnVectorLayers.ts')
+type ServerLayer =
+  import('../src/modules/fetchServerVectorLayers.ts').ServerVectorLayer
 // what addOperationAtom is called with: the operation without id and time
 type Operation = {
   table: string
@@ -50,6 +52,7 @@ let placeId: string
 let subprojectId: string
 let store: StoreModule
 let ensureOwnVectorLayers: EnsureModule['ensureOwnVectorLayers']
+let removeOrphanOwnVectorLayers: EnsureModule['removeOrphanOwnVectorLayers']
 let setSpy: ReturnType<typeof vi.spyOn>
 
 // the operations queued since the spy was (re)created, oldest first
@@ -81,8 +84,17 @@ const ownLayersOf = async (db: Db) =>
 const layerNamesOf = async (db: Db) =>
   (await ownLayersOf(db)).map((row) => row.name)
 
-const ensure = (userId: string | null) =>
-  ensureOwnVectorLayers([projectId], userId)
+// the server's layers, as fetchServerVectorLayers reads them: here straight
+// from the server's database
+const serverLayers = async (): Promise<ServerLayer[]> =>
+  (
+    await server.query<ServerLayer>(
+      `SELECT vector_layer_id, project_id, name, type, own_table, own_table_level FROM vector_layers`,
+    )
+  ).rows
+
+const ensure = (userId: string | null, readServer = serverLayers) =>
+  ensureOwnVectorLayers([projectId], userId, readServer)
 
 // the server applies what the client queued: "status: rows" per operation
 const applyOnServer = async (operations: Operation[]) =>
@@ -149,7 +161,13 @@ beforeAll(async () => {
   const { createTestDb } = await import('./helpers/createTestDb.ts')
   const [clientFixture, serverFixture] = await Promise.all([
     createTestDb(['08_syncIgnoreDuplicateInsertTriggers.sql']),
-    createTestDb(['12_writePermissionTriggers.sql', '14_applyOperations.sql']),
+    createTestDb([
+      '12_writePermissionTriggers.sql',
+      '14_applyOperations.sql',
+      // the write check on a layer's displays, which a display of an unknown
+      // layer fails — with the message of a missing write permission
+      '20_importVectorFeatures.sql',
+    ]),
   ])
   client = clientFixture.db
   server = serverFixture.db
@@ -157,9 +175,8 @@ beforeAll(async () => {
   placeId = clientFixture.ids.place
   subprojectId = clientFixture.ids.subproject
   store = await import('../src/store.ts')
-  ensureOwnVectorLayers = (
-    await import('../src/modules/ensureOwnVectorLayers.ts')
-  ).ensureOwnVectorLayers
+  ;({ ensureOwnVectorLayers, removeOrphanOwnVectorLayers } =
+    await import('../src/modules/ensureOwnVectorLayers.ts'))
   // on the server every write is an app user's
   await server.exec(claimsOf(WRITER))
 })
@@ -372,5 +389,197 @@ describe('ensureOwnVectorLayers', () => {
     } finally {
       await server.exec(claimsOf(WRITER))
     }
+  })
+
+  describe('a local copy that lacks layers the server has', () => {
+    // as while a first sync is still running: the server has the project's
+    // layers, the local copy none of them
+    const lagCopy = async () => {
+      await ensure(WRITER)
+      await flush()
+      await client.transaction(async (tx) => {
+        await tx.exec("SET LOCAL electric.syncing = 'true'")
+        await tx.query(
+          `DELETE FROM vector_layers WHERE project_id = $1 AND type = 'own'`,
+          [projectId],
+        )
+      })
+      setSpy.mockClear()
+    }
+
+    it('is what had a display refused with "Project write permission required"', async () => {
+      await lagCopy()
+      // going by the local copy alone, every layer is built anew — under
+      // ids the server does not know
+      expect(await ensure(WRITER, async () => [])).toBe(3)
+
+      // the layer's insert passes as done. The display's, for that unknown
+      // id, is refused — by the trigger that also checks write permission
+      expect(await applyOnServer(queued())).toEqual([
+        expect.stringMatching(/^duplicate: /),
+        expect.stringMatching(/^permission: Project write permission required/),
+        expect.stringMatching(/^duplicate: /),
+        expect.stringMatching(/^permission: Project write permission required/),
+        expect.stringMatching(/^duplicate: /),
+        expect.stringMatching(/^permission: Project write permission required/),
+      ])
+    })
+
+    it('creates nothing for them: they arrive with the sync', async () => {
+      await lagCopy()
+
+      expect(await ensure(WRITER)).toBe(0)
+      expect(queued()).toEqual([])
+      expect(await layerNamesOf(client)).toEqual([])
+    })
+
+    it('takes a name the server has as given, whatever that layer draws', async () => {
+      const takenId = uuidv7()
+      await server.query(
+        `INSERT INTO vector_layers (vector_layer_id, project_id, type, name)
+         VALUES ($1, $2, 'wfs', 'checks_1')`,
+        [takenId, projectId],
+      )
+      try {
+        await ensure(WRITER)
+        expect(await layerNamesOf(client)).toEqual(['actions_1', 'places_1'])
+      } finally {
+        await server.query(
+          `DELETE FROM vector_layers WHERE vector_layer_id = $1`,
+          [takenId],
+        )
+      }
+    })
+
+    it('creates nothing as long as the server cannot be asked', async () => {
+      expect(await ensure(WRITER, async () => null)).toBe(0)
+      expect(queued()).toEqual([])
+      expect(await layerNamesOf(client)).toEqual([])
+    })
+  })
+
+  describe('removeOrphanOwnVectorLayers', () => {
+    // the project's layers on both sides — except checks_1, which the copy
+    // lacks and a run on it built under an id of its own: what such a run
+    // left behind (the server refused the name, and the display made for it)
+    const orphanChecksLayer = async () => {
+      await ensure(WRITER)
+      await flush()
+      const orphanId = uuidv7()
+      await client.transaction(async (tx) => {
+        await tx.exec("SET LOCAL electric.syncing = 'true'")
+        await tx.query(
+          `DELETE FROM vector_layers WHERE project_id = $1 AND name = 'checks_1'`,
+          [projectId],
+        )
+        await tx.query(
+          `INSERT INTO vector_layers (vector_layer_id, project_id, type, name, own_table, own_table_level)
+           VALUES ($1, $2, 'own', 'checks_1', 'checks', 1)`,
+          [orphanId, projectId],
+        )
+        await tx.query(
+          `INSERT INTO vector_layer_displays (vector_layer_display_id, vector_layer_id) VALUES ($1, $2)`,
+          [uuidv7(), orphanId],
+        )
+      })
+      setSpy.mockClear()
+      return orphanId
+    }
+
+    it('removes the leftover, with its display, and queues nothing', async () => {
+      const orphanId = await orphanChecksLayer()
+      const serverRow = (await serverLayers()).find(
+        (layer) => layer.name === 'checks_1',
+      )!
+
+      // the server's layer cannot arrive while the leftover holds its name:
+      // the sync would stop on this
+      await expect(
+        client.query(
+          `INSERT INTO vector_layers (vector_layer_id, project_id, type, name, own_table, own_table_level)
+           VALUES ($1, $2, $3, $4, $5, $6)`,
+          [
+            serverRow.vector_layer_id,
+            projectId,
+            serverRow.type,
+            serverRow.name,
+            serverRow.own_table,
+            serverRow.own_table_level,
+          ],
+        ),
+      ).rejects.toThrow(/vector_layer_names_should_be_unique_in_project/)
+
+      expect(await removeOrphanOwnVectorLayers([projectId], serverLayers)).toBe(
+        1,
+      )
+      expect(queued()).toEqual([])
+      const left = await ownLayersOf(client)
+      expect(left.map((row) => row.vector_layer_id)).not.toContain(orphanId)
+      expect(left.map((row) => row.name)).toEqual(['actions_1', 'places_1'])
+      // the server's layer can arrive now: the name is free again
+      await client.transaction(async (tx) => {
+        await tx.exec("SET LOCAL electric.syncing = 'true'")
+        await tx.query(
+          `INSERT INTO vector_layers (vector_layer_id, project_id, type, name, own_table, own_table_level)
+           VALUES ($1, $2, $3, $4, $5, $6)`,
+          [
+            serverRow.vector_layer_id,
+            projectId,
+            serverRow.type,
+            serverRow.name,
+            serverRow.own_table,
+            serverRow.own_table_level,
+          ],
+        )
+      })
+      expect(await layerNamesOf(client)).toEqual([
+        'actions_1',
+        'checks_1',
+        'places_1',
+      ])
+    })
+
+    it('keeps every layer the server knows, and every layer that is on its way', async () => {
+      await ensure(WRITER)
+      await flush()
+      // a layer of the project is queued: not an orphan, whatever its name
+      store.store.set(store.operationsQueueAtom, [
+        {
+          id: 'queued-elsewhere',
+          time: '2026-11-24T12:00:00Z',
+          table: 'vector_layers',
+          rowIdName: 'vector_layer_id',
+          rowId: 'not-on-the-server',
+          operation: 'insert',
+          draft: {
+            vector_layer_id: 'not-on-the-server',
+            project_id: projectId,
+            name: 'places_1',
+          },
+        },
+      ])
+
+      expect(await removeOrphanOwnVectorLayers([projectId], serverLayers)).toBe(
+        0,
+      )
+      expect(await layerNamesOf(client)).toEqual([
+        'actions_1',
+        'checks_1',
+        'places_1',
+      ])
+    })
+
+    it('removes nothing as long as the server cannot be asked', async () => {
+      await orphanChecksLayer()
+
+      expect(
+        await removeOrphanOwnVectorLayers([projectId], async () => null),
+      ).toBe(0)
+      expect(await layerNamesOf(client)).toEqual([
+        'actions_1',
+        'checks_1',
+        'places_1',
+      ])
+    })
   })
 })

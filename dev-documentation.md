@@ -1160,6 +1160,27 @@ Three creation paths, all idempotent:
      `vector_layers`): without the check a lesser role's insert is reverted —
      by the client's write check or by the server's rejection — and queued
      again each time the queue changes.
+     - **"Done" is `initialSyncAppliedAtom`** (set by the last stage's
+       `onInitialSync`), not the boot gate `initialSyncingAtom`: the gate also
+       opens on a database still syncing (inactivity fallback, sync error, a
+       tab that does not sync). On such a database the provider rebuilt
+       layers the server has, under new ids — see the next point.
+     - **The server's layers are the measure**
+       (`fetchServerVectorLayers`: one read of `vector_layers` per run). A
+       layer the server has is not built again, here or there: its queued
+       insert was a *duplicate* on the server, which passes as done, and the
+       display's insert — for a layer id the server never got — was refused
+       by `enforce_vector_layer_child_write` with "Project write permission
+       required" (the trigger's check is false for a missing layer too). The
+       user saw: *Not authorized — You do not have permission to insert in
+       "vector_layer_displays"*. Nothing is built while the server cannot be
+       read.
+     - **Leftovers are removed** (`repairOwnVectorLayers` →
+       `removeOrphanOwnVectorLayers`, as soon as the app is usable, gate or
+       no gate): an own layer that exists here only, under a name the server
+       gives a layer of its own, blocks that layer's arrival — every name is
+       taken once per project here too — so the sync stopped on it. With the
+       initial sync not applied the page then starts over, once per session.
 3. **Seeds/imports replicate the triggers by hand** — because the triggers
    skip while syncing. `backend/db/generate_apflora_example_sql.mjs` inserts
    the apflora project's layers plus one display and one presentation each

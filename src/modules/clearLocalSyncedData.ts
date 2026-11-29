@@ -1,4 +1,5 @@
 import {
+  initialSyncAppliedAtom,
   initialSyncingAtom,
   operationsQueueAtom,
   pgliteDbAtom,
@@ -127,6 +128,7 @@ export const clearLocalSyncedData = async () => {
   clearAggregatedUpdates()
   store.set(operationsQueueAtom, [])
   store.set(initialSyncingAtom, true)
+  store.set(initialSyncAppliedAtom, false)
 
   // If IndexedDB deletion was blocked (another tab/process), force restart path anyway.
   if (!dbDeletionSucceeded) {

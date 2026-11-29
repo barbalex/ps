@@ -333,6 +333,15 @@ export const themeModeAtom = atomWithStorage<ThemeMode>(
 // read an empty table once, and then never learn the data came back.
 // Released by InitialSyncManager once this load's sync is up-to-date.
 export const initialSyncingAtom = atom(true)
+// true once every stage's snapshot of this page load's sync has really been
+// applied (startSyncing's onInitialSync of the last stage). initialSyncing
+// is also released without that — after 90 s without progress, after 15 min,
+// when the sync stopped with an error, in a tab that does not sync — so that
+// nobody is left on the boot screen. Work that needs the complete data (the
+// own vector layers a project may still lack, TableLayersProvider) waits for
+// this instead: on a database still syncing it would rebuild what the server
+// has, under new ids.
+export const initialSyncAppliedAtom = atom(false)
 // begins true on every page load, is set to false by SqlInitializer once the
 // schema exists / has been healed — also per-load, for the same reason
 export const sqlInitializingAtom = atom(true)

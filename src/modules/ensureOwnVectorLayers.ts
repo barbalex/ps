@@ -11,9 +11,20 @@
 // levels say (the project trigger makes them before any level is
 // configured), a level-2 layer once that level exists and has the table
 // switched on. The observation layers need observations to draw.
-// createVectorLayer dedups by name, so running again is free.
+//
+// What the server has is the measure, read from the server — not the local
+// copy, which can lack layers the server has: while it is still syncing
+// (the boot gate opens before the sync is done), or when another device
+// made one in the meantime. A layer built after such a copy was a duplicate
+// on the server, which passes as done, and its display's insert — for a
+// layer id the server never got — was refused: "Not authorized … Project
+// write permission required". Worse: every name is taken once per project
+// here too, so the server's layer of that name could no longer arrive — the
+// sync stopped on it. Such a leftover is removed (removeOrphanOwnVectorLayers),
+// and nothing is built before the sync has applied (TableLayersProvider).
 import { operationsQueueAtom, pgliteDbAtom, store } from '../store.ts'
 import { createVectorLayer } from './createRows.ts'
+import type { ServerVectorLayer } from './fetchServerVectorLayers.ts'
 
 type PlaceLevelRow = {
   level: number | null
@@ -27,6 +38,13 @@ type OwnLayer = {
   // null: the layer spans all levels
   level: 1 | 2 | null
   name: string
+}
+
+type LocalOwnLayer = {
+  vector_layer_id: string
+  name: string | null
+  own_table: string | null
+  own_table_level: number | null
 }
 
 // observation layers without a level
@@ -84,13 +102,88 @@ const ownLayersNeeded = ({
   return layers
 }
 
+// every layer name is taken once per project, on the server
+const isOnServer = (
+  serverLayers: ServerVectorLayer[],
+  projectId: string,
+  name: string | null,
+) =>
+  name !== null &&
+  serverLayers.some(
+    (layer) => layer.project_id === projectId && layer.name === name,
+  )
+
+/**
+ * Removes the own layers that exist here only, under a name the server
+ * gives a layer of its own: what ensureOwnVectorLayers left behind on a
+ * copy that lagged. Their ids are unknown to the server and not queued, so
+ * they will never get there; and the server's layer of that name cannot
+ * arrive while they are. Returns how many were removed. Nothing happens
+ * while the server cannot be asked. fetchServerLayers reads the server's
+ * layers (fetchServerVectorLayers); a test stands in its own server.
+ */
+export const removeOrphanOwnVectorLayers = async (
+  projectIds: string[],
+  fetchServerLayers: () => Promise<ServerVectorLayer[] | null>,
+): Promise<number> => {
+  const db = store.get(pgliteDbAtom)
+  if (!db) return 0
+
+  const serverLayers = await fetchServerLayers()
+  if (!serverLayers) return 0
+  const serverIds = new Set(serverLayers.map((layer) => layer.vector_layer_id))
+  // a layer on its way to the server is not an orphan
+  const queuedIds = new Set(
+    store
+      .get(operationsQueueAtom)
+      .filter((op) => op.table === 'vector_layers')
+      .map((op) =>
+        String(
+          (op.draft as Record<string, unknown> | undefined)?.vector_layer_id ??
+            op.rowId,
+        ),
+      ),
+  )
+
+  let removed = 0
+  for (const projectId of projectIds) {
+    if (!projectId) continue
+    const local = (
+      await db.query<LocalOwnLayer>(
+        `SELECT vector_layer_id, name FROM vector_layers
+       WHERE project_id = $1 AND type = 'own'`,
+        [projectId],
+      )
+    ).rows
+    for (const row of local) {
+      if (serverIds.has(row.vector_layer_id)) continue
+      if (queuedIds.has(row.vector_layer_id)) continue
+      if (!isOnServer(serverLayers, projectId, row.name)) continue
+      // its displays and presentations go with it (on delete cascade)
+      await db.query(`DELETE FROM vector_layers WHERE vector_layer_id = $1`, [
+        row.vector_layer_id,
+      ])
+      removed++
+    }
+  }
+  return removed
+}
+
 // returns how many layers were created
 export const ensureOwnVectorLayers = async (
   projectIds: string[],
   userId: string | null,
+  fetchServerLayers: () => Promise<ServerVectorLayer[] | null>,
 ): Promise<number> => {
   const db = store.get(pgliteDbAtom)
   if (!db) return 0
+
+  // the server's layers are the measure, so they are read once, up front.
+  // Not readable (offline, no token): creating from the local copy alone is
+  // what left the orphans, so nothing is created — the provider runs again
+  const serverLayers = await fetchServerLayers()
+  if (!serverLayers) return 0
+  const serverOwn = serverLayers.filter((layer) => layer.type === 'own')
 
   // read fresh: a deferred run (TableLayersProvider) carries a stale closure
   const obsCountRes = await db.query<{ count: number }>(
@@ -139,23 +232,29 @@ export const ensureOwnVectorLayers = async (
       WHERE project_id = $1`,
       [projectId],
     )
-    const resVL = await db.query<{
-      own_table: string | null
-      own_table_level: number | null
-    }>(
-      `SELECT own_table, own_table_level FROM vector_layers
-       WHERE project_id = $1 AND type = 'own'`,
-      [projectId],
+    const local = (
+      await db.query<LocalOwnLayer>(
+        `SELECT vector_layer_id, name, own_table, own_table_level FROM vector_layers
+         WHERE project_id = $1 AND type = 'own'`,
+        [projectId],
+      )
+    ).rows
+    const ofProject = serverOwn.filter(
+      (layer) => layer.project_id === projectId,
     )
+
     // a layer is found by own_table and level — what LayerMenu and the map's
     // Layer look it up by. Not by its name: fixtures name their own layers
-    // freely, and such a layer draws the table all the same
+    // freely, and such a layer draws the table all the same. Here as on the
+    // server: one the copy lacks is not built a second time
     const isMissing = (layer: OwnLayer) =>
-      !(resVL?.rows ?? []).some(
+      ![...local, ...ofProject].some(
         (row) =>
           row.own_table === layer.ownTable &&
           (layer.level === null || row.own_table_level === layer.level),
-      )
+      ) &&
+      // and every name is taken once per project
+      !isOnServer(serverLayers, projectId, layer.name)
 
     const layers = ownLayersNeeded({
       placeLevels: resPL?.rows ?? [],

@@ -7,6 +7,7 @@ import type {
 import {
   store,
   addNotificationAtom,
+  initialSyncAppliedAtom,
   initialSyncingAtom,
   onlineAtom,
   pgliteDbAtom,
@@ -55,6 +56,7 @@ export const startSyncing = async (userId: string) => {
   // is syncObjectAtom exists, return
   const syncObject = store.get(syncObjectAtom)
   if (syncObject) return
+  store.set(initialSyncAppliedAtom, false)
 
   // Using persistent key for live updates across page reloads
   // On reload: shapes already exist (409 warnings), Electric resumes streaming changes
@@ -251,6 +253,7 @@ export const startSyncing = async (userId: string) => {
             `Initial sync done (${levels.length} stages, ${Math.round((Date.now() - syncStart) / 1000)}s)`,
           )
           store.set(initialSyncingAtom, false)
+          store.set(initialSyncAppliedAtom, true)
           syncRecovered()
         },
         onError,
