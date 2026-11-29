@@ -107,7 +107,7 @@ export const Auth = () => {
             {formatMessage({
               id: 'authPreviewCredentialsHint',
               defaultMessage:
-                'Während die App gebaut wird, kannst du mit einem Test-Benutzer anmelden: E-Mail test@test.ch, Passwort test-test',
+                'Während die App gebaut wird, kannst du mit einem Test-Benutzer anmelden: E-Mail test@test.ch, Passwort test-test-2026',
             })}
           </p>
         </div>

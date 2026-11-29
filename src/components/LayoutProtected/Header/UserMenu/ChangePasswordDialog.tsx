@@ -19,6 +19,8 @@ import {
   getAuthBaseUrl,
   getAuthRequestHeaders,
 } from '../../../../modules/authClient.ts'
+import { MIN_PASSWORD_LENGTH } from '../../../../modules/passwordPolicy.mjs'
+import { getAuthErrorCode } from '../../../../modules/signInError.ts'
 
 type Props = {
   open: boolean
@@ -110,11 +112,11 @@ export const ChangePasswordDialog = ({
       return
     }
 
-    if (newPassword.length < 8) {
+    if (newPassword.length < MIN_PASSWORD_LENGTH) {
       setChangePasswordError(
         intl.formatMessage({
           id: 'changePasswordTooShort',
-          defaultMessage: 'Das neue Passwort muss mindestens 8 Zeichen haben.',
+          defaultMessage: 'Das neue Passwort muss mindestens 12 Zeichen haben.',
         }),
       )
       return
@@ -165,7 +167,8 @@ export const ChangePasswordDialog = ({
       }
 
       if (result.error) {
-        const errorCode = (result.error as { code?: string })?.code
+        // the client library keeps the server's code in the body
+        const errorCode = getAuthErrorCode(result.error)
 
         if (!hasPassword && errorCode === 'PASSWORD_ALREADY_EXISTS') {
           notifyPasswordSetAfterCloseRef.current = true
@@ -186,12 +189,27 @@ export const ChangePasswordDialog = ({
           return
         }
 
-        if (!hasPassword && errorCode === 'INVALID_PASSWORD') {
+        // the rule for every new password (sign-up, change, reset)
+        if (errorCode === 'PASSWORD_COMPROMISED') {
+          setChangePasswordError(
+            intl.formatMessage({
+              id: 'authPasswordBreached',
+              defaultMessage:
+                'Dieses Passwort stammt aus einem bekannten Datenleck. Bitte ein anderes wählen.',
+            }),
+          )
+          return
+        }
+
+        if (
+          errorCode === 'PASSWORD_TOO_SHORT' ||
+          (!hasPassword && errorCode === 'INVALID_PASSWORD')
+        ) {
           setChangePasswordError(
             intl.formatMessage({
               id: 'changePasswordTooShort',
               defaultMessage:
-                'Das neue Passwort muss mindestens 8 Zeichen haben.',
+                'Das neue Passwort muss mindestens 12 Zeichen haben.',
             }),
           )
           return

@@ -540,7 +540,7 @@ The user-facing documentation of this model lives in `docs/docsMd/user-roles_{de
 19. Critical for speed: Write checks, especially when data is imported. Batch imports!
 20. Most critical for speed: Ensure that changing a role does not lead to re-syncing already synced rows other than `..._users` or for users not involved. This rules out the array-column per role approach!
 
-You can now log in at the dev backend as test@test.ch / test-test and see all the seeded data (email verification is disabled in dev; accounts older than the 1-hour grace period need `email_verified = true` in the db)
+You can now log in at the dev backend as test@test.ch / test-test-2026 and see all the seeded data (email verification is disabled in dev; accounts older than the 1-hour grace period need `email_verified = true` in the db)
 
 ## Target Model For The User-Roles Rebuild (agreed 2026-08-22)
 

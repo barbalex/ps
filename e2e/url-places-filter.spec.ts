@@ -13,7 +13,7 @@ const SUBPROJECT_ID = '018cfd27-ee92-7000-b678-e75497d6c60e'
 test.use({ locale: 'de-CH' })
 
 test('typing in the places filter applies it', async ({ page }) => {
-  await login(page, 'test@test.ch', 'test-test')
+  await login(page, 'test@test.ch', 'test-test-2026')
 
   await page.goto(
     `/data/projects/${PROJECT_ID}/subprojects/${SUBPROJECT_ID}/places/filter`,

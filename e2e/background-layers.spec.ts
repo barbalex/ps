@@ -25,7 +25,7 @@ test('a shared imagery selection renders credited Esri tiles or OSM when unconfi
     requests++
     await route.fulfill({ contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', 'base64') })
   })
-  await login(page, 'test@test.ch', 'test-test')
+  await login(page, 'test@test.ch', 'test-test-2026')
   await page.goto(`${PLACES_URL}?layers=${OSM_LAYER_ID}&panes=map`)
   const drawer = page.locator('.map-layers-drawer')
   await expect(drawer.getByRole('button', {name:'OpenStreetMap'})).toBeVisible({timeout:60_000})
@@ -50,7 +50,7 @@ test('picking a background swaps it in the render list and persists', async ({
   page,
 }) => {
   await page.emulateMedia({ colorScheme: 'dark' })
-  await login(page, 'test@test.ch', 'test-test')
+  await login(page, 'test@test.ch', 'test-test-2026')
 
   await page.goto(`${PLACES_URL}?panes=map`)
   const drawer = page.locator('.map-layers-drawer')
@@ -107,7 +107,7 @@ test('picking a background swaps it in the render list and persists', async ({
 test('picking a background under a ?layers= override writes the param', async ({
   page,
 }) => {
-  await login(page, 'test@test.ch', 'test-test')
+  await login(page, 'test@test.ch', 'test-test-2026')
 
   await page.goto(`${PLACES_URL}?layers=${OSM_LAYER_ID}&panes=map`)
   const drawer = page.locator('.map-layers-drawer')

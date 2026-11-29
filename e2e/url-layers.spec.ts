@@ -91,7 +91,7 @@ psql(`UPDATE layer_presentations SET active = false WHERE layer_presentation_id 
 test.use({ locale: 'de-CH' })
 
 test('the drawer layer toggle writes the url override', async ({ page }) => {
-  await login(page, 'test@test.ch', 'test-test')
+  await login(page, 'test@test.ch', 'test-test-2026')
 
   // override with only the base layer: the db-active layer is hidden and
   // its drawer toggle reflects that
@@ -136,7 +136,7 @@ test('without the param the design flags apply; toggling writes the sorting atom
   psql(`UPDATE layer_presentations SET active = true WHERE layer_presentation_id = '${LP_ID}'`)
   psql(`UPDATE layer_presentations SET active = true WHERE layer_presentation_id = '${LP_ID_2}'`)
 
-  await login(page, 'test@test.ch', 'test-test')
+  await login(page, 'test@test.ch', 'test-test-2026')
 
   await page.goto(`${PLACES_URL}?panes=map`)
   const drawer = page.locator('.map-layers-drawer')
@@ -179,7 +179,7 @@ test('the checkbox toggles without opening the form; the label opens it', async 
   psql(`UPDATE layer_presentations SET active = true WHERE layer_presentation_id = '${LP_ID}'`)
   psql(`UPDATE layer_presentations SET active = true WHERE layer_presentation_id = '${LP_ID_2}'`)
 
-  await login(page, 'test@test.ch', 'test-test')
+  await login(page, 'test@test.ch', 'test-test-2026')
 
   await page.goto(`${PLACES_URL}?panes=map`)
   const drawer = page.locator('.map-layers-drawer')
@@ -214,7 +214,7 @@ test('drag reordering rewrites the layers param under an override', async ({
   psql(`UPDATE layer_presentations SET active = true WHERE layer_presentation_id = '${LP_ID}'`)
   psql(`UPDATE layer_presentations SET active = true WHERE layer_presentation_id = '${LP_ID_2}'`)
 
-  await login(page, 'test@test.ch', 'test-test')
+  await login(page, 'test@test.ch', 'test-test-2026')
 
   // override with base layer + the two active layers in a known order
   await page.goto(

@@ -16,8 +16,9 @@ const sourceAuthDir = path.join(repoRoot, 'backend', 'auth')
 const backendDevAuthDir = path.join(repoRoot, 'backend-dev', 'auth')
 const frontendModulesDir = path.join(repoRoot, 'src', 'modules')
 
-// shared between the auth server (shape request authorization) and the
-// client (shape subscriptions): [source, [targets...]]
+// shared between the auth servers and the client: [source, [targets...]].
+// shapeDefinitions: shape request authorization / shape subscriptions;
+// passwordPolicy: password rules / the client's own validation
 const sharedAuthMappings = [
   ['pdfThumbnails.mjs', [path.join(backendDevAuthDir, 'pdfThumbnails.mjs')]],
   [
@@ -25,6 +26,13 @@ const sharedAuthMappings = [
     [
       path.join(backendDevAuthDir, 'shapeDefinitions.mjs'),
       path.join(frontendModulesDir, 'shapeDefinitions.mjs'),
+    ],
+  ],
+  [
+    'passwordPolicy.mjs',
+    [
+      path.join(backendDevAuthDir, 'passwordPolicy.mjs'),
+      path.join(frontendModulesDir, 'passwordPolicy.mjs'),
     ],
   ],
 ]

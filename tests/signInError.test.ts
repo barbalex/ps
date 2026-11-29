@@ -27,6 +27,36 @@ describe('getSignInErrorKind', () => {
     )
   })
 
+  it('recognises an address that has to wait after too many attempts', () => {
+    expect(
+      getSignInErrorKind({
+        body: { code: 'TOO_MANY_ATTEMPTS' },
+        message: 'Too many failed sign-in attempts. Try again in 15 minutes.',
+      }),
+    ).toBe('throttled')
+    expect(getSignInErrorKind({ code: 'TOO_MANY_ATTEMPTS' })).toBe('throttled')
+    expect(
+      getSignInErrorKind({
+        message: 'Too many failed sign-in attempts. Try again in 15 minutes.',
+      }),
+    ).toBe('throttled')
+  })
+
+  it('reads the code the auth client keeps in the body', () => {
+    expect(
+      getSignInErrorKind({
+        body: { code: 'EMAIL_NOT_VERIFIED' },
+        message: 'Forbidden',
+      }),
+    ).toBe('unverified')
+    expect(
+      getSignInErrorKind({
+        body: { code: 'INVALID_EMAIL_OR_PASSWORD' },
+        message: 'Unauthorized',
+      }),
+    ).toBe('credentials')
+  })
+
   it('leaves everything else to the server message', () => {
     expect(
       getSignInErrorKind({
