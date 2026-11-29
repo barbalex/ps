@@ -1655,6 +1655,29 @@ install: Android shows an install button via the captured
 never fires the event). The banner is dismissible (30-day snooze,
 localStorage) and hidden when running standalone or in desktop view.
 
+**What the service worker keeps** ([src/sw.ts](src/sw.ts)):
+
+- **The precache:** the app shell, down to the PGlite wasm and its two
+  small extension bundles (`unaccent`, `pg_trgm`). It is downloaded on
+  every install and update, so large things stay out of it.
+- **Cold chunks, on first use** (`assets-on-first-use`): the lazily
+  loaded features, cached the first time each is requested.
+- **The PostGIS bundle, on first use** (`pglite-postgis`): the browser
+  database's 20 MB extension bundle. Too large for the precache and
+  needed at every database start, it is cached the first time the
+  database worker fetches it. Before, an offline start depended on the
+  browser's HTTP cache still holding it. The cache keeps one copy: when
+  a dependency upgrade changes the bundle, the previous one is dropped.
+- **Files marked offline** (`offline-files`, see
+  [offline-files-proposal.md](offline-files-proposal.md)).
+
+Signing out deletes every one of these caches
+([src/modules/clearLocalSyncedData.ts](src/modules/clearLocalSyncedData.ts)),
+so they are downloaded again on the next login. The PostGIS route is
+covered by [e2e/sw-postgis-cache.spec.ts](e2e/sw-postgis-cache.spec.ts),
+which builds the app and runs the real service worker on an isolated
+origin.
+
 **Yes — installing as a PWA materially changes persistence:**
 
 - **iOS/Safari (the critical case):** Safari's ITP caps script-writable

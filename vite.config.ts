@@ -87,7 +87,8 @@ export default defineConfig({
           // before the .gz). Like the wasm they are needed at every
           // database start, and an app that updated in the background must
           // open offline before ever having fetched them. postgis's 20 MB
-          // bundle is deliberately not here.
+          // bundle is too large to download on every visit: the service
+          // worker caches it on first use instead (src/sw.ts).
           '**/{unaccent,pg_trgm}.tar-*.gz',
         ],
         // version.json must always come from the network (see
