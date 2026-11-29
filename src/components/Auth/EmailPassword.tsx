@@ -128,12 +128,13 @@ export const EmailPassword = ({
     (twoFactorRequired
       ? !twoFactorCode.trim()
       : !email.trim() || !password.trim())
+  // the confirm field may stay empty: these may be the credentials of an
+  // account that exists, which the submit then signs in with (handleSubmit)
   const isSignUpSubmitDisabled =
     isSignUp &&
     (!email.trim() ||
       !password.trim() ||
-      !confirmPassword.trim() ||
-      password !== confirmPassword)
+      (confirmPassword.trim() !== '' && password !== confirmPassword))
 
   useEffect(() => {
     if (!verificationExpired) return
@@ -484,6 +485,89 @@ export const EmailPassword = ({
     }
   }
 
+  // the form starts over whenever the mode changes (effect below). A switch
+  // made here, right before sign-in state is set, must not sweep that away
+  const keepFormOnSwitchRef = useRef(false)
+  const switchToSignIn = () => {
+    if (!isSignUp) return
+    keepFormOnSwitchRef.current = true
+    setIsSignUp(false)
+  }
+
+  /**
+   * Signs in with what the form shows. 'in': signed in, or waiting for the
+   * second factor. 'rejected': the credentials did not sign in — without a
+   * word unless signing in was the point (verbose). 'shown': an error was
+   * displayed.
+   */
+  const trySignIn = async (
+    verbose: boolean,
+  ): Promise<'in' | 'rejected' | 'shown'> => {
+    const result = await signIn.email({
+      email: email.trim(),
+      password,
+      callbackURL: redirectTo,
+    })
+
+    const resultData =
+      result && typeof result === 'object' && 'data' in result
+        ? result.data
+        : result
+
+    if (
+      resultData &&
+      typeof resultData === 'object' &&
+      'twoFactorRedirect' in resultData &&
+      (resultData as { twoFactorRedirect?: boolean }).twoFactorRedirect
+    ) {
+      const methods = (
+        (resultData as { twoFactorMethods?: string[] }).twoFactorMethods ??
+        []
+      ).filter(
+        (method): method is TwoFactorMethod =>
+          method === 'otp' || method === 'totp',
+      )
+      const selectedMethod = pickTwoFactorMethod(methods)
+
+      // the code field lives in the sign-in form
+      switchToSignIn()
+      setTwoFactorRequired(true)
+      setTwoFactorMethods(methods)
+      setTwoFactorMethod(selectedMethod)
+      setTwoFactorCode('')
+      if (selectedMethod === 'otp' && methods.includes('otp')) {
+        await sendTwoFactorOtp()
+      } else {
+        setTwoFactorMessage(
+          formatMessage({
+            id: 'authTwoFactorAppPrompt',
+            defaultMessage:
+              'Bitte den Code aus Ihrer Authenticator-App eingeben.',
+          }),
+        )
+        setTwoFactorMessageIsError(false)
+      }
+      return 'in'
+    }
+
+    if (result.error) {
+      const signInError = result.error as {
+        code?: string
+        message?: string
+      }
+      const errorKind = getSignInErrorKind(signInError)
+      if (!verbose && errorKind !== 'throttled') return 'rejected'
+      switchToSignIn()
+      setVerificationRequired(errorKind === 'unverified')
+      setOtherMethodsHint(errorKind === 'credentials')
+      setError(getLocalizedSignInError(errorKind, signInError.message))
+      return 'shown'
+    }
+
+    await onLoggedIn(setError)
+    return 'in'
+  }
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
     setError('')
@@ -493,6 +577,21 @@ export const EmailPassword = ({
     if (!isSignUp && twoFactorRequired) {
       await verifyTwoFactorAndLogin()
       return
+    }
+
+    // Someone may type the credentials of an account that exists into the
+    // register form (the preview hint shows such ones) and leave the confirm
+    // field empty: signing in is what they want then. Only when that does not
+    // work is the field insisted on.
+    if (isSignUp && !confirmPassword && email && password) {
+      setIsLoading(true)
+      try {
+        if ((await trySignIn(false)) !== 'rejected') return
+      } catch {
+        // the registration attempt below reports what is wrong
+      } finally {
+        setIsLoading(false)
+      }
     }
 
     if (!validateForm()) {
@@ -515,6 +614,8 @@ export const EmailPassword = ({
 
         if (result.error) {
           if (isExistingAccountError(result.error)) {
+            // an account has this address: the password typed may be its own
+            if ((await trySignIn(false)) !== 'rejected') return
             // not a failure to dwell on: the ways into the account are
             // shown instead, for the address that was typed
             setAccountExists(true)
@@ -544,6 +645,10 @@ export const EmailPassword = ({
           if (freshSession?.user) {
             await onLoggedIn(setError)
           } else {
+            // no session: a new account waiting for its confirmation — or an
+            // existing one, which the server does not say. Signing in with the
+            // same credentials works only for the second.
+            if ((await trySignIn(false)) !== 'rejected') return
             keepResetMessageRef.current = true
             setIsSignUp(false)
             setPassword('')
@@ -562,63 +667,7 @@ export const EmailPassword = ({
           }
         }
       } else {
-        const result = await signIn.email({
-          email: normalizedEmail,
-          password,
-          callbackURL: redirectTo,
-        })
-
-        const resultData =
-          result && typeof result === 'object' && 'data' in result
-            ? result.data
-            : result
-
-        if (
-          resultData &&
-          typeof resultData === 'object' &&
-          'twoFactorRedirect' in resultData &&
-          (resultData as { twoFactorRedirect?: boolean }).twoFactorRedirect
-        ) {
-          const methods = (
-            (resultData as { twoFactorMethods?: string[] }).twoFactorMethods ??
-            []
-          ).filter(
-            (method): method is TwoFactorMethod =>
-              method === 'otp' || method === 'totp',
-          )
-          const selectedMethod = pickTwoFactorMethod(methods)
-
-          setTwoFactorRequired(true)
-          setTwoFactorMethods(methods)
-          setTwoFactorMethod(selectedMethod)
-          setTwoFactorCode('')
-          if (selectedMethod === 'otp' && methods.includes('otp')) {
-            await sendTwoFactorOtp()
-          } else {
-            setTwoFactorMessage(
-              formatMessage({
-                id: 'authTwoFactorAppPrompt',
-                defaultMessage:
-                  'Bitte den Code aus Ihrer Authenticator-App eingeben.',
-              }),
-            )
-            setTwoFactorMessageIsError(false)
-          }
-          return
-        }
-
-        if (result.error) {
-          const signInError = result.error as {
-            code?: string
-            message?: string
-          }
-          const errorKind = getSignInErrorKind(signInError)
-          setVerificationRequired(errorKind === 'unverified')
-          setOtherMethodsHint(errorKind === 'credentials')
-          setError(getLocalizedSignInError(errorKind, signInError.message))
-        } else {
-          await onLoggedIn(setError)
-        }
+        await trySignIn(true)
       }
     } catch (err) {
       setError(
@@ -637,6 +686,10 @@ export const EmailPassword = ({
   // the links that switch between signing in and registering sit in the
   // header (index.tsx); every switch starts the form over
   useEffect(() => {
+    if (keepFormOnSwitchRef.current) {
+      keepFormOnSwitchRef.current = false
+      return
+    }
     setError('')
     setAccountExists(false)
     setOtherMethodsHint(false)
