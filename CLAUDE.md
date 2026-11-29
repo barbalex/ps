@@ -255,6 +255,12 @@ Conceptually: reader (`read-*`) < writer (`write-*`) < designer (`design`) < own
   `scripts/patch-pglite-sync.mjs` serializes batch applies and waits for every
   shape's snapshot marker before committing the initial stage. A failed
   apply stops the run without persisting later offsets or reporting success.
+- `initialSyncingAtom` only gates the boot UI: `InitialSyncManager` also
+  releases it while the sync is still running (90 s without progress,
+  15 min, sync error, a tab that does not sync). Work that reads the local
+  data to decide what to write — `TableLayersProvider` (own vector layers),
+  `AutoFetchCapabilities` (WMS/WFS service layers) — waits for
+  `initialSyncAppliedAtom` (the last stage's `onInitialSync`) instead.
 - `src/modules/observeOperations.ts` — Operation queue & conflict handling
 
 ---

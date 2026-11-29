@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { usePGlite, useLiveQuery } from '@electric-sql/pglite-react'
 import { useAtomValue } from 'jotai'
 
-import { initialSyncingAtom, sqlInitializingAtom } from '../store.ts'
+import { initialSyncAppliedAtom, sqlInitializingAtom } from '../store.ts'
 import {
   fetchPendingCapabilities,
   seenWmsKey,
@@ -14,10 +14,17 @@ import { getWfsCapabilitiesData } from '../formsAndLists/vectorLayer/Form/getWfs
 // Fetches capabilities on every app load for services that sync in without
 // layers (created on another device or by another user) — once per browser
 // per service, see modules/autoFetchCapabilities.ts
+//
+// "A service has no layers" is asked of the local database, so this waits
+// for the initial sync to have applied (initialSyncAppliedAtom) — not for
+// the boot gate, which also opens while the sync is still running. Until
+// their layers arrive all services look layer-less: each was fetched from
+// its server and had its layers deleted and rebuilt, on every slow first
+// login, for nothing.
 
 export const AutoFetchCapabilities = () => {
   const db = usePGlite()
-  const initialSyncing = useAtomValue(initialSyncingAtom)
+  const initialSyncApplied = useAtomValue(initialSyncAppliedAtom)
   const sqlInitializing = useAtomValue(sqlInitializingAtom)
   const inFlightRef = useRef(new Set<string>())
 
@@ -42,7 +49,7 @@ export const AutoFetchCapabilities = () => {
   const wfsServices = useMemo(() => wfsRes?.rows ?? [], [wfsRes?.rows])
 
   useEffect(() => {
-    if (sqlInitializing || initialSyncing) return
+    if (sqlInitializing || !initialSyncApplied) return
     if (!db || !wmsServices.length) return
 
     void fetchPendingCapabilities({
@@ -75,10 +82,10 @@ export const AutoFetchCapabilities = () => {
           },
         } as unknown as Parameters<typeof getWmsCapabilitiesData>[0]),
     })
-  }, [db, initialSyncing, sqlInitializing, wmsServices])
+  }, [db, initialSyncApplied, sqlInitializing, wmsServices])
 
   useEffect(() => {
-    if (sqlInitializing || initialSyncing) return
+    if (sqlInitializing || !initialSyncApplied) return
     if (!db || !wfsServices.length) return
 
     void fetchPendingCapabilities({
@@ -112,7 +119,7 @@ export const AutoFetchCapabilities = () => {
           },
         } as unknown as Parameters<typeof getWfsCapabilitiesData>[0]),
     })
-  }, [db, initialSyncing, sqlInitializing, wfsServices])
+  }, [db, initialSyncApplied, sqlInitializing, wfsServices])
 
   return null
 }

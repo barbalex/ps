@@ -1165,6 +1165,10 @@ Three creation paths, all idempotent:
        opens on a database still syncing (inactivity fallback, sync error, a
        tab that does not sync). On such a database the provider rebuilt
        layers the server has, under new ids — see the next point.
+       `AutoFetchCapabilities` waits for the same atom: it asks the local
+       database whether a service has layers, and until they arrive every
+       service looks layer-less — each was fetched from its map server and
+       had its layers deleted and rebuilt.
      - **The server's layers are the measure**
        (`fetchServerVectorLayers`: one read of `vector_layers` per run). A
        layer the server has is not built again, here or there: its queued
