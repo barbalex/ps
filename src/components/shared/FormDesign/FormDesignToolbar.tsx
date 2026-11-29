@@ -108,7 +108,7 @@ export const FormDesignToolbar = ({
     <div className={`${styles.toolbar} print-hide`}>
       {userMayDesign && designing ?
         designRow ?
-          <>
+          <div className={styles.designGroup}>
             <Tooltip
               content={formatMessage({
                 id: 'bFsTuM',
@@ -140,7 +140,7 @@ export const FormDesignToolbar = ({
                 onClick={openEditor}
               />
             </Tooltip>
-          </>
+          </div>
         : <Button
             size="medium"
             icon={<MdDesignServices />}
@@ -153,6 +153,9 @@ export const FormDesignToolbar = ({
           </Button>
 
       : null}
+      {designRow?.active && userMayDesign && designing && (
+        <div className={styles.divider} />
+      )}
       {designRow?.active && (
         <Tooltip
           content={formatMessage({
