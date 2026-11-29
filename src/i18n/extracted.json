@@ -824,12 +824,6 @@
   "authForgotPasswordShow": {
     "defaultMessage": "Neues Passwort setzen"
   },
-  "authGoogleBtn": {
-    "defaultMessage": "Mit Google anmelden"
-  },
-  "authGoogleFailed": {
-    "defaultMessage": "Google-Anmeldung fehlgeschlagen. Bitte erneut versuchen."
-  },
   "authHaveAccount": {
     "defaultMessage": "Bereits ein Konto?"
   },
@@ -838,12 +832,6 @@
   },
   "authInvalidEmail": {
     "defaultMessage": "Bitte gültige E-Mail eingeben"
-  },
-  "authMicrosoftBtn": {
-    "defaultMessage": "Mit Microsoft anmelden"
-  },
-  "authMicrosoftFailed": {
-    "defaultMessage": "Microsoft-Anmeldung fehlgeschlagen. Bitte erneut versuchen."
   },
   "authNoAccount": {
     "defaultMessage": "Noch kein Konto?"
@@ -858,7 +846,7 @@
     "defaultMessage": "Passkey-Anmeldung fehlgeschlagen. Bitte erneut versuchen."
   },
   "authPasskeyHint": {
-    "defaultMessage": "Ohne Passwort – mit Fingerabdruck, Gesicht oder PIN."
+    "defaultMessage": "Ohne Passwort – mit Fingerabdruck, Gesicht oder PIN. Nach der Registrierung kannst du ein Passkey einrichten."
   },
   "authPasswordBreached": {
     "defaultMessage": "Dieses Passwort stammt aus einem bekannten Datenleck. Bitte ein anderes wählen."
@@ -920,9 +908,6 @@
   "authSignInOtherMethodsHint": {
     "defaultMessage": "Mit Google, Microsoft oder einem Passkey angemeldet? Dann bitte so – oder setze dir mit «Neues Passwort setzen» ein Passwort."
   },
-  "authSignInToContinue": {
-    "defaultMessage": "Benutzer haben massgeschneiderte Rechte"
-  },
   "authSignUpAccountExists": {
     "defaultMessage": "Für diese Adresse gibt es schon ein Konto. Melde dich an – mit Google, Microsoft, einem Passkey oder deinem Passwort."
   },
@@ -937,9 +922,6 @@
   },
   "authSignUpSucceededCheckEmail": {
     "defaultMessage": "Noch kein Konto mit dieser Adresse? Dann haben wir dir eine E-Mail zur Bestätigung geschickt. Schon ein Konto? Dann melde dich an – mit Google, Microsoft, einem Passkey oder deinem Passwort. Kein Passwort? Setze es über «Neues Passwort setzen» zurück."
-  },
-  "authSignUpToStart": {
-    "defaultMessage": "Registrieren, um loszulegen"
   },
   "authSsoAccountNotLinked": {
     "defaultMessage": "Für diese E-Mail-Adresse besteht bereits ein Konto. Bitte melde dich so an wie bisher."
@@ -2839,6 +2821,18 @@
   },
   "passkeyListLoading": {
     "defaultMessage": "Lade Passkeys…"
+  },
+  "passkeyPromptLater": {
+    "defaultMessage": "Jetzt nicht"
+  },
+  "passkeyPromptSetUp": {
+    "defaultMessage": "Passkey einrichten"
+  },
+  "passkeyPromptText": {
+    "defaultMessage": "Mit einem Passkey meldest du dich künftig ohne Passwort an – mit Fingerabdruck, Gesicht oder PIN. Eingerichtet ist er in wenigen Sekunden."
+  },
+  "passkeyPromptTitle": {
+    "defaultMessage": "Passkey einrichten?"
   },
   "passkeyRenameBtn": {
     "defaultMessage": "Umbenennen"

@@ -28,7 +28,8 @@ export const Passkeys = ({ onLoggedIn }: PasskeysProps) => {
   })
   const passkeyHintLabel = formatMessage({
     id: 'authPasskeyHint',
-    defaultMessage: 'Ohne Passwort – mit Fingerabdruck, Gesicht oder PIN.',
+    defaultMessage:
+      'Ohne Passwort – mit Fingerabdruck, Gesicht oder PIN. Nach der Registrierung kannst du ein Passkey einrichten.',
   })
   const passkeyFailedLabel = formatMessage({
     id: 'authPasskeyFailed',

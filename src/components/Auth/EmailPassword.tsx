@@ -1,4 +1,4 @@
-import { useState, FormEvent, useEffect } from 'react'
+import { useState, FormEvent, useEffect, useRef } from 'react'
 import { useIntl } from 'react-intl'
 import { MdVisibility, MdVisibilityOff } from 'react-icons/md'
 
@@ -88,6 +88,8 @@ export const EmailPassword = ({
   const [accountExists, setAccountExists] = useState(false)
   // a password sign-in failed: a reminder that there are other methods
   const [otherMethodsHint, setOtherMethodsHint] = useState(false)
+  // the message after a registration survives the switch to signing in
+  const keepResetMessageRef = useRef(false)
   // the last sign-in attempt failed because the address was not confirmed
   // yet: offer a new confirmation code right here
   const [verificationRequired, setVerificationRequired] = useState(false)
@@ -542,6 +544,7 @@ export const EmailPassword = ({
           if (freshSession?.user) {
             await onLoggedIn(setError)
           } else {
+            keepResetMessageRef.current = true
             setIsSignUp(false)
             setPassword('')
             setConfirmPassword('')
@@ -631,13 +634,14 @@ export const EmailPassword = ({
     }
   }
 
-  const toggleMode = () => {
-    const nextIsSignUp = !isSignUp
-    setIsSignUp(nextIsSignUp)
+  // the links that switch between signing in and registering sit in the
+  // header (index.tsx); every switch starts the form over
+  useEffect(() => {
     setError('')
     setAccountExists(false)
     setOtherMethodsHint(false)
-    setPasswordResetMessage('')
+    if (!keepResetMessageRef.current) setPasswordResetMessage('')
+    keepResetMessageRef.current = false
     setFieldErrors({})
     setVerificationRequired(false)
     setTwoFactorRequired(false)
@@ -647,7 +651,7 @@ export const EmailPassword = ({
     setTwoFactorCode('')
     setTwoFactorMessage('')
     setTwoFactorMessageIsError(false)
-    if (!nextIsSignUp) {
+    if (!isSignUp) {
       setPassword('')
     }
     setConfirmPassword('')
@@ -658,7 +662,7 @@ export const EmailPassword = ({
       confirmPassword: false,
       passwordResetNewPassword: false,
     })
-  }
+  }, [isSignUp])
 
   const togglePasswordVisibility = (
     field: 'password' | 'confirmPassword' | 'passwordResetNewPassword',
@@ -833,12 +837,11 @@ export const EmailPassword = ({
         </div>
       )}
       <form className={styles.authForm} onSubmit={handleSubmit}>
-        {/* comes after the passkey and Google buttons */}
-        {!isSignUp && (
-          <div className={styles.socialDivider}>
-            <span>{orDividerLabel}</span>
-          </div>
-        )}
+        {/* comes after the passkey, Google and Microsoft buttons, which
+            register an account too */}
+        <div className={styles.socialDivider}>
+          <span>{orDividerLabel}</span>
+        </div>
         <div className={styles.formGroup}>
           <label htmlFor="email" className={styles.formLabel}>
             {formatMessage({
@@ -1173,19 +1176,6 @@ export const EmailPassword = ({
                   })
                 : signUpLabel}
             </button>
-            <div className={styles.signUpSwitchLinkWrap}>
-              <button
-                type="button"
-                className={styles.inlineTextLink}
-                onClick={toggleMode}
-                disabled={isLoading}
-              >
-                {`${formatMessage({
-                  id: 'authHaveAccount',
-                  defaultMessage: 'Bereits ein Konto?',
-                })} ${signInLabel}`}
-              </button>
-            </div>
           </div>
         ) : (
           <div className={styles.signUpSubmitGroup}>
@@ -1208,19 +1198,6 @@ export const EmailPassword = ({
                     })
                   : signInLabel}
             </button>
-            <div className={styles.signUpSwitchLinkWrap}>
-              <button
-                type="button"
-                className={styles.inlineTextLink}
-                onClick={toggleMode}
-                disabled={isLoading || isPasswordResetLoading}
-              >
-                {`${formatMessage({
-                  id: 'authNoAccount',
-                  defaultMessage: 'Noch kein Konto?',
-                })} ${signUpLabel}`}
-              </button>
-            </div>
           </div>
         )}
       </form>

@@ -74,10 +74,26 @@
   margin: 0 0 5px 0;
 }
 
-.authSubtitle {
-  font-size: 13px;
+.authSwitchMode {
+  font-size: 14px;
   color: #4d4d4d;
   margin: 0;
+}
+
+.authSwitchLink {
+  padding: 0;
+  border: none;
+  background: transparent;
+  font-size: 15px;
+  font-weight: 600;
+  color: #35612b;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.authSwitchLink:hover {
+  color: #20461f;
 }
 
 .previewHint {
@@ -369,11 +385,6 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-}
-
-.signUpSwitchLinkWrap {
-  margin-top: 0;
-  margin-bottom: 10px;
 }
 
 .submitButton:hover:not(:disabled) {

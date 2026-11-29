@@ -13,6 +13,7 @@ import { Notifications } from '../Notifications/index.tsx'
 import { BackgroundTasks } from '../BackgroundTasks/index.tsx'
 import { Header } from './Header/index.tsx'
 import { EmailVerificationBanner } from '../EmailVerificationBanner.tsx'
+import { PasskeyPrompt } from '../PasskeyPrompt.tsx'
 import { InstallPrompt } from '../InstallPrompt.tsx'
 import { TableLayersProvider } from '../TableLayersProvider.tsx'
 import { OwnVectorLayerPropertiesProvider } from '../Map/OwnVectorLayerPropertiesProvider.tsx'
@@ -118,6 +119,7 @@ export const LayoutProtected = () => {
             <>
               <Header />
               <EmailVerificationBanner />
+              <PasskeyPrompt />
               <InstallPrompt />
               {(treeVisible || dataVisible) && <Breadcrumbs />}
               <Notifications />

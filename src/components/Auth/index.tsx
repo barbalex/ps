@@ -117,16 +117,40 @@ export const Auth = () => {
               })
             }
           </h1>
-          <p className={styles.authSubtitle}>
+          <p className={styles.authSwitchMode}>
             {isSignUp ?
-              formatMessage({
-                id: 'authSignUpToStart',
-                defaultMessage: 'Registrieren, um loszulegen',
-              })
-            : formatMessage({
-                id: 'authSignInToContinue',
-                defaultMessage: 'Benutzer haben massgeschneiderte Rechte',
-              })
+              <>
+                {formatMessage({
+                  id: 'authHaveAccount',
+                  defaultMessage: 'Bereits ein Konto?',
+                })}{' '}
+                <button
+                  type="button"
+                  className={styles.authSwitchLink}
+                  onClick={() => setIsSignUp(false)}
+                >
+                  {formatMessage({
+                    id: 'authSignInBtn',
+                    defaultMessage: 'Anmelden',
+                  })}
+                </button>
+              </>
+            : <>
+                {formatMessage({
+                  id: 'authNoAccount',
+                  defaultMessage: 'Noch kein Konto?',
+                })}{' '}
+                <button
+                  type="button"
+                  className={styles.authSwitchLink}
+                  onClick={() => setIsSignUp(true)}
+                >
+                  {formatMessage({
+                    id: 'authSignUpBtn',
+                    defaultMessage: 'Registrieren',
+                  })}
+                </button>
+              </>
             }
           </p>
           <p className={styles.previewHint}>
@@ -139,17 +163,17 @@ export const Auth = () => {
         </div>
 
         {/* the one-click ways first; the e-mail form below asks for a
-            password, which nobody with a passkey or Google needs */}
+            password, which nobody with Google or Microsoft needs. A passkey
+            belongs to an account, so it signs in only. */}
         {!isSignUp && passkeysSupported() && (
           <Passkeys onLoggedIn={onLoggedIn} />
         )}
-        {!isSignUp && (
-          <Sso
-            redirectTo={redirectTo}
-            failedSignIn={failedSignIn}
-            clearFailedSignIn={() => setFailedSignIn(null)}
-          />
-        )}
+        <Sso
+          redirectTo={redirectTo}
+          failedSignIn={failedSignIn}
+          clearFailedSignIn={() => setFailedSignIn(null)}
+          signUp={isSignUp}
+        />
 
         <EmailPassword
           onLoggedIn={onLoggedIn}
