@@ -12,8 +12,10 @@ import {
   initialSyncAppliedAtom,
   initialSyncingAtom,
   onlineAtom,
+  pgliteDbAtom,
   sqlInitializingAtom,
   operationsQueueAtom,
+  store,
   userIdAtom,
 } from '../store.ts'
 
@@ -120,11 +122,25 @@ export const TableLayersProvider = () => {
     }
 
     const run = async () => {
-      await ensureOwnVectorLayers(projectIds, userId, fetchServerVectorLayers)
+      // read fresh: a run deferred behind one in flight starts from the
+      // closure of the render that started that one. The live query is not
+      // notified of the rows the sync writes until the sync settles, so the
+      // first run — at "applied" — still sees no project, and the re-run
+      // that the settling asks for found the same empty list
+      const db = store.get(pgliteDbAtom)
+      if (!db) return
+      const projects = await db.query<{ project_id: string }>(
+        `SELECT project_id FROM projects`,
+      )
+      await ensureOwnVectorLayers(
+        projects.rows.map((row) => row.project_id),
+        store.get(userIdAtom),
+        fetchServerVectorLayers,
+      )
     }
     runOnce()
-    // use projects.length as dependency to run this effect only when projects change
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // what makes the run due again: run reads its inputs itself (see above),
+    // so these only trigger it
   }, [
     projectIds.length,
     hasObservations,
