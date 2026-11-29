@@ -1144,11 +1144,22 @@ Three creation paths, all idempotent:
      `vector-layers/<new-id>/vector-layer`, also when a display subform is open.
    - creating a place ensures the level's places layer exists
      (`src/formsAndLists/places.tsx`, `src/formsAndLists/place/Header.tsx`)
-   - `src/components/TableLayersProvider.tsx` creates the observation layers
-     once observations exist: `observations_assigned_<level>` and
-     `observations_assigned_lines_<level>` per place level with
-     `place_levels.observations = true`, plus `observations_to_assess` and
-     `observations_not_to_assign` (level-less).
+   - `src/components/TableLayersProvider.tsx` completes every project's own
+     layers by the triggers' rules once the initial sync is done
+     (`ensureOwnVectorLayers` in `src/modules/`): the level-1 `places_1`,
+     `actions_1`, `checks_1` whatever the place levels say; `places_2` once a
+     level-2 `place_levels` row exists, `actions_2` and `checks_2` when it
+     has them on; and the observation layers once observations exist —
+     `observations_assigned_<level>` and `observations_assigned_lines_<level>`
+     per place level with `place_levels.observations = true`, plus
+     `observations_to_assess` and `observations_not_to_assign` (level-less).
+     This is what gives fixtures, seeds and imports (path 3) their
+     checks/actions layers, which no trigger made. A layer counts as present
+     by `own_table` + level, whatever its name. Only for users with write-all+
+     on the project (`user_can_write_project`, the server's rule for
+     `vector_layers`): without the check a lesser role's insert is reverted —
+     by the client's write check or by the server's rejection — and queued
+     again each time the queue changes.
 3. **Seeds/imports replicate the triggers by hand** — because the triggers
    skip while syncing. `backend/db/generate_apflora_example_sql.mjs` inserts
    the apflora project's layers plus one display and one presentation each
@@ -1157,10 +1168,11 @@ Three creation paths, all idempotent:
    Massnahmen and Kontrollen carry no own geometries (apflora.ch presents
    them at their TPop's location), so actions/checks layers would stay
    empty; level-1 ones anyway, as apf2 has no pop-level Massnahmen or
-   Kontrollen at all. The observation layers are client-created (path 2) —
-   the import seeds the species' Beobachtungen (apf2: `beob`) as
-   observations, so those layers appear as soon as a client opens the
-   project.
+   Kontrollen at all. A client with write-all+ on the project adds them when
+   it opens the project (path 2) — empty ones, here. The observation layers
+   are client-created too (path 2) — the import seeds the species'
+   Beobachtungen (apf2: `beob`) as observations, so those layers appear as
+   soon as a client opens the project.
 
 ## Labels are derived, not stored
 
