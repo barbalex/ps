@@ -1073,6 +1073,49 @@ same data takes ~1 min). The importing tab pauses its shape streams during
 the upload (`syncPausedAtom`), otherwise the rows would arrive
 child-before-parent across stages and abort the applies.
 
+### User data export (own profile)
+
+Own profile → “Daten” → “Alle Daten herunterladen” offers two files with the
+same rows: the user's **owned data** of the local database
+(`src/modules/userDump/`).
+
+- **Scope** (`ownedData.ts`, `pruneToOwnedData`): the user's own user and
+  account rows and the projects attached to their accounts, with everything
+  that belongs to those projects. Other users' rows go first and take their
+  accounts and projects with them (the foreign keys cascade); projects
+  without an account go too. The kept projects lose their other
+  collaborators: their directory rows and, by cascade, their roles. Global
+  catalogs (field types, widgets, crs, qcs, exports, messages) stay. The
+  login tables (`auth_*`) go entirely, the user's own rows included:
+  sessions, tokens, passkeys and e-mail codes are of no use in a file that
+  gets passed around. `exportableTables()` lists what is exported: the public
+  schema, parents before children, without partitions (read through their
+  parent), extension tables (`spatial_ref_sys`) and `_ps_local_meta`.
+- **SQL file** (`exportUserSql.ts`): `psql -v ON_ERROR_STOP=1 -f` into an
+  empty database restores it (PostgreSQL 18+ with PostGIS, unaccent and
+  pg_trgm). It holds the extensions, the schema sources `SqlInitializer`
+  creates a new local database from, then — from “the data” on, which is all
+  a database with the app's schema needs — the rows in the project dump's
+  format (`tableDump`) inside `BEGIN … SET LOCAL electric.syncing = 'true' …
+  COMMIT`. Without the flag the owner trigger creates a directory row before
+  the dumped one arrives; that is then skipped by `ON CONFLICT DO NOTHING`
+  and the roles pointing at its id fail.
+- **SQLite file** (`exportUserSqlite.ts`): the same tables through the
+  project snapshot's copy routine (`copyTablesToSqlite`), for SQLite tools.
+- Pruning and reading run in one `db.transaction` that is rolled back.
+  Never a manual `BEGIN`: other callers' statements run inside it, and one
+  that commits — a sync batch uses `db.transaction` — commits the deletions
+  (`tests/userDump.test.ts` keeps a regression test). The lock keeps those
+  callers waiting for the duration, as for the project exports.
+- No pg_dump (the export's original form; it had been failing since the
+  collaborator tables lost their `user_id` columns): pg_dump 19 opens a
+  transaction of its own (`BEGIN`, `SET TRANSACTION ISOLATION LEVEL …`),
+  which the server rejects inside the pruning one, and leaves it open,
+  read-only, on the shared connection; it needs the instance's filesystem,
+  which only exists in the worker; and `@electric-sql/pglite-tools` 0.5.x
+  hands libpq's 8 KiB write chunks to the database one by one, so a longer
+  statement (pg_dump's for `spatial_ref_sys`) hangs the thread.
+
 ## Known limitations (v1)
 
 - only `checks` (the `table_name` column and UI structure are prepared for

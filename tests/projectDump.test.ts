@@ -1,14 +1,27 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest'
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest'
+import initSqlJs, { type Database } from 'sql.js'
 
 import { createTestDb, type TestFixture } from './helpers/createTestDb.ts'
 import {
   buildProjectDump,
   DUMP_FORMAT_LINE,
 } from '../src/modules/projectDump/exportProjectDump.ts'
+import { buildProjectSqlite } from '../src/modules/projectDump/exportProjectSqlite.ts'
 import {
   parseProjectDump,
   ProjectDumpError,
 } from '../src/modules/projectDump/parseProjectDump.ts'
+
+// the snapshot locates sql.js' wasm through Vite's ?url import (a browser
+// build); in Node that is the file's path
+vi.mock('sql.js/dist/sql-wasm-browser.wasm?url', () => ({
+  default: `${process.cwd()}/node_modules/sql.js/dist/sql-wasm-browser.wasm`,
+}))
+
+const openSnapshot = async (blob: Blob): Promise<Database> => {
+  const SQL = await initSqlJs()
+  return new SQL.Database(new Uint8Array(await blob.arrayBuffer()))
+}
 
 let source: TestFixture
 let target: TestFixture
@@ -90,7 +103,80 @@ describe('project dump export', () => {
   })
 
   it('rejects files that are not a dump of this app', () => {
-    expect(() => parseProjectDump('DROP TABLE places;')).toThrow(ProjectDumpError)
-    expect(() => parseProjectDump('-- only comments\n')).toThrow(/exactly one project/)
+    expect(() => parseProjectDump('DROP TABLE places;')).toThrow(
+      ProjectDumpError,
+    )
+    expect(() => parseProjectDump('-- only comments\n')).toThrow(
+      /exactly one project/,
+    )
+  })
+})
+
+describe('project SQLite snapshot', () => {
+  it('is a SQLite database of the project: every table, foreign keys declared', async () => {
+    const snapshot = await buildProjectSqlite(source.db, source.ids.project)
+    expect(snapshot.projectName).toBe('Test Project')
+    expect(snapshot.missingReferences).toBe(0)
+    expect(snapshot.blob.type).toBe('application/vnd.sqlite3')
+
+    const sqlite = await openSnapshot(snapshot.blob)
+    try {
+      const tables = sqlite
+        .exec(`SELECT name FROM sqlite_master WHERE type = 'table'`)[0]
+        .values.map(([name]) => name as string)
+      // empty tables included, nothing from outside the project
+      for (const table of ['projects', 'subprojects', 'places', 'checks']) {
+        expect(tables).toContain(table)
+      }
+      expect(tables).not.toContain('users')
+      expect(tables).not.toContain('accounts')
+
+      const rows = (sql: string) => sqlite.exec(sql)[0]?.values ?? []
+      expect(rows('SELECT count(*) FROM places')).toEqual([[2]])
+      expect(rows('SELECT name FROM projects')).toEqual([['Test Project']])
+      expect(
+        rows(`SELECT "table" FROM pragma_foreign_key_list('subprojects')`),
+      ).toEqual([['projects']])
+      // jsonb, geometry and the generated label as text
+      const place = rows(
+        `SELECT data, geometry, label FROM places WHERE place_id = '${source.ids.place}'`,
+      )[0]
+      expect(JSON.parse(place[0] as string)).toEqual({
+        nr: 3,
+        name: 'O\'Brien\'s "meadow"',
+      })
+      expect(JSON.parse(place[1] as string).type).toBe('GeometryCollection')
+      expect(typeof place[2]).toBe('string')
+    } finally {
+      sqlite.close()
+    }
+  })
+
+  it('is a GeoPackage when asked for one', async () => {
+    const snapshot = await buildProjectSqlite(
+      source.db,
+      source.ids.project,
+      'gpkg',
+    )
+    expect(snapshot.blob.type).toBe('application/geopackage+sqlite3')
+
+    const sqlite = await openSnapshot(snapshot.blob)
+    try {
+      const rows = (sql: string) => sqlite.exec(sql)[0]?.values ?? []
+      expect(rows('SELECT count(*) FROM places')).toEqual([[2]])
+      // the only geometry is a collection of one point: places is the point layer
+      expect(
+        rows(
+          `SELECT data_type, srs_id FROM gpkg_contents WHERE table_name = 'places'`,
+        ),
+      ).toEqual([['features', 4326]])
+      expect(
+        rows(
+          `SELECT geometry_type_name FROM gpkg_geometry_columns WHERE table_name = 'places'`,
+        ),
+      ).toEqual([['POINT']])
+    } finally {
+      sqlite.close()
+    }
   })
 })

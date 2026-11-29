@@ -1638,7 +1638,7 @@
     "defaultMessage": "Standard-Einheit für Massnahmen-Bericht-Mengen"
   },
   "dbDump.download": {
-    "defaultMessage": "Alle Daten herunterladen (als sql Datei)"
+    "defaultMessage": "Alle Daten herunterladen"
   },
   "dbDump.downloading": {
     "defaultMessage": "Alle Daten werden heruntergeladen..."
@@ -1648,6 +1648,12 @@
   },
   "dbDump.failedTitle": {
     "defaultMessage": "Export failed"
+  },
+  "dbDump.formatSql": {
+    "defaultMessage": "SQL-Datei (.sql)"
+  },
+  "dbDump.formatSqlite": {
+    "defaultMessage": "SQLite-Datenbank (.sqlite)"
   },
   "decimalInvalid": {
     "defaultMessage": "Bitte eine Dezimalzahl eingeben."
