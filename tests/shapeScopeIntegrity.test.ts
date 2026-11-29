@@ -1,0 +1,256 @@
+import { afterEach, describe, expect, it } from 'vitest'
+
+import { shapeDefinitions } from '../backend/auth/shapeDefinitions.mjs'
+import { createTestDb } from './helpers/createTestDb.ts'
+
+/**
+ * pglite enforces the schema's foreign keys when it applies the synced rows.
+ * A row that a shape delivers while its parent stays outside the parent's
+ * shape therefore stops the whole sync. The where clauses must keep that from
+ * happening: every row inside a shape's scope has to find each of its
+ * referenced parents inside the parent shape's scope.
+ */
+
+type ForeignKey = {
+  child: string
+  column: string
+  parent: string
+  parentColumn: string
+}
+
+const scopeOf = (table: string) => shapeDefinitions[table]?.where ?? 'TRUE'
+
+/** runs a statement built from scopes; $1 is the user where a scope uses it */
+const bindUser = <T>(
+  db: Awaited<ReturnType<typeof createTestDb>>['db'],
+  statement: string,
+  userId: string,
+) => db.query<T>(statement, statement.includes('$1') ? [userId] : [])
+
+const foreignKeysBetweenSyncedTables = async (
+  db: Awaited<ReturnType<typeof createTestDb>>['db'],
+): Promise<ForeignKey[]> => {
+  const synced = new Set(Object.keys(shapeDefinitions))
+  const res = await db.query<{
+    constraint_name: string
+    child: string
+    column: string
+    parent: string
+    parent_column: string
+  }>(`
+    SELECT tc.constraint_name, tc.table_name AS child, kcu.column_name AS column,
+           ccu.table_name AS parent, ccu.column_name AS parent_column
+    FROM information_schema.table_constraints tc
+    JOIN information_schema.key_column_usage kcu
+      ON kcu.constraint_schema = tc.constraint_schema
+     AND kcu.constraint_name = tc.constraint_name
+    JOIN information_schema.constraint_column_usage ccu
+      ON ccu.constraint_schema = tc.constraint_schema
+     AND ccu.constraint_name = tc.constraint_name
+    WHERE tc.constraint_type = 'FOREIGN KEY'
+      AND tc.table_schema = 'public'
+  `)
+  const columnsPerConstraint = new Map<string, number>()
+  for (const row of res.rows) {
+    columnsPerConstraint.set(
+      row.constraint_name,
+      (columnsPerConstraint.get(row.constraint_name) ?? 0) + 1,
+    )
+  }
+  // a reference within one table (places.parent_id) and composite keys need
+  // more than this check; there are none today, so make them visible
+  expect(
+    res.rows.filter(
+      (row) => (columnsPerConstraint.get(row.constraint_name) ?? 0) > 1,
+    ),
+  ).toEqual([])
+
+  return res.rows
+    .filter(
+      (row): row is ForeignKey & { constraint_name: string } =>
+        synced.has(row.child) &&
+        synced.has(row.parent) &&
+        row.child !== row.parent,
+    )
+    .map(({ child, column, parent, parent_column }) => ({
+      child,
+      column,
+      parent,
+      parentColumn: parent_column,
+    }))
+}
+
+/**
+ * rows a shape delivers whose referenced parent the parent shape withholds.
+ * Each scope stands alone in its own CTE: combined with other conditions an
+ * "a OR b" scope would swallow them.
+ */
+const orphans = (
+  db: Awaited<ReturnType<typeof createTestDb>>['db'],
+  fk: ForeignKey,
+  userId: string,
+) =>
+  bindUser<{ n: number }>(
+    db,
+    `WITH child AS (
+       SELECT "${fk.column}" AS parent_id FROM "${fk.child}"
+       WHERE ${scopeOf(fk.child)}
+     ),
+     parent AS (
+       SELECT "${fk.parentColumn}" AS id FROM "${fk.parent}"
+       WHERE ${scopeOf(fk.parent)}
+     )
+     SELECT count(*)::int AS n FROM child
+     LEFT JOIN parent ON parent.id = child.parent_id
+     WHERE child.parent_id IS NOT NULL AND parent.id IS NULL`,
+    userId,
+  )
+
+const idsInScope = async (
+  db: Awaited<ReturnType<typeof createTestDb>>['db'],
+  table: string,
+  userId: string,
+): Promise<string[]> => {
+  const key = shapeDefinitions[table]!.primaryKey[0]!
+  const { rows } = await bindUser<{ ids: string[] | null }>(
+    db,
+    `SELECT array_agg("${key}" ORDER BY "${key}") AS ids FROM "${table}"
+     WHERE ${scopeOf(table)}`,
+    userId,
+  )
+  return rows[0]?.ids ?? []
+}
+
+/**
+ * A WFS service of another project, used by a layer of the fixture project
+ * (with its geometries, display and presentation), next to a layer without a
+ * service. The designer gets a role on the other project as well.
+ */
+const foreignServiceIds = {
+  project: '10000000-0000-7000-8000-000000000002',
+  service: '70000000-0000-7000-8000-000000000001',
+  ownLayer: '80000000-0000-7000-8000-000000000001',
+  foreignLayer: '80000000-0000-7000-8000-000000000002',
+  ownGeom: '90000000-0000-7000-8000-000000000001',
+  foreignGeom: '90000000-0000-7000-8000-000000000002',
+  ownDisplay: 'a0000000-0000-7000-8000-000000000001',
+  foreignDisplay: 'a0000000-0000-7000-8000-000000000002',
+  ownPresentation: 'b0000000-0000-7000-8000-000000000001',
+  foreignPresentation: 'b0000000-0000-7000-8000-000000000002',
+}
+
+const seedForeignServiceLayer = async (
+  db: Awaited<ReturnType<typeof createTestDb>>['db'],
+  ids: Awaited<ReturnType<typeof createTestDb>>['ids'],
+) => {
+  const other = foreignServiceIds
+  await db.exec(`
+      INSERT INTO projects (project_id, name) VALUES
+        ('${other.project}', 'Other Project');
+
+      INSERT INTO wfs_services (wfs_service_id, project_id, url) VALUES
+        ('${other.service}', '${other.project}', 'https://example.com/wfs');
+
+      INSERT INTO vector_layers (vector_layer_id, project_id, name, wfs_service_id) VALUES
+        ('${other.ownLayer}', '${ids.project}', 'own_layer', NULL),
+        ('${other.foreignLayer}', '${ids.project}', 'foreign_service_layer', '${other.service}');
+
+      INSERT INTO vector_layer_geoms (vector_layer_geom_id, vector_layer_id) VALUES
+        ('${other.ownGeom}', '${other.ownLayer}'),
+        ('${other.foreignGeom}', '${other.foreignLayer}');
+
+      INSERT INTO vector_layer_displays (vector_layer_display_id, vector_layer_id) VALUES
+        ('${other.ownDisplay}', '${other.ownLayer}'),
+        ('${other.foreignDisplay}', '${other.foreignLayer}');
+
+      INSERT INTO layer_presentations (layer_presentation_id, project_id, vector_layer_id) VALUES
+        ('${other.ownPresentation}', '${ids.project}', '${other.ownLayer}'),
+        ('${other.foreignPresentation}', '${ids.project}', '${other.foreignLayer}');
+
+      -- the designer also sees the other project
+      INSERT INTO project_users (project_id, email) VALUES
+        ('${other.project}', 'designer@example.com');
+      INSERT INTO project_roles (project_id, project_user_id, role)
+      SELECT '${other.project}', project_user_id, 'read-all'
+      FROM project_users WHERE project_id = '${other.project}';
+    `)
+  return other
+}
+
+describe('sync scopes keep referenced parents in reach', () => {
+  let ctx: Awaited<ReturnType<typeof createTestDb>> | null = null
+
+  afterEach(async () => {
+    await ctx?.db.close()
+    ctx = null
+  })
+
+  it('delivers no row whose parent lies outside the synced scopes', async () => {
+    ctx = await createTestDb()
+    const { db, ids } = ctx
+    await seedForeignServiceLayer(db, ids)
+    const foreignKeys = await foreignKeysBetweenSyncedTables(db)
+    expect(foreignKeys.length).toBeGreaterThan(20)
+    for (const userId of [
+      ids.reader,
+      ids.writer,
+      ids.designer,
+      ids.outsider,
+      ids.stranger,
+    ]) {
+      for (const foreignKey of foreignKeys) {
+        const { rows } = await orphans(db, foreignKey, userId)
+        expect(
+          rows[0]!.n,
+          `${userId}: ${foreignKey.child}.${foreignKey.column} -> ${foreignKey.parent}`,
+        ).toBe(0)
+      }
+    }
+  })
+
+  it('withholds a vector layer, and what belongs to it, when its WFS service is out of scope', async () => {
+    ctx = await createTestDb()
+    const { db, ids } = ctx
+    const other = await seedForeignServiceLayer(db, ids)
+
+    // reader: the service's project is not in reach, so neither is the layer
+    // nor anything that belongs to it (the project also holds generated
+    // layers, hence membership rather than equality)
+    for (const [table, withheld] of [
+      ['vector_layers', other.foreignLayer],
+      ['vector_layer_geoms', other.foreignGeom],
+      ['vector_layer_displays', other.foreignDisplay],
+      ['layer_presentations', other.foreignPresentation],
+      ['wfs_services', other.service],
+    ] as const) {
+      const inScope = await idsInScope(db, table, ids.reader)
+      expect(inScope, table).not.toContain(withheld)
+    }
+    expect(await idsInScope(db, 'vector_layers', ids.reader)).toContain(
+      other.ownLayer,
+    )
+
+    // designer: both projects in reach, both layers and the service
+    for (const [table, delivered] of [
+      ['vector_layers', other.foreignLayer],
+      ['vector_layer_geoms', other.foreignGeom],
+      ['vector_layer_displays', other.foreignDisplay],
+      ['layer_presentations', other.foreignPresentation],
+      ['wfs_services', other.service],
+    ] as const) {
+      const inScope = await idsInScope(db, table, ids.designer)
+      expect(inScope, table).toContain(delivered)
+    }
+
+    // the general rule holds for both with this data in place
+    for (const foreignKey of await foreignKeysBetweenSyncedTables(db)) {
+      for (const userId of [ids.reader, ids.designer]) {
+        const { rows } = await orphans(db, foreignKey, userId)
+        expect(
+          rows[0]!.n,
+          `${userId}: ${foreignKey.child}.${foreignKey.column} -> ${foreignKey.parent}`,
+        ).toBe(0)
+      }
+    }
+  })
+})

@@ -36,5 +36,16 @@ localhost:3001, 192.168.68.66:3001, 192.168.68.67:3001 {
 		header_down -Access-Control-Allow-Origin
 	}
 
+	# An unreachable upstream (the auth container restarting, electric down)
+	# makes caddy answer 502 itself. Deferred headers do not reach such a
+	# response, and without the CORS header the browser reports an opaque CORS
+	# error instead of the 502 (same as in backend/caddy/Caddyfile).
+	handle_errors {
+		header Access-Control-Allow-Origin *
+		header Access-Control-Allow-Methods "GET, OPTIONS"
+		header Access-Control-Allow-Headers *
+		respond "" {err.status_code}
+	}
+
 	encode gzip
 }
