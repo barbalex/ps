@@ -1693,8 +1693,13 @@ localStorage) and hidden when running standalone or in desktop view.
 **What the service worker keeps** ([src/sw.ts](src/sw.ts)):
 
 - **The precache:** the app shell, down to the PGlite wasm and its two
-  small extension bundles (`unaccent`, `pg_trgm`). It is downloaded on
-  every install and update, so large things stay out of it.
+  small extension bundles (`unaccent`, `pg_trgm`) and the icon chunk
+  (`react-icons/md`, 1.9 MB — the marker symbol picker imports the whole
+  set, and the login layout, header, filters and forms all need a piece of
+  it) and the document viewer's chunk (`Viewer-*.js`, 500 KB — shared
+  helpers landed in it, see `precacheIgnores` in
+  [vite.config.ts](vite.config.ts)). It is downloaded on every install and
+  update, so large things stay out of it.
 - **Cold chunks, on first use** (`assets-on-first-use`): the lazily
   loaded features, cached the first time each is requested.
 - **The PostGIS bundle, on first use** (`pglite-postgis`): the browser
@@ -1706,12 +1711,35 @@ localStorage) and hidden when running standalone or in desktop view.
 - **Files marked offline** (`offline-files`, see
   [offline-files-proposal.md](offline-files-proposal.md)).
 
+**Only lazily loaded chunks may stay out of the precache.** A precached
+chunk that *statically* imports an excluded one cannot run until the network
+delivers it. The worker is registered while the first page load is already
+under way, so it does not control that page: what the page needs then is in
+the browser's HTTP cache only, never in the worker's. That is how a freshly
+installed app that was reopened offline used to stop at "Failed to fetch
+dynamically imported module" — the icon chunk was excluded as a rarely used
+feature. `vite.config.ts` therefore keeps the exclusions in one list
+(`precacheIgnores`), and the build refuses to produce such a bundle
+(`check-precache-closure`: every precached chunk's static imports, checked
+against the manifest Workbox actually wrote). When it does, precache the
+chunk or load it lazily — as the SQL editor does
+([SqlEditorField.tsx](src/components/shared/SqlEditorField.tsx)): CodeMirror
+is imported lazily, so the qc and export forms no longer depend on it.
+
 Signing out deletes every one of these caches
 ([src/modules/clearLocalSyncedData.ts](src/modules/clearLocalSyncedData.ts)),
-so they are downloaded again on the next login. The PostGIS route is
-covered by [e2e/sw-postgis-cache.spec.ts](e2e/sw-postgis-cache.spec.ts),
-which builds the app and runs the real service worker on an isolated
-origin.
+so they are downloaded again on the next login. The worker's routes and the
+offline start are covered by
+[e2e/service-worker.spec.ts](e2e/service-worker.spec.ts), which builds the
+app and runs the real service worker on an isolated origin.
+
+**In `npm run dev` there is no worker**, and Vite serves each route's
+component as its own module on first navigation. Offline, a route that was
+not visited in that page load cannot be fetched, and the router reloads the
+page (it assumes a deploy changed the chunks under it). That is a property
+of the dev server, not of the app: the build precaches every route. E2e
+tests that go offline therefore open the routes they visit before going
+offline.
 
 **Yes — installing as a PWA materially changes persistence:**
 

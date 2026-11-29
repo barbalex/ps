@@ -33,6 +33,22 @@ project_id` / `GROUP BY subproject_id` with `count(*) FILTER` for filtered
       precache and runtime-cached CacheFirst on first use. Precache total 22.9 → 19.3 MB
       including the wasm now. Verified against a `vite preview` build: wasm in precache,
       cold chunks absent, offline-sync e2e passes.
+      **2026-11-29 — partly reverted:** the md icons chunk is precached again. It was
+      not a cold chunk: the marker symbol picker imports the icon set as a namespace,
+      which puts every md icon of the app into that one chunk, and 352 precached
+      chunks — the login layout, header, filters, forms — statically import it. The
+      worker is registered after the first page load has started, so it never cached
+      the chunk, and a freshly installed app reopened offline stopped at "Failed to
+      fetch dynamically imported module" (it worked only while the browser's HTTP
+      cache still held the chunk). SqlEditorField is loaded lazily instead (CodeMirror
+      behind `lazy()`), so it remains a cold chunk. The document viewer stays precached:
+      its exclusion had lapsed unnoticed (`react-doc-viewer-*.js` matches nothing in
+      today's build, where the chunk is named `Viewer-*.js` after
+      `filePreview/Viewer.tsx`), and excluding it again fails the build — three
+      precached chunks import helpers the bundler places in that chunk. The build now
+      enforces the rule that a precached chunk must never import a non-precached one
+      statically (`check-precache-closure` in [vite.config.ts](vite.config.ts)).
+      Precache total: 24.6 MB.
 
 - [x] **3. Map pan path** (branch: `perf/map-pan-path`)
   - `mapViewportBoundsAtom` was written every animation frame

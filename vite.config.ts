@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { defineConfig } from 'vite'
 import react, { reactCompilerPreset } from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
@@ -8,6 +9,37 @@ import { tanstackRouter } from '@tanstack/router-plugin/vite'
 import babel from '@rolldown/plugin-babel'
 
 const pkg = JSON.parse(readFileSync('./package.json', 'utf8'))
+
+// Files kept out of the precache on purpose (globIgnores of the workbox
+// options below). Apart from version.json they are chunks of lazily loaded
+// features. Such a chunk must only ever be reached lazily — through a
+// dynamic import or a URL fetched at run time. A precached chunk that
+// STATICALLY imports one cannot run until the network delivers it, which is
+// exactly what is missing offline. The build refuses to produce that
+// (check-precache-closure below).
+//
+// Not in the list, deliberately: the document viewer of the file preview
+// (chunk Viewer-*.js, 500 KB). It is imported lazily, but the bundler also
+// puts shared helpers into that chunk, which three precached chunks import —
+// so excluding it fails the build. It used to be excluded as
+// react-doc-viewer-*.js; that pattern matches nothing in today's build,
+// where the chunk is named after filePreview/Viewer.tsx.
+const precacheIgnores = [
+  'version.json',
+  'assets/xlsx-*.js',
+  'assets/cpexcel.full-*.js',
+  // CodeMirror, see src/components/shared/SqlEditorField.tsx
+  'assets/SqlEditorFieldEditor-*.js',
+  'assets/gdal3WebAssembly-*',
+  'assets/vectorUpload.worker-*.js',
+]
+
+// What each chunk of the bundle imports statically, its entry chunks, and
+// where the bundle is written — collected once the bundle is final, judged
+// once the service worker is written (check-precache-closure below)
+const staticImports = new Map<string, readonly string[]>()
+const entryChunks = new Set<string>()
+let outDir = ''
 
 // https://vitejs.dev/config/
 export default defineConfig({
@@ -64,6 +96,73 @@ export default defineConfig({
         })
       },
     },
+    // The precache must be closed under static imports: see precacheIgnores.
+    // The bundle is gone by the time vite-plugin-pwa writes the worker, so
+    // this remembers each chunk's static imports once the bundle is final
+    // (chunk.imports, from the bundler — in writeBundle, because later build
+    // steps still delete chunks) and judges afterwards, against the manifest
+    // Workbox actually produced — not a second reading of the glob patterns.
+    // It fails the build — here and on Netlify — instead of shipping an app
+    // that cannot start offline.
+    {
+      name: 'check-precache-closure',
+      apply: 'build',
+      configResolved(config) {
+        outDir = config.build.outDir
+      },
+      writeBundle(_options, bundle) {
+        for (const file of Object.values(bundle ?? {})) {
+          if (file.type === 'chunk') {
+            staticImports.set(file.fileName, file.imports)
+            if (file.isEntry) entryChunks.add(file.fileName)
+          }
+        }
+      },
+      closeBundle: {
+        // after vite-plugin-pwa's own closeBundle, which writes the worker
+        order: 'post',
+        handler() {
+          const worker = readFileSync(join(outDir, 'sw.js'), 'utf8')
+          const precached = new Set(
+            [...worker.matchAll(/"url":"([^"]+)"/g)].map((match) => match[1]),
+          )
+          // A misread manifest would leave nothing precached, and this check
+          // passes silently: the app's entry chunk is always precached, so
+          // its absence means the check itself is broken.
+          if ([...entryChunks].some((fileName) => !precached.has(fileName))) {
+            throw new Error(
+              `check-precache-closure: the entry chunk ${[...entryChunks].join(', ')} is not in the precache manifest of ${join(outDir, 'sw.js')} — either the app shell is not precached, or the manifest is no longer written as "url":"…"`,
+            )
+          }
+          // every chunk a chunk needs before it can run, transitively
+          const needs = (fileName: string, seen: Set<string> = new Set()) => {
+            if (!seen.has(fileName)) {
+              seen.add(fileName)
+              for (const dependency of staticImports.get(fileName) ?? []) {
+                needs(dependency, seen)
+              }
+            }
+            return seen
+          }
+          const offenders = [...staticImports.keys()]
+            .filter((fileName) => precached.has(fileName))
+            .flatMap((fileName) => {
+              const missing = [...needs(fileName)].filter(
+                (chunk) => !precached.has(chunk),
+              )
+              return missing.length ?
+                  `  ${fileName} needs ${missing.join(', ')}`
+                : []
+            })
+          if (offenders.length) {
+            throw new Error(
+              `${offenders.length} precached chunk(s) statically import a chunk that is not precached, so they cannot load offline. Precache the missing chunk (precacheIgnores) or load it lazily:\n` +
+                offenders.slice(0, 20).join('\n'),
+            )
+          }
+        },
+      },
+    },
     VitePWA({
       // custom service worker (src/sw.ts) instead of GenerateSW: the
       // offline-files route must serve the marked files from the
@@ -93,22 +192,23 @@ export default defineConfig({
         ],
         // version.json must always come from the network (see
         // emit-version-json above)
-        // cold chunks are excluded too: they belong to lazily loaded
-        // features (marker symbol picker icons, xlsx import incl. SheetJS
-        // legacy codepage tables, doc viewer, sql editor) that most visits
-        // never open — and would add ~4.5 MB to the first-visit precache.
-        // They are runtime-cached (CacheFirst) on first use instead, so
-        // offline still works after they have been loaded once.
-        globIgnores: [
-          'version.json',
-          'assets/md-*.js',
-          'assets/xlsx-*.js',
-          'assets/cpexcel.full-*.js',
-          'assets/react-doc-viewer-*.js',
-          'assets/SqlEditorField-*.js',
-          'assets/gdal3WebAssembly-*',
-          'assets/vectorUpload.worker-*.js',
-        ],
+        // cold chunks are excluded too (precacheIgnores above): they belong
+        // to lazily loaded features (xlsx import incl. SheetJS legacy
+        // codepage tables, sql editor, vector upload) that most
+        // visits never open — and would add megabytes to the first-visit
+        // precache (gdal's wasm and data alone are 40 MB). They are
+        // runtime-cached (CacheFirst) on first use instead, so offline still
+        // works after they have been loaded once. That only holds for chunks
+        // that nothing precached imports statically — the build verifies it
+        // (check-precache-closure).
+        // The icon chunk (react-icons/md, 1.9 MB) used to be excluded as a
+        // marker symbol picker chunk. But the picker and the map's marker
+        // rendering import the whole icon set, which puts every md icon of
+        // the app into that one chunk — so the login layout, the header,
+        // filters and forms all need it, on every start. The first page load
+        // downloads it either way; precached, it is the worker's copy and an
+        // offline start no longer depends on the browser's HTTP cache.
+        globIgnores: precacheIgnores,
         // wasm IS precached although the app fetches it at boot anyway:
         // the precache is the only copy the service worker controls — the
         // browser's HTTP cache may evict its copy, and without the wasm
