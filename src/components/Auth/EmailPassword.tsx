@@ -63,9 +63,9 @@ export const EmailPassword = ({
   const hidePasswordLabel = formatMessage({
     defaultMessage: 'Passwort verbergen',
   })
-  const emailPasswordSectionLabel = formatMessage({
-    id: 'authSectionEmailPassword',
-    defaultMessage: '1. Email & Password',
+  const orDividerLabel = formatMessage({
+    id: 'authOrDivider',
+    defaultMessage: 'oder',
   })
   const [showForgotPassword, setShowForgotPassword] = useState(false)
   const [email, setEmail] = useState('')
@@ -337,15 +337,24 @@ export const EmailPassword = ({
         formatMessage({
           id: 'authPasswordResetSuccess',
           defaultMessage:
-            'Passwort erfolgreich zurückgesetzt. Du wirst in Kürze angemeldet.',
+            'Passwort erfolgreich zurückgesetzt. Bitte jetzt anmelden.',
         }),
       )
       setPasswordResetNewPassword('')
-
-      // Clear token and redirect after success
-      setTimeout(() => {
-        onLoggedIn(setError)
-      }, 1500)
+      // A reset does not sign in: stay on the form. Close the reset panel,
+      // drop the spent token from the address bar (a reload must not reopen
+      // it) and put the cursor on the password field
+      setPasswordResetToken('')
+      setShowForgotPassword(false)
+      const params = new URLSearchParams(window.location.search)
+      params.delete('token')
+      const search = params.toString()
+      window.history.replaceState(
+        window.history.state,
+        '',
+        `${window.location.pathname}${search ? `?${search}` : ''}`,
+      )
+      requestAnimationFrame(() => document.getElementById('password')?.focus())
     } catch (err) {
       setError(
         formatMessage({
@@ -740,8 +749,11 @@ export const EmailPassword = ({
         <div className={styles.successMessage}>{passwordResetMessage}</div>
       )}
       <form className={styles.authForm} onSubmit={handleSubmit}>
+        {/* comes after the passkey and Google buttons */}
         {!isSignUp && (
-          <h2 className={styles.sectionTitle}>{emailPasswordSectionLabel}</h2>
+          <div className={styles.socialDivider}>
+            <span>{orDividerLabel}</span>
+          </div>
         )}
         <div className={styles.formGroup}>
           <label htmlFor="email" className={styles.formLabel}>

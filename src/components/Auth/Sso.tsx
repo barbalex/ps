@@ -14,10 +14,6 @@ export const Sso = ({ redirectTo }: SsoProps) => {
     id: 'authGoogleBtn',
     defaultMessage: 'Mit Google anmelden',
   })
-  const ssoSectionLabel = formatMessage({
-    id: 'authSectionSso',
-    defaultMessage: '2. Social Sign-On (SSO)',
-  })
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState('')
 
@@ -57,7 +53,6 @@ export const Sso = ({ redirectTo }: SsoProps) => {
 
   return (
     <div className={styles.authSection}>
-      <h2 className={styles.sectionTitle}>{ssoSectionLabel}</h2>
       {error && <div className={styles.generalError}>{error}</div>}
       <button
         type="button"

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useIntl } from 'react-intl'
 
 import { authClient } from '../../modules/authClient.ts'
@@ -8,23 +8,65 @@ type PasskeysProps = {
   onLoggedIn: (onError?: (msg: string) => void) => Promise<void>
 }
 
+// the client answers either with { error } or with { data, error }
+const getError = (
+  result: unknown,
+): { code?: string; message?: string } | undefined => {
+  if (!result || typeof result !== 'object') return undefined
+  const { error, data } = result as {
+    error?: { code?: string; message?: string } | null
+    data?: { error?: { code?: string; message?: string } | null } | null
+  }
+  return error ?? data?.error ?? undefined
+}
+
 export const Passkeys = ({ onLoggedIn }: PasskeysProps) => {
   const { formatMessage } = useIntl()
   const passkeySignInLabel = formatMessage({
     id: 'authPasskeyBtn',
     defaultMessage: 'Mit Passkey anmelden',
   })
-  const passkeySectionLabel = formatMessage({
-    id: 'authSectionPasskeys',
-    defaultMessage: '3. Passkeys',
-  })
   const passkeyHintLabel = formatMessage({
     id: 'authPasskeyHint',
-    defaultMessage:
-      'Nur möglich, wenn du bereits einen Passkey registriert hast. Melde dich zuerst per E-Mail an und füge danach unter deinem Benutzerkonto einen Passkey hinzu.',
+    defaultMessage: 'Ohne Passwort – mit Fingerabdruck, Gesicht oder PIN.',
+  })
+  const passkeyFailedLabel = formatMessage({
+    id: 'authPasskeyFailed',
+    defaultMessage: 'Passkey-Anmeldung fehlgeschlagen. Bitte erneut versuchen.',
   })
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState('')
+
+  // Saved passkeys are offered in the e-mail field's autofill (it carries
+  // autocomplete="username webauthn"). Such a request only completes when the
+  // user picks a passkey; until then it stays pending, and it is dropped
+  // silently when the user signs in another way.
+  useEffect(() => {
+    if (
+      typeof window.PublicKeyCredential?.isConditionalMediationAvailable !==
+      'function'
+    ) {
+      return
+    }
+
+    let isActive = true
+
+    const offerPasskeys = async () => {
+      if (!(await window.PublicKeyCredential.isConditionalMediationAvailable()))
+        return
+      const result = await authClient.signIn.passkey({ autoFill: true })
+      if (!isActive || getError(result)) return
+      await onLoggedIn()
+    }
+
+    offerPasskeys().catch(() => {
+      // nothing to show: the button below still works
+    })
+
+    return () => {
+      isActive = false
+    }
+  }, [onLoggedIn])
 
   const handlePasskeySignIn = async () => {
     setError('')
@@ -33,47 +75,15 @@ export const Passkeys = ({ onLoggedIn }: PasskeysProps) => {
     try {
       const result = await authClient.signIn.passkey()
 
-      const hasError =
-        !!result?.error ||
-        !!(
-          result &&
-          typeof result === 'object' &&
-          'data' in result &&
-          result.data &&
-          typeof result.data === 'object' &&
-          'error' in result.data &&
-          result.data.error
-        )
-
-      if (hasError) {
-        const message =
-          result?.error?.message ||
-          (result &&
-            typeof result === 'object' &&
-            'data' in result &&
-            result.data &&
-            typeof result.data === 'object' &&
-            'error' in result.data &&
-            (result.data.error as { message?: string })?.message) ||
-          formatMessage({
-            id: 'authPasskeyFailed',
-            defaultMessage:
-              'Passkey-Anmeldung fehlgeschlagen. Bitte erneut versuchen.',
-          })
-
-        setError(message)
+      const signInError = getError(result)
+      if (signInError) {
+        setError(signInError.message || passkeyFailedLabel)
         return
       }
 
       await onLoggedIn(setError)
     } catch (err) {
-      setError(
-        formatMessage({
-          id: 'authPasskeyFailed',
-          defaultMessage:
-            'Passkey-Anmeldung fehlgeschlagen. Bitte erneut versuchen.',
-        }),
-      )
+      setError(passkeyFailedLabel)
       console.error('Passkey auth error:', err)
     } finally {
       setIsLoading(false)
@@ -82,8 +92,6 @@ export const Passkeys = ({ onLoggedIn }: PasskeysProps) => {
 
   return (
     <div className={styles.authSection}>
-      <h2 className={styles.sectionTitle}>{passkeySectionLabel}</h2>
-      <p className={styles.authHint}>{passkeyHintLabel}</p>
       {error && <div className={styles.generalError}>{error}</div>}
       <button
         type="button"
@@ -93,6 +101,7 @@ export const Passkeys = ({ onLoggedIn }: PasskeysProps) => {
       >
         {passkeySignInLabel}
       </button>
+      <p className={styles.authHint}>{passkeyHintLabel}</p>
     </div>
   )
 }

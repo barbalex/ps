@@ -842,6 +842,9 @@
   "authNoAccount": {
     "defaultMessage": "Noch kein Konto?"
   },
+  "authOrDivider": {
+    "defaultMessage": "oder"
+  },
   "authPasskeyBtn": {
     "defaultMessage": "Mit Passkey anmelden"
   },
@@ -849,7 +852,7 @@
     "defaultMessage": "Passkey-Anmeldung fehlgeschlagen. Bitte erneut versuchen."
   },
   "authPasskeyHint": {
-    "defaultMessage": "Nur möglich, wenn du bereits einen Passkey registriert hast. Melde dich zuerst per E-Mail an und füge danach unter deinem Benutzerkonto einen Passkey hinzu."
+    "defaultMessage": "Ohne Passwort – mit Fingerabdruck, Gesicht oder PIN."
   },
   "authPasswordLabel": {
     "defaultMessage": "Passwort"
@@ -873,7 +876,7 @@
     "defaultMessage": "Neues Passwort eingeben"
   },
   "authPasswordResetSuccess": {
-    "defaultMessage": "Passwort erfolgreich zurückgesetzt. Du wirst in Kürze angemeldet."
+    "defaultMessage": "Passwort erfolgreich zurückgesetzt. Bitte jetzt anmelden."
   },
   "authPasswordTooShort": {
     "defaultMessage": "Passwort muss mindestens 8 Zeichen lang sein"
@@ -898,15 +901,6 @@
   },
   "authResetPasswordWithToken": {
     "defaultMessage": "Neues Passwort eingeben:"
-  },
-  "authSectionEmailPassword": {
-    "defaultMessage": "1. Email & Password"
-  },
-  "authSectionPasskeys": {
-    "defaultMessage": "3. Passkeys"
-  },
-  "authSectionSso": {
-    "defaultMessage": "2. Social Sign-On (SSO)"
   },
   "authSendResetLink": {
     "defaultMessage": "E-Mail eingeben, um Reset-Link zu erhalten:"
