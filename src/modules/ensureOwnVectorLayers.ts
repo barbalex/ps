@@ -22,8 +22,16 @@
 // here too, so the server's layer of that name could no longer arrive — the
 // sync stopped on it. Such a leftover is removed (removeOrphanOwnVectorLayers),
 // and nothing is built before the sync has applied (TableLayersProvider).
+//
+// A layer without any display draws nothing. Layer and display are two
+// operations, flushed in separate batches, and a client that closed between
+// them left the layer alone on the server. One the server holds without a
+// display — its displays are read with it — gets the default one here.
 import { operationsQueueAtom, pgliteDbAtom, store } from '../store.ts'
-import { createVectorLayer } from './createRows.ts'
+import {
+  createVectorLayer,
+  createVectorLayerDefaultDisplay,
+} from './createRows.ts'
 import type { ServerVectorLayer } from './fetchServerVectorLayers.ts'
 
 type PlaceLevelRow = {
@@ -45,6 +53,8 @@ type LocalOwnLayer = {
   name: string | null
   own_table: string | null
   own_table_level: number | null
+  // only read where the displays matter
+  displays?: number
 }
 
 // observation layers without a level
@@ -184,6 +194,21 @@ export const ensureOwnVectorLayers = async (
   const serverLayers = await fetchServerLayers()
   if (!serverLayers) return 0
   const serverOwn = serverLayers.filter((layer) => layer.type === 'own')
+  // displays still on their way to the server are not missing there
+  const queuedDisplays = new Set(
+    store
+      .get(operationsQueueAtom)
+      .filter(
+        (op) =>
+          op.table === 'vector_layer_displays' && op.operation === 'insert',
+      )
+      .map((op) =>
+        String(
+          (op.draft as Record<string, unknown> | undefined)?.vector_layer_id ??
+            op.rowId,
+        ),
+      ),
+  )
 
   // read fresh: a deferred run (TableLayersProvider) carries a stale closure
   const obsCountRes = await db.query<{ count: number }>(
@@ -234,25 +259,31 @@ export const ensureOwnVectorLayers = async (
     )
     const local = (
       await db.query<LocalOwnLayer>(
-        `SELECT vector_layer_id, name, own_table, own_table_level FROM vector_layers
-         WHERE project_id = $1 AND type = 'own'`,
+        `SELECT vl.vector_layer_id, vl.name, vl.own_table, vl.own_table_level,
+                (SELECT count(*)::int FROM vector_layer_displays d WHERE d.vector_layer_id = vl.vector_layer_id) AS displays
+         FROM vector_layers vl
+         WHERE vl.project_id = $1 AND vl.type = 'own'`,
         [projectId],
       )
     ).rows
     const ofProject = serverOwn.filter(
       (layer) => layer.project_id === projectId,
     )
+    const localDisplays = new Map(
+      local.map((row) => [row.vector_layer_id, row.displays ?? 0]),
+    )
 
     // a layer is found by own_table and level — what LayerMenu and the map's
     // Layer look it up by. Not by its name: fixtures name their own layers
     // freely, and such a layer draws the table all the same. Here as on the
     // server: one the copy lacks is not built a second time
+    const ofTableAndLevel =
+      (layer: OwnLayer) =>
+      (row: Pick<LocalOwnLayer, 'own_table' | 'own_table_level'>) =>
+        row.own_table === layer.ownTable &&
+        (layer.level === null || row.own_table_level === layer.level)
     const isMissing = (layer: OwnLayer) =>
-      ![...local, ...ofProject].some(
-        (row) =>
-          row.own_table === layer.ownTable &&
-          (layer.level === null || row.own_table_level === layer.level),
-      ) &&
+      ![...local, ...ofProject].some(ofTableAndLevel(layer)) &&
       // and every name is taken once per project
       !isOnServer(serverLayers, projectId, layer.name)
 
@@ -261,15 +292,26 @@ export const ensureOwnVectorLayers = async (
       hasObservations,
     })
     for (const layer of layers) {
-      if (!isMissing(layer)) continue
-      await createVectorLayer({
-        projectId,
-        type: 'own',
-        ownTable: layer.ownTable,
-        ownTableLevel: layer.level,
-        name: layer.name,
-      })
-      created++
+      if (isMissing(layer)) {
+        await createVectorLayer({
+          projectId,
+          type: 'own',
+          ownTable: layer.ownTable,
+          ownTableLevel: layer.level,
+          name: layer.name,
+        })
+        created++
+        continue
+      }
+      // present — here, on the server or both. Complete what the server
+      // holds without any display (a layer displayed by a field keeps to its
+      // per-value displays: those count). Its display may exist here already
+      // or still be on its way, and the layer has to be here for the insert
+      const onServer = ofProject.find(ofTableAndLevel(layer))
+      if (onServer?.vector_layer_displays?.length !== 0) continue
+      if (localDisplays.get(onServer.vector_layer_id) !== 0) continue
+      if (queuedDisplays.has(onServer.vector_layer_id)) continue
+      await createVectorLayerDefaultDisplay(onServer.vector_layer_id)
     }
   }
   return created

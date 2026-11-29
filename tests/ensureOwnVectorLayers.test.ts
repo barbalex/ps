@@ -84,12 +84,17 @@ const ownLayersOf = async (db: Db) =>
 const layerNamesOf = async (db: Db) =>
   (await ownLayersOf(db)).map((row) => row.name)
 
-// the server's layers, as fetchServerVectorLayers reads them: here straight
-// from the server's database
+// the server's layers with their displays, as fetchServerVectorLayers reads
+// them: here straight from the server's database
 const serverLayers = async (): Promise<ServerLayer[]> =>
   (
     await server.query<ServerLayer>(
-      `SELECT vector_layer_id, project_id, name, type, own_table, own_table_level FROM vector_layers`,
+      `SELECT vl.vector_layer_id, vl.project_id, vl.name, vl.type, vl.own_table, vl.own_table_level,
+              coalesce(
+                (SELECT json_agg(json_build_object('vector_layer_display_id', d.vector_layer_display_id))
+                 FROM vector_layer_displays d WHERE d.vector_layer_id = vl.vector_layer_id),
+                '[]') AS vector_layer_displays
+       FROM vector_layers vl`,
     )
   ).rows
 
@@ -293,6 +298,89 @@ describe('ensureOwnVectorLayers', () => {
     setSpy.mockClear()
 
     expect(await ensure(WRITER)).toBe(0)
+    expect(queued()).toEqual([])
+  })
+
+  it('gives a layer that reached the server without its display its display', async () => {
+    await ensure(WRITER)
+    await flush()
+    // the layer's operation was flushed, the display's was not: the client
+    // closed between the two batches
+    const checks1 = (await ownLayersOf(client)).find(
+      (row) => row.name === 'checks_1',
+    )!
+    for (const db of [client, server]) {
+      await db.query(
+        'DELETE FROM vector_layer_displays WHERE vector_layer_id = $1',
+        [checks1.vector_layer_id],
+      )
+    }
+    setSpy.mockClear()
+
+    expect(await ensure(WRITER)).toBe(0)
+    const operations = queued()
+    expect(
+      operations.map((operation) => [
+        operation.table,
+        operation.operation,
+        operation.draft?.vector_layer_id,
+      ]),
+    ).toEqual([['vector_layer_displays', 'insert', checks1.vector_layer_id]])
+    expect((await ownLayersOf(client)).map((row) => row.displays)).toEqual([
+      1, 1, 1,
+    ])
+    expect(await applyOnServer(operations)).toEqual(['applied: 1 rows'])
+    expect((await ownLayersOf(server)).map((row) => row.displays)).toEqual([
+      1, 1, 1,
+    ])
+
+    // complete now, on both sides
+    setSpy.mockClear()
+    await ensure(WRITER)
+    expect(queued()).toEqual([])
+  })
+
+  it('leaves a layer that is displayed by a field to its displays', async () => {
+    await ensure(WRITER)
+    // the queue emptied: the project is not skipped for pending layer inserts
+    await flush()
+    const checks1 = (await ownLayersOf(client)).find(
+      (row) => row.name === 'checks_1',
+    )!
+    // one display per field value and none without — the first of them
+    // draws what has no display of its own. On the server as here
+    for (const db of [client, server]) {
+      await db.query(
+        'DELETE FROM vector_layer_displays WHERE vector_layer_id = $1',
+        [checks1.vector_layer_id],
+      )
+      await db.query(
+        `INSERT INTO vector_layer_displays (vector_layer_display_id, vector_layer_id, display_property_value)
+         VALUES ($1, $2, '1')`,
+        [uuidv7(), checks1.vector_layer_id],
+      )
+    }
+    setSpy.mockClear()
+
+    await ensure(WRITER)
+    expect(queued()).toEqual([])
+  })
+
+  it('leaves a layer alone whose display only the copy lacks', async () => {
+    await ensure(WRITER)
+    await flush()
+    // the server's display was made on another device and has not arrived
+    // here yet: one more would be a double
+    const checks1 = (await ownLayersOf(client)).find(
+      (row) => row.name === 'checks_1',
+    )!
+    await client.query(
+      'DELETE FROM vector_layer_displays WHERE vector_layer_id = $1',
+      [checks1.vector_layer_id],
+    )
+    setSpy.mockClear()
+
+    await ensure(WRITER)
     expect(queued()).toEqual([])
   })
 

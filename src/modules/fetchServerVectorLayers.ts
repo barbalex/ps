@@ -11,6 +11,9 @@ export type ServerVectorLayer = {
   type: string | null
   own_table: string | null
   own_table_level: number | null
+  // read along with the layer. Absent when a caller reads layers without
+  // them: what is not known is not judged
+  vector_layer_displays?: { vector_layer_display_id: string }[] | null
 }
 
 /**
@@ -27,9 +30,14 @@ export const fetchServerVectorLayers = async (): Promise<
     // without a token PostgREST reads as web_anon and answers nothing —
     // which would pass for "the server has no layers"
     const token = await requirePostgrestToken()
+    // the displays come along: a layer the server holds without any gets
+    // its default one (ensureOwnVectorLayers). They are readable wherever
+    // the user has a role in the layer's project
     const builder = postgrestClient
       .from('vector_layers')
-      .select('vector_layer_id,project_id,name,type,own_table,own_table_level')
+      .select(
+        'vector_layer_id,project_id,name,type,own_table,own_table_level,vector_layer_displays(vector_layer_display_id)',
+      )
     builder.setHeader('Authorization', `Bearer ${token}`)
     const { data, error } = await builder
     if (error) {
