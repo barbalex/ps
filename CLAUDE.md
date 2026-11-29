@@ -261,6 +261,14 @@ Conceptually: reader (`read-*`) < writer (`write-*`) < designer (`design`) < own
   data to decide what to write — `TableLayersProvider` (own vector layers),
   `AutoFetchCapabilities` (WMS/WFS service layers) — waits for
   `initialSyncAppliedAtom` (the last stage's `onInitialSync`) instead.
+- Electric keeps a shape's whole log, and a new client replays it: a row
+  deleted since then comes as an old insert. The client-only SQL in `src/sql/`
+  keeps those from failing the apply — `syncIgnoreDuplicateInsertTriggers`
+  (primary key taken), `syncReplaceStaleUniqueRows` (unique key held by a
+  local row), `syncParkOrphanedRows` (the row's parent is gone: the row is
+  parked, written once its parent is there, dropped after a while). Without
+  the last one a deleted parent — a layer, a place — kept every new client
+  of that user from syncing, reload after reload.
 - `src/modules/observeOperations.ts` — Operation queue & conflict handling
 
 ---
