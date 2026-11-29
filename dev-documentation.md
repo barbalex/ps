@@ -1158,6 +1158,11 @@ Three creation paths, all idempotent:
      `vector_layers`): without the check a lesser role's insert is reverted —
      by the client's write check or by the server's rejection — and queued
      again each time the queue changes.
+     An own layer without any display gets one there too
+     (`createVectorLayerDefaultDisplay`): a layer and its display are two
+     operations, flushed in separate batches, and a client that closed
+     between them leaves the layer alone on the server — where it draws
+     nothing. A layer displayed by a field keeps to its per-value displays.
 3. **Seeds/imports replicate the triggers by hand** — because the triggers
    skip while syncing. `backend/db/generate_apflora_example_sql.mjs` inserts
    the apflora project's layers plus one display and one presentation each

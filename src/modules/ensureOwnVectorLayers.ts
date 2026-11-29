@@ -11,9 +11,13 @@
 // levels say (the project trigger makes them before any level is
 // configured), a level-2 layer once that level exists and has the table
 // switched on. The observation layers need observations to draw.
-// createVectorLayer dedups by name, so running again is free.
+// createVectorLayer dedups by name, so running again is free. A layer that
+// has no display draws nothing: it gets one here too.
 import { operationsQueueAtom, pgliteDbAtom, store } from '../store.ts'
-import { createVectorLayer } from './createRows.ts'
+import {
+  createVectorLayer,
+  createVectorLayerDefaultDisplay,
+} from './createRows.ts'
 
 type PlaceLevelRow = {
   level: number | null
@@ -140,18 +144,22 @@ export const ensureOwnVectorLayers = async (
       [projectId],
     )
     const resVL = await db.query<{
+      vector_layer_id: string
       own_table: string | null
       own_table_level: number | null
+      displays: number
     }>(
-      `SELECT own_table, own_table_level FROM vector_layers
-       WHERE project_id = $1 AND type = 'own'`,
+      `SELECT vl.vector_layer_id, vl.own_table, vl.own_table_level,
+              (SELECT count(*)::int FROM vector_layer_displays d WHERE d.vector_layer_id = vl.vector_layer_id) AS displays
+       FROM vector_layers vl
+       WHERE vl.project_id = $1 AND vl.type = 'own'`,
       [projectId],
     )
     // a layer is found by own_table and level — what LayerMenu and the map's
     // Layer look it up by. Not by its name: fixtures name their own layers
     // freely, and such a layer draws the table all the same
-    const isMissing = (layer: OwnLayer) =>
-      !(resVL?.rows ?? []).some(
+    const findLayer = (layer: OwnLayer) =>
+      (resVL?.rows ?? []).find(
         (row) =>
           row.own_table === layer.ownTable &&
           (layer.level === null || row.own_table_level === layer.level),
@@ -162,15 +170,24 @@ export const ensureOwnVectorLayers = async (
       hasObservations,
     })
     for (const layer of layers) {
-      if (!isMissing(layer)) continue
-      await createVectorLayer({
-        projectId,
-        type: 'own',
-        ownTable: layer.ownTable,
-        ownTableLevel: layer.level,
-        name: layer.name,
-      })
-      created++
+      const existing = findLayer(layer)
+      if (!existing) {
+        await createVectorLayer({
+          projectId,
+          type: 'own',
+          ownTable: layer.ownTable,
+          ownTableLevel: layer.level,
+          name: layer.name,
+        })
+        created++
+        continue
+      }
+      // A layer without a display draws nothing. Layer and display are two
+      // operations, flushed in two batches: a client that closed between
+      // them left the layer alone on the server. Complete it
+      if (existing.displays === 0) {
+        await createVectorLayerDefaultDisplay(existing.vector_layer_id)
+      }
     }
   }
   return created

@@ -279,6 +279,69 @@ describe('ensureOwnVectorLayers', () => {
     expect(queued()).toEqual([])
   })
 
+  it('gives a layer that reached the server without its display its display', async () => {
+    await ensure(WRITER)
+    await flush()
+    // the layer's operation was flushed, the display's was not: the client
+    // closed between the two batches
+    const checks1 = (await ownLayersOf(client)).find(
+      (row) => row.name === 'checks_1',
+    )!
+    for (const db of [client, server]) {
+      await db.query(
+        'DELETE FROM vector_layer_displays WHERE vector_layer_id = $1',
+        [checks1.vector_layer_id],
+      )
+    }
+    setSpy.mockClear()
+
+    expect(await ensure(WRITER)).toBe(0)
+    const operations = queued()
+    expect(
+      operations.map((operation) => [
+        operation.table,
+        operation.operation,
+        operation.draft?.vector_layer_id,
+      ]),
+    ).toEqual([['vector_layer_displays', 'insert', checks1.vector_layer_id]])
+    expect((await ownLayersOf(client)).map((row) => row.displays)).toEqual([
+      1, 1, 1,
+    ])
+    expect(await applyOnServer(operations)).toEqual(['applied: 1 rows'])
+    expect((await ownLayersOf(server)).map((row) => row.displays)).toEqual([
+      1, 1, 1,
+    ])
+
+    // complete now, on both sides
+    setSpy.mockClear()
+    await ensure(WRITER)
+    expect(queued()).toEqual([])
+  })
+
+  it('leaves a layer that is displayed by a field to its displays', async () => {
+    await ensure(WRITER)
+    // the queue emptied: the project is not skipped for pending layer inserts
+    await flush()
+    const checks1 = (await ownLayersOf(client)).find(
+      (row) => row.name === 'checks_1',
+    )!
+    // one display per field value and none without — the first of them
+    // draws what has no display of its own
+    await client.query(
+      'DELETE FROM vector_layer_displays WHERE vector_layer_id = $1',
+      [checks1.vector_layer_id],
+    )
+    await client.query(
+      `INSERT INTO vector_layer_displays (vector_layer_display_id, vector_layer_id, display_property_value)
+       VALUES ($1, $2, '1')`,
+      [uuidv7(), checks1.vector_layer_id],
+    )
+    setSpy.mockClear()
+
+    await ensure(WRITER)
+    expect(queued()).toEqual([])
+  })
+
   it('takes a layer of that table and level as given, whatever its name', async () => {
     // fixtures name their own layers freely
     await client.query(
