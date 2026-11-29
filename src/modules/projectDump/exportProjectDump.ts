@@ -60,6 +60,54 @@ export const dumpStatement = (
 export type DumpProgress = { table: string; rows: number }
 
 /**
+ * The rows of `table` matching `where` as dump statements: a `-- table (n
+ * rows)` line, then one statement per chunk of rows. Undefined for a table
+ * this schema version does not know and for one without matching rows.
+ */
+export const tableDump = async (
+  db: Pick<PGlite, 'query'>,
+  table: string,
+  where: string,
+) => {
+  const columns = await tableColumns(db, table)
+  if (!columns.length) return // table unknown to this schema version
+  const plain = columns.filter((c) => c.is_generated === 'NEVER')
+  const generated = columns
+    .filter((c) => c.is_generated !== 'NEVER')
+    .map((c) => c.column_name)
+  const geometries = plain
+    .filter((c) => c.udt_name === 'geometry')
+    .map((c) => c.column_name)
+
+  // to_jsonb(t) minus generated columns; geometries as hex EWKB text so
+  // the restore goes through geometry_in (GeoJSON would lose the SRID)
+  const geometryOverrides =
+    geometries.length ?
+      ` || jsonb_build_object(${geometries
+        .map((g) => `'${g}', t.${quoteIdent(g)}::text`)
+        .join(', ')})`
+    : ''
+  const minusGenerated =
+    generated.length ?
+      ` - ARRAY[${generated.map((g) => `'${g}'`).join(', ')}]::text[]`
+    : ''
+  const res = await db.query<{ row: Record<string, unknown> }>(
+    `SELECT (to_jsonb(t)${minusGenerated})${geometryOverrides} AS row
+     FROM ${quoteIdent(table)} t
+     WHERE ${where}`,
+  )
+  if (!res.rows.length) return
+
+  const columnNames = plain.map((c) => c.column_name)
+  const parts = [`\n-- ${table} (${res.rows.length} rows)\n`]
+  for (let i = 0; i < res.rows.length; i += ROWS_PER_STATEMENT) {
+    const chunk = res.rows.slice(i, i + ROWS_PER_STATEMENT).map((r) => r.row)
+    parts.push(`${dumpStatement(table, columnNames, chunk)}\n`)
+  }
+  return { parts, rows: res.rows.length }
+}
+
+/**
  * Builds the dump of a project from the local database — i.e. of the rows
  * this user has synced. Returns the file as text parts (joined by the
  * caller into a Blob) plus counts.
@@ -91,42 +139,14 @@ export const buildProjectDump = async (
   let tableCount = 0
 
   for (const { table } of projectTables) {
-    const columns = await tableColumns(db, table)
-    if (!columns.length) continue // table unknown to this schema version
-    const plain = columns.filter((c) => c.is_generated === 'NEVER')
-    const generated = columns
-      .filter((c) => c.is_generated !== 'NEVER')
-      .map((c) => c.column_name)
-    const geometries = plain
-      .filter((c) => c.udt_name === 'geometry')
-      .map((c) => c.column_name)
-
-    // to_jsonb(t) minus generated columns; geometries as hex EWKB text so
-    // the restore goes through geometry_in (GeoJSON would lose the SRID)
-    const geometryOverrides =
-      geometries.length ?
-        ` || jsonb_build_object(${geometries
-          .map((g) => `'${g}', t.${quoteIdent(g)}::text`)
-          .join(', ')})`
-      : ''
-    const minusGenerated =
-      generated.length ?
-        ` - ARRAY[${generated.map((g) => `'${g}'`).join(', ')}]::text[]`
-      : ''
-    const res = await db.query<{ row: Record<string, unknown> }>(
-      `SELECT (to_jsonb(t)${minusGenerated})${geometryOverrides} AS row
-       FROM ${quoteIdent(table)} t
-       WHERE ${projectTableWhere(table, projectId)}`,
+    const dumped = await tableDump(
+      db,
+      table,
+      projectTableWhere(table, projectId),
     )
-    if (!res.rows.length) continue
-
-    const columnNames = plain.map((c) => c.column_name)
-    parts.push(`\n-- ${table} (${res.rows.length} rows)\n`)
-    for (let i = 0; i < res.rows.length; i += ROWS_PER_STATEMENT) {
-      const chunk = res.rows.slice(i, i + ROWS_PER_STATEMENT).map((r) => r.row)
-      parts.push(`${dumpStatement(table, columnNames, chunk)}\n`)
-    }
-    rowCount += res.rows.length
+    if (!dumped) continue
+    parts.push(...dumped.parts)
+    rowCount += dumped.rows
     tableCount += 1
     onProgress?.({ table, rows: rowCount })
   }

@@ -1,21 +1,29 @@
 import { useState } from 'react'
 import { useSetAtom } from 'jotai'
 import * as fluentUiReactComponents from '@fluentui/react-components'
-const { Button, Spinner } = fluentUiReactComponents
-import { pgDump } from '@electric-sql/pglite-tools/pg_dump'
-import { useIntl } from 'react-intl'
-import type { PGlite } from '@electric-sql/pglite'
-
+const {
+  Button,
+  Menu,
+  MenuGroupHeader,
+  MenuItem,
+  MenuList,
+  MenuPopover,
+  MenuTrigger,
+  Spinner,
+} = fluentUiReactComponents
+import { MdFileDownload } from 'react-icons/md'
 import { usePGlite } from '@electric-sql/pglite-react'
+import { useIntl } from 'react-intl'
+
 import { addNotificationAtom } from '../../store.ts'
+import { dumpOwnedDataSql } from '../../modules/userDump/exportUserSql.ts'
 
 type Props = {
   activeUserId: string | null | undefined
   viewedUserId: string | null | undefined
 }
 
-const downloadFile = (data: BlobPart, filename: string) => {
-  const blob = new Blob([data], { type: 'application/octet-stream' })
+const downloadFile = (blob: Blob, filename: string) => {
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.style.display = 'none'
@@ -34,68 +42,45 @@ export const DbDump = ({ activeUserId, viewedUserId }: Props) => {
   const { formatMessage } = useIntl()
   const addNotification = useSetAtom(addNotificationAtom)
 
-  const [dumping, setDumping] = useState(false)
+  const [exporting, setExporting] = useState(false)
 
   const isOwnProfile =
     !!activeUserId && !!viewedUserId && activeUserId === viewedUserId
 
-  const downloadDump = async () => {
+  // both formats hold the same rows: the user's own data (ownedData.ts)
+  const onClick = async (format: 'sql' | 'sqlite') => {
     if (!isOwnProfile || !activeUserId) return
-    setDumping(true)
+    setExporting(true)
     try {
-      // Export only data owned by the active user by pruning non-owned rows
-      // inside a transaction and rolling back after pg_dump.
-      await db.query('BEGIN')
-
-      await db.query(`DELETE FROM users WHERE user_id <> $1`, [activeUserId])
-      await db.query(
-        `DELETE FROM auth_sessions WHERE user_id IS NULL OR user_id <> $1`,
-        [activeUserId],
-      )
-      await db.query(
-        `DELETE FROM auth_accounts WHERE user_id IS NULL OR user_id <> $1`,
-        [activeUserId],
-      )
-      await db.query(
-        `DELETE FROM user_messages WHERE user_id IS NULL OR user_id <> $1`,
-        [activeUserId],
-      )
-      await db.query(
-        `DELETE FROM accounts WHERE user_id IS NULL OR user_id <> $1`,
-        [activeUserId],
-      )
-
-      await db.query(
-        `DELETE FROM projects
-         WHERE account_id IS NULL
-            OR account_id NOT IN (SELECT account_id FROM accounts WHERE user_id = $1)`,
-        [activeUserId],
-      )
-
-      // Keep only this user's membership rows in owned records.
-      await db.query(
-        `DELETE FROM project_users WHERE user_id IS NULL OR user_id <> $1`,
-        [activeUserId],
-      )
-      await db.query(
-        `DELETE FROM subproject_roles WHERE user_id IS NULL OR user_id <> $1`,
-        [activeUserId],
-      )
-      await db.query(
-        `DELETE FROM place_roles WHERE user_id IS NULL OR user_id <> $1`,
-        [activeUserId],
-      )
-
-      const dump = await pgDump({ pg: db as unknown as PGlite })
-      await db.query('ROLLBACK')
-
-      downloadFile(dump, 'arten-foerdern-owned.sql')
-    } catch (error) {
-      try {
-        await db.query('ROLLBACK')
-      } catch {
-        // ignore rollback errors
+      if (format === 'sqlite') {
+        const { buildUserSqlite } =
+          await import('../../modules/userDump/exportUserSqlite.ts')
+        const snapshot = await buildUserSqlite(db, activeUserId)
+        downloadFile(snapshot.blob, 'arten-foerdern-owned.sqlite')
+        if (snapshot.missingReferences)
+          addNotification({
+            intent: 'warning',
+            title: formatMessage({
+              id: 'dbDump.download',
+              defaultMessage: 'Alle Daten herunterladen',
+            }),
+            body: formatMessage(
+              {
+                id: 'pdMissingReferences',
+                defaultMessage:
+                  '{count} Verweise zeigen auf Datensätze ausserhalb dieses lokalen Exports.',
+              },
+              { count: snapshot.missingReferences },
+            ),
+          })
+      } else {
+        const sql = await dumpOwnedDataSql(db, activeUserId)
+        downloadFile(
+          new Blob([sql], { type: 'application/sql' }),
+          'arten-foerdern-owned.sql',
+        )
       }
+    } catch (error) {
       addNotification({
         intent: 'error',
         title: formatMessage({
@@ -108,31 +93,58 @@ export const DbDump = ({ activeUserId, viewedUserId }: Props) => {
             'Your data export could not be created. Please try again.',
         }),
       })
-      console.error('Could not export owned data dump:', error)
+      console.error('Could not export owned data:', error)
     } finally {
-      setDumping(false)
+      setExporting(false)
     }
   }
 
   if (!isOwnProfile) return null
 
   return (
-    <Button
-      size="medium"
-      icon={dumping ? <Spinner size="tiny" /> : null}
-      onClick={downloadDump}
-    >
-      <div>
-        {dumping
-          ? formatMessage({
-              id: 'dbDump.downloading',
-              defaultMessage: 'Alle Daten werden heruntergeladen...',
-            })
-          : formatMessage({
-              id: 'dbDump.download',
-              defaultMessage: 'Alle Daten herunterladen (als sql Datei)',
+    <Menu>
+      <MenuTrigger disableButtonEnhancement>
+        <Button
+          size="medium"
+          icon={exporting ? <Spinner size="tiny" /> : <MdFileDownload />}
+          disabled={exporting}
+        >
+          <div>
+            {exporting ?
+              formatMessage({
+                id: 'dbDump.downloading',
+                defaultMessage: 'Alle Daten werden heruntergeladen...',
+              })
+            : formatMessage({
+                id: 'dbDump.download',
+                defaultMessage: 'Alle Daten herunterladen',
+              })
+            }
+          </div>
+        </Button>
+      </MenuTrigger>
+      <MenuPopover>
+        <MenuList>
+          <MenuGroupHeader>
+            {formatMessage({
+              id: 'pdExportTo',
+              defaultMessage: 'Exportieren nach:',
             })}
-      </div>
-    </Button>
+          </MenuGroupHeader>
+          <MenuItem onClick={() => void onClick('sql')}>
+            {formatMessage({
+              id: 'dbDump.formatSql',
+              defaultMessage: 'SQL-Datei (.sql)',
+            })}
+          </MenuItem>
+          <MenuItem onClick={() => void onClick('sqlite')}>
+            {formatMessage({
+              id: 'dbDump.formatSqlite',
+              defaultMessage: 'SQLite-Datenbank (.sqlite)',
+            })}
+          </MenuItem>
+        </MenuList>
+      </MenuPopover>
+    </Menu>
   )
 }
