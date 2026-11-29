@@ -32,15 +32,7 @@ All are ordinary assertion failures in areas we never touched:
 
 ---
 
-form designing: the custom form button and the design form button should be grouped together. goal: make it clear that they belong together
-
 ---
-
-forms: the printing button(s) should be placed in the form header
-
----
-
-Offline navigation to a never-visited route fails in dev. The router reloads the page when a route's components can't be fetched. It happens through the tree too, without the search.
 
 ---
 
@@ -48,7 +40,7 @@ Offline navigation to a never-visited route fails in dev. The router reloads the
 
 ---
 
-two-factor auth?
+---
 
 ---
 
@@ -152,4 +144,11 @@ completing apflora functionality:
 
 later:
 
-- ensure all user facing text is translated
+---
+
+enforce two-factor auth?
+
+Where it does make sense is for privileged accounts: project owners, app admins, and anyone handling confidential data. I would build that as a gate: such a user signs in with a password and is asked to set up a passkey or an authenticator before going further.
+
+Recommendation
+Leave it optional during the preview and point users to passkeys, which I am about to get working on promote-species.app. Decide on enforcement for owners and admins when the first real organisations come on board, with the preview account exempt.
