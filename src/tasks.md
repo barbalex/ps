@@ -46,7 +46,11 @@ All are ordinary assertion failures in areas we never touched:
 
 ---
 
+every visitor downloads 415 KB gzipped of icons for the handful the UI uses. Separating them would need the map's marker rendering to load the full set lazily.
+
 ---
+
+A first visit still downloads all 1,237 files. Merging the many tiny scripts into a few would speed that up, but it is a build change with its own risk, so I would treat it as a separate task
 
 ---
 
