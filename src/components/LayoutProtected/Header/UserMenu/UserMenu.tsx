@@ -233,8 +233,8 @@ export const UserMenu = ({
               onClick={() => setPasskeyOpen(true)}
             >
               <FormattedMessage
-                id="passkeyAddMenuItem"
-                defaultMessage="Passkey hinzufügen"
+                id="passkeysMenuItem"
+                defaultMessage="Passkeys verwalten"
               />
             </MenuItem>
             <MenuItem icon={<MdLogout />} onClick={onClickLogout}>

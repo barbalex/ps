@@ -150,6 +150,20 @@ app.post(
         return res.status(401).json({ error: { code: 'SESSION_INVALID' } })
       }
 
+      // Setting a password turns a session into a lasting login. Only a
+      // session from a recent sign-in may do it — the rule the library applies
+      // to deleting an account or changing the email.
+      const freshAgeSeconds =
+        auth.options.session?.freshAge ?? 24 * 60 * 60
+      const signedInAt = new Date(session.session?.createdAt ?? '').getTime()
+      const notFresh =
+        freshAgeSeconds !== 0 &&
+        (Number.isNaN(signedInAt) ||
+          Date.now() - signedInAt >= freshAgeSeconds * 1000)
+      if (notFresh) {
+        return res.status(403).json({ error: { code: 'SESSION_NOT_FRESH' } })
+      }
+
       // Check if user has credential account already.
       const accountsResult = await pool.query(
         'SELECT auth_account_id, password FROM auth_accounts WHERE user_id = $1 AND provider_id = $2 ORDER BY created_at DESC LIMIT 1',

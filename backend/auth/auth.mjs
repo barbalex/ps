@@ -329,6 +329,8 @@ export const auth = betterAuth({
     enabled: true,
     minPasswordLength: 8,
     requireEmailVerification: true,
+    // a reset is what people do when they suspect a leak: end every session
+    revokeSessionsOnPasswordReset: true,
     async sendResetPassword({ user, url, token }, request) {
       const { subject, text } = buildResetPasswordMessage({
         url,
@@ -469,11 +471,13 @@ export const auth = betterAuth({
     },
   },
   account: {
-    // The auth UI can start on arten-fördern.app while OAuth callbacks land on
-    // auth.promote-species.app. Persist state in the database and do not require
-    // the extra state cookie round-trip, which is brittle in that cross-origin flow.
+    // OAuth state is persisted in the database, and the state cookie binds the
+    // callback to the browser that started the sign-in (so nobody can be
+    // signed into an account that is not theirs). The cookie check was skipped
+    // while the UI and the callbacks ran on different origins; that setup is
+    // retired, and the check was confirmed with a real Google sign-in
+    // (29.11.2026, on the dev stack).
     storeStateStrategy: 'database',
-    skipStateCookieCheck: true,
     modelName: 'auth_accounts',
     fields: {
       id: 'auth_account_id',
