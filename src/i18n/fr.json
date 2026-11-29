@@ -1115,7 +1115,7 @@
   "authConfirmPasswordResetBtn": "Changer le mot de passe",
   "authPasswordResetLinkSent": "Lien de réinitialisation du mot de passe envoyé. Veuillez vérifier votre e-mail.",
   "authPasswordResetLinkSendFailed": "Échec de l'envoi du lien de réinitialisation du mot de passe.",
-  "authPasswordResetSuccess": "Mot de passe réinitialisé avec succès. Vous serez connecté sous peu.",
+  "authPasswordResetSuccess": "Mot de passe réinitialisé avec succès. Veuillez maintenant vous connecter.",
   "authPasswordResetFailed": "Échec de la réinitialisation du mot de passe.",
   "authOrDivider": "ou",
   "authGoogleFailed": "La connexion Google a échoué. Veuillez réessayer.",

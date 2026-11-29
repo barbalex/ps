@@ -1118,7 +1118,7 @@
   "authConfirmPasswordResetBtn": "Cambia password",
   "authPasswordResetCodeSent": "Link di ripristino della password inviato. Controlla la tua email.",
   "authPasswordResetCodeSendFailed": "Impossibile inviare il link di ripristino della password.",
-  "authPasswordResetSuccess": "Password ripristinata con successo. Accederai a breve.",
+  "authPasswordResetSuccess": "Password ripristinata con successo. Accedi ora.",
   "authPasswordResetFailed": "Reimpostazione password non riuscita.",
   "authOrDivider": "o",
   "authGoogleFailed": "Accesso con Google non riuscito. Riprova.",

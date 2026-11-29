@@ -1131,7 +1131,7 @@
   "authConfirmPasswordResetBtn": "Change password",
   "authPasswordResetLinkSent": "Password reset link sent. Please check your email.",
   "authPasswordResetLinkSendFailed": "Failed to send password reset link.",
-  "authPasswordResetSuccess": "Password reset successfully. You will be signed in shortly.",
+  "authPasswordResetSuccess": "Password reset successfully. Please sign in now.",
   "authPasswordResetFailed": "Password reset failed.",
   "authOrDivider": "or",
   "authGoogleFailed": "Google sign-in failed. Please try again.",

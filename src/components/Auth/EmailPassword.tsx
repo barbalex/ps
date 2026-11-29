@@ -337,15 +337,24 @@ export const EmailPassword = ({
         formatMessage({
           id: 'authPasswordResetSuccess',
           defaultMessage:
-            'Passwort erfolgreich zurückgesetzt. Du wirst in Kürze angemeldet.',
+            'Passwort erfolgreich zurückgesetzt. Bitte jetzt anmelden.',
         }),
       )
       setPasswordResetNewPassword('')
-
-      // Clear token and redirect after success
-      setTimeout(() => {
-        onLoggedIn(setError)
-      }, 1500)
+      // A reset does not sign in: stay on the form. Close the reset panel,
+      // drop the spent token from the address bar (a reload must not reopen
+      // it) and put the cursor on the password field
+      setPasswordResetToken('')
+      setShowForgotPassword(false)
+      const params = new URLSearchParams(window.location.search)
+      params.delete('token')
+      const search = params.toString()
+      window.history.replaceState(
+        window.history.state,
+        '',
+        `${window.location.pathname}${search ? `?${search}` : ''}`,
+      )
+      requestAnimationFrame(() => document.getElementById('password')?.focus())
     } catch (err) {
       setError(
         formatMessage({
