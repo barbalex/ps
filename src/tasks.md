@@ -18,21 +18,48 @@ Better-Auth, possible extensions:
 
 ---
 
----
+What the 8 failures are
+All are ordinary assertion failures in areas we never touched:
+
+- chart values from the demo data
+- three map-layer tests (one is a duplicate "Zoom to layer" button)
+- walk tracks on the map
+- the nav tree after a reload on a deep URL
+- drag-reorder of fields
+- deleting an offline file
 
 ---
 
 ---
 
+form designing: the custom form button and the design form button should be grouped together. goal: make it clear that they belong together
+
 ---
+
+forms: the printing button(s) should be placed in the form header
+
+---
+
+Offline navigation to a never-visited route fails in dev. The router reloads the page when a route's components can't be fetched. It happens through the tree too, without the search.
 
 ---
 
 ---
 
----
+Email one-time code
 
 ---
+
+Microsoft (Entra ID)
+
+---
+
+Still open
+
+- The password policy (needs your decision).
+- The login page order.
+- The reset message that promises a sign-in.
+- The missing CORS header on the sync host's 502.
 
 ---
 
