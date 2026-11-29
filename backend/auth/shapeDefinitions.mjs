@@ -25,6 +25,15 @@ const placeIdsOfUser = `SELECT place_id FROM places WHERE subproject_id IN (${su
 // exactly one of them): the parent on each level must itself be in scope
 const multilevelScope = `project_id IN (${projectIdsOfUser}) AND (subproject_id IS NULL OR subproject_id IN (${subprojectIdsOfUser})) AND (place_id IS NULL OR place_id IN (${placeIdsOfUser}))`
 
+// A vector layer can use a WFS service that belongs to another project. A
+// user who cannot see that project gets neither the service nor its project,
+// and pglite rejects the layer for its missing parent (the whole sync stops
+// on vector_layers_wfs_service_id_fkey). So a layer is only in scope when its
+// service is too — the nesting rule above, for a parent in another project.
+// Everything that references the layer follows it.
+const vectorLayersInScope = `project_id IN (${projectIdsOfUser}) AND (wfs_service_id IS NULL OR wfs_service_id IN (SELECT wfs_service_id FROM wfs_services WHERE project_id IN (${projectIdsOfUser})))`
+const vectorLayerIdsOfUser = `SELECT vector_layer_id FROM vector_layers WHERE ${vectorLayersInScope}`
+
 const auditColumns = ['created_at', 'updated_at', 'updated_by']
 
 /**
@@ -590,11 +599,11 @@ export const shapeDefinitions = {
     primaryKey: ['wfs_service_layer_id'],
   },
   vector_layers: {
-    where: `project_id IN (${projectIdsOfUser})`,
+    where: vectorLayersInScope,
     primaryKey: ['vector_layer_id'],
   },
   vector_layer_geoms: {
-    where: `vector_layer_id IN (SELECT vector_layer_id FROM vector_layers WHERE project_id IN (${projectIdsOfUser}))`,
+    where: `vector_layer_id IN (${vectorLayerIdsOfUser})`,
     primaryKey: ['vector_layer_geom_id'],
   },
   vector_layer_displays: {
@@ -619,7 +628,7 @@ export const shapeDefinitions = {
       'fill_rule',
       ...auditColumns,
     ],
-    where: `vector_layer_id IN (SELECT vector_layer_id FROM vector_layers WHERE project_id IN (${projectIdsOfUser}))`,
+    where: `vector_layer_id IN (${vectorLayerIdsOfUser})`,
     primaryKey: ['vector_layer_display_id'],
   },
   layer_presentations: {
@@ -637,7 +646,9 @@ export const shapeDefinitions = {
       'min_zoom',
       ...auditColumns,
     ],
-    where: `project_id IN (${projectIdsOfUser})`,
+    // a presentation of a layer outside the scope (see vectorLayersInScope)
+    // would fail the same way as the layer
+    where: `project_id IN (${projectIdsOfUser}) AND (vector_layer_id IS NULL OR vector_layer_id IN (${vectorLayerIdsOfUser}))`,
     primaryKey: ['layer_presentation_id'],
   },
   charts: {
