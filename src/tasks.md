@@ -36,11 +36,26 @@ All are ordinary assertion failures in areas we never touched:
 
 ---
 
+"Anmeldemethoden" in the user menu. Show which methods are linked and let users add Google or Microsoft themselves, including with a different address. From then on every method opens the same account. About half a day including tests
+
 ---
+
+you said: "Passkey Belongs to the account it was created on".
+
+- If so: how can I sign up using passkeys? I guess using passkeys is only possible _after_ having signed up using another method coupled to an email address? I feel this should be made clearer in the login/sign up form.
+- Maybe we should move the 'Don't have an account? Sign UP' Link up. above the first sign in method. And make it more prominent.
+- 'Users have customized permissions' is not very helpful here. Lets remove that and place Sign Up here.
+- Is email/password the only way to sign up? I guess using google and microsoft work as well? Isn't the signup form a bit lacking then?
+
+---
+
+use pg_featureserv to serve data as wfs: Add menu to vector layers to configure this: OGC API – Features (OAPIF). Use basic auth to protect?
 
 ---
 
 ---
+
+I am missing vector layers for some own tables: checks, actions (both double: for their respective place layer)
 
 ---
 
