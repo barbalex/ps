@@ -40,6 +40,9 @@ All are ordinary assertion failures in areas we never touched:
 
 ---
 
+when loggin in for the first time I now get: Not authorized
+You do not have permission to insert in "vector_layer_displays". The change has been reverted. Project write permission required |
+
 ---
 
 lets enable designers and owners to serve vector layers as wfs: Add menu to vector layers (type: own and upload) to configure this: OGC API – Features (OAPIF). Use basic auth to protect? Should we use pg_featureserv for this? We have to ensure that multiple wfs layers (configured from different accounts) do not have name conflicts or whatever could make things break.
@@ -48,9 +51,15 @@ lets enable designers and owners to serve vector layers as wfs: Add menu to vect
 
 ---
 
-I am missing vector layers for some own tables: checks, actions (both double: for their respective place layer)
+I am missing vector layers for some own tables: checks, actions (both double: for their respective place layer). the should be automatically built like is done for places and observations
 
 ---
+
+user menu in appbar versus user form in data (/data/users/01a22557-6907-7d95-96e4-269fb9f3b128). It could become hard to understand differences. For instance: I searched for 'Delete account' in the abbpar menu first. Maybe we should put all the settings, data and data protection stuff in the form. And auth related stuff in the menu? Plus a 'settings' menu in the user menu that links to the form? What do you think would make sense?
+
+---
+
+user form: Download data as sql file: add another option as sqlite db
 
 ---
 
