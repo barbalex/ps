@@ -27,6 +27,9 @@ interface Props {
   disabled?: boolean
   /** accepted for compatibility, not used by Delete itself */
   tableName?: string
+  // defaults to the minus of the row buttons (next to "+"); a list's bulk
+  // delete shows the bin instead, it sits next to "clear selection"
+  icon?: ComponentProps<typeof Button>['icon']
 }
 
 export const Delete = ({
@@ -34,6 +37,7 @@ export const Delete = ({
   deleteLabel = null,
   deleteConfirmLabel = null,
   disabled = false,
+  icon = <FaMinus />,
 }: Props) => {
   const { formatMessage } = useIntl()
 
@@ -48,7 +52,7 @@ export const Delete = ({
         <Tooltip content={label}>
           <Button
             size="medium"
-            icon={<FaMinus />}
+            icon={icon}
             disabled={disabled}
             aria-label={label}
           />

@@ -7,6 +7,7 @@ import { Row } from '../components/shared/Row.tsx'
 import { FilterButton } from '../components/shared/FilterButton.tsx'
 import { Loading } from '../components/shared/Loading.tsx'
 import { useActionReportsNavData } from '../modules/useActionReportsNavData.ts'
+import { useRowSelection } from '../modules/useRowSelection.ts'
 import '../form.css'
 
 export const ActionReports = (_: { from: string }) => {
@@ -24,6 +25,15 @@ export const ActionReports = (_: { from: string }) => {
   const { navs, label, nameSingular } = navData
 
   const requestDelete = useRequestRowDelete()
+  const selection = useRowSelection(
+    (navs as { id: string }[]).map((row) => row.id),
+    (rowIds) =>
+      requestDelete({
+        table: 'action_reports',
+        rowIdName: 'place_action_report_id',
+        rowIds,
+      }),
+  )
 
   const add = async () => {
     const id = await createActionReport({
@@ -43,6 +53,7 @@ export const ActionReports = (_: { from: string }) => {
         label={label}
         nameSingular={nameSingular}
         addRow={add}
+        selection={selection}
         menus={<FilterButton isFiltered={isFiltered} />}
       />
       <div className="list-container">
@@ -62,6 +73,9 @@ export const ActionReports = (_: { from: string }) => {
                     rowId: id,
                   })
                 }
+                isSelected={selection.selected.has(id)}
+                onSelect={(shiftKey) => selection.toggle(id, shiftKey)}
+                isSelectionDeleting={selection.isDeleting}
               />
             ),
           )

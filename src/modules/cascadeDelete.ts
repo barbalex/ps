@@ -80,20 +80,26 @@ const childRowsWhere = (
   }
 }
 
-// walks the cascade from the root row, breadth-first: level 0 is the root
-// row itself, level n the rows cascade-deleted with level n-1's rows.
+// walks the cascade from the root row(s), breadth-first: level 0 is the
+// root itself, level n the rows cascade-deleted with level n-1's rows.
 // tables without locally present rows simply contribute nothing.
+// Several roots (a list's bulk delete) are walked together in one pass; a
+// root that lies inside another root's cascade is kept in level 0 only.
 export const captureCascadeClosure = async (
   db: QueryableDb,
-  root: { table: string; rowIdName: string; rowId: string },
+  root: { table: string; rowIdName: string; rowId: string | string[] },
 ): Promise<CascadeLevel[]> => {
   const graph = await getCascadeGraph(db)
+  const rowIds = [root.rowId].flat()
+  if (!rowIds.length) return []
   const rootRes = await db.query(
-    `SELECT * FROM ${root.table} WHERE ${root.rowIdName} = $1`,
-    [root.rowId],
+    `SELECT * FROM ${root.table} WHERE ${root.rowIdName} IN (${rowIds
+      .map((_, index) => `$${index + 1}`)
+      .join(', ')})`,
+    rowIds,
   )
-  const rootRow = rootRes.rows[0] as Record<string, unknown> | undefined
-  if (!rootRow) return []
+  const rootRows = rootRes.rows as Record<string, unknown>[]
+  if (!rootRows.length) return []
 
   // visited keys must carry the pk VALUE — inferPkColumn only names the
   // column; a name-only key would make every row of a table collide
@@ -102,11 +108,11 @@ export const captureCascadeClosure = async (
     return `${table}:${pk != null ? row[pk] : JSON.stringify(row)}`
   }
 
-  const visited = new Set([pkOf(root.table, rootRow)])
-  const levels: CascadeLevel[] = [{ table: root.table, rows: [rootRow] }]
-  let frontier: { table: string; row: Record<string, unknown> }[] = [
-    { table: root.table, row: rootRow },
-  ]
+  const visited = new Set(rootRows.map((row) => pkOf(root.table, row)))
+  const levels: CascadeLevel[] = [{ table: root.table, rows: rootRows }]
+  let frontier: { table: string; row: Record<string, unknown> }[] = rootRows.map(
+    (row) => ({ table: root.table, row }),
+  )
 
   for (let depth = 0; depth < 10 && frontier.length; depth++) {
     const frontierTables = new Set(frontier.map((f) => f.table))

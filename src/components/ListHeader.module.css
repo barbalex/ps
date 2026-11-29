@@ -1,3 +1,9 @@
+.selection {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .descriptionWrapper {
   padding: 10px 10px 0 10px;
 }

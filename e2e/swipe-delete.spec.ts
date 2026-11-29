@@ -3,12 +3,14 @@ import type { CDPSession } from '@playwright/test'
 import { ensureUser, grantRoles, login, psql } from './helpers.ts'
 
 /**
- * Swipe-to-delete on list rows (components/shared/Row.tsx), gmail-style:
+ * Deleting in lists (components/shared/Row.tsx), gmail-style:
  *
- * - swiping right shows a bin that turns red past the 30% threshold
+ * - touch: swiping right shows a bin that turns red past the 30% threshold
  * - releasing below the threshold slides the row back, nothing deleted
  * - releasing past the threshold deletes: the row collapses (rows below
  *   slide up, the bin squishes) and the live query removes it
+ * - desktop: hovering a row reveals a bin (same flow) and a checkbox that
+ *   selects rows for a bulk delete from the header, with one undo for all
  *
  * Uses a dedicated fixture project (own role) so the delete never touches
  * shared dev data: two check reports on a level-2 place, one is deleted.
@@ -31,10 +33,14 @@ const REPORT_2022_ID = 'e2e00000-0000-7000-8000-000000000008'
 // trigger the confirm dialog
 const REPORT_2020_ID = 'e2e00000-0000-7000-8000-000000000009'
 const QUANTITY_ID = 'e2e00000-0000-7000-8000-00000000000a'
+// a population with a child place: deleting it cascades, and the insert
+// trigger re-creates its role rows when an undo puts it back
+const PLACE3_ID = 'e2e00000-0000-7000-8000-00000000000b'
+const PLACE4_ID = 'e2e00000-0000-7000-8000-00000000000c'
 
-const listUrl =
-  `/data/projects/${PROJECT_ID}/subprojects/${SUBPROJECT_ID}` +
-  `/places/${PLACE1_ID}/places/${PLACE2_ID}/check-reports`
+const subprojectUrl =
+  `/data/projects/${PROJECT_ID}/subprojects/${SUBPROJECT_ID}`
+const listUrl = `${subprojectUrl}/places/${PLACE1_ID}/places/${PLACE2_ID}/check-reports`
 
 // the app follows the browser language; labels are generated from the year
 test.use({ locale: 'de-DE', hasTouch: true })
@@ -70,6 +76,14 @@ test.beforeEach(async () => {
     VALUES ('${PLACE2_ID}', '${SUBPROJECT_ID}', '${PLACE1_ID}', 2, 'swipe place 2')
     ON CONFLICT DO NOTHING;
 
+    INSERT INTO places (place_id, subproject_id, level, name)
+    VALUES ('${PLACE3_ID}', '${SUBPROJECT_ID}', 1, 'undo parent')
+    ON CONFLICT DO NOTHING;
+
+    INSERT INTO places (place_id, subproject_id, parent_id, level, name)
+    VALUES ('${PLACE4_ID}', '${SUBPROJECT_ID}', '${PLACE3_ID}', 2, 'undo child')
+    ON CONFLICT DO NOTHING;
+
     INSERT INTO check_reports (place_check_report_id, place_id, year)
     VALUES
       ('${REPORT_2021_ID}', '${PLACE2_ID}', 2021),
@@ -90,7 +104,7 @@ test.beforeEach(async () => {
     // sync filters need a role row per level (see shapeDefinitions.mjs):
     // a project role alone does not sync subprojects/places
     subprojectIds: [SUBPROJECT_ID],
-    placeIds: [PLACE1_ID, PLACE2_ID],
+    placeIds: [PLACE1_ID, PLACE2_ID, PLACE3_ID, PLACE4_ID],
   })
 })
 
@@ -278,5 +292,296 @@ test.describe('mobile undo bar', () => {
     await expect(bar).toBeVisible()
     await bar.getByRole('button').click()
     await expect(row2020).toBeVisible({ timeout: 30_000 })
+  })
+})
+
+// desktop rows have no swipe: the bin and the checkbox sit in their own
+// columns and fade in when the row is hovered
+const binOf = (row: ReturnType<Page['locator']>) =>
+  row.getByRole('button', { name: 'löschen' })
+const checkboxOf = (row: ReturnType<Page['locator']>) =>
+  row.getByRole('checkbox', { name: 'Auswählen' })
+// Fluent's checkbox input stays transparent under its drawn box — its
+// wrapper is what fades in and out
+const checkboxBoxOf = (row: ReturnType<Page['locator']>) =>
+  checkboxOf(row).locator('..')
+
+test.describe('desktop list delete', () => {
+  test.use({ viewport: { width: 1280, height: 800 }, hasTouch: false })
+
+  test('hovering a row reveals its bin; it deletes like a swipe and undo restores', async ({
+    page,
+  }) => {
+    await login(page, E2E_EMAIL, E2E_PASSWORD)
+    // warm-up: the 2020 quantity must have synced, otherwise its cascade
+    // capture sees no children and skips the dialog (see the mobile tests)
+    await page.goto(`${listUrl}/${REPORT_2020_ID}/quantities`)
+    await expect(page.locator('.list-container .row').first()).toBeVisible({
+      timeout: 120_000,
+    })
+    await page.goto(listUrl)
+
+    const row2021 = page.locator('.list-container .row', { hasText: '2021' })
+    const row2020 = page.locator('.list-container .row', { hasText: '2020' })
+    await expect(row2021).toBeVisible({ timeout: 120_000 })
+    await expect(row2020).toBeVisible()
+
+    // the controls hold their columns but stay invisible until hovered
+    const bin = binOf(row2021)
+    const checkbox = checkboxBoxOf(row2021)
+    await expect(bin).toHaveCSS('opacity', '0')
+    await expect(checkbox).toHaveCSS('opacity', '0')
+    await row2021.hover()
+    await expect(bin).toHaveCSS('opacity', '1')
+    await expect(checkbox).toHaveCSS('opacity', '1')
+
+    await bin.click()
+    await expect(row2021).toHaveCount(0, { timeout: 30_000 })
+
+    const bar = page.getByTestId('undo-delete-bar')
+    await expect(bar).toBeVisible()
+    await expect(bar).toContainText('2021')
+    await bar.getByRole('button').click()
+    await expect(row2021).toBeVisible({ timeout: 30_000 })
+
+    // a row with children asks first; canceling slides it back open
+    await row2020.hover()
+    await binOf(row2020).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toBeVisible()
+    await expect(dialog).toContainText('2020')
+    await dialog.getByRole('button', { name: 'Abbrechen' }).click()
+    await expect(dialog).toBeHidden()
+    await expect(row2020).toBeVisible()
+  })
+
+  test('checkboxes select rows for a bulk delete from the header; undo restores all', async ({
+    page,
+  }) => {
+    await login(page, E2E_EMAIL, E2E_PASSWORD)
+    // warm-up: see above
+    await page.goto(`${listUrl}/${REPORT_2020_ID}/quantities`)
+    await expect(page.locator('.list-container .row').first()).toBeVisible({
+      timeout: 120_000,
+    })
+    await page.goto(listUrl)
+
+    const row2020 = page.locator('.list-container .row', { hasText: '2020' })
+    const row2021 = page.locator('.list-container .row', { hasText: '2021' })
+    const row2022 = page.locator('.list-container .row', { hasText: '2022' })
+    await expect(row2021).toBeVisible({ timeout: 120_000 })
+    await expect(row2020).toBeVisible()
+    await expect(row2022).toBeVisible()
+    const header = page.locator('.list-view-header')
+    const selectAll = header.getByRole('checkbox', { name: 'Alle auswählen' })
+
+    // nothing selected: the normal header
+    await expect(header).not.toContainText('ausgewählt')
+
+    // selecting a row turns the header into a selection bar
+    await row2021.hover()
+    await checkboxOf(row2021).click()
+    await expect(header).toContainText('1 ausgewählt')
+    // the checkbox of a selected row stays visible
+    await row2022.hover()
+    await expect(checkboxBoxOf(row2021)).toHaveCSS('opacity', '1')
+    await expect(checkboxOf(row2021)).toBeChecked()
+
+    // select all, then clear
+    await selectAll.click()
+    await expect(header).toContainText('3 ausgewählt')
+    await header.getByRole('button', { name: 'Auswahl aufheben' }).click()
+    await expect(header).not.toContainText('ausgewählt')
+
+    // shift-click selects the range from the last clicked row (2020 and
+    // 2021 or 2021 and 2022 are neighbours, whichever way the list is
+    // sorted): two rows, never all three
+    await row2021.hover()
+    await checkboxOf(row2021).click()
+    await expect(header).toContainText('1 ausgewählt')
+    await row2022.hover()
+    await checkboxOf(row2022).click({ modifiers: ['Shift'] })
+    await expect(header).toContainText('2 ausgewählt')
+    await expect(checkboxOf(row2020)).not.toBeChecked()
+
+    // the bulk delete sits behind the same confirm menu as the form
+    // header's delete; a cascade asks again
+    await selectAll.click()
+    await expect(header).toContainText('3 ausgewählt')
+    const deleteButton = header.getByRole('button', {
+      name: '3 Einträge löschen',
+    })
+    await deleteButton.click()
+    await page.getByRole('menuitem', { name: 'Ja' }).click()
+
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toContainText('3 Einträge')
+    // cancel keeps the rows and the selection
+    await dialog.getByRole('button', { name: 'Abbrechen' }).click()
+    await expect(dialog).toBeHidden()
+    await expect(row2020).toBeVisible()
+    await expect(row2021).toBeVisible()
+    await expect(row2022).toBeVisible()
+    await expect(header).toContainText('3 ausgewählt')
+
+    await deleteButton.click()
+    await page.getByRole('menuitem', { name: 'Ja' }).click()
+    await expect(dialog).toContainText('3 Einträge')
+    await dialog.getByRole('button', { name: 'Löschen' }).click()
+    await expect(row2020).toHaveCount(0, { timeout: 30_000 })
+    await expect(row2021).toHaveCount(0)
+    await expect(row2022).toHaveCount(0)
+    // the selection is gone with its rows
+    await expect(header).not.toContainText('ausgewählt')
+
+    // one undo restores the whole selection, the cascaded quantity included.
+    // first let the delete reach the server, so the undo has to restore the
+    // rows there too instead of just dropping unsynced delete ops
+    const reportsOnServer = () =>
+      psql(
+        `SELECT count(*) FROM check_reports WHERE place_check_report_id IN ('${REPORT_2020_ID}', '${REPORT_2021_ID}', '${REPORT_2022_ID}')`,
+      )
+    await expect.poll(reportsOnServer, { timeout: 60_000 }).toBe('0')
+
+    const bar = page.getByTestId('undo-delete-bar')
+    await expect(bar).toBeVisible()
+    await expect(bar).toContainText('3 Einträge gelöscht')
+    await bar.getByRole('button').click()
+    await expect(row2020).toBeVisible({ timeout: 30_000 })
+    await expect(row2021).toBeVisible()
+    await expect(row2022).toBeVisible()
+    // the undo restores level by level, parents first: wait for the
+    // cascaded quantity to be back on the server before the full page load
+    // below, which would cut a running undo short
+    await expect
+      .poll(
+        () =>
+          psql(
+            `SELECT count(*) FROM check_report_quantities WHERE place_check_report_quantity_id = '${QUANTITY_ID}'`,
+          ),
+        { timeout: 60_000 },
+      )
+      .toBe('1')
+    await expect.poll(reportsOnServer, { timeout: 60_000 }).toBe('3')
+    await page.goto(`${listUrl}/${REPORT_2020_ID}/quantities`)
+    await expect(page.locator('.list-container .row').first()).toBeVisible({
+      timeout: 120_000,
+    })
+  })
+})
+
+test.describe('undo a population with children', () => {
+  // Deleting a place cascades its role rows; putting the place back makes
+  // the insert trigger re-create them under new ids, on the client and on
+  // the server. The undo must leave those to the trigger instead of
+  // fighting them (place_roles_project_user_id_unique), and still bring
+  // back everything else.
+  test.use({ viewport: { width: 1280, height: 800 } })
+
+  const onServer = (table: string, column: string, id: string) =>
+    psql(`SELECT count(*) FROM ${table} WHERE ${column} = '${id}'`)
+  const rolesOnServer = (placeId: string) =>
+    psql(`SELECT count(*) FROM place_roles WHERE place_id = '${placeId}'`)
+
+  // how the app names the parent: by its label, which is the id here
+  // (no label fields), or by its name — it depends on how the row was
+  // last written (fixture insert or a restore)
+  const parentLabel = new RegExp(`undo parent|${PLACE3_ID}`)
+
+  /** deletes the parent through its bin and confirms the cascade */
+  const deleteParent = async (page: Page) => {
+    const parent = page.locator('.list-container .row', {
+      hasText: PLACE3_ID,
+    })
+    await expect(parent).toBeVisible({ timeout: 120_000 })
+    await parent.hover()
+    await parent.getByRole('button', { name: 'löschen' }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toContainText(parentLabel)
+    await dialog.getByRole('button', { name: 'Löschen' }).click()
+    await expect(parent).toHaveCount(0, { timeout: 30_000 })
+  }
+  const undo = async (page: Page) => {
+    const bar = page.getByTestId('undo-delete-bar')
+    await expect(bar).toContainText(parentLabel)
+    await bar.getByRole('button').click()
+    await expect(
+      page.locator('.list-container .row', { hasText: PLACE3_ID }),
+    ).toBeVisible({ timeout: 30_000 })
+  }
+
+  test('undone right away: everything is back, nothing to restore on the server', async ({
+    page,
+  }) => {
+    const errors: string[] = []
+    page.on('console', (message) => {
+      if (message.type() === 'error') errors.push(message.text())
+    })
+    page.on('pageerror', (error) => errors.push(error.message))
+
+    await login(page, E2E_EMAIL, E2E_PASSWORD)
+    await page.goto(`${subprojectUrl}/places`)
+    const rolesBefore = Number(await rolesOnServer(PLACE3_ID))
+    expect(rolesBefore).toBeGreaterThan(0)
+
+    await deleteParent(page)
+    await undo(page)
+
+    // the queued delete was dropped in time or compensated: either way the
+    // server has both places again, with roles on the parent
+    await expect.poll(() => onServer('places', 'place_id', PLACE3_ID), {
+      timeout: 60_000,
+    }).toBe('1')
+    await expect.poll(() => onServer('places', 'place_id', PLACE4_ID), {
+      timeout: 60_000,
+    }).toBe('1')
+    await expect.poll(() => rolesOnServer(PLACE3_ID), {
+      timeout: 60_000,
+    }).not.toBe('0')
+    expect(errors.filter((text) => /undoDeleteRow|duplicate key/i.test(text)))
+      .toEqual([])
+  })
+
+  test('undone after the delete synced: the server restores the cascade too', async ({
+    page,
+  }) => {
+    const errors: string[] = []
+    page.on('console', (message) => {
+      if (message.type() === 'error') errors.push(message.text())
+    })
+    page.on('pageerror', (error) => errors.push(error.message))
+
+    await login(page, E2E_EMAIL, E2E_PASSWORD)
+    await page.goto(`${subprojectUrl}/places`)
+
+    await deleteParent(page)
+    // let the delete reach the server, so the undo has to restore there
+    await expect.poll(() => onServer('places', 'place_id', PLACE3_ID), {
+      timeout: 60_000,
+    }).toBe('0')
+    await expect.poll(() => onServer('places', 'place_id', PLACE4_ID), {
+      timeout: 60_000,
+    }).toBe('0')
+    await expect.poll(() => rolesOnServer(PLACE3_ID), {
+      timeout: 60_000,
+    }).toBe('0')
+
+    await undo(page)
+
+    // both places are back, and the trigger gave the parent its roles
+    await expect.poll(() => onServer('places', 'place_id', PLACE3_ID), {
+      timeout: 60_000,
+    }).toBe('1')
+    await expect.poll(() => onServer('places', 'place_id', PLACE4_ID), {
+      timeout: 60_000,
+    }).toBe('1')
+    await expect.poll(() => rolesOnServer(PLACE3_ID), {
+      timeout: 60_000,
+    }).not.toBe('0')
+    await expect.poll(() => rolesOnServer(PLACE4_ID), {
+      timeout: 60_000,
+    }).not.toBe('0')
+    expect(errors.filter((text) => /undoDeleteRow|duplicate key/i.test(text)))
+      .toEqual([])
   })
 })

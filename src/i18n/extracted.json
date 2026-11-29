@@ -1706,6 +1706,15 @@
   "deleteCascadeTitle": {
     "defaultMessage": "Wirklich löschen?"
   },
+  "deleteRowsConfirm": {
+    "defaultMessage": "{name} löschen?"
+  },
+  "deleteRowsCount": {
+    "defaultMessage": "{count, plural, one {# Eintrag} other {# Einträge}}"
+  },
+  "deleteRowsLabel": {
+    "defaultMessage": "{name} löschen"
+  },
   "docSingular": {
     "defaultMessage": "Doc"
   },
@@ -3296,6 +3305,9 @@
   "rootQcsRun.allOk": {
     "defaultMessage": "Alles i.O."
   },
+  "rowSelect": {
+    "defaultMessage": "Auswählen"
+  },
   "rptsInPrj": {
     "defaultMessage": "Berichte"
   },
@@ -3337,6 +3349,15 @@
   },
   "sY7iHm": {
     "defaultMessage": "Art-Verantwortliche Fachpersonen"
+  },
+  "selectAll": {
+    "defaultMessage": "Alle auswählen"
+  },
+  "selectionClear": {
+    "defaultMessage": "Auswahl aufheben"
+  },
+  "selectionCount": {
+    "defaultMessage": "{count} ausgewählt"
   },
   "setPasswordAlreadyExists": {
     "defaultMessage": "Passwort ist gesetzt. Du kannst es jetzt über \"Passwort ändern\" aktualisieren."
@@ -3634,6 +3655,9 @@
   },
   "uT5VwX": {
     "defaultMessage": "Typ"
+  },
+  "undoDeleteManyText": {
+    "defaultMessage": "{count, plural, one {# Eintrag} other {# Einträge}} gelöscht"
   },
   "undoDeleteText": {
     "defaultMessage": "{name} gelöscht"

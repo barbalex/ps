@@ -14,20 +14,24 @@ import type { CascadeLevel } from './cascadeDelete.ts'
 export type UndoDeleteContext = {
   table: string
   rowIdName: string
-  rowId: string
-  // id of the queued delete operation, so it can be dropped when it has not
-  // synced yet
-  opId: string
-  // the cascade captured before the delete: level 0 is the row itself, the
-  // following levels the cascade-deleted child rows (role tables first —
-  // see ROLE_TABLES in cascadeDelete.ts)
+  // the deleted rows themselves: one for a swipe or bin delete, several
+  // for a list's bulk delete
+  rowIds: string[]
+  // ids of the queued delete operations, so they can be dropped when they
+  // have not synced yet
+  opIds: string[]
+  // the cascade captured before the delete: level 0 holds the rows
+  // themselves, the following levels the cascade-deleted child rows (role
+  // tables first — see ROLE_TABLES in cascadeDelete.ts)
   closure: CascadeLevel[]
+  // the deleted row's name, or a count ("3 Einträge") for a bulk delete
   label: string
   // changes on every delete so the bar can re-arm its timer/animation
   time: number
 }
 
-// the most recent swipe-to-delete, shown as an undo bar (mobile only)
+// the most recent delete from a list row or form header, shown as an undo
+// bar (components/UndoDeleteBar.tsx)
 export const undoDeleteAtom = atom<UndoDeleteContext | null>(null)
 
 // only the columns the sync shape knows are restorable: they exclude
@@ -69,10 +73,11 @@ const restorableColumns = async (db: QueryableDb, table: string): Promise<string
   return (await cache).get(table) ?? []
 }
 
-// undoes a swipe-to-delete: drops the queued delete operation (when it has
-// not synced yet — otherwise the compensating inserts below restore the
-// rows server-side), re-inserts the captured cascade locally level by
-// level (idempotent) and queues the inserts for sync.
+// undoes a delete (single row or a whole bulk selection): drops the queued
+// delete operations (when they have not synced yet — otherwise the
+// compensating inserts below restore the rows server-side), re-inserts the
+// captured cascade locally level by level (idempotent) and queues the
+// inserts for sync.
 //
 // the compensating inserts skip the client-side permission check: the
 // delete operation that removed these rows was already permission-checked,
@@ -80,13 +85,14 @@ const restorableColumns = async (db: QueryableDb, table: string): Promise<string
 // are themselves deleted (they are restored first for exactly that
 // reason). the server applies its own enforcement and reports duplicates
 // instead of failing, so restoring over rows the delete never touched is
-// harmless.
+// harmless. rows a trigger re-created (general place roles) are left to
+// the trigger on each side, see below.
 export const undoDeleteRow = async (ctx: UndoDeleteContext): Promise<void> => {
   const db = store.get(pgliteDbAtom)
   if (!db) return
-  const { opId, closure } = ctx
+  const { opIds, closure } = ctx
 
-  if (opId) store.set(removeOperationAtom, opId)
+  for (const opId of opIds) store.set(removeOperationAtom, opId)
   store.set(undoDeleteAtom, null)
 
   for (const level of closure) {
@@ -101,13 +107,24 @@ export const undoDeleteRow = async (ctx: UndoDeleteContext): Promise<void> => {
       const columns = tableColumns.filter((c) => c in row)
       if (!columns.length) continue
       try {
+        // no conflict target: a row the cascade took can be back already
+        // under another id — the places insert trigger re-creates a place's
+        // general role rows the moment the place is back
         await db.query(
           `INSERT INTO ${level.table} (${columns.join(', ')})
           VALUES (${columns.map((_, i) => `$${i + 1}`).join(', ')})
-          ON CONFLICT (${pk}) DO NOTHING`,
+          ON CONFLICT DO NOTHING`,
           columns.map((c) => row[c]),
         )
-        rows.push(row)
+        // queue only what is back under its own id (the server may lack
+        // it). a row a trigger re-created under a new id stays unqueued: the
+        // server's copy of the trigger creates it there too — inserting it
+        // would collide, or be refused (only triggers may set the owner role)
+        const isBack = await db.query(
+          `SELECT 1 FROM ${level.table} WHERE ${pk} = $1`,
+          [row[pk]],
+        )
+        if (isBack.rows.length) rows.push(row)
       } catch (error) {
         console.error(
           `undoDeleteRow: could not restore ${level.table} row:`,
@@ -125,8 +142,10 @@ export const undoDeleteRow = async (ctx: UndoDeleteContext): Promise<void> => {
     store.set(addOperationAtom, {
       table: level.table,
       operation: rows.length > 1 ? 'insertMany' : 'insert',
-      ...(level.table === ctx.table && rows.length === 1
-        ? { rowIdName: ctx.rowIdName, rowId: ctx.rowId }
+      ...(level.table === ctx.table &&
+      rows.length === 1 &&
+      ctx.rowIds.length === 1
+        ? { rowIdName: ctx.rowIdName, rowId: ctx.rowIds[0] }
         : {}),
       draft: rows.length > 1 ? draft : draft[0],
       skipPermissionCheck: true,

@@ -3,6 +3,7 @@ import { useParams, useNavigate } from '@tanstack/react-router'
 import { createCheck } from '../modules/createRows.ts'
 import { useRequestRowDelete } from '../modules/deleteRow.ts'
 import { useChecksNavData } from '../modules/useChecksNavData.ts'
+import { useRowSelection } from '../modules/useRowSelection.ts'
 import { ListHeader } from '../components/ListHeader.tsx'
 import { Row } from '../components/shared/Row.tsx'
 import { LayerMenu } from '../components/shared/LayerMenu.tsx'
@@ -22,6 +23,10 @@ export const Checks = ({ from }: { from: string }) => {
   const { navs, label, nameSingular } = navData
 
   const requestDelete = useRequestRowDelete()
+  const selection = useRowSelection(
+    navs.map((row) => row.id),
+    (rowIds) => requestDelete({ table: 'checks', rowIdName: 'check_id', rowIds }),
+  )
 
   const add = async () => {
     const id = await createCheck({
@@ -39,6 +44,7 @@ export const Checks = ({ from }: { from: string }) => {
         label={label}
         nameSingular={nameSingular}
         addRow={add}
+        selection={selection}
         menus={
           <>
             <LayerMenu
@@ -63,6 +69,9 @@ export const Checks = ({ from }: { from: string }) => {
               onDelete={() =>
                 requestDelete({ table: 'checks', rowIdName: 'check_id', rowId: id })
               }
+              isSelected={selection.selected.has(id)}
+              onSelect={(shiftKey) => selection.toggle(id, shiftKey)}
+              isSelectionDeleting={selection.isDeleting}
             />
           ))
         )}
