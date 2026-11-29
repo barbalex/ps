@@ -14,6 +14,7 @@ import { MIN_PASSWORD_LENGTH } from '../../modules/passwordPolicy.mjs'
 import {
   getAuthErrorCode,
   getSignInErrorKind,
+  isExistingAccountError,
   type AuthError,
   type SignInErrorKind,
 } from '../../modules/signInError.ts'
@@ -83,6 +84,10 @@ export const EmailPassword = ({
   const [isPasswordResetLoading, setIsPasswordResetLoading] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState('')
+  // the address already has an account: the ways into it are shown instead
+  const [accountExists, setAccountExists] = useState(false)
+  // a password sign-in failed: a reminder that there are other methods
+  const [otherMethodsHint, setOtherMethodsHint] = useState(false)
   // the last sign-in attempt failed because the address was not confirmed
   // yet: offer a new confirmation code right here
   const [verificationRequired, setVerificationRequired] = useState(false)
@@ -480,6 +485,7 @@ export const EmailPassword = ({
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
     setError('')
+    setOtherMethodsHint(false)
     setPasswordResetMessage('')
 
     if (!isSignUp && twoFactorRequired) {
@@ -506,6 +512,12 @@ export const EmailPassword = ({
         })
 
         if (result.error) {
+          if (isExistingAccountError(result.error)) {
+            // not a failure to dwell on: the ways into the account are
+            // shown instead, for the address that was typed
+            setAccountExists(true)
+            return
+          }
           setError(
             isBreachedPassword(result.error)
               ? breachedPasswordMessage()
@@ -595,6 +607,7 @@ export const EmailPassword = ({
           }
           const errorKind = getSignInErrorKind(signInError)
           setVerificationRequired(errorKind === 'unverified')
+          setOtherMethodsHint(errorKind === 'credentials')
           setError(getLocalizedSignInError(errorKind, signInError.message))
         } else {
           await onLoggedIn(setError)
@@ -618,6 +631,8 @@ export const EmailPassword = ({
     const nextIsSignUp = !isSignUp
     setIsSignUp(nextIsSignUp)
     setError('')
+    setAccountExists(false)
+    setOtherMethodsHint(false)
     setPasswordResetMessage('')
     setFieldErrors({})
     setVerificationRequired(false)
@@ -766,6 +781,15 @@ export const EmailPassword = ({
       {error && !emailVerifiedInForm && (
         <div className={styles.generalError}>{error}</div>
       )}
+      {otherMethodsHint && (
+        <p className={styles.authHint}>
+          {formatMessage({
+            id: 'authSignInOtherMethodsHint',
+            defaultMessage:
+              'Mit Google, Microsoft oder einem Passkey angemeldet? Dann bitte so – oder setze dir mit «Neues Passwort setzen» ein Passwort.',
+          })}
+        </p>
+      )}
       {emailVerifiedInForm && (
         <div className={styles.successMessage}>
           {formatMessage({
@@ -777,6 +801,32 @@ export const EmailPassword = ({
       )}
       {passwordResetMessage && (
         <div className={styles.successMessage}>{passwordResetMessage}</div>
+      )}
+      {accountExists && (
+        <div className={styles.accountToolsPanel}>
+          <p className={styles.toggleText}>
+            {formatMessage({
+              id: 'authSignUpAccountExists',
+              defaultMessage:
+                'Für diese Adresse gibt es schon ein Konto. Melde dich an – mit Google, Microsoft, einem Passkey oder deinem Passwort.',
+            })}
+          </p>
+          <button
+            type="button"
+            className={styles.inlineTextLink}
+            onClick={async () => {
+              // the link goes to the address typed into the form
+              setAccountExists(false)
+              await handleRequestPasswordReset()
+            }}
+            disabled={isLoading}
+          >
+            {formatMessage({
+              id: 'authSignUpForgotPassword',
+              defaultMessage: 'Kein Passwort? Reset-Link senden',
+            })}
+          </button>
+        </div>
       )}
       <form className={styles.authForm} onSubmit={handleSubmit}>
         {/* comes after the passkey and Google buttons */}
