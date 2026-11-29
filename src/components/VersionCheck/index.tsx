@@ -59,8 +59,9 @@ const isUpdateInFlight = (pending: PendingUpdate | null): boolean =>
  * worker update. Stale clients otherwise fail silently against
  * the api. Ported from apflora (apf2).
  *
- * The replacement worker activates before we reload. The handshake survives
- * reloads in localStorage and gives up after MAX_UPDATE_ATTEMPTS.
+ * The reload takes the new page from the network (prepareAppUpdate.ts); the
+ * worker catches up in the background. The handshake survives reloads in
+ * localStorage and gives up after MAX_UPDATE_ATTEMPTS.
  *
  * A dismissed banner only hides it for as long as this bundle runs —
  * stale clients degrade the shared api for everyone, so the update is
