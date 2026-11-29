@@ -1,0 +1,376 @@
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest'
+import { v7 as uuidv7 } from 'uuid'
+
+/**
+ * A project that came in under electric.syncing — a fixture, a seed, an
+ * import — has no own vector layers: the server triggers that make them skip
+ * those writes. Places got a layer when the first place was created; checks
+ * and actions had none to draw from. The client now completes the set by the
+ * triggers' rules (dev-documentation.md §9).
+ *
+ * Two in-memory Postgres stand in for the two sides, as in
+ * vectorLayerDisplaysCreation.test.ts: the client's database (the app's
+ * schema and triggers, as PGlite runs them) and the server's (plus the
+ * write-permission triggers and apply_operations, which applies the client's
+ * queued operations the way PostgREST does).
+ */
+
+type Db = Awaited<
+  ReturnType<typeof import('./helpers/createTestDb.ts').createTestDb>
+>['db']
+type StoreModule = typeof import('../src/store.ts')
+type EnsureModule = typeof import('../src/modules/ensureOwnVectorLayers.ts')
+// what addOperationAtom is called with: the operation without id and time
+type Operation = {
+  table: string
+  operation: string
+  draft?: Record<string, unknown>
+}
+
+const WRITER = '00000000-0000-7000-8000-000000000002' // write-all in the fixture
+const READER = '00000000-0000-7000-8000-000000000001' // read-all
+const STRANGER = '00000000-0000-7000-8000-000000000005' // a role on one place only
+const claimsOf = (userId: string) =>
+  `SET request.jwt.claims = '{"role":"app_user","user_id":"${userId}"}';`
+const OBSERVATION_IMPORT = '00000000-0000-7000-8000-0000000000aa'
+
+let client: Db
+let server: Db
+let projectId: string
+let placeId: string
+let subprojectId: string
+let store: StoreModule
+let ensureOwnVectorLayers: EnsureModule['ensureOwnVectorLayers']
+let setSpy: ReturnType<typeof vi.spyOn>
+
+// the operations queued since the spy was (re)created, oldest first
+const queued = (): Operation[] =>
+  setSpy.mock.calls
+    .filter(([atom]) => atom === store.addOperationAtom)
+    .map(([, operation]) => operation as Operation)
+
+type OwnLayerRow = {
+  vector_layer_id: string
+  name: string | null
+  own_table: string | null
+  own_table_level: number | null
+  displays: number
+}
+
+const ownLayersOf = async (db: Db) =>
+  (
+    await db.query<OwnLayerRow>(
+      `SELECT vl.vector_layer_id::text AS vector_layer_id, vl.name, vl.own_table, vl.own_table_level,
+              (SELECT count(*)::int FROM vector_layer_displays d WHERE d.vector_layer_id = vl.vector_layer_id) AS displays
+       FROM vector_layers vl
+       WHERE vl.project_id = $1 AND vl.type = 'own'
+       ORDER BY vl.name`,
+      [projectId],
+    )
+  ).rows
+
+const layerNamesOf = async (db: Db) =>
+  (await ownLayersOf(db)).map((row) => row.name)
+
+const ensure = (userId: string | null) =>
+  ensureOwnVectorLayers([projectId], userId)
+
+// the server applies what the client queued: "status: rows" per operation
+const applyOnServer = async (operations: Operation[]) =>
+  (
+    await server.query<{ status: string; detail: string }>(
+      `SELECT * FROM apply_operations($1::jsonb)`,
+      [
+        JSON.stringify(
+          operations.map((operation) => ({
+            ...operation,
+            time: '2026-11-24T12:00:00Z',
+          })),
+        ),
+      ],
+    )
+  ).rows.map((row) => `${row.status}: ${row.detail}`)
+
+// what becomes of the queue in the app: the server applies it and it empties.
+// Until then the project's layers count as pending and are left alone
+const flush = async () => {
+  const results = applyOnServer(queued())
+  store.store.set(store.operationsQueueAtom, [])
+  return results
+}
+
+// a place level as a fixture writes it: under electric.syncing, so the
+// client's trigger makes no level-2 layers of its own
+const addPlaceLevel = async (
+  level: 1 | 2,
+  flags: { observations?: boolean; actions?: boolean; checks?: boolean } = {},
+) => {
+  await client.transaction(async (tx) => {
+    await tx.exec("SET LOCAL electric.syncing = 'true'")
+    await tx.query(
+      `INSERT INTO place_levels (place_level_id, project_id, level, observations, actions, checks)
+       VALUES ($1, $2, $3, $4, $5, $6)`,
+      [
+        uuidv7(),
+        projectId,
+        level,
+        flags.observations ?? false,
+        flags.actions ?? false,
+        flags.checks ?? false,
+      ],
+    )
+  })
+}
+
+const addObservation = async () => {
+  await client.transaction(async (tx) => {
+    await tx.exec("SET LOCAL electric.syncing = 'true'")
+    await tx.query(
+      `INSERT INTO observation_imports (observation_import_id, subproject_id, name) VALUES ($1, $2, 'test')`,
+      [OBSERVATION_IMPORT, subprojectId],
+    )
+    await tx.query(
+      `INSERT INTO observations (observation_id, observation_import_id, place_id) VALUES ($1, $2, $3)`,
+      [uuidv7(), OBSERVATION_IMPORT, placeId],
+    )
+  })
+}
+
+beforeAll(async () => {
+  const { createTestDb } = await import('./helpers/createTestDb.ts')
+  const [clientFixture, serverFixture] = await Promise.all([
+    createTestDb(['08_syncIgnoreDuplicateInsertTriggers.sql']),
+    createTestDb(['12_writePermissionTriggers.sql', '14_applyOperations.sql']),
+  ])
+  client = clientFixture.db
+  server = serverFixture.db
+  projectId = clientFixture.ids.project
+  placeId = clientFixture.ids.place
+  subprojectId = clientFixture.ids.subproject
+  store = await import('../src/store.ts')
+  ensureOwnVectorLayers = (
+    await import('../src/modules/ensureOwnVectorLayers.ts')
+  ).ensureOwnVectorLayers
+  // on the server every write is an app user's
+  await server.exec(claimsOf(WRITER))
+})
+
+beforeEach(async () => {
+  store.store.set(store.pgliteDbAtom, client)
+  store.store.set(store.operationsQueueAtom, [])
+  setSpy = vi.spyOn(store.store, 'set')
+  // the project as a fixture brings it, on both sides: no own layers, no
+  // place levels, no observations
+  for (const db of [client, server]) {
+    await db.transaction(async (tx) => {
+      await tx.exec("SET LOCAL electric.syncing = 'true'")
+      await tx.query(
+        'DELETE FROM observation_imports WHERE observation_import_id = $1',
+        [OBSERVATION_IMPORT],
+      )
+      await tx.query('DELETE FROM place_levels WHERE project_id = $1', [
+        projectId,
+      ])
+      await tx.query(
+        `DELETE FROM vector_layers WHERE project_id = $1 AND type = 'own'`,
+        [projectId],
+      )
+    })
+  }
+})
+
+afterEach(() => {
+  setSpy.mockRestore()
+})
+
+afterAll(async () => {
+  await client?.close()
+  await server?.close()
+})
+
+describe('ensureOwnVectorLayers', () => {
+  it('gives a project that came in under electric.syncing the level-1 layers the project trigger makes', async () => {
+    // whatever its place level says: the trigger runs before any level is
+    // configured
+    await addPlaceLevel(1, { actions: false, checks: false })
+
+    expect(await ensure(WRITER)).toBe(3)
+    expect(await layerNamesOf(client)).toEqual([
+      'actions_1',
+      'checks_1',
+      'places_1',
+    ])
+    // one display each, both as queued operations
+    expect((await ownLayersOf(client)).map((row) => row.displays)).toEqual([
+      1, 1, 1,
+    ])
+    expect(queued().map((operation) => operation.table)).toEqual([
+      'vector_layers',
+      'vector_layer_displays',
+      'vector_layers',
+      'vector_layer_displays',
+      'vector_layers',
+      'vector_layer_displays',
+    ])
+    expect(
+      queued()
+        .filter((operation) => operation.table === 'vector_layers')
+        .map((operation) => [
+          operation.draft?.name,
+          operation.draft?.own_table,
+          operation.draft?.own_table_level,
+        ]),
+    ).toEqual([
+      ['places_1', 'places', 1],
+      ['actions_1', 'actions', 1],
+      ['checks_1', 'checks', 1],
+    ])
+  })
+
+  it('adds the level-2 layers once that place level exists and has the tables switched on', async () => {
+    await ensure(WRITER)
+    expect(await layerNamesOf(client)).toEqual([
+      'actions_1',
+      'checks_1',
+      'places_1',
+    ])
+    await flush()
+
+    await addPlaceLevel(2, { actions: true })
+    expect(await ensure(WRITER)).toBe(2)
+    expect(await layerNamesOf(client)).toEqual([
+      'actions_1',
+      'actions_2',
+      'checks_1',
+      'places_1',
+      'places_2',
+    ])
+  })
+
+  it('reaches the server as queued operations, with one display per layer there too', async () => {
+    await addPlaceLevel(2, { actions: true, checks: true })
+    await ensure(WRITER)
+
+    const operations = queued()
+    expect(operations).toHaveLength(12)
+    expect(await applyOnServer(operations)).toEqual(
+      Array(12).fill('applied: 1 rows'),
+    )
+    expect(await ownLayersOf(server)).toEqual(await ownLayersOf(client))
+    expect((await ownLayersOf(server)).map((row) => row.displays)).toEqual(
+      Array(6).fill(1),
+    )
+  })
+
+  it('is free to run again: nothing is queued twice', async () => {
+    await ensure(WRITER)
+    setSpy.mockClear()
+
+    expect(await ensure(WRITER)).toBe(0)
+    expect(queued()).toEqual([])
+  })
+
+  it('takes a layer of that table and level as given, whatever its name', async () => {
+    // fixtures name their own layers freely
+    await client.query(
+      `INSERT INTO vector_layers (vector_layer_id, project_id, type, name, own_table, own_table_level)
+       VALUES ($1, $2, 'own', 'InfoFormsChecks', 'checks', 1)`,
+      [uuidv7(), projectId],
+    )
+
+    await ensure(WRITER)
+    expect(await layerNamesOf(client)).toEqual([
+      'InfoFormsChecks',
+      'actions_1',
+      'places_1',
+    ])
+  })
+
+  it('leaves a project alone while its layer inserts are still queued', async () => {
+    store.store.set(store.operationsQueueAtom, [
+      {
+        id: 'queued-elsewhere',
+        time: '2026-11-24T12:00:00Z',
+        table: 'vector_layers',
+        operation: 'insert',
+        draft: { project_id: projectId, name: 'checks_1' },
+      },
+    ])
+    setSpy.mockClear()
+
+    expect(await ensure(WRITER)).toBe(0)
+    expect(queued()).toEqual([])
+    expect(await layerNamesOf(client)).toEqual([])
+  })
+
+  it('adds the observation layers once there are observations, for the place levels that have them', async () => {
+    await addPlaceLevel(1, { observations: true })
+    await addPlaceLevel(2, { observations: true })
+    await ensure(WRITER)
+    expect(await layerNamesOf(client)).toEqual([
+      'actions_1',
+      'checks_1',
+      'places_1',
+      'places_2',
+    ])
+    await flush()
+
+    await addObservation()
+    expect(await ensure(WRITER)).toBe(6)
+    expect(await layerNamesOf(client)).toEqual([
+      'actions_1',
+      'checks_1',
+      'observations_assigned_1',
+      'observations_assigned_2',
+      'observations_assigned_lines_1',
+      'observations_assigned_lines_2',
+      'observations_not_to_assign',
+      'observations_to_assess',
+      'places_1',
+      'places_2',
+    ])
+  })
+
+  it('queues nothing for a user the server would turn away', async () => {
+    // a lesser role's insert is rejected there and reverted here — and with
+    // the operation gone from the queue the provider runs this again
+    for (const userId of [READER, STRANGER, null]) {
+      expect(await ensure(userId)).toBe(0)
+    }
+    expect(queued()).toEqual([])
+    expect(await layerNamesOf(client)).toEqual([])
+
+    // the rule this mirrors: the server's write check on vector_layers
+    await server.exec(claimsOf(READER))
+    try {
+      expect(
+        await applyOnServer([
+          {
+            table: 'vector_layers',
+            operation: 'insert',
+            draft: {
+              vector_layer_id: uuidv7(),
+              project_id: projectId,
+              name: 'checks_1',
+              type: 'own',
+              own_table: 'checks',
+              own_table_level: 1,
+              max_features: 1000,
+            },
+          },
+        ]),
+      ).toEqual([expect.stringMatching(/^permission: /)])
+    } finally {
+      await server.exec(claimsOf(WRITER))
+    }
+  })
+})
