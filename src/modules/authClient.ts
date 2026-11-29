@@ -19,20 +19,7 @@ export const getAuthRequestHeaders = (headers?: HeadersInit): Headers => {
   return resolvedHeaders
 }
 
-const getProductionAuthBaseUrl = () => {
-  const host = window?.location?.hostname?.toLowerCase() ?? ''
-  if (host.endsWith('promote-species.app')) {
-    return 'https://auth.promote-species.app'
-  }
-  // arten-fördern.ch: /auth is proxied same-origin by Netlify (_redirects).
-  // The auth server must be same-origin: its session cookie can never cross
-  // the .ch/.app TLD boundary (SameSite) and cross-site cookies are being
-  // phased out anyway.
-  if (host.endsWith('xn--arten-frdern-bjb.ch') || host === 'arten-fördern.ch') {
-    return window.location.origin
-  }
-  return 'https://auth.xn--arten-frdern-bjb.app'
-}
+const getProductionAuthBaseUrl = () => 'https://auth.promote-species.app'
 
 export const getAuthBaseUrl = () =>
   isLocalDevHost() ?

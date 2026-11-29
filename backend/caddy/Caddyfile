@@ -20,126 +20,11 @@
   }
 }
 
-auth.xn--arten-frdern-bjb.app {
-  import security_headers
-  @auth_arten_preflight {
-    method OPTIONS
-    header Origin https://xn--arten-frdern-bjb.app
-  }
-
-  handle @auth_arten_preflight {
-    header Access-Control-Allow-Origin "https://xn--arten-frdern-bjb.app"
-    header Access-Control-Allow-Methods "GET,POST,PUT,DELETE,OPTIONS"
-    header Access-Control-Allow-Headers "Authorization, Content-Type, x-app-language"
-    header Access-Control-Allow-Credentials "true"
-    header Vary "Origin"
-    respond "" 204
-  }
-
-  @auth_arten_origin header Origin https://xn--arten-frdern-bjb.app
-  header @auth_arten_origin Access-Control-Allow-Origin "https://xn--arten-frdern-bjb.app"
-  header @auth_arten_origin Access-Control-Allow-Credentials "true"
-  header @auth_arten_origin Vary "Origin"
-
-  reverse_proxy * ps_auth:3003 {
-    # Preserve client-supplied X-Forwarded-Host/Proto (set by the Netlify
-    # proxy for arten-fördern.ch) — Caddy would otherwise overwrite them
-    # with its own Host/protocol, breaking the auth server's per-request
-    # base-URL resolution. Empty values remove the header, so direct
-    # requests fall back to Host and https as before.
-    header_up X-Forwarded-Host {http.request.header.X-Forwarded-Host}
-    header_up X-Forwarded-Proto {http.request.header.X-Forwarded-Proto}
-    header_down -Access-Control-Allow-Origin
-    header_down -Access-Control-Allow-Credentials
-    header_down -Vary
-  }
-}
-
-# use caddy to cache requests to electric, see: https://electric-sql.com/docs/guides/deployment#caching-proxy
-# https://electric-sql.com/docs/api/http#caching
-sync.xn--arten-frdern-bjb.app {
-  import security_headers
-  @syncPreflight method OPTIONS
-  handle @syncPreflight {
-    header Access-Control-Allow-Origin "*"
-    header Access-Control-Allow-Methods "GET, OPTIONS"
-    header Access-Control-Allow-Headers "Authorization, Content-Type"
-    header Access-Control-Max-Age "86400"
-    respond "" 204
-  }
-
-  # '?' = set only when absent, deferred until the response is written: the
-  # forward_auth endpoint relays the auth server's own CORS header on
-  # 401/403, and a second one makes the browser reject the response. Deferred
-  # headers never reach responses caddy generates itself — see handle_errors.
-  header ?Access-Control-Allow-Origin *
-
-  handle {
-    forward_auth ps_auth:3003 {
-      uri /auth/electric/check
-    }
-
-    reverse_proxy ps_electric:3000 {
-      # Disable buffering so SSE events are flushed immediately
-      flush_interval -1
-    }
-  }
-
-  # An unreachable upstream (the auth container restarting, electric down)
-  # makes caddy answer 502 itself. Deferred headers do not reach such a
-  # response, and without the CORS header the browser reports an opaque CORS
-  # error instead of the 502.
-  handle_errors {
-    header Access-Control-Allow-Origin *
-    respond "" {err.status_code}
-  }
-
-  encode gzip
-}
-
-api.xn--arten-frdern-bjb.app {
-  import security_headers
-  @arten_preflight {
-    method OPTIONS
-    header Origin https://xn--arten-frdern-bjb.app
-  }
-
-  handle @arten_preflight {
-    header Access-Control-Allow-Origin "https://xn--arten-frdern-bjb.app"
-    header Access-Control-Allow-Methods "GET,POST,PATCH,PUT,DELETE,OPTIONS"
-    header Access-Control-Allow-Headers "Authorization, Content-Type, Prefer, Range"
-    header Access-Control-Allow-Credentials "true"
-    header Access-Control-Expose-Headers "Content-Range, Content-Location"
-    header Vary "Origin"
-    respond "" 204
-  }
-
-  @arten_origin header Origin https://xn--arten-frdern-bjb.app
-  header @arten_origin Access-Control-Allow-Origin "https://xn--arten-frdern-bjb.app"
-  header @arten_origin Access-Control-Allow-Credentials "true"
-  header @arten_origin Access-Control-Expose-Headers "Content-Range, Content-Location"
-  header @arten_origin Vary "Origin"
-
-  reverse_proxy * ps_postgrest:3002 {
-    header_down -Access-Control-Allow-Origin
-  }
-}
-
 auth.promote-species.app {
   import security_headers
   @auth_promote_preflight {
     method OPTIONS
     header Origin https://promote-species.app
-  }
-
-  @auth_arten_app_preflight {
-    method OPTIONS
-    header Origin https://xn--arten-frdern-bjb.app
-  }
-
-  @auth_arten_ch_preflight {
-    method OPTIONS
-    header Origin https://xn--arten-frdern-bjb.ch
   }
 
   handle @auth_promote_preflight {
@@ -151,38 +36,10 @@ auth.promote-species.app {
     respond "" 204
   }
 
-  handle @auth_arten_app_preflight {
-    header Access-Control-Allow-Origin "https://xn--arten-frdern-bjb.app"
-    header Access-Control-Allow-Methods "GET,POST,PUT,DELETE,OPTIONS"
-    header Access-Control-Allow-Headers "Authorization, Content-Type, x-app-language"
-    header Access-Control-Allow-Credentials "true"
-    header Vary "Origin"
-    respond "" 204
-  }
-
-  handle @auth_arten_ch_preflight {
-    header Access-Control-Allow-Origin "https://xn--arten-frdern-bjb.ch"
-    header Access-Control-Allow-Methods "GET,POST,PUT,DELETE,OPTIONS"
-    header Access-Control-Allow-Headers "Authorization, Content-Type, x-app-language"
-    header Access-Control-Allow-Credentials "true"
-    header Vary "Origin"
-    respond "" 204
-  }
-
   @auth_promote_origin header Origin https://promote-species.app
   header @auth_promote_origin Access-Control-Allow-Origin "https://promote-species.app"
   header @auth_promote_origin Access-Control-Allow-Credentials "true"
   header @auth_promote_origin Vary "Origin"
-
-  @auth_arten_app_origin header Origin https://xn--arten-frdern-bjb.app
-  header @auth_arten_app_origin Access-Control-Allow-Origin "https://xn--arten-frdern-bjb.app"
-  header @auth_arten_app_origin Access-Control-Allow-Credentials "true"
-  header @auth_arten_app_origin Vary "Origin"
-
-  @auth_arten_ch_origin header Origin https://xn--arten-frdern-bjb.ch
-  header @auth_arten_ch_origin Access-Control-Allow-Origin "https://xn--arten-frdern-bjb.ch"
-  header @auth_arten_ch_origin Access-Control-Allow-Credentials "true"
-  header @auth_arten_ch_origin Vary "Origin"
 
   reverse_proxy * ps_auth:3003 {
     header_down -Access-Control-Allow-Origin

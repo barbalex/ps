@@ -19,22 +19,13 @@ const app = express()
 // production caddy container on the docker network (same list as
 // advanced.ipAddress.trustedProxies in auth.mjs) — so req.ip resolves to the
 // real client address for the rate limiters below instead of the proxy's.
-// Client-supplied X-Forwarded-For from untrusted sources is ignored; only
-// arten-fördern.ch users arrive via an extra (Netlify) hop and share its
-// egress IP as their bucket.
+// Client-supplied X-Forwarded-For from untrusted sources is ignored.
 app.set('trust proxy', ['loopback', '172.16.0.0/12'])
 
 const port = Number(process.env.PORT ?? 3003)
-const appUrls = [
-  'https://promote-species.app',
-  'https://xn--arten-frdern-bjb.app',
-]
+const appUrls = ['https://promote-species.app']
 const requiredCorsOrigins = [
   'http://localhost:5176',
-  'https://arten-fördern.app',
-  'https://xn--arten-frdern-bjb.app',
-  'https://arten-fördern.ch',
-  'https://xn--arten-frdern-bjb.ch',
   'https://promote-species.app',
 ]
 const configuredCorsOrigins = (process.env.CORS_ORIGINS ?? '')
