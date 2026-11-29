@@ -15,6 +15,7 @@ import {
   createSignInThrottle,
   isKnownBreachedPassword,
 } from './passwordPolicy.mjs'
+import { getMicrosoftUserInfo } from './microsoftIdentity.mjs'
 
 const DATABASE_URL = process.env.DATABASE_URL
 const AUTH_BASE_URL = process.env.BETTER_AUTH_URL?.trim()
@@ -36,6 +37,13 @@ const GITHUB_CLIENT_ID = process.env.GITHUB_CLIENT_ID?.trim()
 const GITHUB_CLIENT_SECRET = process.env.GITHUB_CLIENT_SECRET?.trim()
 const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID?.trim()
 const GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET?.trim()
+const MICROSOFT_CLIENT_ID = process.env.MICROSOFT_CLIENT_ID?.trim()
+const MICROSOFT_CLIENT_SECRET = process.env.MICROSOFT_CLIENT_SECRET?.trim()
+// which accounts may sign in: those of every organisation and personal
+// Microsoft accounts (common), or only "organizations", or only "consumers"
+const MICROSOFT_TENANT_ID = process.env.MICROSOFT_TENANT_ID?.trim() || 'common'
+// sovereign clouds answer elsewhere; the tests point it at a stand-in
+const MICROSOFT_AUTHORITY = process.env.MICROSOFT_AUTHORITY?.trim()
 const MAILGUN_API_KEY = process.env.MAILGUN_API_KEY?.trim()
 const MAILGUN_BASE_URL = process.env.MAILGUN_BASE_URL?.trim()
 const MAILGUN_DOMAIN = process.env.MAILGUN_DOMAIN?.trim()
@@ -210,6 +218,25 @@ if (GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET) {
 } else {
   console.warn(
     'Google auth provider is disabled because credentials are missing',
+  )
+}
+if (MICROSOFT_CLIENT_ID && MICROSOFT_CLIENT_SECRET) {
+  socialProviders.microsoft = {
+    clientId: MICROSOFT_CLIENT_ID,
+    clientSecret: MICROSOFT_CLIENT_SECRET,
+    tenantId: MICROSOFT_TENANT_ID,
+    ...(MICROSOFT_AUTHORITY ? { authority: MICROSOFT_AUTHORITY } : {}),
+    // signing in and the profile are all that is needed. The stock default
+    // also asks for the profile photo and for access that outlives the sign-in
+    disableDefaultScope: true,
+    scope: ['openid', 'profile', 'email'],
+    // the stock profile rule takes the e-mail claim of a work account, which
+    // its organisation's administrators may set to any address
+    getUserInfo: getMicrosoftUserInfo,
+  }
+} else {
+  console.warn(
+    'Microsoft auth provider is disabled because credentials are missing',
   )
 }
 

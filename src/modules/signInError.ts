@@ -14,6 +14,28 @@ export type AuthError =
 export const getAuthErrorCode = (error: AuthError): string =>
   (error?.code ?? error?.body?.code ?? '').toUpperCase()
 
+export type OAuthErrorKind =
+  'accountNotLinked' | 'noVerifiedEmail' | 'cancelled' | 'failed'
+
+/**
+ * A sign-in with Google or Microsoft that failed comes back to the login
+ * page with `?error=…`. Only some codes tell the user what to do next;
+ * "access_denied" is a sign-in given up and needs no words.
+ */
+export const getOAuthErrorKind = (code?: string): OAuthErrorKind => {
+  switch ((code ?? '').toUpperCase()) {
+    case 'ACCOUNT_NOT_LINKED':
+      return 'accountNotLinked'
+    case 'EMAIL_NOT_FOUND':
+    case 'UNABLE_TO_GET_USER_INFO':
+      return 'noVerifiedEmail'
+    case 'ACCESS_DENIED':
+      return 'cancelled'
+    default:
+      return 'failed'
+  }
+}
+
 /**
  * better-auth answers an unknown email and a wrong password with the same
  * INVALID_EMAIL_OR_PASSWORD, so that the existence of an account stays

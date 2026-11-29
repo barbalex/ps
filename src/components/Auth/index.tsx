@@ -4,6 +4,10 @@ import { useIntl } from 'react-intl'
 
 import { getSession } from '../../modules/authClient.ts'
 import { useMarkBootDone } from '../../modules/bootDone.ts'
+import {
+  getOAuthErrorKind,
+  type OAuthErrorKind,
+} from '../../modules/signInError.ts'
 import { passkeysSupported } from '../../modules/passkeysSupported.ts'
 import { EmailPassword } from './EmailPassword.tsx'
 import { Sso } from './Sso.tsx'
@@ -17,8 +21,30 @@ export const Auth = () => {
   const {
     redirect: redirectTo = '/data/projects',
     verificationExpired = false,
+    error: failedSignInCode,
   } = useSearch({ from: '/_layout/auth' })
   const [isSignUp, setIsSignUp] = useState(false)
+  // kept in state: the code leaves the address bar, so that a reload or a
+  // link does not show the failure again
+  const [failedSignIn, setFailedSignIn] = useState<OAuthErrorKind | null>(() =>
+    failedSignInCode && getOAuthErrorKind(failedSignInCode) !== 'cancelled' ?
+      getOAuthErrorKind(failedSignInCode)
+    : null,
+  )
+
+  useEffect(() => {
+    if (!failedSignInCode) return
+    const params = new URLSearchParams(window.location.search)
+    params.delete('error')
+    params.delete('error_description')
+    const search = params.toString()
+    window.history.replaceState(
+      window.history.state,
+      '',
+      `${window.location.pathname}${search ? `?${search}` : ''}`,
+    )
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const onLoggedIn = useCallback(
     async (onError?: (msg: string) => void) => {
@@ -117,7 +143,13 @@ export const Auth = () => {
         {!isSignUp && passkeysSupported() && (
           <Passkeys onLoggedIn={onLoggedIn} />
         )}
-        {!isSignUp && <Sso redirectTo={redirectTo} />}
+        {!isSignUp && (
+          <Sso
+            redirectTo={redirectTo}
+            failedSignIn={failedSignIn}
+            clearFailedSignIn={() => setFailedSignIn(null)}
+          />
+        )}
 
         <EmailPassword
           onLoggedIn={onLoggedIn}

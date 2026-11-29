@@ -18,9 +18,14 @@ const frontendModulesDir = path.join(repoRoot, 'src', 'modules')
 
 // shared between the auth servers and the client: [source, [targets...]].
 // shapeDefinitions: shape request authorization / shape subscriptions;
-// passwordPolicy: password rules / the client's own validation
+// passwordPolicy: password rules / the client's own validation;
+// microsoftIdentity: which e-mail a Microsoft sign-in vouches for (server only)
 const sharedAuthMappings = [
   ['pdfThumbnails.mjs', [path.join(backendDevAuthDir, 'pdfThumbnails.mjs')]],
+  [
+    'microsoftIdentity.mjs',
+    [path.join(backendDevAuthDir, 'microsoftIdentity.mjs')],
+  ],
   [
     'shapeDefinitions.mjs',
     [

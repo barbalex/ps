@@ -1,6 +1,27 @@
 import { describe, expect, it } from 'vitest'
 
-import { getSignInErrorKind } from '../src/modules/signInError.ts'
+import {
+  getOAuthErrorKind,
+  getSignInErrorKind,
+} from '../src/modules/signInError.ts'
+
+describe('getOAuthErrorKind', () => {
+  it('tells an existing account apart from a missing e-mail', () => {
+    expect(getOAuthErrorKind('account_not_linked')).toBe('accountNotLinked')
+    expect(getOAuthErrorKind('unable_to_get_user_info')).toBe('noVerifiedEmail')
+    expect(getOAuthErrorKind('EMAIL_NOT_FOUND')).toBe('noVerifiedEmail')
+  })
+
+  it('needs no words for a sign-in given up', () => {
+    expect(getOAuthErrorKind('access_denied')).toBe('cancelled')
+  })
+
+  it('leaves everything else to a general message', () => {
+    expect(getOAuthErrorKind('invalid_code')).toBe('failed')
+    expect(getOAuthErrorKind('')).toBe('failed')
+    expect(getOAuthErrorKind(undefined)).toBe('failed')
+  })
+})
 
 describe('getSignInErrorKind', () => {
   it('treats an unknown email and a wrong password alike', () => {
