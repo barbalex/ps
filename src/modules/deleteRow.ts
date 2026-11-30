@@ -45,6 +45,9 @@ export type PendingRowDelete = {
   label: string
   childCount: number
   time: number
+  // a sentence on what else the delete means, when the count alone does not
+  // say it: deleting a published layer takes its collections from their users
+  note?: string
   resolve: (confirmed: boolean) => void
 }
 export const pendingRowDeleteAtom = atom<PendingRowDelete | null>(null)
@@ -52,6 +55,7 @@ export const pendingRowDeleteAtom = atom<PendingRowDelete | null>(null)
 const askRowDeleteConfirm = (info: {
   label: string
   childCount: number
+  note?: string
 }): Promise<boolean> =>
   new Promise((resolve) => {
     store.set(pendingRowDeleteAtom, { ...info, time: Date.now(), resolve })
@@ -147,10 +151,13 @@ export const useRequestRowDelete = () => {
       // run after a successful delete (e.g. side effects the row's delete
       // always performed) and before the navigation
       afterDelete?: () => void | Promise<void>
+      // shown in the confirmation, under the count of the children
+      confirmNote?: string
     },
   ): Promise<RowDeleteResult> => {
     if (!db) return 'canceled'
-    const { navigateTo, afterDelete, table, rowIdName, ...ids } = args
+    const { navigateTo, afterDelete, confirmNote, table, rowIdName, ...ids } =
+      args
     const rowIds = 'rowId' in ids ? [ids.rowId] : ids.rowIds
     if (!rowIds.length) return 'canceled'
 
@@ -177,7 +184,11 @@ export const useRequestRowDelete = () => {
       .reduce((sum, level) => sum + level.rows.length, 0)
 
     if (childCount > 0) {
-      const confirmed = await askRowDeleteConfirm({ label, childCount })
+      const confirmed = await askRowDeleteConfirm({
+        label,
+        childCount,
+        note: confirmNote,
+      })
       if (!confirmed) return 'canceled'
     }
 

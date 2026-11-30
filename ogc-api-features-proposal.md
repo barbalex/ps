@@ -1,7 +1,24 @@
 # Proposal: serve vector layers as OGC API – Features
 
-Status: **proposal, fourth draft — nothing implemented. All decisions are
-settled.** What changed since the earlier drafts is listed at the end.
+Status: **implemented.** How it works, where things live and what it was
+verified with: dev-documentation.md §18. What differs from this proposal:
+
+- **Credentials** are managed by three endpoints on the auth server
+  (`GET`/`POST /auth/oapif/credentials`, `DELETE …/:id`), not by database
+  functions: the secret's hash has to be made on the server.
+- **No views in `oapif`.** The read-only role reads the base tables the
+  collections are built from; a view would have frozen their column lists and
+  could not have carried the label lookups. The schema holds the credentials
+  only. The role also needs its own policy on `vector_layer_geoms`, which has
+  row-level security — without it every uploaded layer is served empty.
+- **Field definitions and publication rows** are read over the auth server's
+  own connection; the service's role reads features only.
+- **Service address** comes from the server (`OAPIF_BASE_URL`), returned with
+  the credentials; the client has no configuration of its own.
+- **Not built:** the map drawer's publications tab, the history compare view
+  for publications, a deploy probe for the new host.
+
+What changed between the drafts is listed at the end.
 
 ## Summary
 

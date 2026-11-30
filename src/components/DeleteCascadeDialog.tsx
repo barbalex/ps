@@ -52,6 +52,7 @@ export const DeleteCascadeDialog: React.FC = () => {
                 },
                 { name: pending.label, count: pending.childCount },
               )}
+            {pending?.note && <p>{pending.note}</p>}
           </DialogContent>
           <DialogActions>
             <Button appearance="secondary" onClick={() => close(false)}>

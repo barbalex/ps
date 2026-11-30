@@ -3,6 +3,7 @@ import express from 'express'
 import cors from 'cors'
 import { ipKeyGenerator, rateLimit } from 'express-rate-limit'
 import { createHmac, timingSafeEqual } from 'crypto'
+import pg from 'pg'
 import { toNodeHandler, fromNodeHeaders } from 'better-auth/node'
 import { hashPassword } from '@better-auth/utils/password'
 import { auth, pool } from './auth.mjs' // Your configured Better Auth instance
@@ -12,6 +13,11 @@ import {
   isKnownBreachedPassword,
 } from './passwordPolicy.mjs'
 import { startPdfThumbnails } from './pdfThumbnails.mjs'
+import {
+  createOapifRouters,
+  ensureReaderPassword,
+  readerConnection,
+} from './oapif.mjs'
 
 const app = express()
 
@@ -398,6 +404,40 @@ app.get(
     return res.json({ token })
   },
 )
+
+// The OGC API – Features service (oapif.mjs, oapifCore.mjs): /ogc for GIS
+// clients, /auth/oapif/credentials for the designers who hand out a
+// project's service credentials. It is on only with the password of its own
+// database role, which reads the published layers and nothing else
+// (27_oapif.sql). Before better-auth's catch-all, which would take /auth/*.
+const oapifReaderPassword = process.env.OAPIF_READER_PASSWORD
+const oapifReaderUrl = readerConnection(
+  process.env.DATABASE_URL,
+  oapifReaderPassword,
+)
+const oapif = createOapifRouters({
+  pool,
+  reader: oapifReaderUrl ? new pg.Pool({ connectionString: oapifReaderUrl, max: 5 }) : null,
+  baseUrl: process.env.OAPIF_BASE_URL ?? 'http://localhost:3003/ogc',
+  getSession: (headers) => auth.api.getSession({ headers: fromNodeHeaders(headers) }),
+  actionLimiter: authActionRateLimiter,
+})
+if (oapif) {
+  app.use('/ogc', oapif.service)
+  app.use('/auth/oapif/credentials', oapif.credentials)
+  // the role gets its password at every start: it changed, or this is the first
+  ensureReaderPassword(
+    (text, params) => pool.query(text, params),
+    oapifReaderPassword,
+  ).catch((error) =>
+    console.error(
+      'OGC API – Features: could not give oapif_reader its password (is 27_oapif.sql applied?)',
+      error,
+    ),
+  )
+} else {
+  console.warn('OGC API – Features is off: OAPIF_READER_PASSWORD is not set')
+}
 
 app.all('/auth/*splat', toNodeHandler(auth))
 

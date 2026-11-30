@@ -49,6 +49,14 @@ export const docsMeta: DocMeta[] = [
     isTechnical: false,
   },
   {
+    id: 'ogc-api-features',
+    label_de: 'Ebenen für ein GIS publizieren',
+    label_en: 'Publishing layers for a GIS',
+    label_fr: 'Publier des couches pour un SIG',
+    label_it: 'Pubblicare livelli per un GIS',
+    isTechnical: false,
+  },
+  {
     id: 'user-accounts',
     label_de: 'Benutzerkonten',
     label_en: 'User Accounts',

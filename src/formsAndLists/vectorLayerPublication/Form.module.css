@@ -1,0 +1,112 @@
+/* one address or secret, with its copy button */
+.copyable {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  align-items: center;
+  margin: 4px 0 8px;
+}
+
+.copyableText {
+  min-width: 0;
+}
+
+.copyableLabel {
+  font-size: 12px;
+  opacity: 0.75;
+}
+
+.copyableValue {
+  word-break: break-all;
+  user-select: all;
+}
+
+/* the published filter: OR-groups of condition chips */
+.conditions {
+  display: grid;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.conditionGroup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.conditionOr {
+  font-weight: 600;
+}
+
+.conditionChip {
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.06);
+  font-size: 13px;
+}
+
+.selectButtons {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+/* a long layer's properties in columns, as narrow as the form allows */
+.checklist {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 2px 16px;
+}
+
+.credentials {
+  margin-top: 12px;
+}
+
+.credentialsTitle {
+  margin: 0 0 4px;
+}
+
+/* the secret of a new credential: it shows this once */
+.secret {
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  padding: 8px;
+  margin: 8px 0;
+}
+
+.secretTitle {
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.credential {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 0;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.credentialText {
+  min-width: 0;
+}
+
+.credentialDates {
+  font-size: 12px;
+}
+
+.muted {
+  opacity: 0.7;
+}
+
+.newCredential {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+  align-items: end;
+}
+
+.newCredentialField {
+  flex: 1;
+}
