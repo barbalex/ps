@@ -21,7 +21,7 @@ import type {
 import { BsCheckSquareFill, BsSquare } from 'react-icons/bs'
 import { DeleteLayerTrigger } from '../DeleteLayerTrigger.tsx'
 import { useAtom, useSetAtom } from 'jotai'
-import { usePGlite } from '@electric-sql/pglite-react'
+import { useLiveQuery, usePGlite } from '@electric-sql/pglite-react'
 import { useIntl } from 'react-intl'
 
 import { ErrorBoundary } from '../../../../shared/ErrorBoundary.tsx'
@@ -79,6 +79,13 @@ export const VectorLayer = ({
     }
     return 'overall-displays'
   })
+
+  // deleting the layer takes its collections from those who use them in a GIS
+  const publicationsRes = useLiveQuery<{ count: number }>(
+    `SELECT count(*)::int AS count FROM vector_layer_publications WHERE vector_layer_id = $1`,
+    [layer.vector_layer_id],
+  )
+  const publicationCount = publicationsRes?.rows?.[0]?.count ?? 0
 
   const presentation = layer.layer_presentations?.[0]
   const presentationId = presentation?.layer_presentation_id
@@ -173,7 +180,22 @@ export const VectorLayer = ({
 
               <MenuPopover>
                 <MenuList>
-                  <MenuGroupHeader>{formatMessage({ id: 'layerDeleteConfirmHeader', defaultMessage: "Layer {label} löschen?" }, { label: layer.label })}</MenuGroupHeader>
+                  <MenuGroupHeader>
+                    {formatMessage({ id: 'layerDeleteConfirmHeader', defaultMessage: "Layer {label} löschen?" }, { label: layer.label })}
+                    {publicationCount > 0 && (
+                      <>
+                        <br />
+                        {formatMessage(
+                          {
+                            id: 'OPt6bj',
+                            defaultMessage:
+                              '{count} Publikation(en) dieser Ebene werden mitgelöscht. Wer sie nutzt, verliert den Zugriff.',
+                          },
+                          { count: publicationCount },
+                        )}
+                      </>
+                    )}
+                  </MenuGroupHeader>
                   <MenuItem onClick={onDelete}>{formatMessage({ id: 'layerDeleteYes', defaultMessage: 'Ja' })}</MenuItem>
                   <MenuItem>{formatMessage({ id: 'layerDeleteNo', defaultMessage: 'Nein' })}</MenuItem>
                 </MenuList>

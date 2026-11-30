@@ -8,6 +8,8 @@ import { treeOpenNodesSetAtom, languageAtom } from '../store.ts'
 import { buildNavLabel } from './buildNavLabel.ts'
 import { getVectorLayerLabel } from './vectorLayerLabel.ts'
 import { useProjectLabel } from './navRollupsContext.ts'
+import { useMayDesignProject } from './useMayDesignProject.ts'
+import { isPublishable } from './vectorLayerPublications.ts'
 import type VectorLayers from '../models/public/VectorLayers.ts'
 import type PlaceLevels from '../models/public/PlaceLevels.ts'
 
@@ -24,6 +26,7 @@ type NavData = {
   own_table: VectorLayers['own_table']
   own_table_level: VectorLayers['own_table_level']
   vector_layer_displays_count_unfiltered: number
+  vector_layer_publications_count_unfiltered: number
 }
 
 export const useVectorLayerNavData = ({ projectId, vectorLayerId }: Props) => {
@@ -32,11 +35,14 @@ export const useVectorLayerNavData = ({ projectId, vectorLayerId }: Props) => {
   const location = useLocation()
   const projectLabel = useProjectLabel(projectId)
   const { formatMessage } = useIntl()
+  // publishing is designer work: the node is not there for anyone else
+  const mayDesign = useMayDesignProject(projectId)
 
   const res = useLiveQuery(
     `
     WITH
-      vector_layer_displays_count_unfiltered AS (SELECT count(*) FROM vector_layer_displays WHERE vector_layer_id = '${vectorLayerId}')
+      vector_layer_displays_count_unfiltered AS (SELECT count(*) FROM vector_layer_displays WHERE vector_layer_id = '${vectorLayerId}'),
+      vector_layer_publications_count_unfiltered AS (SELECT count(*) FROM vector_layer_publications WHERE vector_layer_id = '${vectorLayerId}')
     SELECT
       vector_layer_id AS id,
       name,
@@ -47,10 +53,12 @@ export const useVectorLayerNavData = ({ projectId, vectorLayerId }: Props) => {
       label_en,
       label_fr,
       label_it,
-      vector_layer_displays_count_unfiltered.count AS vector_layer_displays_count_unfiltered
+      vector_layer_displays_count_unfiltered.count AS vector_layer_displays_count_unfiltered,
+      vector_layer_publications_count_unfiltered.count AS vector_layer_publications_count_unfiltered
     FROM
       vector_layers,
-      vector_layer_displays_count_unfiltered
+      vector_layer_displays_count_unfiltered,
+      vector_layer_publications_count_unfiltered
     WHERE
       vector_layers.vector_layer_id = '${vectorLayerId}'`,
   )
@@ -74,6 +82,8 @@ export const useVectorLayerNavData = ({ projectId, vectorLayerId }: Props) => {
   const isInActiveNodeArray = ownArray.every((part, i) => urlPath[i] === part)
   const isActive = isEqual(urlPath, ownArray)
 
+  // nor for a layer that cannot be published
+  const mayPublish = mayDesign && !!nav && isPublishable(nav)
   const notFound = !!res && !nav
   const label =
     notFound ?
@@ -119,6 +129,22 @@ export const useVectorLayerNavData = ({ projectId, vectorLayerId }: Props) => {
           }),
         }),
       },
+      ...(mayPublish ?
+        [
+          {
+            id: 'publications',
+            label: buildNavLabel({
+              loading,
+              countFiltered:
+                nav?.vector_layer_publications_count_unfiltered ?? 0,
+              namePlural: formatMessage({
+                id: '1t7JV6',
+                defaultMessage: 'Publikationen',
+              }),
+            }),
+          },
+        ]
+      : []),
     ],
   }
 

@@ -12,7 +12,10 @@ if (!databaseUrl) {
 /** @type {import("kanel").Config} */
 const config = {
   connection: databaseUrl,
-  filter: (pgType) => pgType.kind !== 'foreignTable',
+  // schema oapif is the OGC API – Features service's own: its credentials
+  // never reach a client
+  filter: (pgType) =>
+    pgType.kind !== 'foreignTable' && pgType.schemaName !== 'oapif',
   outputPath: './src/models',
   preDeleteOutputFolder: true,
   typescriptConfig: {

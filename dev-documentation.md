@@ -2240,3 +2240,193 @@ rank, ${above({ … })}` arm to `buildSearchSql` and its key to
 - Two-character terms cannot use the trigram index and fall back to a scan.
 - Typo tolerance is not built in; a trigram-similarity second tier is
   sketched in the proposal.
+
+# 18 OGC API – Features (Serving Vector Layers)
+
+## What it is
+
+Designers and owners publish a vector layer of type `own` (places, actions,
+checks, the project area) or `upload` as one or more collections of an **OGC
+API – Features** service. GIS clients (QGIS, ArcGIS Pro, GDAL) read a
+collection over HTTPS with a service credential of the project (HTTP Basic
+auth). One layer can be published several times, each publication with its
+own row filter and property selection. Observations and `wfs` layers cannot
+be published: their data is imported, not the project's to hand out.
+
+Design and decisions: [ogc-api-features-proposal.md](ogc-api-features-proposal.md).
+User docs: `docs/docsMd/ogc-api-features_*.md`.
+
+## Where things live
+
+| Piece | Where |
+| --- | --- |
+| The publications | `vector_layer_publications` (`04_createTables.sql`, history in `05_`), rules in `26_vectorLayerPublications.sql` |
+| The service | `backend/auth/oapifCore.mjs` — the six paths, the documents, the SQL of a page of features; no Express, no driver, so tests run it against PGlite |
+| The wiring | `backend/auth/oapif.mjs` — Express router at `/ogc`, CORS, limits, the credential endpoints, the reader connection |
+| The credentials | `backend/auth/oapifCredentials.mjs` and schema `oapif` (`27_oapif.sql`) |
+| Shared with the client | `oapifProperties.mjs` (property names and where a value comes from), `rowFilterSql.mjs` (table row filters → SQL; the list views, table views, exports and the service use the same one) — mirrored by `npm run sync-sql` |
+| The service's database role | `oapif_reader` (`27_oapif.sql`) |
+| The client | `src/formsAndLists/vectorLayerPublications.tsx`, `src/formsAndLists/vectorLayerPublication/`, the routes under `…/vector-layers/$id_/publications/`, `src/modules/oapifCredentials.ts`, `vectorLayerPublications.ts`, `publicationFilterText.ts`, `createVectorLayerPublication.ts` |
+| The address | `features.promote-species.app` → `/ogc` on the auth server (`backend/caddy/Caddyfile`) |
+
+## The service
+
+- **Paths** (Part 1 core): `/`, `/conformance`, `/api` (OpenAPI 3.0),
+  `/collections`, `/collections/{id}`, `/collections/{id}/items`,
+  `/collections/{id}/items/{featureId}`. The first three are public.
+- **Collection id** = the publication row's uuid. The title is the
+  publication's label, in the language of `Accept-Language` (German as the
+  fallback).
+- **Which rows:** the publication's `filter`, a `TableRowFilter[]` exactly as
+  the list view keeps it, compiled by `rowFilterSql.mjs`. It covers the whole
+  project — a list filter does not contain the open subproject. A filter that
+  does not compile any more (a field was deleted) stops the collection with a
+  500; it never opens it.
+- **Which properties:** the publication's `properties` list, in its order.
+  `null` = everything (a publication that never got a list), `[]` = none. A
+  property the layer no longer has is served as `null`, so consumers' field
+  lists stay stable; one the layer gains later is published once the designer
+  selects it. The names and their values come from `oapifProperties.mjs`:
+  an upload's keys (unique ignoring case, `id`/`fid`/`geometry`/`geom`/`wkt`
+  reserved), an own layer's columns, the project's fields of that table and
+  level, and the labels of what a row refers to (`subproject_id_label`,
+  `parent_id_label`, `place_id_label`, `data_<field>_label` for list fields).
+  Objects and arrays are JSON text.
+- **Geometry:** every geometry column is a `GeometryCollection`. A feature
+  whose collection holds one kind of geometry is served as that geometry (a
+  GIS then reports `Point`, not `GeometryCollection`); only mixed ones stay a
+  collection.
+- **Items parameters:** `limit` (default 1 000, max 10 000), `offset` (the
+  `next` link carries it), `bbox` (+ `bbox-crs`, CRS84 only), `datetime`
+  (the row's `updated_at`; a date is its whole day), a property's name for an
+  exact match, `sortby` (`-` for descending), `f` (`json`). An unknown
+  parameter is a 400, as the core requires — on the items path only: GDAL
+  attaches its query parameters to every document.
+- **Nice to have, budgeted:** `numberMatched` runs on the first page only,
+  the extent and geometry type of a collection are kept for ten minutes; each
+  gets a few seconds and is left out when that is not enough.
+- **Access:** a credential of the project (HTTP Basic). Missing or wrong:
+  401 with the Basic challenge, also on `/collections`. A credential of
+  another project: 404, not 403. Ten wrong secrets from one address for one
+  username in 15 minutes block that pair. A verified credential is remembered
+  for five minutes; revoking clears it at once.
+- **Connections:** features are read as `oapif_reader` — read-only, 30 s
+  statement timeout, `SELECT` on `places`, `actions`, `checks`,
+  `subprojects`, `list_values`, `vector_layer_geoms` and some columns of
+  `projects`, one connection per request in a read-only transaction in UTC.
+  The publication rows and the field definitions are read over the auth
+  server's own connection. The role gets its password when the auth server
+  starts (`OAPIF_READER_PASSWORD`); without that variable the service is off.
+- **Credential endpoints** on the auth server, for a signed-in designer of the
+  project: `GET`/`POST /auth/oapif/credentials`, `DELETE
+  /auth/oapif/credentials/:id`. The GET answer carries `serviceUrl`. The
+  secret exists in the POST answer only; the server keeps its scrypt hash.
+- **CORS** for any origin: the credential travels in the `Authorization`
+  header, no cookies are involved.
+
+## Rules in the database
+
+- `26_vectorLayerPublications.sql`: writes to `vector_layer_publications`
+  need the designer or owner role on the layer's project (trigger); on insert
+  the layer must be `upload`, or `own` with `places`, `actions`, `checks` or
+  `current_project_area`. While publications exist, a trigger on
+  `vector_layers` refuses a change of `type`, `own_table`, `own_table_level`
+  or `project_id`. Reads over PostgREST: the policy `vector_layer_member`.
+- `14_applyOperations.sql`: the table is in the client's write allow-list.
+- `27_oapif.sql`: schema `oapif` with `project_credentials` — PostgREST
+  exposes `public` only and no shape syncs it. The role `oapif_reader`.
+  **Its policy on `vector_layer_geoms` matters:** that table has row-level
+  security and its policy names `app_user`; a role no policy names sees no
+  row at all, so without the second policy every uploaded layer would be
+  served empty.
+- The Electric shape of `vector_layer_publications` lists its columns: its
+  `label` is generated, and the browser database refuses a synced row that
+  carries a value for it. `tests/shapeScopeIntegrity.test.ts` now holds that
+  rule for every shape.
+
+## The client
+
+- **Where:** the layer form (`WithDisplays.tsx`) has a second section
+  **Publikationen (n)** next to "Anzeigen": the list, or the form in its
+  place. Designers and owners only, and only for a layer that can be
+  published. The navigation tree lists the publications under the layer, for
+  the same people.
+- **Form:** the label in four languages (pre-filled with the owner, the
+  project and the layer — "FNS Kt. ZH: apflora – Kontrollen" — so cantons
+  with the same project name are told apart in a GIS), a description, and:
+  - **Zeilen** (own layers of places, actions, checks): the checkbox
+    "Aktuellen Filter anwenden" copies the filter the designer currently has
+    on that table's list (`f-<table><level>` in the address) into the
+    publication, and shows it as conditions. The form says that it holds for
+    the whole project.
+  - **Eigenschaften:** a checklist, everything selected when the publication
+    is created. A property the layer gained since shows as new, one it lost
+    as gone (deselect it to drop it).
+  - **Zugriff:** the service and collection addresses, the project's
+    credentials (create: the secret is shown this once; revoke), and the form
+    for a new one.
+- **Publishing is an ordinary queued write:** the row is in the local
+  database at once and reaches the server with the queue; the service serves
+  the collection from then on. The client's write check and the server's
+  trigger both require the designer role. A writer who types the list's or
+  the form's address gets the not-found page.
+- **Deleting a layer** that has publications asks first and says how many go
+  with it (the form header through the cascade dialog's `confirmNote`, the
+  map drawer's menu in its heading).
+- Navigations from the list to a publication carry the current search
+  explicitly, so the list's filter is still in the address on the form.
+
+## Verified with
+
+- Unit: `tests/rowFilterSql.test.ts` (142 cases the compiler answered before
+  it was moved), `oapifProperties.test.ts` (parity with the geometry export),
+  `oapif.test.ts` (the six paths on PGlite, with a reader that refuses every
+  configuration table), `oapifCredentials.test.ts` (real scrypt),
+  `vectorLayerPublications.test.ts` (the database rules, incl. the reader and
+  row-level security), `publicationFilterText.test.ts`.
+- E2e: `e2e/ogc-api-features.spec.ts` — a designer publishes an upload layer
+  and a GIS reads it with a credential created in the form; a writer of the
+  project gets nothing; the list's current filter is published and the
+  service honours it.
+- GDAL 3.12 (`ogrinfo`, `ogr2ogr`) against the dev stack: it discovers the
+  collection, reports `Point`, 956 features, the extent and WGS 84, and
+  copies all of them following the `next` links. **GDAL with credentials in
+  an `http://` URL crashes inside GDAL** (it re-injects credentials into the
+  links of a document for `https://` only); use HTTPS, as production does, or
+  `GDAL_HTTP_USERPWD`. QGIS and ArcGIS Pro themselves were not run.
+- GDAL reads a service's page size from the OpenAPI document only when
+  `limit` is a `$ref` to `components/parameters`; the document is written
+  that way. The `Content-Crs` header is a URI in angle brackets, the grammar
+  of Part 2.
+
+## Dev stack
+
+- `OAPIF_READER_PASSWORD` and `OAPIF_BASE_URL` belong in `backend-dev/.env`
+  (the example has them). The service answers on
+  `http://localhost:3003/ogc`.
+- Rebuild the auth server with `docker compose up -d --build --no-deps auth`.
+  Without `--no-deps`, a changed shared `.env` makes compose recreate the
+  database container too, which restarts Postgres.
+- The SQL of an existing volume does not update itself; see the next section.
+
+## Production
+
+- A DNS record for `features.promote-species.app`; Caddy gets the
+  certificate.
+- The server's `.env` needs `OAPIF_READER_PASSWORD` (a long random secret)
+  and `OAPIF_BASE_URL=https://features.promote-species.app`.
+- Applied to the existing database by hand on 30 November 2026, before the
+  new auth image went live. The per-table blocks alone (the new blocks of
+  `04` and `05`, `14`'s `apply_operations_allowed_tables`, `26`, `27`) are
+  not enough on an existing volume: `06_triggersUpdatedAt.sql`,
+  `08_syncIgnoreDuplicateInsertTriggers.sql` and the grants at the end of
+  `05_createHistoryTables.sql` act on every table. To find everything that
+  is missing, initialise a throwaway database from the init files and diff
+  its schema against production (`pg_dump -s -t '<table>*'`).
+- Not in v1: public collections, other coordinate systems (Part 2), HTML, the
+  CQL `filter`, a `filter` parameter in the app's format, credentials for
+  single publications, a restriction to subprojects, a publications tab in
+  the map drawer, the history compare view for publications.
+- Known simplifications: a collection's extent is its layer's, not the
+  filtered subset's; `datetime` is the row's `updated_at`; the collection
+  document declares no property types.

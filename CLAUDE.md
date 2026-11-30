@@ -281,6 +281,9 @@ Conceptually: reader (`read-*`) < writer (`write-*`) < designer (`design`) < own
 - Geospatial calculations (distances, extents) run in PostGIS inside PGlite — see `src/modules/geoQueries.ts`; Turf is only used for data that never touches the database (WFS responses, drawn geometries)
 - Map table layers are viewport-culled: their live queries filter with `geometry && ST_MakeEnvelope(...)` (GiST-indexed) against a padded, debounced envelope of the current viewport — see `src/components/Map/layers/viewportEnvelope.ts`. Each query returns `edit_version = max(updated_at)` over its unfiltered scope; TableLayer's `resetKey` uses it so pans reconcile features without rebuilding while edits rebuild
 - WMS capabilities parsing via `wms-capabilities`
+- **OGC API – Features:** designers publish vector layers as collections the auth
+  server serves at `/ogc` (dev-documentation.md §18). The row-filter compiler
+  and the property naming are shared modules between server and client
 
 ---
 

@@ -631,6 +631,26 @@ export const shapeDefinitions = {
     where: `vector_layer_id IN (${vectorLayerIdsOfUser})`,
     primaryKey: ['vector_layer_display_id'],
   },
+  // the collections of the OGC API – Features service: a synced row, so
+  // designers publish offline like any other edit
+  // label is GENERATED (excluded): the browser database refuses a synced row
+  // that carries a value for it
+  vector_layer_publications: {
+    columns: [
+      'vector_layer_publication_id',
+      'vector_layer_id',
+      'label_de',
+      'label_en',
+      'label_fr',
+      'label_it',
+      'description',
+      'filter',
+      'properties',
+      ...auditColumns,
+    ],
+    where: `vector_layer_id IN (${vectorLayerIdsOfUser})`,
+    primaryKey: ['vector_layer_publication_id'],
+  },
   layer_presentations: {
     columns: [
       'layer_presentation_id',

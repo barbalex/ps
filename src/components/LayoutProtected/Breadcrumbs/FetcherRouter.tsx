@@ -21,6 +21,8 @@ import { WmsLayersFetcher } from './WmsLayersFetcher.tsx'
 import { WmsLayerFetcher } from './WmsLayerFetcher.tsx'
 import { WmsLayerWmsLayerFetcher } from './WmsLayerWmsLayerFetcher.tsx'
 import { VectorLayerDisplaysFetcher } from './VectorLayerDisplaysFetcher.tsx'
+import { VectorLayerPublicationsFetcher } from './VectorLayerPublicationsFetcher.tsx'
+import { VectorLayerPublicationFetcher } from './VectorLayerPublicationFetcher.tsx'
 import { VectorLayerDisplayFetcher } from './VectorLayerDisplayFetcher.tsx'
 import { VectorLayerDisplayVectorLayerDisplayFetcher } from './VectorLayerDisplayVectorLayerDisplayFetcher.tsx'
 import { VectorLayersFetcher } from './VectorLayersFetcher.tsx'
@@ -779,6 +781,19 @@ export const FetcherRouter = ({ fetcherName, params, ...other }: Props) => {
       )
         return null
       return <VectorLayerDisplayFetcher params={paramsExact} {...other} />
+    }
+    case 'useVectorLayerPublicationsNavData': {
+      if (!params.projectId || !params.vectorLayerId) return null
+      return <VectorLayerPublicationsFetcher params={paramsExact} {...other} />
+    }
+    case 'useVectorLayerPublicationNavData': {
+      if (
+        !params.projectId ||
+        !params.vectorLayerId ||
+        !params.vectorLayerPublicationId
+      )
+        return null
+      return <VectorLayerPublicationFetcher params={paramsExact} {...other} />
     }
     case 'useVectorLayerDisplayVectorLayerDisplayNavData': {
       if (

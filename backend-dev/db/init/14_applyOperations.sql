@@ -39,7 +39,7 @@ RETURNS text[] LANGUAGE sql IMMUTABLE AS $$
     'project_users', 'project_roles', 'subproject_roles', 'place_roles',
     'places', 'charts', 'chart_subjects', 'files', 'layer_presentations',
     'taxa', 'list_values', 'wms_service_layers', 'wfs_service_layers',
-    'vector_layer_geoms', 'vector_layer_displays',
+    'vector_layer_geoms', 'vector_layer_displays', 'vector_layer_publications',
     'subprojects', 'subproject_taxa', 'observation_imports', 'goals',
     'goal_reports', 'subproject_reports',
     'checks', 'check_reports', 'action_reports', 'observations', 'actions',

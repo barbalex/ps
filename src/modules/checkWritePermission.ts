@@ -152,6 +152,13 @@ const TABLE_CONFIG: Record<string, CheckConfig> = {
     sql: `SELECT pr.role FROM project_roles pr JOIN vector_layers vl ON vl.project_id = pr.project_id WHERE vl.vector_layer_id = $2 AND pr.project_user_id = ANY($1) LIMIT 1`,
     getParentId: (row) => row.vector_layer_id as string,
   },
+  // publishing hands a layer's rows to people without an app role: the
+  // backend's enforce_vector_layer_publication_write requires a designer
+  vector_layer_publications: {
+    minPermission: 'design',
+    sql: `SELECT pr.role FROM project_roles pr JOIN vector_layers vl ON vl.project_id = pr.project_id WHERE vl.vector_layer_id = $2 AND pr.project_user_id = ANY($1) LIMIT 1`,
+    getParentId: (row) => row.vector_layer_id as string,
+  },
 
   // Subproject-level — direct subproject_id
   // subprojects inserts go through checkSubprojectInsert above

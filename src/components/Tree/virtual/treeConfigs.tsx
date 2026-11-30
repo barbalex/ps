@@ -85,6 +85,7 @@ import { useTaxonomyNavData } from '../../../modules/useTaxonomyNavData.ts'
 import { useTaxaNavData } from '../../../modules/useTaxaNavData.ts'
 import { useVectorLayerNavData } from '../../../modules/useVectorLayerNavData.ts'
 import { useVectorLayerDisplaysNavData } from '../../../modules/useVectorLayerDisplaysNavData.ts'
+import { useVectorLayerPublicationsNavData } from '../../../modules/useVectorLayerPublicationsNavData.ts'
 import { useWfsServiceNavData } from '../../../modules/useWfsServiceNavData.ts'
 import { useWfsServiceLayersNavData } from '../../../modules/useWfsServiceLayersNavData.ts'
 import { useWmsServiceNavData } from '../../../modules/useWmsServiceNavData.ts'
@@ -926,7 +927,7 @@ export const treeConfigs: Record<string, TreeNodeConfig> = {
     children: collectionChildren('vectorLayer', undefined),
   },
   vectorLayer: {
-    childrenCount: 1,
+    childrenCount: 2,
     hook: (params, nav) =>
       useVectorLayerNavData({ ...params, vectorLayerId: nav.id }).navData,
     children: entityChildren(
@@ -936,12 +937,21 @@ export const treeConfigs: Record<string, TreeNodeConfig> = {
           type: 'vectorLayerDisplays',
           params: { projectId: p.projectId, vectorLayerId: p.nav.id },
         }),
+        // the collections the layer serves; the node lists it for designers only
+        publications: (p) => ({
+          type: 'vectorLayerPublications',
+          params: { projectId: p.projectId, vectorLayerId: p.nav.id },
+        }),
       },
       undefined,
     ),
   },
   vectorLayerDisplays: {
     hook: (params) => useVectorLayerDisplaysNavData(params).navData,
+    children: collectionChildren('formLink', undefined),
+  },
+  vectorLayerPublications: {
+    hook: (params) => useVectorLayerPublicationsNavData(params).navData,
     children: collectionChildren('formLink', undefined),
   },
   projectUsers: {

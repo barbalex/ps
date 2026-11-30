@@ -1,0 +1,2 @@
+export interface refuse_vector_layer_change_while_published_params {
+}
