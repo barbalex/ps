@@ -2002,6 +2002,39 @@ COMMENT ON COLUMN vector_layer_displays.fill_opacity_percent IS 'Fill opacity. h
 COMMENT ON COLUMN vector_layer_displays.fill_rule IS 'A string that defines how the inside of a shape is determined. https://leafletjs.com/reference.html#path-fillrule. https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/fill-rule';
 
 --------------------------------------------------------------
+-- vector_layer_publications
+--
+-- One row is one collection of the OGC API – Features service
+-- (backend/auth/oapif.mjs): a layer can be published several times, each
+-- with its own row filter and property selection. Only designers and owners
+-- write here (26_vectorLayerPublications.sql).
+CREATE TABLE IF NOT EXISTS vector_layer_publications(
+  vector_layer_publication_id uuid PRIMARY KEY DEFAULT uuidv7(), -- the collection id of the OGC API – Features service
+  vector_layer_id uuid NOT NULL REFERENCES vector_layers(vector_layer_id) ON DELETE CASCADE ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+  label_de text DEFAULT NULL, -- localized labels. de is the fallback language
+  label_en text DEFAULT NULL,
+  label_fr text DEFAULT NULL,
+  label_it text DEFAULT NULL,
+  description text DEFAULT NULL,
+  filter jsonb DEFAULT NULL, -- TableRowFilter[] in the format of the list view filters (see table_views.filter). Null or empty = all rows of the project
+  properties jsonb DEFAULT NULL, -- array of the names of the published properties, in order. A property that appears later is published once it is added here
+  label text GENERATED ALWAYS AS (coalesce(nullif(label_de, ''), vector_layer_publication_id::text)) STORED,
+  sys_period tstzrange DEFAULT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  updated_by text DEFAULT NULL,
+  CHECK (filter IS NULL OR jsonb_typeof(filter) = 'array'),
+  CHECK (properties IS NULL OR jsonb_typeof(properties) = 'array')
+);
+
+CREATE INDEX IF NOT EXISTS vector_layer_publications_vector_layer_id_idx ON vector_layer_publications USING btree(vector_layer_id);
+CREATE INDEX IF NOT EXISTS vector_layer_publications_label_idx ON vector_layer_publications USING btree(label);
+
+COMMENT ON TABLE vector_layer_publications IS 'One row per collection served by the OGC API – Features service. Its id is the collection id, so consumers can address it from the moment the row exists';
+COMMENT ON COLUMN vector_layer_publications.filter IS 'Which rows the collection serves: a table row filter in the format of the list views (see table_views.filter), as it was when the designer published. Null or empty = all rows of the project';
+COMMENT ON COLUMN vector_layer_publications.properties IS 'The names of the published properties, in the order consumers get them. A property the layer gains later is published once it is added here; one that no longer exists is served as null';
+
+--------------------------------------------------------------
 -- tile_layers
 --
 -- Goal: Bring your own raster tile layers (xyz url templates, e.g. CARTO,

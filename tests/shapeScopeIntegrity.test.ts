@@ -137,6 +137,8 @@ const foreignServiceIds = {
   foreignDisplay: 'a0000000-0000-7000-8000-000000000002',
   ownPresentation: 'b0000000-0000-7000-8000-000000000001',
   foreignPresentation: 'b0000000-0000-7000-8000-000000000002',
+  ownPublication: 'c0000000-0000-7000-8000-000000000001',
+  foreignPublication: 'c0000000-0000-7000-8000-000000000002',
 }
 
 const seedForeignServiceLayer = async (
@@ -166,6 +168,10 @@ const seedForeignServiceLayer = async (
       INSERT INTO layer_presentations (layer_presentation_id, project_id, vector_layer_id) VALUES
         ('${other.ownPresentation}', '${ids.project}', '${other.ownLayer}'),
         ('${other.foreignPresentation}', '${ids.project}', '${other.foreignLayer}');
+
+      INSERT INTO vector_layer_publications (vector_layer_publication_id, vector_layer_id) VALUES
+        ('${other.ownPublication}', '${other.ownLayer}'),
+        ('${other.foreignPublication}', '${other.foreignLayer}');
 
       -- the designer also sees the other project
       INSERT INTO project_users (project_id, email) VALUES
@@ -220,6 +226,7 @@ describe('sync scopes keep referenced parents in reach', () => {
       ['vector_layers', other.foreignLayer],
       ['vector_layer_geoms', other.foreignGeom],
       ['vector_layer_displays', other.foreignDisplay],
+      ['vector_layer_publications', other.foreignPublication],
       ['layer_presentations', other.foreignPresentation],
       ['wfs_services', other.service],
     ] as const) {
@@ -235,6 +242,7 @@ describe('sync scopes keep referenced parents in reach', () => {
       ['vector_layers', other.foreignLayer],
       ['vector_layer_geoms', other.foreignGeom],
       ['vector_layer_displays', other.foreignDisplay],
+      ['vector_layer_publications', other.foreignPublication],
       ['layer_presentations', other.foreignPresentation],
       ['wfs_services', other.service],
     ] as const) {
@@ -251,6 +259,34 @@ describe('sync scopes keep referenced parents in reach', () => {
           `${userId}: ${foreignKey.child}.${foreignKey.column} -> ${foreignKey.parent}`,
         ).toBe(0)
       }
+    }
+  })
+
+  it('delivers no generated column: the browser database refuses a row that carries one', async () => {
+    ctx = await createTestDb()
+    const { db } = ctx
+    const { rows } = await db.query<{
+      table_name: string
+      column_name: string
+    }>(
+      `SELECT c.relname AS table_name, a.attname AS column_name
+       FROM pg_attribute a
+       JOIN pg_class c ON c.oid = a.attrelid
+       JOIN pg_namespace n ON n.oid = c.relnamespace
+       WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p')
+         AND a.attnum > 0 AND NOT a.attisdropped AND a.attgenerated <> ''`,
+    )
+    // the labels of several tables are generated
+    expect(rows.length).toBeGreaterThan(5)
+    const synced = rows.filter(({ table_name }) => shapeDefinitions[table_name])
+    expect(synced.length).toBeGreaterThan(0)
+    for (const { table_name, column_name } of synced) {
+      // a shape without a column list delivers every column
+      expect(shapeDefinitions[table_name]!.columns, table_name).toBeDefined()
+      expect(
+        shapeDefinitions[table_name]!.columns,
+        `${table_name}.${column_name}`,
+      ).not.toContain(column_name)
     }
   })
 })

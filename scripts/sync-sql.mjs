@@ -19,13 +19,21 @@ const frontendModulesDir = path.join(repoRoot, 'src', 'modules')
 // shared between the auth servers and the client: [source, [targets...]].
 // shapeDefinitions: shape request authorization / shape subscriptions;
 // passwordPolicy: password rules / the client's own validation;
-// microsoftIdentity: which e-mail a Microsoft sign-in vouches for (server only)
+// microsoftIdentity: which e-mail a Microsoft sign-in vouches for (server only);
+// rowFilterSql: table row filters → SQL for list views and for published
+// OGC API – Features collections;
+// oapifProperties: the property names of those collections
 const sharedAuthMappings = [
   ['pdfThumbnails.mjs', [path.join(backendDevAuthDir, 'pdfThumbnails.mjs')]],
   [
     'microsoftIdentity.mjs',
     [path.join(backendDevAuthDir, 'microsoftIdentity.mjs')],
   ],
+  // the OGC API – Features service: server only, in both stacks
+  ...['oapif.mjs', 'oapifCore.mjs', 'oapifCredentials.mjs'].map((name) => [
+    name,
+    [path.join(backendDevAuthDir, name)],
+  ]),
   [
     'shapeDefinitions.mjs',
     [
@@ -38,6 +46,20 @@ const sharedAuthMappings = [
     [
       path.join(backendDevAuthDir, 'passwordPolicy.mjs'),
       path.join(frontendModulesDir, 'passwordPolicy.mjs'),
+    ],
+  ],
+  [
+    'rowFilterSql.mjs',
+    [
+      path.join(backendDevAuthDir, 'rowFilterSql.mjs'),
+      path.join(frontendModulesDir, 'rowFilterSql.mjs'),
+    ],
+  ],
+  [
+    'oapifProperties.mjs',
+    [
+      path.join(backendDevAuthDir, 'oapifProperties.mjs'),
+      path.join(frontendModulesDir, 'oapifProperties.mjs'),
     ],
   ],
 ]

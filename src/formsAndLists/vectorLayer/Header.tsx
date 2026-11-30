@@ -12,6 +12,7 @@ import { usePGlite, useLiveQuery } from '@electric-sql/pglite-react'
 import { useRef, useEffect } from 'react'
 
 import { createVectorLayer } from '../../modules/createRows.ts'
+import { useRequestRowDelete } from '../../modules/deleteRow.ts'
 import { FormHeader } from '../../components/FormHeader/index.tsx'
 import { HistoryToggleButton } from '../../components/shared/HistoryCompare/HistoryToggleButton.tsx'
 import { ShowLayerInMapButton } from '../../components/shared/ShowLayerInMapButton.tsx'
@@ -153,8 +154,32 @@ export const Header = ({
     autoFocusRef?.current?.focus()
   }
 
+  const requestDelete = useRequestRowDelete()
+  // a published layer takes its collections with it: those who use them in a
+  // GIS lose access. That delete asks first, and says so.
   const deleteRow = async () => {
     try {
+      const { rows } = await db.query<{ count: number }>(
+        `SELECT count(*)::int AS count FROM vector_layer_publications WHERE vector_layer_id = $1`,
+        [vectorLayerId],
+      )
+      if ((rows[0]?.count ?? 0) > 0) {
+        await requestDelete({
+          table: 'vector_layers',
+          rowIdName: 'vector_layer_id',
+          rowId: vectorLayerId!,
+          navigateTo: collectionPath,
+          confirmNote: formatMessage(
+            {
+              id: 'OPt6bj',
+              defaultMessage:
+                '{count} Publikation(en) dieser Ebene werden mitgelöscht. Wer sie nutzt, verliert den Zugriff.',
+            },
+            { count: rows[0]!.count },
+          ),
+        })
+        return
+      }
       await db.query(`DELETE FROM vector_layers WHERE vector_layer_id = $1`, [
         vectorLayerId,
       ])

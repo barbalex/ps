@@ -96,6 +96,31 @@ sync.promote-species.app {
   encode gzip
 }
 
+# The OGC API – Features service (backend/auth/oapif.mjs, mounted at /ogc on
+# the auth server). GIS clients and web maps come from any origin: the
+# credential travels in the Authorization header, no cookies are involved.
+# OAPIF_BASE_URL names this address: the links in the service's documents say
+# so, whatever Host a request carries.
+features.promote-species.app {
+  import security_headers
+
+  @featuresPreflight method OPTIONS
+  handle @featuresPreflight {
+    header Access-Control-Allow-Origin *
+    header Access-Control-Allow-Methods "GET, HEAD, OPTIONS"
+    header Access-Control-Allow-Headers "Authorization, Content-Type, Accept, Accept-Language"
+    header Access-Control-Max-Age "86400"
+    respond "" 204
+  }
+
+  header ?Access-Control-Allow-Origin *
+
+  rewrite * /ogc{uri}
+  reverse_proxy * ps_auth:3003
+
+  encode gzip
+}
+
 api.promote-species.app {
   import security_headers
   @promote_preflight {

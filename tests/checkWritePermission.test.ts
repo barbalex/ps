@@ -73,6 +73,27 @@ describe('checkWritePermission — designer-only tables', () => {
     expect(res.allowed).toBe(true)
     expect(res.userRole).toBe('design')
   })
+
+  it('lets only designers and owners publish a layer as an OGC API – Features collection', async () => {
+    const layer = '71000000-0000-7000-8000-000000000001'
+    await fixture.db.query(
+      `INSERT INTO vector_layers (vector_layer_id, project_id, type) VALUES ($1, $2, 'upload')`,
+      [layer, fixture.ids.project],
+    )
+    const row = { vector_layer_id: layer }
+    // writers edit the layer and its displays; publishing is designer work
+    for (const userId of [fixture.ids.reader, fixture.ids.writer]) {
+      const res = await check(userId, 'vector_layer_publications', row)
+      expect(res.allowed, userId).toBe(false)
+    }
+    const res = await check(
+      fixture.ids.designer,
+      'vector_layer_publications',
+      row,
+    )
+    expect(res.allowed).toBe(true)
+    expect(res.userRole).toBe('design')
+  })
 })
 
 describe('checkWritePermission — subproject and place level', () => {

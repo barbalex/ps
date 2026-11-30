@@ -1694,6 +1694,56 @@ END
 $$;
 
 --------------------------------------------------------------
+-- vector_layer_publications -> vector_layer_publications_history
+-- Retention: 5 years
+--
+
+ALTER TABLE vector_layer_publications
+ADD COLUMN IF NOT EXISTS sys_period tstzrange;
+
+UPDATE vector_layer_publications
+SET sys_period = tstzrange(updated_at, NULL, '[)')
+WHERE sys_period IS NULL;
+
+ALTER TABLE vector_layer_publications
+ALTER COLUMN sys_period SET NOT NULL;
+
+COMMENT ON COLUMN vector_layer_publications.sys_period IS 'System period maintained by temporal_tables for auditing and historic queries.';
+
+CREATE TABLE IF NOT EXISTS vector_layer_publications_history (
+	LIKE vector_layer_publications INCLUDING DEFAULTS
+) PARTITION BY RANGE (updated_at);
+
+ALTER TABLE vector_layer_publications_history OWNER TO partman_user;
+
+COMMENT ON TABLE vector_layer_publications_history IS 'System-versioned history of vector_layer_publications: who published, changed and unpublished which rows and properties. Managed by temporal_tables and partitioned yearly by updated_at.';
+COMMENT ON COLUMN vector_layer_publications_history.sys_period IS 'System period written by temporal_tables. lower(sys_period) is when the row version became current, upper(sys_period) when it stopped being current.';
+
+CREATE INDEX IF NOT EXISTS vector_layer_publications_history_updated_at_idx
+ON vector_layer_publications_history USING btree (updated_at);
+
+CREATE INDEX IF NOT EXISTS vector_layer_publications_history_id_updated_at_idx
+ON vector_layer_publications_history USING btree (vector_layer_publication_id, updated_at);
+
+CREATE INDEX IF NOT EXISTS vector_layer_publications_history_sys_period_idx
+ON vector_layer_publications_history USING gist (sys_period);
+
+DO $$
+BEGIN
+	IF NOT EXISTS (
+		SELECT 1
+		FROM pg_trigger
+		WHERE tgname = 'versioning_vector_layer_publications_trigger'
+			AND tgrelid = 'vector_layer_publications'::regclass
+	) THEN
+		CREATE TRIGGER versioning_vector_layer_publications_trigger
+		BEFORE INSERT OR UPDATE OR DELETE ON vector_layer_publications
+		FOR EACH ROW EXECUTE PROCEDURE versioning('sys_period', 'vector_layer_publications_history', true);
+	END IF;
+END
+$$;
+
+--------------------------------------------------------------
 -- charts -> charts_history
 -- Retention: 5 years
 --
@@ -3581,6 +3631,23 @@ WHERE NOT EXISTS (
 );
 
 SELECT partman.create_parent(
+	p_parent_table := 'public.vector_layer_publications_history',
+	p_control := 'updated_at',
+	p_interval := '1 year',
+	p_type := 'range',
+	p_premake := 4,
+	p_start_partition := to_char(date_trunc('year', CURRENT_TIMESTAMP), 'YYYY-MM-DD HH24:MI:SS'),
+	p_default_table := true,
+	p_automatic_maintenance := 'on',
+	p_jobmon := false
+)
+WHERE NOT EXISTS (
+	SELECT 1
+	FROM partman.part_config
+	WHERE parent_table = 'public.vector_layer_publications_history'
+);
+
+SELECT partman.create_parent(
 	p_parent_table := 'public.charts_history',
 	p_control := 'updated_at',
 	p_interval := '1 year',
@@ -4097,10 +4164,17 @@ WHERE parent_table = 'public.vector_layers_history';
 
 UPDATE partman.part_config
 SET jobmon = false,
-	retention = '5 years',
-	retention_keep_table = false,
-	retention_keep_index = false
+        retention = '5 years',
+        retention_keep_table = false,
+        retention_keep_index = false
 WHERE parent_table = 'public.vector_layer_displays_history';
+
+UPDATE partman.part_config
+SET jobmon = false,
+        retention = '5 years',
+        retention_keep_table = false,
+        retention_keep_index = false
+WHERE parent_table = 'public.vector_layer_publications_history';
 
 UPDATE partman.part_config
 SET jobmon = false,

@@ -63,6 +63,7 @@ VALUES
 	('wfs_service_layers', '5_years'),
 	('vector_layers', '5_years'),
 	('vector_layer_displays', '5_years'),
+	('vector_layer_publications', '5_years'),
 	('charts', '5_years'),
 	('chart_subjects', '5_years'),
 	('qcs', '5_years'),

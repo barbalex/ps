@@ -14,9 +14,13 @@ import { FaPlus } from 'react-icons/fa'
 import { Header } from './Header.tsx'
 import { VectorLayerForm as Form } from './Form/index.tsx'
 import { VectorLayerDisplays } from '../vectorLayerDisplays.tsx'
+import { VectorLayerPublications } from '../vectorLayerPublications.tsx'
 import { createVectorLayerDisplay } from '../../modules/createRows.ts'
+import { createVectorLayerPublication } from '../../modules/createVectorLayerPublication.ts'
 import { Loading } from '../../components/shared/Loading.tsx'
 import { getValueFromChange } from '../../modules/getValueFromChange.ts'
+import { useMayDesignProject } from '../../modules/useMayDesignProject.ts'
+import { isPublishable } from '../../modules/vectorLayerPublications.ts'
 import { NotFound } from '../../components/NotFound.tsx'
 import { Section } from '../../components/shared/Section.tsx'
 import { addOperationAtom } from '../../store.ts'
@@ -69,6 +73,37 @@ export const VectorLayerWithDisplays = ({ from }: { from: string }) => {
   )
   const isDisplaysList = /\/displays\/?$/.test(location.pathname)
 
+  // publishing is designer work: designers and owners get the section, and
+  // only for a layer that can be published at all
+  const mayDesign = useMayDesignProject(projectId)
+  const mayPublish = !!row && mayDesign && isPublishable(row)
+  const publicationCountRes = useLiveQuery(
+    `SELECT COUNT(*)::int AS count FROM vector_layer_publications WHERE vector_layer_id = $1`,
+    [vectorLayerId],
+  )
+  const publicationCount = publicationCountRes?.rows?.[0]?.count ?? 0
+  const publicationsUrl = `${vectorLayerBaseUrl}/publications`
+  const isPublicationsOpen = location.pathname.includes(
+    `/vector-layers/${vectorLayerId}/publications`,
+  )
+  const isPublicationsList = /\/publications\/?$/.test(location.pathname)
+
+  const onClickAddPublication = async () => {
+    const id = await createVectorLayerPublication({
+      vectorLayerId: vectorLayerId!,
+    })
+    if (!id) return
+    navigate({
+      to: `${publicationsUrl}/${id}/vector-layer-publication`,
+      params: (prev: Record<string, unknown>) => ({
+        ...prev,
+        vectorLayerPublicationId: id,
+      }),
+      // the list's filter (an f-* param) comes along: the form offers it
+      search: (prev: Record<string, unknown>) => prev,
+    } as unknown as Parameters<typeof navigate>[0])
+  }
+
   const onClickAddDisplay = async () => {
     const id = await createVectorLayerDisplay({ vectorLayerId })
     if (!id) return
@@ -76,7 +111,7 @@ export const VectorLayerWithDisplays = ({ from }: { from: string }) => {
   }
 
   const displaysHeaderActions =
-    vldsInVectorLayer && isDisplaysList ? (
+    vldsInVectorLayer && isDisplaysList ?
       <>
         <Button
           size="medium"
@@ -85,7 +120,19 @@ export const VectorLayerWithDisplays = ({ from }: { from: string }) => {
           onClick={onClickAddDisplay}
         />
       </>
-    ) : undefined
+    : undefined
+
+  const publicationsHeaderActions =
+    mayPublish && isPublicationsList ?
+      <>
+        <Button
+          size="medium"
+          title={formatMessage({ id: 'Yt5rMs', defaultMessage: 'neu' })}
+          icon={<FaPlus />}
+          onClick={onClickAddPublication}
+        />
+      </>
+    : undefined
 
   const onChange = async (
     e: React.ChangeEvent<HTMLElement>,
@@ -136,7 +183,11 @@ export const VectorLayerWithDisplays = ({ from }: { from: string }) => {
 
   return (
     <div className="form-outer-container">
-      <Header autoFocusRef={autoFocusRef} row={row} from={from} />
+      <Header
+        autoFocusRef={autoFocusRef}
+        row={row}
+        from={from}
+      />
       <div className="form-container">
         <Form
           onChange={onChange}
@@ -144,7 +195,7 @@ export const VectorLayerWithDisplays = ({ from }: { from: string }) => {
           row={row}
           from={from}
         />
-        {vldsInVectorLayer ? (
+        {vldsInVectorLayer ?
           <Section
             title={`${formatMessage({ id: 'yM1M0B', defaultMessage: 'Anzeigen' })} (${displayCount})`}
             parentUrl={vectorLayerBaseUrl}
@@ -155,13 +206,25 @@ export const VectorLayerWithDisplays = ({ from }: { from: string }) => {
             headerActions={displaysHeaderActions}
           >
             {isDisplaysOpen &&
-              (isDisplaysList ? (
+              (isDisplaysList ?
                 <VectorLayerDisplays hideHeader />
-              ) : (
-                <Outlet />
-              ))}
+              : <Outlet />)}
           </Section>
-        ) : null}
+        : null}
+        {mayPublish ?
+          <Section
+            title={`${formatMessage({ id: '1t7JV6', defaultMessage: 'Publikationen' })} (${publicationCount})`}
+            parentUrl={vectorLayerBaseUrl}
+            listUrl={publicationsUrl}
+            isOpen={isPublicationsOpen}
+            titleClassName={styles.sectionTitle}
+            childrenClassName={styles.sectionChildren}
+            headerActions={publicationsHeaderActions}
+          >
+            {isPublicationsOpen &&
+              (isPublicationsList ? <VectorLayerPublications /> : <Outlet />)}
+          </Section>
+        : null}
       </div>
     </div>
   )
