@@ -2,19 +2,20 @@ import * as fluentUiReactComponents from '@fluentui/react-components'
 import type { TooltipProps } from '@fluentui/react-components'
 import type { ComponentType } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import {
-  MdFingerprint,
-  MdLock,
-  MdLogout,
-  MdManageAccounts,
-  MdVerifiedUser,
-} from 'react-icons/md'
+import { MdLogout, MdSettings } from 'react-icons/md'
+import { useNavigate } from '@tanstack/react-router'
 import { useAtom } from 'jotai'
 
 import styles from './UserMenu.module.css'
 
-import { operationsQueueAtom, store } from '../../../../store.ts'
-import { authStatusAtom, userDialogAtom } from './userDialog.ts'
+import {
+  isMobileViewAtom,
+  mapMaximizedAtom,
+  operationsQueueAtom,
+  store,
+} from '../../../../store.ts'
+import { useUrlPanes } from '../../../../modules/useUrlPanes.ts'
+import { userDialogAtom } from './userDialog.ts'
 
 const {
   Avatar,
@@ -38,44 +39,37 @@ type AuthUser = {
   fullName?: string
 }
 
-type Session = {
-  user?: {
-    id?: string
-    email?: string
-    fullName?: string
-    accounts?: {
-      provider: string
-      [key: string]: unknown
-    }[]
-  }
-  [key: string]: unknown
-}
-
 type Props = {
   authUser: AuthUser | null | undefined
-  session?: Session | null
   buttonClassName: string
 }
 
 /**
- * The avatar button and its menu. The dialogs its items lead to belong to
- * UserDialogs, which the header renders outside the hamburger menu's popover:
- * that popover unmounts this menu when it closes, on the very click that
- * opens a dialog (see userDialog.ts).
+ * The avatar button and its menu: the way to the settings page, and signing
+ * out. The settings page's sign-in dialogs belong to UserDialogs, which the
+ * header renders outside the hamburger menu's popover: that popover unmounts
+ * this menu when it closes, on the very click that opens a dialog (see
+ * userDialog.ts).
  */
-export const UserMenu = ({ authUser, session, buttonClassName }: Props) => {
+export const UserMenu = ({ authUser, buttonClassName }: Props) => {
   const intl = useIntl()
-  const [authStatus] = useAtom(authStatusAtom)
+  const navigate = useNavigate()
+  const [panes, setPanes] = useUrlPanes()
+  const [isMobileView] = useAtom(isMobileViewAtom)
+  const [mapIsMaximized, setMapIsMaximized] = useAtom(mapMaximizedAtom)
   const [, setUserDialog] = useAtom(userDialogAtom)
-  const hasPasswordFromSession =
-    session?.user?.accounts?.some((account) => {
-      const provider = account.provider
-      const providerId = (account as { providerId?: string }).providerId
-      return provider === 'credential' || providerId === 'credential'
-    }) ?? false
-  const hasPassword = authStatus?.hasPassword ?? hasPasswordFromSession
 
-  const twoFactorEnabled = authStatus?.twoFactorEnabled ?? false
+  const onClickSettings = async () => {
+    // The page has to be on screen when it opens. On a phone only one pane
+    // is, so the data pane takes over. The panes go first: the navigation
+    // keeps the url params as they are at that moment. A maximized map
+    // would stay in front of the data pane.
+    if (mapIsMaximized) setMapIsMaximized(false)
+    if (!panes.includes('data')) {
+      await setPanes(isMobileView ? ['data'] : [...panes, 'data'])
+    }
+    navigate({ to: '/data/settings' })
+  }
 
   const onClickLogout = () => {
     const operationsQueue = store.get(operationsQueueAtom) as unknown[]
@@ -115,56 +109,10 @@ export const UserMenu = ({ authUser, session, buttonClassName }: Props) => {
       <MenuPopover>
         <MenuList>
           <div className={styles.email}>{authUser?.email}</div>
-          <MenuItem
-            icon={<MdManageAccounts />}
-            onClick={() => setUserDialog({ dialog: 'methods' })}
-          >
+          <MenuItem icon={<MdSettings />} onClick={onClickSettings}>
             <FormattedMessage
-              id="signInMethodsMenuItem"
-              defaultMessage="Anmeldemethoden"
-            />
-          </MenuItem>
-          <MenuItem
-            icon={<MdLock />}
-            onClick={() => setUserDialog({ dialog: 'password' })}
-          >
-            {hasPassword ? (
-              <FormattedMessage
-                id="changePasswordMenuItem"
-                defaultMessage="Passwort ändern"
-              />
-            ) : (
-              <FormattedMessage
-                id="setPasswordMenuItem"
-                defaultMessage="Passwort setzen"
-              />
-            )}
-          </MenuItem>
-          {hasPassword && (
-            <MenuItem
-              icon={<MdVerifiedUser />}
-              onClick={() => setUserDialog({ dialog: 'twoFactor' })}
-            >
-              {twoFactorEnabled ? (
-                <FormattedMessage
-                  id="twoFactorDisableMenuItem"
-                  defaultMessage="2FA deaktivieren"
-                />
-              ) : (
-                <FormattedMessage
-                  id="twoFactorEnableMenuItem"
-                  defaultMessage="2FA aktivieren"
-                />
-              )}
-            </MenuItem>
-          )}
-          <MenuItem
-            icon={<MdFingerprint />}
-            onClick={() => setUserDialog({ dialog: 'passkey' })}
-          >
-            <FormattedMessage
-              id="passkeysMenuItem"
-              defaultMessage="Passkeys verwalten"
+              id="settings.title"
+              defaultMessage="Einstellungen"
             />
           </MenuItem>
           <MenuItem icon={<MdLogout />} onClick={onClickLogout}>

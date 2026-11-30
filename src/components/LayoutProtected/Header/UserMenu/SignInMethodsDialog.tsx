@@ -31,7 +31,7 @@ import styles from './SignInMethodsDialog.module.css'
 type Props = {
   open: boolean
   onClose: () => void
-  /** the other dialogs of the user menu, which two of the rows lead to */
+  /** the other sign-in dialogs, which two of the rows lead to */
   openDialog: (request: UserDialogRequest) => void
 }
 
@@ -286,7 +286,7 @@ export const SignInMethodsDialog = ({ open, onClose, openDialog }: Props) => {
     requestAnimationFrame(() => closeButtonRef.current?.focus())
   }
 
-  // the other dialogs of the user menu replace this one
+  // the other sign-in dialogs replace this one
   const leadTo = (request: UserDialogRequest) => {
     onClose()
     // let this dialog finish closing: two modal dialogs at once would fight

@@ -111,7 +111,8 @@ export const PasskeyPrompt = () => {
               appearance="primary"
               onClick={() => {
                 setOpen(false)
-                // the user menu's dialog, which starts the registration
+                // the settings page's passkey dialog, which starts the
+                // registration
                 setUserDialog({ dialog: 'passkey' })
               }}
             >

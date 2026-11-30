@@ -4,18 +4,25 @@ import { useRef, useEffect } from 'react'
 import { useIntl } from 'react-intl'
 import * as fluentUiReactComponents from '@fluentui/react-components'
 import { MdMenuBook } from 'react-icons/md'
+import { useAtomValue } from 'jotai'
 
 const { Button } = fluentUiReactComponents
 
 import { createUser } from '../../modules/createRows.ts'
 import { FormHeader } from '../../components/FormHeader/index.tsx'
 import { useRequestRowDelete } from '../../modules/deleteRow.ts'
+import { userIdAtom } from '../../store.ts'
 
 export const Header = ({ autoFocusRef }: { autoFocusRef?: React.RefObject<HTMLInputElement | null> }) => {
   const { formatMessage } = useIntl()
   const { userId } = useParams({ strict: false })
   const navigate = useNavigate()
   const requestDelete = useRequestRowDelete()
+  const currentUserId = useAtomValue(userIdAtom)
+  // your own record is deleted on the settings page ("Konto löschen"), which
+  // also clears the local data. The queued row delete would leave it on the
+  // device
+  const isOwnUser = currentUserId === userId
 
   const db = usePGlite()
 
@@ -75,7 +82,7 @@ export const Header = ({ autoFocusRef }: { autoFocusRef?: React.RefObject<HTMLIn
     <FormHeader
       title={formatMessage({ id: 'qyI8KV', defaultMessage: 'Benutzer' })}
       addRow={addRow}
-      deleteRow={deleteRow}
+      deleteRow={isOwnUser ? undefined : deleteRow}
       toNext={toNext}
       toPrevious={toPrevious}
       tableName="user"

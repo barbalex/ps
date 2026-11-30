@@ -1,11 +1,12 @@
 import { atom } from 'jotai'
 
 /**
- * What the user menu was asked to open. The request lives outside the menu on
- * purpose: in a narrow header the user menu sits in the hamburger menu, whose
- * popover unmounts its content when it closes — which happens on the very
- * click that opens a dialog. A dialog owned by the user menu would be removed
- * with it; UserDialogs, rendered by the header itself, owns them instead.
+ * What was asked to open a dialog: the user menu (sign-out) or the settings
+ * page (the sign-in dialogs). The request lives outside both on purpose: in
+ * a narrow header the user menu sits in the hamburger menu, whose popover
+ * unmounts its content when it closes — which happens on the very click that
+ * opens a dialog. A dialog owned by the user menu would be removed with it;
+ * UserDialogs, rendered by the header itself, owns them instead.
  */
 export type UserDialogRequest =
   | { dialog: 'password' }

@@ -28,10 +28,10 @@ type Props = {
 }
 
 /**
- * The dialogs of the user menu: password, two-factor, passkeys and sign-out.
- * Rendered by the header itself, never inside the hamburger menu's popover
- * (see userDialog.ts). It also loads the account status the menu's labels
- * are shown from.
+ * The dialogs the settings page opens (sign-in methods, password, two-factor,
+ * passkeys) and the user menu (sign-out). Rendered by the header itself,
+ * never inside the hamburger menu's popover (see userDialog.ts). It also
+ * loads the account status the settings page's rows are shown from.
  */
 export const UserDialogs = ({ session, onConfirmLogout }: Props) => {
   const [request, setRequest] = useAtom(userDialogAtom)

@@ -575,7 +575,7 @@ export const auth = betterAuth({
     // (29.11.2026, on the dev stack).
     storeStateStrategy: 'database',
     // A signed-in user may link a Google or Microsoft account whose address
-    // differs from the account's own ("Anmeldemethoden" in the user menu).
+    // differs from the account's own ("Anmeldemethoden" on the settings page).
     // This is the explicit, authenticated linking flow only — the user proves
     // the session and the provider account. Linking at sign-in stays bound to
     // matching e-mails.
