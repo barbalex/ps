@@ -6,11 +6,12 @@
 // actions from: places got theirs when the first place was created, nothing
 // did that for the other tables, and the layer menus found no layer.
 //
-// So the client completes the set by the triggers' rules, as queued
-// operations: the level-1 places/actions/checks layers whatever the place
-// levels say (the project trigger makes them before any level is
-// configured), a level-2 layer once that level exists and has the table
-// switched on. The observation layers need observations to draw.
+// So the client completes the set by the place levels' configuration, as
+// queued operations: every level has its places layer, and actions, checks
+// and observations get one for each level that has the table switched on.
+// TableLayersProvider runs this again when a place level changes, so
+// switching a table on builds its layer at once. The observation layers
+// need observations to draw.
 //
 // What the server has is the measure, read from the server — not the local
 // copy, which can lack layers the server has: while it is still syncing
@@ -63,7 +64,11 @@ const OBSERVATION_OWN_TABLES = [
   'observations_not_to_assign',
 ]
 
-// the layers a project needs, each named own_table + '_' + level
+// the layers a project needs, each named own_table + '_' + level: what the
+// project's place levels activate. Every level has places. Actions, checks
+// and observations are switched on per level (place_levels); a level that
+// has a table off gets no layer for it. The observation layers need
+// observations to draw.
 const ownLayersNeeded = ({
   placeLevels,
   hasObservations,
@@ -75,25 +80,23 @@ const ownLayersNeeded = ({
     placeLevels.find((pl) => pl.level === level)
   const layers: OwnLayer[] = []
 
-  // level 1, whatever its place_levels row says: the project trigger makes
-  // these before any level is configured
-  for (const ownTable of ['places', 'actions', 'checks']) {
-    layers.push({ ownTable, level: 1, name: `${ownTable}_1` })
-  }
-
-  // level 2: places always, the other tables when the level has them on
-  const level2 = placeLevel(2)
-  if (level2) {
-    layers.push({ ownTable: 'places', level: 2, name: 'places_2' })
-    if (level2.actions) {
-      layers.push({ ownTable: 'actions', level: 2, name: 'actions_2' })
-    }
-    if (level2.checks) {
-      layers.push({ ownTable: 'checks', level: 2, name: 'checks_2' })
+  for (const level of [1, 2] as const) {
+    const row = placeLevel(level)
+    // level 2 only once it exists. Level 1 is the base: its places are there
+    // before any level is configured
+    if (level === 2 && !row) continue
+    layers.push({ ownTable: 'places', level, name: `places_${level}` })
+    if (!row) continue
+    for (const ownTable of ['actions', 'checks'] as const) {
+      if (row[ownTable]) {
+        layers.push({ ownTable, level, name: `${ownTable}_${level}` })
+      }
     }
   }
 
-  // observations: a layer per place level that has them, and the level-less pair
+  // observations: a layer per place level that has them, and the level-less
+  // pair — which belongs to the observations table as a whole, so only where
+  // some place level has them
   for (const level of [1, 2] as const) {
     if (!placeLevel(level)?.observations || !hasObservations) continue
     for (const ownTable of [
@@ -103,7 +106,7 @@ const ownLayersNeeded = ({
       layers.push({ ownTable, level, name: `${ownTable}_${level}` })
     }
   }
-  if (hasObservations) {
+  if (hasObservations && placeLevels.some((pl) => pl.observations)) {
     for (const ownTable of OBSERVATION_OWN_TABLES) {
       layers.push({ ownTable, level: null, name: ownTable })
     }

@@ -148,6 +148,20 @@ const addPlaceLevel = async (
   })
 }
 
+// a place level with actions and checks on: the level-1 layers the tests
+// below look at layer by layer
+const addLevel1WithActionsAndChecks = () =>
+  addPlaceLevel(1, { actions: true, checks: true })
+
+// what the place level form does when a table is switched on: a local write,
+// queued for the server. Level 1: no trigger makes that level's layers, the
+// provider alone does
+const switchOn = (column: 'actions' | 'checks' | 'observations') =>
+  client.query(
+    `UPDATE place_levels SET "${column}" = true WHERE project_id = $1 AND level = 1`,
+    [projectId],
+  )
+
 const addObservation = async () => {
   await client.transaction(async (tx) => {
     await tx.exec("SET LOCAL electric.syncing = 'true'")
@@ -220,10 +234,67 @@ afterAll(async () => {
 })
 
 describe('ensureOwnVectorLayers', () => {
-  it('gives a project that came in under electric.syncing the level-1 layers the project trigger makes', async () => {
-    // whatever its place level says: the trigger runs before any level is
-    // configured
-    await addPlaceLevel(1, { actions: false, checks: false })
+  it("builds a project's places layer before any level is configured — and nothing else", async () => {
+    expect(await ensure(WRITER)).toBe(1)
+    expect(await layerNamesOf(client)).toEqual(['places_1'])
+    expect(
+      queued()
+        .filter((operation) => operation.table === 'vector_layers')
+        .map((operation) => [
+          operation.draft?.name,
+          operation.draft?.own_table,
+          operation.draft?.own_table_level,
+        ]),
+    ).toEqual([['places_1', 'places', 1]])
+  })
+
+  it("builds a table's layers only for the place levels that have it on", async () => {
+    // as apflora: observations at both levels, actions at the second — and
+    // no actions or checks layer at the first, whatever the table holds
+    await addPlaceLevel(1, { observations: true })
+    await addPlaceLevel(2, { observations: true, actions: true })
+
+    expect(await ensure(WRITER)).toBe(3)
+    expect(await layerNamesOf(client)).toEqual([
+      'actions_2',
+      'places_1',
+      'places_2',
+    ])
+  })
+
+  it("builds a table's layer when a place level switches it on", async () => {
+    await addPlaceLevel(1, { actions: true })
+    await ensure(WRITER)
+    await flush()
+    setSpy.mockClear()
+    expect(await layerNamesOf(client)).toEqual(['actions_1', 'places_1'])
+
+    await switchOn('checks')
+
+    expect(await ensure(WRITER)).toBe(1)
+    expect(await layerNamesOf(client)).toEqual([
+      'actions_1',
+      'checks_1',
+      'places_1',
+    ])
+    // one display, both as queued operations
+    expect(queued().map((operation) => operation.table)).toEqual([
+      'vector_layers',
+      'vector_layer_displays',
+    ])
+    expect(
+      queued()
+        .filter((operation) => operation.table === 'vector_layers')
+        .map((operation) => [
+          operation.draft?.name,
+          operation.draft?.own_table,
+          operation.draft?.own_table_level,
+        ]),
+    ).toEqual([['checks_1', 'checks', 1]])
+  })
+
+  it('gives a project that came in under electric.syncing the layers its place level activates', async () => {
+    await addLevel1WithActionsAndChecks()
 
     expect(await ensure(WRITER)).toBe(3)
     expect(await layerNamesOf(client)).toEqual([
@@ -260,19 +331,13 @@ describe('ensureOwnVectorLayers', () => {
 
   it('adds the level-2 layers once that place level exists and has the tables switched on', async () => {
     await ensure(WRITER)
-    expect(await layerNamesOf(client)).toEqual([
-      'actions_1',
-      'checks_1',
-      'places_1',
-    ])
+    expect(await layerNamesOf(client)).toEqual(['places_1'])
     await flush()
 
     await addPlaceLevel(2, { actions: true })
     expect(await ensure(WRITER)).toBe(2)
     expect(await layerNamesOf(client)).toEqual([
-      'actions_1',
       'actions_2',
-      'checks_1',
       'places_1',
       'places_2',
     ])
@@ -282,14 +347,15 @@ describe('ensureOwnVectorLayers', () => {
     await addPlaceLevel(2, { actions: true, checks: true })
     await ensure(WRITER)
 
+    // places_1, places_2, actions_2 and checks_2
     const operations = queued()
-    expect(operations).toHaveLength(12)
+    expect(operations).toHaveLength(8)
     expect(await applyOnServer(operations)).toEqual(
-      Array(12).fill('applied: 1 rows'),
+      Array(8).fill('applied: 1 rows'),
     )
     expect(await ownLayersOf(server)).toEqual(await ownLayersOf(client))
     expect((await ownLayersOf(server)).map((row) => row.displays)).toEqual(
-      Array(6).fill(1),
+      Array(4).fill(1),
     )
   })
 
@@ -302,6 +368,7 @@ describe('ensureOwnVectorLayers', () => {
   })
 
   it('gives a layer that reached the server without its display its display', async () => {
+    await addLevel1WithActionsAndChecks()
     await ensure(WRITER)
     await flush()
     // the layer's operation was flushed, the display's was not: the client
@@ -341,6 +408,7 @@ describe('ensureOwnVectorLayers', () => {
   })
 
   it('leaves a layer that is displayed by a field to its displays', async () => {
+    await addLevel1WithActionsAndChecks()
     await ensure(WRITER)
     // the queue emptied: the project is not skipped for pending layer inserts
     await flush()
@@ -367,6 +435,7 @@ describe('ensureOwnVectorLayers', () => {
   })
 
   it('leaves a layer alone whose display only the copy lacks', async () => {
+    await addLevel1WithActionsAndChecks()
     await ensure(WRITER)
     await flush()
     // the server's display was made on another device and has not arrived
@@ -386,6 +455,7 @@ describe('ensureOwnVectorLayers', () => {
 
   it('takes a layer of that table and level as given, whatever its name', async () => {
     // fixtures name their own layers freely
+    await addLevel1WithActionsAndChecks()
     await client.query(
       `INSERT INTO vector_layers (vector_layer_id, project_id, type, name, own_table, own_table_level)
        VALUES ($1, $2, 'own', 'InfoFormsChecks', 'checks', 1)`,
@@ -421,19 +491,12 @@ describe('ensureOwnVectorLayers', () => {
     await addPlaceLevel(1, { observations: true })
     await addPlaceLevel(2, { observations: true })
     await ensure(WRITER)
-    expect(await layerNamesOf(client)).toEqual([
-      'actions_1',
-      'checks_1',
-      'places_1',
-      'places_2',
-    ])
+    expect(await layerNamesOf(client)).toEqual(['places_1', 'places_2'])
     await flush()
 
     await addObservation()
     expect(await ensure(WRITER)).toBe(6)
     expect(await layerNamesOf(client)).toEqual([
-      'actions_1',
-      'checks_1',
       'observations_assigned_1',
       'observations_assigned_2',
       'observations_assigned_lines_1',
@@ -442,6 +505,26 @@ describe('ensureOwnVectorLayers', () => {
       'observations_to_assess',
       'places_1',
       'places_2',
+    ])
+  })
+
+  it('builds no observation layer while no place level has them — not even the level-less ones', async () => {
+    await addPlaceLevel(1, { actions: true })
+    await addObservation()
+    await ensure(WRITER)
+    expect(await layerNamesOf(client)).toEqual(['actions_1', 'places_1'])
+    await flush()
+
+    await switchOn('observations')
+
+    expect(await ensure(WRITER)).toBe(4)
+    expect(await layerNamesOf(client)).toEqual([
+      'actions_1',
+      'observations_assigned_1',
+      'observations_assigned_lines_1',
+      'observations_not_to_assign',
+      'observations_to_assess',
+      'places_1',
     ])
   })
 
@@ -483,6 +566,7 @@ describe('ensureOwnVectorLayers', () => {
     // as while a first sync is still running: the server has the project's
     // layers, the local copy none of them
     const lagCopy = async () => {
+      await addLevel1WithActionsAndChecks()
       await ensure(WRITER)
       await flush()
       await client.transaction(async (tx) => {
@@ -522,6 +606,7 @@ describe('ensureOwnVectorLayers', () => {
     })
 
     it('takes a name the server has as given, whatever that layer draws', async () => {
+      await addLevel1WithActionsAndChecks()
       const takenId = uuidv7()
       await server.query(
         `INSERT INTO vector_layers (vector_layer_id, project_id, type, name)
@@ -551,6 +636,7 @@ describe('ensureOwnVectorLayers', () => {
     // lacks and a run on it built under an id of its own: what such a run
     // left behind (the server refused the name, and the display made for it)
     const orphanChecksLayer = async () => {
+      await addLevel1WithActionsAndChecks()
       await ensure(WRITER)
       await flush()
       const orphanId = uuidv7()
@@ -628,6 +714,7 @@ describe('ensureOwnVectorLayers', () => {
     })
 
     it('keeps every layer the server knows, and every layer that is on its way', async () => {
+      await addLevel1WithActionsAndChecks()
       await ensure(WRITER)
       await flush()
       // a layer of the project is queued: not an orphan, whatever its name

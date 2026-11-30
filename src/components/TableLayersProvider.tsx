@@ -23,8 +23,9 @@ import {
 // project INSERT and place_levels INSERT/UPDATE. Those skip data written
 // under electric.syncing (fixtures, seeds, imports), and the observation
 // layers need observations to exist first. So once the initial sync is done
-// the client completes every project's set by the triggers' rules — see
-// modules/ensureOwnVectorLayers.ts.
+// the client completes every project's set by the place levels'
+// configuration — see modules/ensureOwnVectorLayers.ts — and again whenever
+// a place level changes: a table switched on gets its layer at once.
 // "Done" is initialSyncAppliedAtom, not the boot gate: that also opens on a
 // database still syncing (inactivity fallback, sync error, a tab that does
 // not sync) — and on such a one this used to rebuild layers the server has,
@@ -58,6 +59,28 @@ export const TableLayersProvider = () => {
   )
   const hasObservations: boolean =
     observationExistsResult?.rows?.[0]?.has_observations ?? false
+
+  // what the place levels activate decides which own layers a project needs
+  // (modules/ensureOwnVectorLayers.ts). A table switched on in the place
+  // level form gets its layer at once, not at the next load: so the run is
+  // due again whenever a level's configuration changes. One key over all
+  // levels, sorted: the rows' order would otherwise make it change at random
+  const placeLevelsResult = useLiveQuery<{
+    project_id: string
+    level: number | null
+    observations: boolean | null
+    actions: boolean | null
+    checks: boolean | null
+  }>(
+    `SELECT project_id, level, observations, actions, checks FROM place_levels`,
+  )
+  const placeLevelsKey = (placeLevelsResult?.rows ?? [])
+    .map(
+      (row) =>
+        `${row.project_id}:${row.level}:${row.observations}:${row.actions}:${row.checks}`,
+    )
+    .sort()
+    .join('|')
 
   // If there are already queued insert ops for vector_layers for a project,
   // those ops will reach the server and Electric will sync the rows back.
@@ -143,6 +166,7 @@ export const TableLayersProvider = () => {
     // so these only trigger it
   }, [
     projectIds.length,
+    placeLevelsKey,
     hasObservations,
     initialSyncing,
     initialSyncApplied,

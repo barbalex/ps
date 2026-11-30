@@ -1188,16 +1188,23 @@ Three creation paths, all idempotent:
    - creating a place ensures the level's places layer exists
      (`src/formsAndLists/places.tsx`, `src/formsAndLists/place/Header.tsx`)
    - `src/components/TableLayersProvider.tsx` completes every project's own
-     layers by the triggers' rules once the initial sync is done
-     (`ensureOwnVectorLayers` in `src/modules/`): the level-1 `places_1`,
-     `actions_1`, `checks_1` whatever the place levels say; `places_2` once a
-     level-2 `place_levels` row exists, `actions_2` and `checks_2` when it
-     has them on; and the observation layers once observations exist —
+     layers **by the place levels' configuration**, once the initial sync is
+     done and again whenever a place level changes
+     (`ensureOwnVectorLayers` in `src/modules/`): a table gets a layer only
+     for a place level that has it switched on. Every level has its places
+     layer (`places_1` from the start, `places_2` once a level-2
+     `place_levels` row exists); `actions_<level>` and `checks_<level>` only
+     where the level's `actions` / `checks` flag is on — level 1 included;
+     and the observation layers only once observations exist —
      `observations_assigned_<level>` and `observations_assigned_lines_<level>`
-     per place level with `place_levels.observations = true`, plus
-     `observations_to_assess` and `observations_not_to_assign` (level-less).
-     This is what gives fixtures, seeds and imports (path 3) their
-     checks/actions layers, which no trigger made. A layer counts as present
+     per place level with `observations = true`, plus
+     `observations_to_assess` and `observations_not_to_assign` (level-less)
+     where some place level has observations. So switching a table on in the
+     place level form builds its layer at once; nothing is removed when it is
+     switched off. This is what gives fixtures, seeds and imports (path 3)
+     their layers, which no trigger made. (The project trigger of path 1
+     still makes `actions_1` and `checks_1` before any level is configured;
+     this rule does not.) A layer counts as present
      by `own_table` + level, whatever its name. Only for users with write-all+
      on the project (`user_can_write_project`, the server's rule for
      `vector_layers`): without the check a lesser role's insert is reverted —
@@ -1243,10 +1250,12 @@ Three creation paths, all idempotent:
    Massnahmen and Kontrollen carry no own geometries (apflora.ch presents
    them at their TPop's location), so actions/checks layers would stay
    empty; level-1 ones anyway, as apf2 has no pop-level Massnahmen or
-   Kontrollen at all. A client with write-all+ on the project adds them when
-   it opens the project (path 2) — empty ones, here. The observation layers
-   are client-created too (path 2) — the import seeds the species'
-   Beobachtungen (apf2: `beob`) as observations, so those layers appear as
+   Kontrollen at all. A client with write-all+ on the project adds the
+     ones its place levels have on when it opens the project (path 2) —
+     empty ones, here; in the dev import that is `actions_2` only, and
+     `checks_2` once the second level has checks switched on. The observation
+     layers are client-created too (path 2) — the import seeds the species'
+     Beobachtungen (apf2: `beob`) as observations, so those layers appear as
    soon as a client opens the project.
 
 ## Labels are derived, not stored
