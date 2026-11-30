@@ -99,9 +99,15 @@ A first visit still downloads all 1,237 files. Merging the many tiny scripts int
 
 ---
 
----
+The e2e suite has stale specs (charts, two layer-activation, three url-layers, one form-design-columns, one choose-geometry); I left them as they are
 
 ---
+
+One step of that other feature is still open. Your docs ("Deploying to an existing database") call for applying its scripts to the existing database once, including 30_backfillOwnVectorLayers.sql, which removes layers. I did not run it; it is not part of this change.
+
+---
+
+10 e2e failures
 
 ---
 
