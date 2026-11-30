@@ -111,6 +111,10 @@ probe() { # $1 url  $2 expected status  $3 label
 probe https://api.promote-species.app/ 200 "postgrest openapi root"
 probe https://auth.promote-species.app/health 200 "auth health"
 probe 'https://sync.promote-species.app/v1/shape?table=users' 401 "electric, unauthenticated"
+# the OGC API – Features service on its own host: its landing page is public,
+# its collections need a credential — a 200 here would make them public
+probe https://features.promote-species.app/ 200 "ogc api features, landing page"
+probe https://features.promote-species.app/collections 401 "ogc api features, unauthenticated"
 [ "${FAILED:-0}" -eq 0 ] || { echo "error: endpoint probes failed" >&2; exit 1; }
 
 echo "==> deploy complete"
