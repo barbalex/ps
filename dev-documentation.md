@@ -595,6 +595,7 @@ The user-facing documentation of this model lives in `docs/docsMd/user-roles_{de
 18. Critical for speed: Sync subqueries
 19. Critical for speed: Write checks, especially when data is imported. Batch imports!
 20. Most critical for speed: Ensure that changing a role does not lead to re-syncing already synced rows other than `..._users` or for users not involved. This rules out the array-column per role approach!
+21. Reads through PostgREST were not covered by 12–16: the write-permission triggers gate writes, the Electric shapes gate sync, so any signed-in user could read every table through the API. Done: `backend/db/init/31_rolePolicies.sql` adds row-level security for `app_user` — see section 19.
 
 You can now log in at the dev backend as test@test.ch / test-test-2026 and see all the seeded data (email verification is disabled in dev; accounts older than the 1-hour grace period need `email_verified = true` in the db)
 
@@ -2518,3 +2519,127 @@ User docs: `docs/docsMd/ogc-api-features_*.md`.
 - Known simplifications: a collection's extent is its layer's, not the
   filtered subset's; `datetime` is the row's `updated_at`; the collection
   document declares no property types.
+
+# 19 Row-Level Security: The Database Enforces The Roles
+
+Decision, 2026-11-30. Until now the roles were enforced in two places: the
+Electric shapes (`backend/auth/shapeDefinitions.mjs`, checked by the auth
+server) scoped what a client _synced_, and the write-permission triggers
+(`12_writePermissionTriggers.sql`) scoped what it _wrote_. Reads through
+PostgREST were not scoped at all: PostgREST runs every signed-in user as
+`app_user`, and `00_roles.sql` grants that role `SELECT` on every table. Any
+account could read every project, and the `auth_*` tables. Child tables such
+as `check_taxa` also had no write check (section 6, item 15 knew).
+
+## What it does
+
+`backend/db/init/31_rolePolicies.sql` enables row-level security on every
+table a shape scopes, on `project_qc_assignments`, and on their `*_history`
+tables, with four policies for `app_user` on each:
+
+| Policy            | Says                                                                                                                                                                   |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `select_in_scope` | the rows the sync shape delivers, nesting included: a subproject only in a project the caller holds a role on, a place only in a subproject the caller holds a role on |
+| `insert_in_scope` | the row is inside the caller's write scope (`user_can_write_*` at its level, or at the parent's for a child row)                                                       |
+| `update_in_scope` | the row is in read scope (`USING`), the new row in write scope (`WITH CHECK`)                                                                                          |
+| `delete_in_scope` | the row is in read scope                                                                                                                                               |
+
+The write-permission triggers stay and keep the precise rules (designers
+create subprojects, only the account owner creates a project, only triggers
+set `own`) and the readable `42501`. The policies are the second gate, and
+the only one on reads and on tables without a trigger.
+
+Tables that belong to no project: `users`, `accounts` and `user_messages` are
+each user's own (an app admin may change any user row and account);
+`messages` are read by everybody and written by app admins only. The admin
+claim comes from the auth server (`backend/auth/postgrestToken.mjs`,
+`APP_ADMIN_EMAILS`: the list the client reads as `VITE_APP_ADMIN_EMAILS`).
+
+better-auth's tables (`auth_*`) and pg_jobmon's get no API access at all.
+
+## Why every policy calls probes only
+
+apf2's write policies were slow for the same reason a first draft of this
+was slow here: a policy written as `column IN (SELECT … FROM role tables …)`
+becomes a hashed subplan that materializes the caller's whole visible set —
+and PostgreSQL applies the SELECT policy to every `UPDATE` and `DELETE` with
+a `WHERE`, so a one-row save paid it too. On the dev stack (1410 visible
+places): 561 ms for one `UPDATE checks … WHERE check_id = …`, and the nested
+policies of the role tables ran three probes for every _other_ user's row.
+
+Now every policy calls `SECURITY DEFINER` functions that answer by index
+lookups outward from the row: `user_reads_project`, `user_reads_subproject`,
+`user_reads_place`, `user_reads_scoped`, `user_reads_parent`,
+`user_reads_taxonomy`, `user_reads_taxon`, `user_reads_vector_layer`,
+`user_reads_observation_import`, `user_reads_user`, `user_reads_account`,
+and `user_can_write_scoped`, `user_can_write_parent`,
+`user_can_write_place_row`, `user_can_write_observation`. The same update
+takes 0.3 ms, whatever the caller can see. A bulk read pays per row (about
+25 µs): one species' 9216 `places_history` rows take 0.24 s as `app_user`.
+Those are the reports, the only bulk reads through PostgREST; Electric syncs
+by replication and sees no policy.
+
+## Rules for changes
+
+- A table the client syncs needs a shape **and** a row in the spec table of
+  `31_rolePolicies.sql`. Without a policy every signed-in user reads it
+  through the API. `tests/rolePolicies.test.ts` fails when a shaped table
+  lacks one of the four policies.
+- Never select from a table inside a policy. From its own table it is
+  infinite recursion; from another, that table's policies nest into every
+  row checked. Write a probe.
+- Writes that SECURITY INVOKER triggers make run as `app_user` and must pass
+  the policies. The role cascade, inherit and label triggers write rows for
+  _other_ members, so the role tables let whoever manages or writes a scope
+  read and write its role rows; `projects_insert_owner_trigger` writes the
+  creator's directory and owner rows before any role exists, so the account
+  owner may read and write the member rows of their own projects.
+- Under row-level security an `INSERT … ON CONFLICT` also has to pass the
+  read scope for the row it proposes (a plain INSERT does not; verified on
+  PostgreSQL 18.7). `projects_insert_owner_trigger` inserts the owner row
+  with `ON CONFLICT DO UPDATE`: project creation failed until the read scope
+  of `project_roles` had the account-owner arm.
+- A partition read directly does not get its parent's policies (PostgreSQL
+  18.7). `app_user` loses its grants on history partitions, and the event
+  trigger `role_policies_partition_created` revokes them on every partition
+  made under a protected parent (pg_partman's, a seed's, an import's).
+  Through the parent a partition needs no grant.
+- `versioning()` runs as the caller: the history tables' write checks accept
+  a row in the caller's write or read scope.
+- Reference data (`field_types`, `widget_types`, `widgets_for_fields`,
+  `crs`, `qcs`, `exports`) has no policy: readable and writable by any
+  signed-in user, as before. `qcs_name_update_qc_assignments_label_trigger`
+  and `exports_name_update_export_assignments_label_trigger` propagate a
+  renamed row's label only into projects the caller can read.
+- The OGC API – Features role `oapif_reader` gets `USING (true)` on the six
+  tables it reads (section 18).
+
+## Applying it to an existing database
+
+The init scripts do not run on an existing volume; the file needs the
+helpers of `11e`, `get_jwt_user_id` of `12` and the role `oapif_reader` of
+`27`. Apply it as `postgres` in one transaction. It is idempotent and ends
+with `NOTIFY pgrst, 'reload schema'`:
+
+```bash
+docker exec -i ps_db psql -X -v ON_ERROR_STOP=1 -1 -U postgres -d ps \
+  < backend/db/init/31_rolePolicies.sql
+```
+
+`deploy-backend.sh` refuses to deploy a database without the policies and
+the event trigger. Undo is documented at the top of the file.
+
+## Tests
+
+- `tests/rolePoliciesParity.test.ts`: for six users, every scoped table, live
+  and in its history table, shows `app_user` exactly the rows the shape's
+  `where` clause selects. This is the guard against drift between the shapes
+  and the policies.
+- `tests/rolePolicies.test.ts`: coverage, who may write what, the trigger
+  paths (project creation, subproject, place, granting and lowering roles),
+  history partitions, users/accounts/messages, the OGC reader role, and that
+  a one-row update's plan scans none of the role tables.
+- `tests/postgrestToken.test.ts`: the admin claim.
+- `tests/helpers/rolePoliciesFixture.ts` seeds one row per table, scope and
+  level for them. Against the dev stack the same comparison ran for seven
+  staged users over 113 tables (live and history) with no mismatch.

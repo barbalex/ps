@@ -125,17 +125,17 @@ compose up -d --build`. This wipes dev data; re-import the apflora demo data if 
 
 The owner's plan, one step at a time — a later step starts only on the owner's explicit request:
 
-1. Abies alba (public) plus the two other test species, Aldrovanda vesiculosa and Pulsatilla vulgaris, for the owner's own testing with real data.
-2. All apf2 species on production, owner account only, to find out how the app performs.
-3. The apflora migration: a few dozen Artverantwortliche get accounts, and every species gets roles so that each user sees what they need and no more.
+1. Two projects. `apflora_example` holds Abies alba only and is the preview login's project, which it designs so testers can try the designer features. `apflora_migrated` holds the private species — first the two other test species, Aldrovanda vesiculosa and Pulsatilla vulgaris — for the owner's own testing with real data.
+2. All apf2 species in `apflora_migrated`, owner account only, to find out how the app performs.
+3. The apflora migration: a few dozen Artverantwortliche get accounts in `apflora_migrated`, and every species gets roles so that each user sees what they need and no more.
 
 What holds through all of them:
 
-- **Only the owner's role reaches every species.** A general role (`own`, `design`, `read-all`, `write-all`) reaches everything below its level, private species included. Every other account gets rows on the Abies subtree only: a specific project role plus explicit subproject and place roles. The shared preview login is such an account and never an owner — it designs apflora so testers can try the designer features, but `grantPreviewUserAccess` (`backend/auth/server.mjs`) writes its subproject and place rows for the Abies subtree only, and those rows are all it syncs.
-- **No path may lead from another account to a private species.** Two are open today, so production stays Abies-only until they are closed (or the owner explicitly accepts them for one import):
-  - _Reads._ The sync shapes filter by role; direct PostgREST reads do not — any signed-in user reads every row of a table.
-  - _Designer rights._ A project designer may manage the members of every subproject and place of the project (`user_can_manage_subproject_roles`, `12_writePermissionTriggers.sql`), so the preview login could grant itself roles on a private species. Designers must be limited to the subprojects and places inside their own scope first.
-- **The database allowlist.** `backend/db/public-preview-scope.sql` lets the apflora project hold only allowlisted species and rejects any other subproject and its history — today Abies alba alone. `deploy-backend.sh` refuses to deploy unless the constraints are live. Admitting a species means adding its subproject id to the allowlist in the init file and in the live database, nothing wider.
+- **Only the owner's role reaches every species.** A general role (`own`, `design`, `read-all`, `write-all`) reaches everything below its level, private species included. Every other account gets rows on the Abies alba subtree of `apflora_example` only: a specific project role plus explicit subproject and place roles. The shared preview login is such an account and never an owner: `grantPreviewUserAccess` (`backend/auth/server.mjs`) writes its subproject and place rows for that subtree only, and those rows are all it syncs.
+- **No path may lead from another account to a private species.**
+  - _Reads and writes._ The database enforces the roles for everything that reaches it as `app_user` (`backend/db/init/31_rolePolicies.sql`, see User Roles & Permissions): a row is readable only with the role rows the sync shapes require, and writable only inside the write scope. `deploy-backend.sh` refuses a database the file has not been applied to.
+  - _Designer rights._ A project designer may manage the members of every subproject and place of its project (`user_can_manage_subproject_roles`, `12_writePermissionTriggers.sql`), and that reaches every species in the project. So private species never go into the project the preview login designs: design rights end at the project. Until `apflora_migrated` exists, production holds no private species.
+- **The database allowlist.** `backend/db/public-preview-scope.sql` lets the allowlisted projects hold only allowlisted species and rejects any other subproject and its history — today the one apflora project, with Abies alba alone. `deploy-backend.sh` refuses to deploy unless the constraints are live. Admitting a species means adding its subproject id to the allowlist of its project in the init file and in the live database, nothing wider.
 - **Imports are additive.** Never run the dev import/reset script (`scripts/import-apflora.mjs`) against production: it resets the project and wipes the public Abies data and every role on it. A species is added with a seed generated for just that species (`APF2_JSON`, `APF2_SQL`, `APF2_APPLY_LATER=1`); the generator limits its replace-by-delete statements, label refresh and completeness asserts to the species it seeds. The seed runs under `electric.syncing`, which skips the role cascade — add the owner's subproject and place roles for the new species afterwards, and nobody else's. Never commit a dump/seed; the `test` and `all` JSON and seed files stay local-only.
 - **The from-scratch seed stays Abies-only.** The private species are not part of it: they live only in the production database and are gone after a `--from-scratch` rebuild — re-add them when the owner asks.
 
@@ -212,11 +212,18 @@ Conceptually: reader (`read-*`) < writer (`write-*`) < designer (`design`) < own
 - Higher roles at lower levels extend downward; parent role required for sync
 - Setting lower role at higher level nukes higher roles at lower levels (inform users!)
 - Only triggers set owner roles; users cannot
-- All writes checked server-side via JWT; permission denied (42501) reverts client-side
+- The database enforces the roles for everything that reaches it as `app_user`: writes by the write-permission triggers (the precise rules, the readable `42501`) and, as a second gate, by row-level policies; reads through PostgREST by row-level policies alone. Permission denied (42501) reverts client-side
+- The database policies deliver the same rows the sync shapes do — keep the two together
 
 **Implementation:**
 
+- `backend/auth/shapeDefinitions.mjs` — the sync shapes: which rows Electric delivers to a user
 - `backend/db/init/12_writePermissionTriggers.sql` — Server-side write checks
+- `backend/db/init/31_rolePolicies.sql` — Row-level security for `app_user`, the role PostgREST assumes for every signed-in user: `select_in_scope`, `insert_in_scope`, `update_in_scope`, `delete_in_scope` on every scoped table and on its `*_history` table
+  - What they say: SELECT the rows the sync shape delivers, nesting included; INSERT, and the new row of an UPDATE, inside the write scope; UPDATE and DELETE only rows in read scope, so the triggers still see the row and refuse it with their clear `42501`
+  - Every policy calls `SECURITY DEFINER` probes only (`user_reads_*`, `user_can_write_*`): about 25 µs per row, whatever the caller can see. Written as `column IN (SELECT …)` a policy made PostgreSQL materialize the caller's whole visible set for a one-row UPDATE
+  - Rules for changes: a table the client syncs needs a shape **and** a row in the spec table of `31_rolePolicies.sql` — without a policy every signed-in user reads it through the API (`tests/rolePolicies.test.ts` fails then). Never select from a table inside a policy: its own table is infinite recursion, and nested policies multiply the cost. Writes that SECURITY INVOKER triggers make run as `app_user` and must pass the policies; under row-level security an `INSERT … ON CONFLICT` also has to pass the read scope for the row it proposes. `app_user` gets no grant on history partitions: read directly, a partition bypasses its parent's policies (an event trigger revokes them)
+- `tests/rolePoliciesParity.test.ts` pins the policies to the shapes; `tests/rolePolicies.test.ts` covers the write rules and the trigger paths
 - `src/modules/fetchPostgrestToken.ts` — JWT token for PostgREST + ElectricSQL
 - `src/modules/executeOperation.ts` / `observeOperations.ts` — Optimistic updates with rollback on 42501
 - To test a role end-to-end: `e2e/helpers.ts` (`ensureUser` + `grantRoles` + `login`) provisions a user with any role against the dev stack
@@ -248,6 +255,7 @@ Conceptually: reader (`read-*`) < writer (`write-*`) < designer (`design`) < own
 
 - Configured via `VITE_APP_ADMIN_EMAILS` env var (comma-separated emails)
 - Use `src/modules/appAdmins.ts` to check admin status — **do not hardcode**
+- The server knows the same list as `APP_ADMIN_EMAILS` (`backend-dev/.env`, the production `.env`): the auth server puts `admin: true` into those users' API tokens (`backend/auth/postgrestToken.mjs`), and the role policies let an admin change any user row and account and write the global messages. Everyone else changes only their own user row and accounts
 
 ---
 
@@ -395,6 +403,7 @@ No env file is needed for `npm run dev`, `npm run build`, or the unit tests. Vit
 | ------------------------------------------- | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Type generation (`npm run models:generate`) | `KANEL_DATABASE_URL` (or `DATABASE_URL`)                                    | Root `.env`, read via dotenv                                                                                                                                                      |
 | App-admin features in dev                   | `VITE_APP_ADMIN_EMAILS`                                                     | Comma-separated emails, root `.env`                                                                                                                                               |
+| App admins on the server                    | `APP_ADMIN_EMAILS`                                                          | The same comma-separated emails as `VITE_APP_ADMIN_EMAILS`; `backend-dev/.env` and the production `.env`. Without it nobody is an admin for the database's policies, and users, accounts and messages stay own-row only |
 | Dev backend stack                           | `backend-dev/.env`                                                          | Copy from `backend-dev/.env.example`                                                                                                                                              |
 | CARTO basemap tiles (background maps)       | `VITE_CARTO_BASEMAPS_KEY` (prod), `VITE_CARTO_BASEMAPS_KEY_LOCALHOST` (dev) | Keys are issued per allowed referer (promote-species.app / localhost). Prod: Netlify env; dev: root `.env`. Without a key CARTO tiles render with an "API key required" watermark |
 | Esri World Imagery (optional background)    | `VITE_ESRI_BASEMAPS_KEY` (prod), `VITE_ESRI_BASEMAPS_KEY_LOCALHOST` (dev) | Use ArcGIS Location Platform browser API keys with the basemap tiles privilege and restrict allowed referrers to the app origin or localhost respectively. Set the production key in Netlify before building; set the dev key in root `.env` and restart Vite. With no key, the picker omits Esri and Esri map links use OpenStreetMap. Tiles load only when selected; no offline downloads. |
