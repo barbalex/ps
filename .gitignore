@@ -31,6 +31,8 @@ backend-dev/db/init/11b_seedApfloraExampleData.sql
 seed-data/apflora/apf2-report_*.json
 seed-data/apflora/apf2-all.json
 seed-data/apflora/apf2-abies.json
+# private apflora_migrated seed (unpublished apf2 data, local-only); regenerate via npm run apflora:import:migrated
+seed-data/apflora/apf2-migrated.sql
 # project dumps (unpublished apf2 data, local-only); regenerate via npm run project:dump
 seed-data/apflora/apflora-project-dump.sql
 

@@ -4,8 +4,8 @@
 -- Run `node backend/db/generate_apflora_seed_sql.mjs` from project root to regenerate.
 --
 -- This seed is idempotent at execution time:
--- 1. Delete taxa belonging to the target taxonomy names.
--- 2. Delete the target taxonomies.
+-- 1. Delete taxa belonging to the target taxonomy names of the project.
+-- 2. Delete the target taxonomies of the project.
 -- 3. Recreate both taxonomies and all taxa from CSV.
 
 BEGIN;
@@ -14,26 +14,30 @@ BEGIN;
 -- session-level electric.syncing like in scripts/import-apflora.mjs
 SET LOCAL electric.syncing TO 'true';
 
+-- scoped to the project: other projects hold taxonomies of the same names
+-- (apflora_migrated its own DB-TAXREF copy) and deleting taxa cascades
 DELETE FROM taxa
 WHERE taxonomy_id IN (
   SELECT taxonomy_id
   FROM taxonomies
-  WHERE name IN ('DB-TAXREF (2017)')
+  WHERE project_id = '0195a101-0000-7000-8000-000000000001'
+    AND name IN ('DB-TAXREF (2017)')
 );
 
 DELETE FROM taxonomies
-WHERE name IN ('DB-TAXREF (2017)');
+WHERE project_id = '0195a101-0000-7000-8000-000000000001'
+  AND name IN ('DB-TAXREF (2017)');
 
--- ensure the apflora project exists before referencing it: on a fresh
+-- ensure the apflora_example project exists before referencing it: on a fresh
 -- docker-entrypoint init this file runs before 11b, which creates it
 INSERT INTO projects(project_id, account_id, name, label, subproject_name_singular, subproject_name_plural, places_label_by) values
-  ('0195a101-0000-7000-8000-000000000001', '018cf958-27e2-7000-90d3-59f024d467be', 'apflora', 'apflora', 'Art', 'Arten', 'name')
+  ('0195a101-0000-7000-8000-000000000001', '018cf958-27e2-7000-90d3-59f024d467be', 'apflora_example', 'apflora_example', 'Art', 'Arten', 'name')
   ON CONFLICT (project_id) DO NOTHING;
 
 WITH inserted_taxonomies AS (
   INSERT INTO taxonomies(project_id, name, type)
   VALUES
-  -- the apflora project owns its taxonomy: its subproject_taxa reference
+  -- the apflora_example project owns its taxonomy: its subproject_taxa reference
   -- these taxa, and every local browser enforces the foreign keys, so the
   -- referenced rows must be inside the project's own referential closure
   ('0195a101-0000-7000-8000-000000000001', 'DB-TAXREF (2017)', 'species')
