@@ -22,8 +22,20 @@
 -- A row is written as it was parked. What reached this client for it in the
 -- meantime — an update, a delete — found no row and is not applied. That
 -- takes a change to a row in the moment its parent takes to arrive, which
--- is one commit; the usual case, a parent created with it, is written in
--- the same commit as the row.
+-- is one commit; the usual case, a parent created with it, is written in the
+-- same commit as the row.
+--
+-- Not parked: a row whose missing parent belongs to a reference cycle the
+-- row's own table is part of. Projects, units and lists refer to each other
+-- (a project's default unit, a unit's list and project, a list's project),
+-- so a stage applies them in one transaction (syncStages.ts). Parked for
+-- each other, each waited for the other for good: a project that named one
+-- of its units as a default was never written, nor its units and lists, nor
+-- anything below it — every fresh client of the user saw none of it, while
+-- the sync reported done. Such a row is written at once; the deferred
+-- foreign key checks it at commit. A self-reference is not a cycle here: a
+-- place's parent place arrives with the same statement or commit, and a
+-- deleted one must still be parked.
 --
 -- Each table gets a trigger function of its own, with the check as plain
 -- SQL: one that builds the statement per row costs four times as much on a
@@ -205,7 +217,25 @@ BEGIN
     FOR fk IN
       SELECT child_column.attname AS child_column,
              parent.relname AS parent,
-             parent_column.attname AS parent_column
+             parent_column.attname AS parent_column,
+             -- the parent's table leads back to this one, along the same
+             -- foreign keys these guards are built from
+             (WITH RECURSIVE
+                edge(child_table, parent_table) AS (
+                  SELECT e.conrelid, e.confrelid FROM pg_constraint e
+                  JOIN pg_class edge_child ON edge_child.oid = e.conrelid
+                  JOIN pg_namespace edge_schema ON edge_schema.oid = edge_child.relnamespace
+                  WHERE e.contype = 'f' AND array_length(e.conkey, 1) = 1
+                    AND edge_schema.nspname = 'public'
+                    AND e.conrelid <> e.confrelid),
+                leads_back(node) AS (
+                  SELECT edge.parent_table FROM edge
+                  WHERE edge.child_table = k.confrelid
+                  UNION
+                  SELECT edge.parent_table FROM edge
+                  JOIN leads_back b ON edge.child_table = b.node)
+              SELECT EXISTS (
+                SELECT 1 FROM leads_back WHERE node = k.conrelid)) AS in_cycle
       FROM pg_constraint k
       JOIN pg_class parent ON parent.oid = k.confrelid
       JOIN pg_attribute parent_column
@@ -216,6 +246,7 @@ BEGIN
         AND k.contype = 'f' AND array_length(k.conkey, 1) = 1
       ORDER BY child_column.attname
     LOOP
+      IF fk.in_cycle THEN CONTINUE; END IF;
       body := body || format($guard$
       IF NEW.%I IS NOT NULL
          AND NOT EXISTS (SELECT 1 FROM public.%I p WHERE p.%I = NEW.%I) THEN

@@ -18,16 +18,6 @@ Better-Auth, possible extensions:
 
 ---
 
-What the 8 failures are
-All are ordinary assertion failures in areas we never touched:
-
-- chart values from the demo data
-- three map-layer tests (one is a duplicate "Zoom to layer" button)
-- walk tracks on the map
-- the nav tree after a reload on a deep URL
-- drag-reorder of fields
-- deleting an offline file
-
 ---
 
 ---
@@ -42,9 +32,22 @@ All are ordinary assertion failures in areas we never touched:
 
 ---
 
-lets enable designers and owners to serve vector layers as wfs: Add menu to vector layers (type: own and upload) to configure this: OGC API – Features (OAPIF). Use basic auth to protect? Should we use pg_featureserv for this? We have to ensure that multiple wfs layers (configured from different accounts) do not have name conflicts or whatever could make things break.
+on with WFS proposal
 
 ---
+
+soft deletes? Syncing can get fucked up without...
+
+On soft deletes
+Your instinct is right in general. Sync systems need tombstones, and physical deletes combined with replaying history is exactly where this bites. I would still not take on soft deletes for this bug alone:
+
+- It is a whole-schema change with a long tail. Every list, count, report, export and sync filter must exclude deleted rows. Unique keys such as layer names per project collide with deleted rows. Cascades stop working, so children must be flagged too. Real erasure needs a separate path, and storage never shrinks.
+- Half of it already exists. Deleted rows are archived in the *_history tables, and the undo bar captures the deleted rows and their cascade before the delete.
+- This bug was narrow. It came from new clients replaying the whole log, and it now has a contained fix in one client-only SQL file.
+
+The cheaper root-cause fix is on the reading side: start a new client from a current snapshot instead of the beginning of the log. The sync client requests the full log today. I have not checked whether the current sync client and Electric support that.
+
+If you want soft deletes for product reasons, such as a recycle bin or longer undo, treat it as its own project.
 
 ---
 

@@ -38,6 +38,14 @@ const displaysOf = async (vectorLayerId: string) =>
     )
   ).rows
 
+const projectIds = async (projectId: string) =>
+  (
+    await ctx.db.query(
+      `SELECT project_id FROM projects WHERE project_id = $1`,
+      [projectId],
+    )
+  ).rows
+
 const layer = '10000000-0000-7000-8000-000000000100'
 const display = '20000000-0000-7000-8000-000000000100'
 
@@ -362,6 +370,113 @@ describe('syncParkOrphanedRows', () => {
         )
       ).rows,
     ).toEqual([{ date: '2026-05-06', data: { a: [1, null] }, geometry }])
+  })
+
+  it('projects, units and lists refer to each other: none is parked for another, whichever comes first', async () => {
+    // a project's default unit, a unit's list and project, a list's project
+    // — one stage writes them in one transaction (syncStages.ts). Parked for
+    // each other, all three stayed unwritten for good, and with them every
+    // table below a project: a fresh client of any user saw no project
+    const rows = {
+      project: (ids: Record<string, string>, tx: Tx) =>
+        tx.query(
+          `INSERT INTO projects (project_id, account_id, name, check_taxa_default_unit_id)
+           VALUES ($1, $2, 'cycle', $3)`,
+          [ids.project, ctx.ids.account, ids.unit],
+        ),
+      unit: (ids: Record<string, string>, tx: Tx) =>
+        tx.query(
+          `INSERT INTO units (unit_id, project_id, list_id, name) VALUES ($1, $2, $3, 'count')`,
+          [ids.unit, ids.project, ids.list],
+        ),
+      list: (ids: Record<string, string>, tx: Tx) =>
+        tx.query(
+          `INSERT INTO lists (list_id, project_id, name) VALUES ($1, $2, 'taxonomy')`,
+          [ids.list, ids.project],
+        ),
+    }
+    for (const [suffix, order] of [
+      ['1', ['project', 'unit', 'list']],
+      ['2', ['list', 'unit', 'project']],
+    ] as const) {
+      const ids = {
+        project: `10000000-0000-7000-8000-000000000c0${suffix}`,
+        unit: `70000000-0000-7000-8000-000000000c0${suffix}`,
+        list: `80000000-0000-7000-8000-000000000c0${suffix}`,
+      }
+      await apply(async (tx) => {
+        for (const table of order) await rows[table](ids, tx)
+      })
+      expect(await projectIds(ids.project)).toEqual([
+        { project_id: ids.project },
+      ])
+      expect(
+        (
+          await ctx.db.query(
+            `SELECT unit_id, list_id FROM units WHERE unit_id = $1`,
+            [ids.unit],
+          )
+        ).rows,
+      ).toEqual([{ unit_id: ids.unit, list_id: ids.list }])
+      expect(await parked()).toEqual([])
+    }
+  })
+
+  it('the guards of the cycle tables keep a parent outside the cycle: a project without its account waits for it', async () => {
+    const project = '10000000-0000-7000-8000-000000000c11'
+    const account = '60000000-0000-7000-8000-000000000c11'
+    await apply((tx) =>
+      tx.query(
+        `INSERT INTO projects (project_id, account_id, name) VALUES ($1, $2, 'no account yet')`,
+        [project, account],
+      ),
+    )
+    expect(await projectIds(project)).toEqual([])
+    expect(await parked()).toEqual([
+      { table_name: 'projects', row_key: project },
+    ])
+
+    await apply((tx) =>
+      tx.query(
+        `INSERT INTO accounts (account_id, user_id, email, type) VALUES ($1, $2, 'writer@example.com', 'free')`,
+        [account, ctx.ids.writer],
+      ),
+    )
+    expect(await projectIds(project)).toEqual([{ project_id: project }])
+    expect(await parked()).toEqual([])
+  })
+
+  it('the guards leave out the cycle and a self-reference keeps its guard', async () => {
+    const { rows } = await ctx.db.query<{ proname: string; prosrc: string }>(
+      `SELECT proname, prosrc FROM pg_proc
+        WHERE proname = ANY ($1)`,
+      [
+        [
+          'sync_park_orphaned_projects',
+          'sync_park_orphaned_units',
+          'sync_park_orphaned_lists',
+          'sync_park_orphaned_places',
+        ],
+      ],
+    )
+    const source = Object.fromEntries(
+      rows.map((row) => [row.proname, row.prosrc]),
+    )
+    expect(rows).toHaveLength(4)
+    // the account is not in the cycle, the default units are
+    expect(source.sync_park_orphaned_projects).toContain(
+      'FROM public.accounts p',
+    )
+    expect(source.sync_park_orphaned_projects).not.toContain(
+      'FROM public.units p',
+    )
+    // a unit's and a list's parents are all in the cycle: no guard is left
+    expect(source.sync_park_orphaned_units).not.toContain('FROM public.')
+    expect(source.sync_park_orphaned_lists).not.toContain('FROM public.')
+    // a place's parent place is not a cycle: a deleted one is still parked
+    expect(source.sync_park_orphaned_places).toMatch(
+      /NEW\.parent_id IS NOT NULL\s+AND NOT EXISTS \(SELECT 1 FROM public\.places p/,
+    )
   })
 
   it('the parked rows are local bookkeeping: not part of a user data export', async () => {
