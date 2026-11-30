@@ -97,6 +97,8 @@ A first visit still downloads all 1,237 files. Merging the many tiny scripts int
 
 ---
 
+error_reports
+
 ---
 
 The e2e suite has stale specs (charts, two layer-activation, three url-layers, one form-design-columns, one choose-geometry); I left them as they are
@@ -114,6 +116,8 @@ One step of that other feature is still open. Your docs ("Deploying to an existi
 Enable changing email.
 
 "The e-mail field works exactly as before: it writes the login address with no check of the new address. The auth server has no working verified change (better-auth's /change-email needs a verification-mail setup this server doesn't have). I moved it unchanged and documented the gap."
+
+---
 
 ---
 
