@@ -392,9 +392,10 @@ timeout, through a second pool (`OAPIF_DATABASE_URL`).
   confirmed in the same step.
 - **Compliance.** Aimed at Part 1 core and checked with two desktop clients,
   not certified.
-- **Public preview.** The shared preview login has only `write-specific` on
-  apflora, so it cannot publish there. The Abies-only constraints are not
-  affected: publishing serves what the database holds.
+- **Public preview.** The shared preview login has `design` on apflora, so it
+  can publish there, and a collection serves the matching rows of the whole
+  project. That is harmless only while the project holds Abies alba alone; a
+  private species must not be publishable through the shared login.
 
 ## Decisions
 

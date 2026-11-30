@@ -705,6 +705,14 @@ data.arts.forEach((art) => {
   }
 })
 
+// The seed replaces its own rows delete-first, refreshes labels and counts
+// what it expects. All of that is scoped to the species this file seeds, not to
+// the whole project: a file generated for a few species must leave the other
+// species of the project untouched (adding species to a live database). For a
+// full seed the two are the same.
+const seededScope = (column) =>
+  `${column} IN (${data.arts.map((art) => q(subprojectId(art.ap.id))).join(', ')})`
+
 // ---- SQL assembly ---------------------------------------------------------
 emit('-- GENERATED FILE - DO NOT EDIT')
 emit('-- Source: seed-data/apflora/apf2-example.json (extracted from the apf2 dump)')
@@ -1128,7 +1136,7 @@ for (const table of ['places_history', 'subprojects_history']) {
 }
 
 emit('-- historized versions of subprojects (apf2: ap_history snapshots)')
-emit(`DELETE FROM subprojects_history WHERE project_id = ${q(PROJECT_ID)};`)
+emit(`DELETE FROM subprojects_history WHERE ${seededScope('subproject_id')};`)
 emit(`-- subprojects_history (${subprojectHistoryRows.length} rows)`)
 if (subprojectHistoryRows.length) {
   emit(`INSERT INTO subprojects_history(subproject_id, project_id, name, start_year, data, created_at, updated_at, sys_period) values`)
@@ -1136,7 +1144,7 @@ if (subprojectHistoryRows.length) {
 }
 
 emit('-- historized versions of places (apf2: pop/tpop_history snapshots)')
-emit(`DELETE FROM places_history WHERE subproject_id IN (SELECT subproject_id FROM subprojects WHERE project_id = ${q(PROJECT_ID)});`)
+emit(`DELETE FROM places_history WHERE ${seededScope('subproject_id')};`)
 emit(`-- places_history (${placeHistoryRows.length} rows)`)
 for (let i = 0; i < placeHistoryRows.length; i += 500) {
   const chunk = placeHistoryRows.slice(i, i + 500)
@@ -1152,7 +1160,7 @@ emitChunked('checks (apf2: tpopkontr; presented as the table views Feld-Kontroll
 }, checks.map((c) => [q(c.id), q(c.place), qOrNull(c.date), jsonbOrNull(c.data)]))
 
 emit('-- actions are re-created so corrected dates (jahr vs datum conflicts) reach existing databases')
-emit(`DELETE FROM actions WHERE place_id IN (SELECT place_id FROM places WHERE subproject_id IN (SELECT subproject_id FROM subprojects WHERE project_id = ${q(PROJECT_ID)}));`)
+emit(`DELETE FROM actions WHERE place_id IN (SELECT place_id FROM places WHERE ${seededScope('subproject_id')});`)
 emitChunked('actions (apf2: tpopmassn)', {
   table: 'actions',
   cols: ['action_id', 'place_id', 'date', 'data'],
@@ -1206,7 +1214,7 @@ const apberData = (bericht) => {
 }
 
 emit('-- subproject_reports are re-created so apber data replaces hand-written or empty rows')
-emit(`DELETE FROM subproject_reports WHERE subproject_id IN (SELECT subproject_id FROM subprojects WHERE project_id = ${q(PROJECT_ID)});`)
+emit(`DELETE FROM subproject_reports WHERE ${seededScope('subproject_id')};`)
 emitChunked('subproject_reports (apf2: apber)', {
   table: 'subproject_reports',
   cols: ['subproject_report_id', 'subproject_id', 'year', 'data'],
@@ -1228,7 +1236,7 @@ emitChunked('subproject_reports (apf2: apber)', {
 ]))
 
 emit('-- goals (apf2: ziel) — delete-first so re-seeds replace edited rows')
-emit(`DELETE FROM goals WHERE subproject_id IN (SELECT subproject_id FROM subprojects WHERE project_id = ${q(PROJECT_ID)});`)
+emit(`DELETE FROM goals WHERE ${seededScope('subproject_id')};`)
 emitChunked('goals (apf2: ziel)', {
   table: 'goals',
   cols: ['goal_id', 'subproject_id', 'year', 'name', 'data'],
@@ -1282,7 +1290,7 @@ for (const [artIndex, rows] of checkTaxaByArt) {
 }
 
 emit('-- observations are re-created so changed assignments reach existing databases')
-emit(`DELETE FROM observation_imports WHERE subproject_id IN (SELECT subproject_id FROM subprojects WHERE project_id = ${q(PROJECT_ID)});`)
+emit(`DELETE FROM observation_imports WHERE ${seededScope('subproject_id')};`)
 emitChunked('observation_imports (apf2: beob, one per art and quelle)', {
   table: 'observation_imports',
   cols: ['observation_import_id', 'subproject_id', 'id_field', 'inserted_count', 'label_creation', 'name'],
@@ -1322,14 +1330,14 @@ emit(
   `    ELSE places.data ->> projects.places_label_by END`,
 )
 emit(
-  `  FROM projects WHERE projects.project_id = ${q(PROJECT_ID)} AND places.subproject_id IN (SELECT subproject_id FROM subprojects WHERE project_id = ${q(PROJECT_ID)});`,
+  `  FROM projects WHERE projects.project_id = ${q(PROJECT_ID)} AND ${seededScope('places.subproject_id')};`,
 )
 emit(`UPDATE check_taxa ct SET label =`)
 emit(
   `  coalesce((SELECT u.name FROM units u WHERE u.unit_id = ct.unit_id AND u.project_id = ${q(PROJECT_ID)}), '(keine Einheit)') || ': ' || coalesce(ct.quantity_numeric::text, '(keine Anzahl)')`,
 )
 emit(
-  `WHERE ct.check_id IN (SELECT c.check_id FROM checks c JOIN places pl ON pl.place_id = c.place_id WHERE pl.subproject_id IN (SELECT subproject_id FROM subprojects WHERE project_id = ${q(PROJECT_ID)}));`,
+  `WHERE ct.check_id IN (SELECT c.check_id FROM checks c JOIN places pl ON pl.place_id = c.place_id WHERE ${seededScope('pl.subproject_id')});`,
 )
 
 emit('-- fail loudly if the seeded data is incomplete')
@@ -1339,52 +1347,52 @@ emit(`  expected constant integer := ${places1.length + places2.length};`)
 emit(`  got integer;`)
 emit(`BEGIN`)
 emit(
-  `  SELECT count(*) INTO got FROM places WHERE subproject_id IN (SELECT subproject_id FROM subprojects WHERE project_id = ${q(PROJECT_ID)});`,
+  `  SELECT count(*) INTO got FROM places WHERE ${seededScope('subproject_id')};`,
 )
 emit(`  IF got <> expected THEN`)
 emit(`    RAISE EXCEPTION 'apflora seed: expected % places, got %', expected, got;`)
 emit(`  END IF;`)
-emit(`  SELECT count(*) INTO got FROM places_history WHERE subproject_id IN (SELECT subproject_id FROM subprojects WHERE project_id = ${q(PROJECT_ID)});`)
+emit(`  SELECT count(*) INTO got FROM places_history WHERE ${seededScope('subproject_id')};`)
 emit(`  IF got <> ${placeHistoryRows.length} THEN`)
 emit(`    RAISE EXCEPTION 'apflora seed: expected % places_history rows, got %', ${placeHistoryRows.length}, got;`)
 emit(`  END IF;`)
-emit(`  SELECT count(*) INTO got FROM checks c JOIN places p USING (place_id) WHERE p.subproject_id IN (SELECT subproject_id FROM subprojects WHERE project_id = ${q(PROJECT_ID)});`)
+emit(`  SELECT count(*) INTO got FROM checks c JOIN places p USING (place_id) WHERE ${seededScope('p.subproject_id')};`)
 emit(`  IF got <> ${checks.length} THEN`)
 emit(`    RAISE EXCEPTION 'apflora seed: expected % checks, got %', ${checks.length}, got;`)
 emit(`  END IF;`)
-emit(`  SELECT count(*) INTO got FROM actions a JOIN places p USING (place_id) WHERE p.subproject_id IN (SELECT subproject_id FROM subprojects WHERE project_id = ${q(PROJECT_ID)});`)
+emit(`  SELECT count(*) INTO got FROM actions a JOIN places p USING (place_id) WHERE ${seededScope('p.subproject_id')};`)
 emit(`  IF got <> ${actions.length} THEN`)
 emit(`    RAISE EXCEPTION 'apflora seed: expected % actions, got %', ${actions.length}, got;`)
 emit(`  END IF;`)
-emit(`  SELECT count(*) INTO got FROM check_reports r JOIN places p USING (place_id) WHERE p.subproject_id IN (SELECT subproject_id FROM subprojects WHERE project_id = ${q(PROJECT_ID)});`)
+emit(`  SELECT count(*) INTO got FROM check_reports r JOIN places p USING (place_id) WHERE ${seededScope('p.subproject_id')};`)
 emit(`  IF got <> ${checkReports.length} THEN`)
 emit(`    RAISE EXCEPTION 'apflora seed: expected % check_reports, got %', ${checkReports.length}, got;`)
 emit(`  END IF;`)
-emit(`  SELECT count(*) INTO got FROM action_reports r JOIN places p USING (place_id) WHERE p.subproject_id IN (SELECT subproject_id FROM subprojects WHERE project_id = ${q(PROJECT_ID)});`)
+emit(`  SELECT count(*) INTO got FROM action_reports r JOIN places p USING (place_id) WHERE ${seededScope('p.subproject_id')};`)
 emit(`  IF got <> ${actionReports.length} THEN`)
 emit(`    RAISE EXCEPTION 'apflora seed: expected % action_reports, got %', ${actionReports.length}, got;`)
 emit(`  END IF;`)
-emit(`  SELECT count(*) INTO got FROM goals WHERE subproject_id IN (SELECT subproject_id FROM subprojects WHERE project_id = ${q(PROJECT_ID)});`)
+emit(`  SELECT count(*) INTO got FROM goals WHERE ${seededScope('subproject_id')};`)
 emit(`  IF got <> ${data.arts.reduce((s2, art) => s2 + (art.ap.ziele?.length ?? 0), 0)} THEN`)
 emit(`    RAISE EXCEPTION 'apflora seed: expected % goals, got %', ${data.arts.reduce((s2, art) => s2 + (art.ap.ziele?.length ?? 0), 0)}, got;`)
 emit(`  END IF;`)
-emit(`  SELECT count(*) INTO got FROM subproject_reports WHERE subproject_id IN (SELECT subproject_id FROM subprojects WHERE project_id = ${q(PROJECT_ID)});`)
+emit(`  SELECT count(*) INTO got FROM subproject_reports WHERE ${seededScope('subproject_id')};`)
 emit(`  IF got <> ${data.arts.reduce((s2, art) => s2 + (art.ap.berichte?.length ?? 0), 0)} THEN`)
 emit(`    RAISE EXCEPTION 'apflora seed: expected % subproject_reports, got %', ${data.arts.reduce((s2, art) => s2 + (art.ap.berichte?.length ?? 0), 0)}, got;`)
 emit(`  END IF;`)
-emit(`  SELECT count(*) INTO got FROM check_taxa ct JOIN checks c USING (check_id) JOIN places p USING (place_id) WHERE p.subproject_id IN (SELECT subproject_id FROM subprojects WHERE project_id = ${q(PROJECT_ID)});`)
+emit(`  SELECT count(*) INTO got FROM check_taxa ct JOIN checks c USING (check_id) JOIN places p USING (place_id) WHERE ${seededScope('p.subproject_id')};`)
 emit(`  IF got <> ${checkTaxaCount} THEN`)
 emit(`    RAISE EXCEPTION 'apflora seed: expected % check_taxa, got %', ${checkTaxaCount}, got;`)
 emit(`  END IF;`)
-emit(`  SELECT count(*) INTO got FROM subproject_taxa st JOIN subprojects s USING (subproject_id) WHERE s.project_id = ${q(PROJECT_ID)};`)
+emit(`  SELECT count(*) INTO got FROM subproject_taxa st JOIN subprojects s USING (subproject_id) WHERE ${seededScope('st.subproject_id')};`)
 emit(`  IF got <> ${data.arts.length} THEN`)
 emit(`    RAISE EXCEPTION 'apflora seed: expected % subproject_taxa (DB-TAXREF taxa missing?), got %', ${data.arts.length}, got;`)
 emit(`  END IF;`)
-emit(`  SELECT count(*) INTO got FROM observation_imports WHERE subproject_id IN (SELECT subproject_id FROM subprojects WHERE project_id = ${q(PROJECT_ID)});`)
+emit(`  SELECT count(*) INTO got FROM observation_imports WHERE ${seededScope('subproject_id')};`)
 emit(`  IF got <> ${observationImports.length} THEN`)
 emit(`    RAISE EXCEPTION 'apflora seed: expected % observation_imports, got %', ${observationImports.length}, got;`)
 emit(`  END IF;`)
-emit(`  SELECT count(*) INTO got FROM observations o JOIN observation_imports oi USING (observation_import_id) JOIN subprojects s ON oi.subproject_id = s.subproject_id WHERE s.project_id = ${q(PROJECT_ID)};`)
+emit(`  SELECT count(*) INTO got FROM observations o JOIN observation_imports oi USING (observation_import_id) JOIN subprojects s ON oi.subproject_id = s.subproject_id WHERE ${seededScope('s.subproject_id')};`)
 emit(`  IF got <> ${observations.length} THEN`)
 emit(`    RAISE EXCEPTION 'apflora seed: expected % observations, got %', ${observations.length}, got;`)
 emit(`  END IF;`)

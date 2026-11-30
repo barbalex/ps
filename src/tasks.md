@@ -30,9 +30,11 @@ Better-Auth, possible extensions:
 
 ---
 
----
+I am missing places level 2 checks in apflora project.
 
-on with WFS proposal
+Actually: an own layer should only be built, if the corresponding table has been configured in place_levels. We need to implement this. It means also: when a table with geometry has been activated in place_levels, its vector layer has to be built.
+
+---
 
 ---
 
@@ -56,8 +58,6 @@ If you want soft deletes for product reasons, such as a recycle bin or longer un
 user menu in appbar versus user form in data (/data/users/01a22557-6907-7d95-96e4-269fb9f3b128). It could become hard to understand differences. For instance: I searched for 'Delete account' in the abbpar menu first. Maybe we should put all the settings, data and data protection stuff in the form. And auth related stuff in the menu? Plus a 'settings' menu in the user menu that links to the form? What do you think would make sense?
 
 ---
-
-user form (/data/users/01a22557-6907-7d95-96e4-269fb9f3b128): Download data as sql file: add another option as sqlite db
 
 ---
 
@@ -104,6 +104,10 @@ A first visit still downloads all 1,237 files. Merging the many tiny scripts int
 ---
 
 ---
+
+Enable changing email.
+
+"The e-mail field works exactly as before: it writes the login address with no check of the new address. The auth server has no working verified change (better-auth's /change-email needs a verification-mail setup this server doesn't have). I moved it unchanged and documented the gap."
 
 ---
 
