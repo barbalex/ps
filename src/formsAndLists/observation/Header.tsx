@@ -177,6 +177,8 @@ export const Header = ({
       FROM vector_layers vl
         LEFT JOIN layer_presentations lp ON lp.vector_layer_id = vl.vector_layer_id
       WHERE vl.project_id = $1 AND vl.own_table = $2 AND vl.own_table_level IS NOT DISTINCT FROM $3
+        -- the table's own layer, not a table view's (which draws that table too)
+        AND vl.table_view_id IS NULL
       ORDER BY lp.active DESC, lp.layer_presentation_id
       LIMIT 1`,
       [projectId, ownTable, level],

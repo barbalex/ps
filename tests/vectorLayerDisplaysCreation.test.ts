@@ -144,8 +144,10 @@ describe('vector_layers_insert_trigger', () => {
       await insertLayer(client, byClient)
       expect(await displayIdsOf(client, byClient)).toHaveLength(0)
 
-      // the own layers that a project's triggers create are no direct
-      // inserts: they get their display
+      // the project area that a new project's trigger creates is no direct
+      // insert: it gets its display. (The places layer follows the place
+      // levels' rule from the server's triggers, 29, which the browser
+      // database does not run — see ownVectorLayers.test.ts)
       const project = '73000000-0000-7000-8000-000000000001'
       await client.query(
         `INSERT INTO projects (project_id, name) VALUES ($1, 'Trigger Project')`,
@@ -157,10 +159,7 @@ describe('vector_layers_insert_trigger', () => {
         [project],
       )
       expect(ownLayers.rows).toEqual([
-        { name: 'actions_1', displays: 1 },
-        { name: 'checks_1', displays: 1 },
         { name: 'current_project_area', displays: 1 },
-        { name: 'places_1', displays: 1 },
       ])
     } finally {
       await client.exec(`SET request.jwt.claims TO DEFAULT;`)

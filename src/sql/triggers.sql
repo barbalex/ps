@@ -1453,76 +1453,9 @@ BEFORE INSERT OR UPDATE ON auth_passkeys
 FOR EACH ROW
 EXECUTE FUNCTION sync_auth_passkeys_id_columns();
 
--- On project INSERT, create the three always-needed own vector layers
--- (places level 1, actions level 1, checks level 1).
--- The vector_layers_insert_trigger will then automatically create
--- vector_layer_displays and layer_presentations for each.
-CREATE OR REPLACE FUNCTION projects_create_vector_layers_trigger()
-RETURNS TRIGGER AS $$
-DECLARE
-  is_syncing BOOLEAN;
-BEGIN
-  SELECT COALESCE(NULLIF(current_setting('electric.syncing', true), ''), 'false')::boolean INTO is_syncing;
-  IF is_syncing THEN
-    RETURN NEW;
-  END IF;
-
-  INSERT INTO vector_layers (project_id, type, own_table, own_table_level, name)
-  VALUES
-    (NEW.project_id, 'own', 'places',  1, 'places_1'),
-    (NEW.project_id, 'own', 'actions', 1, 'actions_1'),
-    (NEW.project_id, 'own', 'checks',  1, 'checks_1')
-  ON CONFLICT ON CONSTRAINT vector_layer_names_should_be_unique_in_project DO NOTHING;
-
-  RETURN NEW;
-END;
-$$ LANGUAGE plpgsql;
-
-CREATE OR REPLACE TRIGGER projects_create_vector_layers_trigger
-AFTER INSERT ON projects
-FOR EACH ROW
-EXECUTE PROCEDURE projects_create_vector_layers_trigger();
-
--- On place_levels INSERT or UPDATE of level/actions/checks, create own vector
--- layers for level 2 (places always; actions if actions=true; checks if checks=true).
-CREATE OR REPLACE FUNCTION place_levels_create_vector_layers_trigger()
-RETURNS TRIGGER AS $$
-DECLARE
-  is_syncing BOOLEAN;
-BEGIN
-  SELECT COALESCE(NULLIF(current_setting('electric.syncing', true), ''), 'false')::boolean INTO is_syncing;
-  IF is_syncing THEN
-    RETURN NEW;
-  END IF;
-
-  IF NEW.level != 2 THEN
-    RETURN NEW;
-  END IF;
-
-  INSERT INTO vector_layers (project_id, type, own_table, own_table_level, name)
-  VALUES (NEW.project_id, 'own', 'places', 2, 'places_2')
-  ON CONFLICT ON CONSTRAINT vector_layer_names_should_be_unique_in_project DO NOTHING;
-
-  IF NEW.actions THEN
-    INSERT INTO vector_layers (project_id, type, own_table, own_table_level, name)
-    VALUES (NEW.project_id, 'own', 'actions', 2, 'actions_2')
-    ON CONFLICT ON CONSTRAINT vector_layer_names_should_be_unique_in_project DO NOTHING;
-  END IF;
-
-  IF NEW.checks THEN
-    INSERT INTO vector_layers (project_id, type, own_table, own_table_level, name)
-    VALUES (NEW.project_id, 'own', 'checks', 2, 'checks_2')
-    ON CONFLICT ON CONSTRAINT vector_layer_names_should_be_unique_in_project DO NOTHING;
-  END IF;
-
-  RETURN NEW;
-END;
-$$ LANGUAGE plpgsql;
-
-CREATE OR REPLACE TRIGGER place_levels_create_vector_layers_trigger
-AFTER INSERT OR UPDATE OF level, actions, checks ON place_levels
-FOR EACH ROW
-EXECUTE PROCEDURE place_levels_create_vector_layers_trigger();
+-- Own vector layers are not made here anymore: they follow the place
+-- levels' configuration (04_ownVectorLayers.sql and, on the server,
+-- 29_ownVectorLayerTriggers.sql).
 
 --------------------------------------------------------------
 -- project_qc_assignments: set label from project_qcs.name_de with project_qc_assignment_id as fallback

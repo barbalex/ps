@@ -186,6 +186,8 @@ export const Content = ({
     WHERE vl.project_id = $1
       AND vl.type = 'own'
       AND vl.own_table = 'places'
+      -- the places layers, not a table view's on places
+      AND vl.table_view_id IS NULL
     ORDER BY vl.own_table_level
     `,
     [layer.project_id],

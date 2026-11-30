@@ -1,6 +1,7 @@
 import { useParams, useNavigate } from '@tanstack/react-router'
 
-import { createPlace, createVectorLayer } from '../modules/createRows.ts'
+import { createPlace } from '../modules/createRows.ts'
+import { ensurePlacesLayer } from '../modules/ensurePlacesLayer.ts'
 import { useRequestRowDelete } from '../modules/deleteRow.ts'
 import { ListHeader } from '../components/ListHeader.tsx'
 import { Row } from '../components/shared/Row.tsx'
@@ -57,13 +58,7 @@ export const Places = ({ from }: Props) => {
     })
     if (!placeIdNew) return
 
-    await createVectorLayer({
-      projectId,
-      type: 'own',
-      ownTable: 'places',
-      ownTableLevel: placeId ? 2 : 1,
-      name: placeId ? 'places_2' : 'places_1',
-    })
+    await ensurePlacesLayer(projectId, placeId ? 2 : 1)
 
     navigate({
       to: `${placeIdNew}/place`,

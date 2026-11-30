@@ -1,0 +1,2 @@
+export interface own_vector_layers_follow_configuration_params {
+}

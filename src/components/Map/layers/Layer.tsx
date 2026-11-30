@@ -9,9 +9,14 @@ import { TilesLayer, type TileLayerRow } from './TilesLayer.tsx'
 import { WmsLayerComponent } from './WmsLayer/index.tsx'
 import { VectorLayerChooser } from './VectorLayer/index.tsx'
 import { tableLayerToComponent } from './tableLayerToComponent.ts'
+import { TableViewLayer } from './TableLayers/TableViewLayer.tsx'
 import { useUrlLayers } from '../../../modules/useUrlLayers.ts'
 import { getVectorLayerLabel } from '../../../modules/vectorLayerLabel.ts'
-import { languageAtom, personalClusteringAtom, userIdAtom } from '../../../store.ts'
+import {
+  languageAtom,
+  personalClusteringAtom,
+  userIdAtom,
+} from '../../../store.ts'
 import type LayerPresentations from '../../../models/public/LayerPresentations.ts'
 import type VectorLayers from '../../../models/public/VectorLayers.ts'
 import type VectorLayerDisplays from '../../../models/public/VectorLayerDisplays.ts'
@@ -153,16 +158,27 @@ export const Layer = ({ layerPresentationId, index }: Props) => {
   //   isTableLayer,
   // })
 
-  const background = backgroundLayers[availableBackgroundId(layerPresentationId)]
+  const background =
+    backgroundLayers[availableBackgroundId(layerPresentationId)]
   if (background) {
-    return <Background key={layerPresentationId} background={background} />
+    return (
+      <Background
+        key={layerPresentationId}
+        background={background}
+      />
+    )
   }
 
   // background tile layers behave like the pseudo backgrounds above: being
   // in the render list IS their visibility, the db flag is irrelevant (it
   // stays false — they are not listed under Active)
   if (tileLayer?.is_background) {
-    return <TilesLayer key={layerPresentationId} tileLayer={tileLayer} />
+    return (
+      <TilesLayer
+        key={layerPresentationId}
+        tileLayer={tileLayer}
+      />
+    )
   }
 
   if (!layerPresentation) return null
@@ -173,8 +189,9 @@ export const Layer = ({ layerPresentationId, index }: Props) => {
 
   // // todo: add key, layerPresentationId
   if (wmsLayer) {
-    wmsLayer.opacity = layerPresentation.opacity_percent
-      ? layerPresentation.opacity_percent / 100
+    wmsLayer.opacity =
+      layerPresentation.opacity_percent ?
+        layerPresentation.opacity_percent / 100
       : 1
     const partsToRedrawOn = {
       max_zoom: layerPresentation.max_zoom,
@@ -229,15 +246,17 @@ export const Layer = ({ layerPresentationId, index }: Props) => {
 
   const vectorPresentation = {
     ...layerPresentation,
-    cluster_markers: personalClustering[`${userId}:${layerPresentationId}`]
-      ?? layerPresentation.cluster_markers,
+    cluster_markers:
+      personalClustering[`${userId}:${layerPresentationId}`] ??
+      layerPresentation.cluster_markers,
   }
   if (isWfsLayer || isUploadLayer) {
     if (
       isWfsLayer &&
       (!vectorLayer.wfs_service_layer_name?.trim() ||
         !vectorLayer.wfs_services?.url?.trim())
-    ) return null
+    )
+      return null
     return (
       <Pane
         key={`${layerPresentationId}/${layers.join()}`}
@@ -246,22 +265,30 @@ export const Layer = ({ layerPresentationId, index }: Props) => {
       >
         <VectorLayerChooser
           layerPresentation={vectorPresentation}
-          layer={{ ...vectorLayer, label: getVectorLayerLabel(vectorLayer, language, undefined) }}
+          layer={{
+            ...vectorLayer,
+            label: getVectorLayerLabel(vectorLayer, language, undefined),
+          }}
         />
       </Pane>
     )
   }
 
   if (isTableLayer) {
-    const componentKey = vectorLayer.own_table_level
-      ? `${vectorLayer.own_table}${vectorLayer.own_table_level}`
-      : vectorLayer.own_table
+    // the layer of a table view has one component for every view: which
+    // rows it draws is the layer's own
     const Component =
-      tableLayerToComponent[componentKey as keyof typeof tableLayerToComponent]
+      vectorLayer.table_view_id ? TableViewLayer : (
+        tableLayerToComponent[
+          (vectorLayer.own_table_level ?
+            `${vectorLayer.own_table}${vectorLayer.own_table_level}`
+          : vectorLayer.own_table) as keyof typeof tableLayerToComponent
+        ]
+      )
 
     if (!Component) {
       console.warn(
-        `No component found for table layer: ${componentKey}`,
+        `No component found for table layer: ${vectorLayer.own_table}_${vectorLayer.own_table_level}`,
         vectorLayer,
       )
       return null

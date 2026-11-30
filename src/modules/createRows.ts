@@ -232,13 +232,25 @@ const insertOwnObject = async (
   }
   const draft: Record<string, unknown> = { ...data, ...firstGeometry }
   const keys = Object.keys(draft)
-  const values = keys.map((key, index) => key === 'geometry' ? `ST_GeomFromGeoJSON($${index + 1}::text)` : `$${index + 1}`)
+  const values = keys.map((key, index) =>
+    key === 'geometry' ?
+      `ST_GeomFromGeoJSON($${index + 1}::text)`
+    : `$${index + 1}`,
+  )
   await db.query(
     `INSERT INTO ${table} (${keys.join(',')}) VALUES (${values.join(',')})`,
-    keys.map((key) => key === 'geometry' || key === 'bbox' ? JSON.stringify(draft[key]) : draft[key]),
+    keys.map((key) =>
+      key === 'geometry' || key === 'bbox' ?
+        JSON.stringify(draft[key])
+      : draft[key],
+    ),
   )
   await store.set(addOperationAtom, {
-    table, rowIdName, rowId: String(data[rowIdName]), operation: 'insert', draft,
+    table,
+    rowIdName,
+    rowId: String(data[rowIdName]),
+    operation: 'insert',
+    draft,
     separateEdit: !!firstGeometry,
     skipPermissionCheck: !!firstGeometry,
   })
@@ -1624,6 +1636,10 @@ export const createVectorLayer = async ({
   ownTable = null,
   ownTableLevel = null,
   name = null,
+  // a layer that draws a table view, with the view's plural names as its
+  // labels (ensureOwnVectorLayers)
+  tableViewId = null,
+  labels = null,
   maxFeatures = 1000,
   skipOperationQueue = false, // system-managed layers shouldn't sync back to server
 }: {
@@ -1632,6 +1648,13 @@ export const createVectorLayer = async ({
   ownTable?: string | null
   ownTableLevel?: number | null
   name?: string | null
+  tableViewId?: string | null
+  labels?: {
+    label_de?: string | null
+    label_en?: string | null
+    label_fr?: string | null
+    label_it?: string | null
+  } | null
   maxFeatures?: number
   skipOperationQueue?: boolean
 }) => {
@@ -1653,25 +1676,29 @@ export const createVectorLayer = async ({
 
   // Create new vector_layer locally
   const vector_layer_id = uuidv7()
+  const { label_de, label_en, label_fr, label_it } = labels ?? {}
   const values = [
     vector_layer_id,
     projectId,
     name,
+    label_de ?? null,
+    label_en ?? null,
+    label_fr ?? null,
+    label_it ?? null,
     type,
     ownTable,
     ownTableLevel,
+    tableViewId,
     maxFeatures,
   ]
+  const insert = `insert into vector_layers (vector_layer_id, project_id, name, label_de, label_en, label_fr, label_it, type, own_table, own_table_level, table_view_id, max_features)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+       returning *`
 
   // Only queue operations if this is a user-created layer (not system-managed)
   if (skipOperationQueue) {
     // not synced: the display the insert trigger creates is all it gets
-    await db.query(
-      `insert into vector_layers (vector_layer_id, project_id, name, type, own_table, own_table_level, max_features)
-       values ($1, $2, $3, $4, $5, $6, $7)
-       returning *`,
-      values,
-    )
+    await db.query(insert, values)
     return vector_layer_id
   }
 
@@ -1683,12 +1710,7 @@ export const createVectorLayer = async ({
   // of the trigger creates none for a client's insert either.)
   await db.transaction(async (tx) => {
     await tx.exec(`SET LOCAL electric.syncing = 'true'`)
-    await tx.query(
-      `insert into vector_layers (vector_layer_id, project_id, name, type, own_table, own_table_level, max_features)
-       values ($1, $2, $3, $4, $5, $6, $7)
-       returning *`,
-      values,
-    )
+    await tx.query(insert, values)
   })
 
   store.set(addOperationAtom, {
@@ -1698,9 +1720,14 @@ export const createVectorLayer = async ({
       vector_layer_id,
       project_id: projectId,
       name,
+      label_de: label_de ?? null,
+      label_en: label_en ?? null,
+      label_fr: label_fr ?? null,
+      label_it: label_it ?? null,
       type,
       own_table: ownTable,
       own_table_level: ownTableLevel,
+      table_view_id: tableViewId,
       max_features: maxFeatures,
     },
   })

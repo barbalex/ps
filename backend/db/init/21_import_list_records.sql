@@ -51,9 +51,14 @@ BEGIN
     RETURNING subproject_id) SELECT array_agg(subproject_id) INTO ids FROM inserted;
     SELECT jsonb_agg(to_jsonb(s)) INTO result FROM subprojects s WHERE subproject_id = ANY(ids);
   ELSE
-    INSERT INTO vector_layers(project_id, type, own_table, own_table_level, name, max_features)
-    SELECT p_project_id, 'own', 'places', lvl, 'places_' || lvl, 1000
-    WHERE NOT EXISTS (SELECT FROM vector_layers WHERE project_id = p_project_id AND name = 'places_' || lvl);
+    -- the places layer of that level, if the place levels configure one. A
+    -- user who may write this subproject but not the project cannot make
+    -- layers (enforce_project_write): the places are imported all the same —
+    -- the layer follows with the project's next reconcile
+    BEGIN
+      PERFORM reconcile_own_vector_layers(p_project_id);
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
     WITH inserted AS (INSERT INTO places(subproject_id, parent_id, level, name, since, until, relevant_for_reports, data)
     SELECT p_subproject_id, p_parent_id, lvl,
       r.name, r.since, r.until, coalesce(r.relevant_for_reports, TRUE), nullif(coalesce(presets,'{}') || coalesce(r.data,'{}'),'{}')

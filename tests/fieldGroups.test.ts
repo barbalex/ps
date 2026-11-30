@@ -245,10 +245,12 @@ describe('healing: filtered_views -> table_views', () => {
   it('renames an old database and preserves data', async () => {
     const { db, ids } = fixture
 
-    // simulate a database from before the rename; form_designs (which
-    // references table_views) belongs to the newer schema and goes too
+    // simulate a database from before the rename; form_designs and the
+    // layers' link to their view (vector_layers.table_view_id), which
+    // reference table_views, belong to the newer schema and go too
     await db.exec(`
       DROP TABLE IF EXISTS form_designs;
+      ALTER TABLE vector_layers DROP COLUMN IF EXISTS table_view_id;
       DROP TABLE table_views;
       ALTER TABLE place_levels DROP COLUMN IF EXISTS table_views;
       CREATE TABLE filtered_views(
@@ -330,5 +332,19 @@ describe('healing: filtered_views -> table_views', () => {
       [ids.project],
     )
     expect(Number(stillThere.rows[0]?.count)).toBe(1)
+
+    // SqlInitializer runs the layers' file right after the healing — it
+    // needs table_views — and the link to the view is back
+    await db.exec(
+      readFileSync(
+        new URL('../src/sql/ownVectorLayers.sql', import.meta.url),
+        'utf8',
+      ),
+    )
+    const link = await db.query(
+      `SELECT column_name FROM information_schema.columns
+        WHERE table_name = 'vector_layers' AND column_name = 'table_view_id'`,
+    )
+    expect(link.rows).toEqual([{ column_name: 'table_view_id' }])
   })
 })

@@ -93,9 +93,18 @@ export const getOwnVectorLayerLabel = (
   }
 }
 
+// what a layer that is not an own table layer carries: label_<language> with
+// de fallback
+const storedLabel = (
+  vectorLayer: Pick<VectorLayers, `label_${Language}` | 'label_de'>,
+  language: Language,
+) => vectorLayer[`label_${language}`]?.trim() || vectorLayer.label_de
+
 /**
  * Unified display label for any vector layer.
  * - own layers: derived from place_levels + language
+ * - the layer of a table view: the view's plural names, which it carries
+ *   (own_vector_layers_needed copies them; a renamed view renames its layers)
  * - wfs/upload: stored label_<language> with de fallback, then name, then id
  */
 export const getVectorLayerLabel = (
@@ -105,13 +114,12 @@ export const getVectorLayerLabel = (
   projectLabel?: string,
 ): string => {
   if (!vectorLayer) return ''
-  const label = vectorLayer.type === 'own'
-    ? getOwnVectorLayerLabel(vectorLayer, language, placeLevels, projectLabel)
-    : vectorLayer[`label_${language}`]?.trim() || vectorLayer.label_de
+  const label =
+    vectorLayer.type === 'own' && !vectorLayer.table_view_id ?
+      getOwnVectorLayerLabel(vectorLayer, language, placeLevels, projectLabel)
+    : storedLabel(vectorLayer, language)
   return (
-    label?.trim() ||
-    vectorLayer.name?.trim() ||
-    vectorLayer.vector_layer_id
+    label?.trim() || vectorLayer.name?.trim() || vectorLayer.vector_layer_id
   )
 }
 
@@ -145,7 +153,9 @@ export const useVectorLayerLabels = (
   const projectLabel = useProjectLabel(projectId)
   return useMemo(
     () =>
-      vectorLayers.map((vl) => getVectorLayerLabel(vl, language, placeLevels, projectLabel)),
+      vectorLayers.map((vl) =>
+        getVectorLayerLabel(vl, language, placeLevels, projectLabel),
+      ),
     [vectorLayers, language, placeLevels, projectLabel],
   )
 }
