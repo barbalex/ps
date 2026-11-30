@@ -18,16 +18,6 @@ Better-Auth, possible extensions:
 
 ---
 
-What the 8 failures are
-All are ordinary assertion failures in areas we never touched:
-
-- chart values from the demo data
-- three map-layer tests (one is a duplicate "Zoom to layer" button)
-- walk tracks on the map
-- the nav tree after a reload on a deep URL
-- drag-reorder of fields
-- deleting an offline file
-
 ---
 
 ---
