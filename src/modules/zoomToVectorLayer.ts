@@ -14,6 +14,8 @@ import {
 } from './geoQueries.ts'
 import { httpGet } from './httpGet.ts'
 import { wfsRequestVersion } from './wfsRequestVersion.ts'
+import { filterStringFromFilter } from './filterStringFromFilter.ts'
+import type { TableRowFilter } from '../store.ts'
 import type VectorLayers from '../models/public/VectorLayers.ts'
 import type WfsServices from '../models/public/WfsServices.ts'
 import type Crs from '../models/public/Crs.ts'
@@ -26,10 +28,7 @@ type Props = {
   subprojectId?: string
   filterSql?: string
   areaFilter?: (alias: string) => string
-  addNotification: (notification: {
-    title: string
-    intent: 'info'
-  }) => unknown
+  addNotification: (notification: { title: string; intent: 'info' }) => unknown
   setMapBounds: (bounds: L.LatLngBoundsExpression) => void
 }
 
@@ -53,14 +52,33 @@ export const zoomToVectorLayer = async ({
   let extent: Extent | null
 
   {
-    const scopeSql = subprojectId ? 'AND s.subproject_id = $2' : filterSql ?
-      `AND s.subproject_id IN (SELECT subproject_id FROM subprojects WHERE (${filterSql}))` : ''
-    const scopeParams = subprojectId ? [layer.project_id, subprojectId] : [layer.project_id]
+    const scopeSql =
+      subprojectId ? 'AND s.subproject_id = $2'
+      : filterSql ?
+        `AND s.subproject_id IN (SELECT subproject_id FROM subprojects WHERE (${filterSql}))`
+      : ''
+    const scopeParams =
+      subprojectId ? [layer.project_id, subprojectId] : [layer.project_id]
     const tableName =
       layer.type === 'upload' || layer.type === 'wfs' ? null
-      : layer.own_table_level ?
-        `${layer.own_table}${layer.own_table_level}`
+      : layer.own_table_level ? `${layer.own_table}${layer.own_table_level}`
       : layer.own_table
+    // the layer of a table view draws what the view's filter selects: the
+    // extent of those rows. The filter compiles to literals, so it takes
+    // no parameter of the query's
+    const viewFilter = async (alias: string) => {
+      if (!layer.table_view_id) return ''
+      const res = await db.query(
+        `SELECT filter FROM table_views WHERE table_view_id = $1`,
+        [layer.table_view_id],
+      )
+      const sql = filterStringFromFilter(
+        (res?.rows?.[0] as { filter: TableRowFilter[] | null } | undefined)
+          ?.filter ?? [],
+        alias,
+      )
+      return sql ? ` AND (${sql})` : ''
+    }
 
     if (tableName?.startsWith('places')) {
       const level = layer.own_table_level
@@ -71,7 +89,7 @@ export const zoomToVectorLayer = async ({
          WHERE s.project_id = $1
          AND p.geometry IS NOT NULL${areaFilter('p')}
          ${scopeSql}
-         ${level ? `AND p.parent_id IS ${level === 1 ? 'NULL' : 'NOT NULL'}` : ''}`,
+         ${level ? `AND p.parent_id IS ${level === 1 ? 'NULL' : 'NOT NULL'}` : ''}${await viewFilter('p')}`,
         scopeParams,
       )
     } else if (tableName?.startsWith('actions')) {
@@ -84,7 +102,7 @@ export const zoomToVectorLayer = async ({
          WHERE s.project_id = $1
          AND a.geometry IS NOT NULL${areaFilter('a')}
          ${scopeSql}
-         ${level ? `AND p.parent_id IS ${level === 1 ? 'NULL' : 'NOT NULL'}` : ''}`,
+         ${level ? `AND p.parent_id IS ${level === 1 ? 'NULL' : 'NOT NULL'}` : ''}${await viewFilter('a')}`,
         scopeParams,
       )
     } else if (tableName?.startsWith('checks')) {
@@ -97,7 +115,7 @@ export const zoomToVectorLayer = async ({
          WHERE s.project_id = $1
          AND c.geometry IS NOT NULL${areaFilter('c')}
          ${scopeSql}
-         ${level ? `AND p.parent_id IS ${level === 1 ? 'NULL' : 'NOT NULL'}` : ''}`,
+         ${level ? `AND p.parent_id IS ${level === 1 ? 'NULL' : 'NOT NULL'}` : ''}${await viewFilter('c')}`,
         scopeParams,
       )
     } else if (tableName?.startsWith('observations_assigned')) {

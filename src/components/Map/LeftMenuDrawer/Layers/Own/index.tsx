@@ -11,7 +11,10 @@ import { useLiveQuery } from '@electric-sql/pglite-react'
 
 import { ErrorBoundary } from '../../../../shared/ErrorBoundary.tsx'
 import { OwnLayer, type OwnLayerRow } from './OwnLayer.tsx'
-import { projectAreaTable, useProjectAreaLayer } from '../../../../../modules/projectAreaLayer.tsx'
+import {
+  projectAreaTable,
+  useProjectAreaLayer,
+} from '../../../../../modules/projectAreaLayer.tsx'
 import { useUrlLayers } from '../../../../../modules/useUrlLayers.ts'
 import { getVectorLayerLabel } from '../../../../../modules/vectorLayerLabel.ts'
 import { useProjectLabel } from '../../../../../modules/navRollupsContext.ts'
@@ -28,8 +31,9 @@ export const OwnLayers = () => {
   const { formatMessage } = useIntl()
   const [openItems, setOpenItems] = useAtom(openItemsAtom)
   const [language] = useAtom(languageAtom)
-  const { projectId = '99999999-9999-9999-9999-999999999999' } =
-    useParams({ strict: false })
+  const { projectId = '99999999-9999-9999-9999-999999999999' } = useParams({
+    strict: false,
+  })
 
   const { available } = useProjectAreaLayer(projectId)
   const projectLabel = useProjectLabel(projectId)
@@ -75,7 +79,9 @@ export const OwnLayers = () => {
         WHEN own_table = 'observations_assigned' AND own_table_level = 2 THEN 10
         WHEN own_table = 'observations_assigned_lines' AND own_table_level = 2 THEN 11
         ELSE 12
-      END,
+      END
+      -- a table view's layer (table_view_id) follows its table's layer
+      + CASE WHEN table_view_id IS NOT NULL THEN 0.5 ELSE 0 END,
       name
   `,
     [projectId],
@@ -87,17 +93,27 @@ export const OwnLayers = () => {
   const placeLevels = placeLevelsRes?.rows ?? []
   // Attach the derived display label so children can render layer.label
   // and the existing (inactive) presentation so activating reuses it
-  const ownVectorLayers = ((res?.rows ?? []) as unknown as OwnLayerRow[]).filter((layer) => {
-    if (layer.own_table !== projectAreaTable) return true
-    const presentation = layer.layer_presentations?.[0]
-    return layer.project_id === projectId && available && !!presentation && !isLayerVisible(presentation.layer_presentation_id, presentation.active)
-  }).map(
-    (l) => ({
+  const ownVectorLayers = ((res?.rows ?? []) as unknown as OwnLayerRow[])
+    .filter((layer) => {
+      if (layer.own_table !== projectAreaTable) return true
+      const presentation = layer.layer_presentations?.[0]
+      return (
+        layer.project_id === projectId &&
+        available &&
+        !!presentation &&
+        !isLayerVisible(presentation.layer_presentation_id, presentation.active)
+      )
+    })
+    .map((l) => ({
       ...l,
       layer_presentation_id: l.layer_presentations?.[0]?.layer_presentation_id,
-      label: getVectorLayerLabel(l as VectorLayers, language, placeLevels, projectLabel),
-    }),
-  )
+      label: getVectorLayerLabel(
+        l as VectorLayers,
+        language,
+        placeLevels,
+        projectLabel,
+      ),
+    }))
 
   const onToggleItem = (
     _event: AccordionToggleEvent,
@@ -107,10 +123,18 @@ export const OwnLayers = () => {
   if (projectId === '99999999-9999-9999-9999-999999999999') {
     return (
       <section>
-        <h2 className={layerStyles.title}>{formatMessage({ id: 'mapOwnLayers', defaultMessage: 'Eigene Ebenen' })}</h2>
+        <h2 className={layerStyles.title}>
+          {formatMessage({
+            id: 'mapOwnLayers',
+            defaultMessage: 'Eigene Ebenen',
+          })}
+        </h2>
         <div className={layerStyles.layerList}>
           <p className={layerStyles.none}>
-            {formatMessage({ id: 'mapChooseProjectForLayers', defaultMessage: 'Projekt wählen, um diese Ebenen zu sehen.' })}
+            {formatMessage({
+              id: 'mapChooseProjectForLayers',
+              defaultMessage: 'Projekt wählen, um diese Ebenen zu sehen.',
+            })}
           </p>
         </div>
       </section>
@@ -120,14 +144,19 @@ export const OwnLayers = () => {
   return (
     <ErrorBoundary>
       <section>
-        <h2 className={layerStyles.title}>{formatMessage({ id: 'mapOwnLayers', defaultMessage: 'Eigene Ebenen' })}</h2>
+        <h2 className={layerStyles.title}>
+          {formatMessage({
+            id: 'mapOwnLayers',
+            defaultMessage: 'Eigene Ebenen',
+          })}
+        </h2>
         <Accordion
           multiple
           collapsible
           openItems={openItems}
           onToggle={onToggleItem}
         >
-          {ownVectorLayers.length ? (
+          {ownVectorLayers.length ?
             ownVectorLayers.map((l, index) => (
               <OwnLayer
                 key={l.vector_layer_id}
@@ -136,9 +165,13 @@ export const OwnLayers = () => {
                 isOpen={openItems.includes(l.vector_layer_id)}
               />
             ))
-          ) : (
-            <p className={layerStyles.none}>{formatMessage({ id: 'mapNoInactiveOwn', defaultMessage: 'Keine inaktiven eigenen Ebenen' })}</p>
-          )}
+          : <p className={layerStyles.none}>
+              {formatMessage({
+                id: 'mapNoInactiveOwn',
+                defaultMessage: 'Keine inaktiven eigenen Ebenen',
+              })}
+            </p>
+          }
         </Accordion>
       </section>
     </ErrorBoundary>

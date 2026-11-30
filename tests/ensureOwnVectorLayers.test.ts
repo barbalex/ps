@@ -8,20 +8,22 @@ import {
   it,
   vi,
 } from 'vitest'
+import { readFileSync } from 'node:fs'
 import { v7 as uuidv7 } from 'uuid'
 
 /**
- * A project that came in under electric.syncing — a fixture, a seed, an
- * import — has no own vector layers: the server triggers that make them skip
- * those writes. Places got a layer when the first place was created; checks
- * and actions had none to draw from. The client now completes the set by the
- * triggers' rules (dev-documentation.md §9).
+ * The own vector layers of a project follow its place levels' configuration.
+ * The rule is the database's (own_vector_layers_needed,
+ * 04_ownVectorLayers.sql); the server's triggers apply it to every change
+ * saved through them, and the client completes what they cannot
+ * (dev-documentation.md §9).
  *
  * Two in-memory Postgres stand in for the two sides, as in
  * vectorLayerDisplaysCreation.test.ts: the client's database (the app's
  * schema and triggers, as PGlite runs them) and the server's (plus the
- * write-permission triggers and apply_operations, which applies the client's
- * queued operations the way PostgREST does).
+ * write-permission triggers, apply_operations — which applies the client's
+ * queued operations the way PostgREST does — and the triggers of
+ * 29_ownVectorLayerTriggers.sql).
  */
 
 type Db = Awaited<
@@ -35,7 +37,15 @@ type ServerLayer =
 type Operation = {
   table: string
   operation: string
+  rowIdName?: string
+  rowId?: string
   draft?: Record<string, unknown>
+  prev?: Record<string, unknown>
+}
+type LevelFlags = {
+  observations?: boolean
+  actions?: boolean
+  checks?: boolean
 }
 
 const WRITER = '00000000-0000-7000-8000-000000000002' // write-all in the fixture
@@ -44,6 +54,10 @@ const STRANGER = '00000000-0000-7000-8000-000000000005' // a role on one place o
 const claimsOf = (userId: string) =>
   `SET request.jwt.claims = '{"role":"app_user","user_id":"${userId}"}';`
 const OBSERVATION_IMPORT = '00000000-0000-7000-8000-0000000000aa'
+const ownVectorLayerTriggers = readFileSync(
+  new URL('../backend/db/init/29_ownVectorLayerTriggers.sql', import.meta.url),
+  'utf8',
+)
 
 let client: Db
 let server: Db
@@ -64,15 +78,18 @@ const queued = (): Operation[] =>
 type OwnLayerRow = {
   vector_layer_id: string
   name: string | null
+  type: string | null
   own_table: string | null
   own_table_level: number | null
+  table_view_id: string | null
   displays: number
 }
 
 const ownLayersOf = async (db: Db) =>
   (
     await db.query<OwnLayerRow>(
-      `SELECT vl.vector_layer_id::text AS vector_layer_id, vl.name, vl.own_table, vl.own_table_level,
+      `SELECT vl.vector_layer_id::text AS vector_layer_id, vl.name, vl.type, vl.own_table, vl.own_table_level,
+              vl.table_view_id::text AS table_view_id,
               (SELECT count(*)::int FROM vector_layer_displays d WHERE d.vector_layer_id = vl.vector_layer_id) AS displays
        FROM vector_layers vl
        WHERE vl.project_id = $1 AND vl.type = 'own'
@@ -84,12 +101,21 @@ const ownLayersOf = async (db: Db) =>
 const layerNamesOf = async (db: Db) =>
   (await ownLayersOf(db)).map((row) => row.name)
 
+const labelsOf = async (db: Db, vectorLayerId: string) =>
+  (
+    await db.query<{ label_de: string | null; label_en: string | null }>(
+      `SELECT label_de, label_en FROM vector_layers WHERE vector_layer_id = $1`,
+      [vectorLayerId],
+    )
+  ).rows[0]
+
 // the server's layers with their displays, as fetchServerVectorLayers reads
 // them: here straight from the server's database
 const serverLayers = async (): Promise<ServerLayer[]> =>
   (
     await server.query<ServerLayer>(
       `SELECT vl.vector_layer_id, vl.project_id, vl.name, vl.type, vl.own_table, vl.own_table_level,
+              vl.table_view_id,
               coalesce(
                 (SELECT json_agg(json_build_object('vector_layer_display_id', d.vector_layer_display_id))
                  FROM vector_layer_displays d WHERE d.vector_layer_id = vl.vector_layer_id),
@@ -125,19 +151,21 @@ const flush = async () => {
   return results
 }
 
-// a place level as a fixture writes it: under electric.syncing, so the
-// client's trigger makes no level-2 layers of its own
-const addPlaceLevel = async (
+// a place level as a fixture brings it: under electric.syncing, so no
+// trigger makes layers of it — here, or on the server
+const insertPlaceLevel = async (
+  db: Db,
   level: 1 | 2,
-  flags: { observations?: boolean; actions?: boolean; checks?: boolean } = {},
+  flags: LevelFlags,
+  placeLevelId = uuidv7(),
 ) => {
-  await client.transaction(async (tx) => {
+  await db.transaction(async (tx) => {
     await tx.exec("SET LOCAL electric.syncing = 'true'")
     await tx.query(
       `INSERT INTO place_levels (place_level_id, project_id, level, observations, actions, checks)
        VALUES ($1, $2, $3, $4, $5, $6)`,
       [
-        uuidv7(),
+        placeLevelId,
         projectId,
         level,
         flags.observations ?? false,
@@ -146,21 +174,61 @@ const addPlaceLevel = async (
       ],
     )
   })
+  return placeLevelId
 }
+
+const addPlaceLevel = (level: 1 | 2, flags: LevelFlags = {}) =>
+  insertPlaceLevel(client, level, flags)
 
 // a place level with actions and checks on: the level-1 layers the tests
 // below look at layer by layer
 const addLevel1WithActionsAndChecks = () =>
   addPlaceLevel(1, { actions: true, checks: true })
 
-// what the place level form does when a table is switched on: a local write,
-// queued for the server. Level 1: no trigger makes that level's layers, the
-// provider alone does
-const switchOn = (column: 'actions' | 'checks' | 'observations') =>
+// what the place level form does when a table is switched on or off: a local
+// write, queued for the server
+const switchFlag = (
+  column: 'actions' | 'checks' | 'observations',
+  value: boolean,
+) =>
   client.query(
-    `UPDATE place_levels SET "${column}" = true WHERE project_id = $1 AND level = 1`,
-    [projectId],
+    `UPDATE place_levels SET "${column}" = $3 WHERE project_id = $1 AND level = $2`,
+    [projectId, 1, value],
   )
+
+const switchOn = (column: 'actions' | 'checks' | 'observations') =>
+  switchFlag(column, true)
+
+// a table view on checks, as a seed brings it: here and on the server
+const addTableView = async (tableName = 'checks') => {
+  const viewId = uuidv7()
+  for (const db of [client, server]) {
+    await db.transaction(async (tx) => {
+      await tx.exec("SET LOCAL electric.syncing = 'true'")
+      await tx.query(
+        `INSERT INTO table_views (table_view_id, project_id, table_name, name_plural_de, name_plural_en)
+         VALUES ($1, $2, $3, 'Kontrollen', 'Checks')`,
+        [viewId, projectId, tableName],
+      )
+    })
+  }
+  return viewId
+}
+
+// the view enabled for the first place level, as a seed brings that too
+const enableView = async (viewId: string) => {
+  for (const db of [client, server]) {
+    await db.transaction(async (tx) => {
+      await tx.exec("SET LOCAL electric.syncing = 'true'")
+      await tx.query(
+        `UPDATE place_levels
+            SET table_views = coalesce(table_views, '{}'::jsonb) || jsonb_build_object($2::text, true)
+          WHERE project_id = $1 AND level = 1`,
+        [projectId, viewId],
+      )
+    })
+  }
+}
 
 const addObservation = async () => {
   await client.transaction(async (tx) => {
@@ -196,16 +264,18 @@ beforeAll(async () => {
   store = await import('../src/store.ts')
   ;({ ensureOwnVectorLayers, removeOrphanOwnVectorLayers } =
     await import('../src/modules/ensureOwnVectorLayers.ts'))
-  // on the server every write is an app user's
+  // on the server every write is an app user's — and its triggers keep the
+  // own layers in line with the place levels
   await server.exec(claimsOf(WRITER))
-})
+  await server.exec(ownVectorLayerTriggers)
+}, 120_000)
 
 beforeEach(async () => {
   store.store.set(store.pgliteDbAtom, client)
   store.store.set(store.operationsQueueAtom, [])
   setSpy = vi.spyOn(store.store, 'set')
   // the project as a fixture brings it, on both sides: no own layers, no
-  // place levels, no observations
+  // place levels, no views, no observations
   for (const db of [client, server]) {
     await db.transaction(async (tx) => {
       await tx.exec("SET LOCAL electric.syncing = 'true'")
@@ -213,6 +283,9 @@ beforeEach(async () => {
         'DELETE FROM observation_imports WHERE observation_import_id = $1',
         [OBSERVATION_IMPORT],
       )
+      await tx.query('DELETE FROM table_views WHERE project_id = $1', [
+        projectId,
+      ])
       await tx.query('DELETE FROM place_levels WHERE project_id = $1', [
         projectId,
       ])
@@ -560,6 +633,415 @@ describe('ensureOwnVectorLayers', () => {
     } finally {
       await server.exec(claimsOf(WRITER))
     }
+  })
+
+  describe('a place level saved through the server', () => {
+    // Its triggers apply the rule to the very write (29), and the provider
+    // runs once that is applied — TableLayersProvider holds it back until
+    // then. So what they made is the server's, and what they removed is
+    // gone there: the client has nothing to queue.
+
+    // the first level on both sides, as a sync leaves it: with the layers
+    // its flags ask for, made by the client and applied on the server
+    const levelOnBothSides = async (flags: LevelFlags) => {
+      const placeLevelId = await addPlaceLevel(1, flags)
+      await insertPlaceLevel(server, 1, flags, placeLevelId)
+      await ensure(WRITER)
+      await flush()
+      setSpy.mockClear()
+      return placeLevelId
+    }
+
+    // what the place level form does — a local write, queued for the server
+    // — and what becomes of the queue: the server applies it, and it empties
+    const save = async (
+      placeLevelId: string,
+      draft: Record<string, unknown>,
+    ) => {
+      const columns = Object.keys(draft)
+      await client.query(
+        `UPDATE place_levels SET ${columns
+          .map((column, index) => `"${column}" = $${index + 2}`)
+          .join(', ')} WHERE place_level_id = $1`,
+        [placeLevelId, ...Object.values(draft)],
+      )
+      const results = applyOnServer([
+        {
+          table: 'place_levels',
+          rowIdName: 'place_level_id',
+          rowId: placeLevelId,
+          operation: 'update',
+          draft,
+        },
+      ])
+      store.store.set(store.operationsQueueAtom, [])
+      return results
+    }
+
+    it('a table switched on: the server makes the layer, and the client builds nothing', async () => {
+      const placeLevelId = await levelOnBothSides({ checks: true })
+      expect(await layerNamesOf(server)).toEqual(['checks_1', 'places_1'])
+
+      expect(await save(placeLevelId, { actions: true })).toEqual([
+        'applied: 1 rows',
+      ])
+      // the trigger's work, in the same write — with its display
+      expect(
+        (await ownLayersOf(server)).map((row) => [row.name, row.displays]),
+      ).toEqual([
+        ['actions_1', 1],
+        ['checks_1', 1],
+        ['places_1', 1],
+      ])
+
+      expect(await ensure(WRITER)).toBe(0)
+      expect(queued()).toEqual([])
+      // the layer arrives with the sync
+      expect(await layerNamesOf(client)).toEqual(['checks_1', 'places_1'])
+    })
+
+    it('a table switched off: the server removes its layer, and the client the copy here — without queuing anything', async () => {
+      const placeLevelId = await levelOnBothSides({
+        actions: true,
+        checks: true,
+      })
+      const actions1 = (await ownLayersOf(client)).find(
+        (row) => row.name === 'actions_1',
+      )!
+
+      await save(placeLevelId, { actions: false })
+      expect(await layerNamesOf(server)).toEqual(['checks_1', 'places_1'])
+
+      // A delete queued for it would find nothing on the server — and tell
+      // the user so ("Change not synced")
+      expect(await ensure(WRITER)).toBe(0)
+      expect(await layerNamesOf(client)).toEqual(['checks_1', 'places_1'])
+      expect(
+        (
+          await client.query(
+            `SELECT count(*)::int AS n FROM vector_layer_displays WHERE vector_layer_id = $1`,
+            [actions1.vector_layer_id],
+          )
+        ).rows[0],
+      ).toEqual({ n: 0 })
+      expect(queued()).toEqual([])
+    })
+
+    it('a table switched off on a server that does not run the triggers yet: the client removes the layer, and queues its delete', async () => {
+      // a frontend deployed first
+      await server.exec(
+        `DROP TRIGGER place_levels_follow_configuration_trigger ON place_levels`,
+      )
+      try {
+        const placeLevelId = await levelOnBothSides({
+          actions: true,
+          checks: true,
+        })
+        const actions1 = (await ownLayersOf(client)).find(
+          (row) => row.name === 'actions_1',
+        )!
+        await save(placeLevelId, { actions: false })
+        // nothing removed it there
+        expect(await layerNamesOf(server)).toEqual([
+          'actions_1',
+          'checks_1',
+          'places_1',
+        ])
+
+        expect(await ensure(WRITER)).toBe(0)
+        expect(await layerNamesOf(client)).toEqual(['checks_1', 'places_1'])
+        // the operation the layer drawer queues
+        expect(queued()).toEqual([
+          {
+            table: 'vector_layers',
+            rowIdName: 'vector_layer_id',
+            rowId: actions1.vector_layer_id,
+            operation: 'delete',
+            draft: {},
+            prev: expect.objectContaining({
+              vector_layer_id: actions1.vector_layer_id,
+              name: 'actions_1',
+            }),
+          },
+        ])
+        expect(await applyOnServer(queued())).toEqual(['applied: 1 rows'])
+        expect(await layerNamesOf(server)).toEqual(['checks_1', 'places_1'])
+      } finally {
+        await server.exec(ownVectorLayerTriggers)
+      }
+    })
+
+    it('a table switched off, and on again before its delete left: the layer is built anew, behind the delete', async () => {
+      await addLevel1WithActionsAndChecks()
+      await ensure(WRITER)
+      await flush()
+      setSpy.mockClear()
+      const actions1 = (await ownLayersOf(client)).find(
+        (row) => row.name === 'actions_1',
+      )!
+
+      // a server without the triggers: the layer goes here, its delete is queued
+      await switchFlag('actions', false)
+      await ensure(WRITER)
+      const deletes = queued()
+      expect(deletes).toHaveLength(1)
+      // the queue has not been flushed
+      store.store.set(
+        store.operationsQueueAtom,
+        deletes.map((operation) => ({
+          ...operation,
+          id: 'still-queued',
+          time: '2026-11-24T12:00:00Z',
+        })),
+      )
+
+      await switchOn('actions')
+      setSpy.mockClear()
+      expect(await ensure(WRITER)).toBe(1)
+      const rebuilt = (await ownLayersOf(client)).find(
+        (row) => row.name === 'actions_1',
+      )!
+      expect(rebuilt.vector_layer_id).not.toBe(actions1.vector_layer_id)
+
+      // the server gets the delete first, then the new layer and its display
+      expect(await applyOnServer([...deletes, ...queued()])).toEqual([
+        'applied: 1 rows',
+        'applied: 1 rows',
+        'applied: 1 rows',
+      ])
+      expect(await layerNamesOf(server)).toEqual([
+        'actions_1',
+        'checks_1',
+        'places_1',
+      ])
+    })
+
+    it('a place level deleted: its actions and checks go, its places layer stays', async () => {
+      const level1 = await addPlaceLevel(1, { checks: true })
+      await insertPlaceLevel(server, 1, { checks: true }, level1)
+      const level2 = await addPlaceLevel(2, { actions: true, checks: true })
+      await insertPlaceLevel(server, 2, { actions: true, checks: true }, level2)
+      await ensure(WRITER)
+      await flush()
+      setSpy.mockClear()
+      expect(await layerNamesOf(client)).toEqual([
+        'actions_2',
+        'checks_1',
+        'checks_2',
+        'places_1',
+        'places_2',
+      ])
+
+      // the second place level is deleted — here, and through the server
+      await client.query(`DELETE FROM place_levels WHERE place_level_id = $1`, [
+        level2,
+      ])
+      expect(
+        await applyOnServer([
+          {
+            table: 'place_levels',
+            rowIdName: 'place_level_id',
+            rowId: level2,
+            operation: 'delete',
+            draft: {},
+          },
+        ]),
+      ).toEqual(['applied: 1 rows'])
+      // its places are drawn all the same
+      expect(await layerNamesOf(server)).toEqual([
+        'checks_1',
+        'places_1',
+        'places_2',
+      ])
+
+      expect(await ensure(WRITER)).toBe(0)
+      expect(await layerNamesOf(client)).toEqual([
+        'checks_1',
+        'places_1',
+        'places_2',
+      ])
+      expect(queued()).toEqual([])
+    })
+
+    it('leaves a layer with a name of its own alone when its table is switched off', async () => {
+      await addLevel1WithActionsAndChecks()
+      // the table's layer, as fixtures name it
+      await client.query(
+        `INSERT INTO vector_layers (vector_layer_id, project_id, type, name, own_table, own_table_level)
+         VALUES ($1, $2, 'own', 'InfoFormsChecks', 'checks', 1)`,
+        [uuidv7(), projectId],
+      )
+      await ensure(WRITER)
+      await flush()
+
+      await switchFlag('checks', false)
+      setSpy.mockClear()
+
+      expect(await ensure(WRITER)).toBe(0)
+      expect(await layerNamesOf(client)).toEqual([
+        'InfoFormsChecks',
+        'actions_1',
+        'places_1',
+      ])
+      expect(queued()).toEqual([])
+    })
+
+    it('keeps the observation layers while the level has them, with or without observations to draw', async () => {
+      await addPlaceLevel(1, { observations: true })
+      await addObservation()
+      expect(await ensure(WRITER)).toBe(5)
+      await flush()
+      const observationLayers = [
+        'observations_assigned_1',
+        'observations_assigned_lines_1',
+        'observations_not_to_assign',
+        'observations_to_assess',
+      ]
+
+      // the observations are gone: the layers stay, the level switches them on
+      await client.query(`DELETE FROM observations`)
+      setSpy.mockClear()
+      expect(await ensure(WRITER)).toBe(0)
+      expect(await layerNamesOf(client)).toEqual([
+        ...observationLayers,
+        'places_1',
+      ])
+      expect(queued()).toEqual([])
+
+      // until it switches them off
+      await switchFlag('observations', false)
+      expect(await ensure(WRITER)).toBe(0)
+      expect(await layerNamesOf(client)).toEqual(['places_1'])
+      expect(queued().map((operation) => operation.operation)).toEqual([
+        'delete',
+        'delete',
+        'delete',
+        'delete',
+      ])
+      expect(await applyOnServer(queued())).toEqual(
+        Array(4).fill('applied: 1 rows'),
+      )
+      expect(await layerNamesOf(server)).toEqual(['places_1'])
+    })
+  })
+
+  describe('table views', () => {
+    it('a view that came in under electric.syncing gets its layer from the client — with the view’s names', async () => {
+      // as apflora's: the view, and the level it is enabled for, arrive with
+      // a seed, and the server's triggers stood back
+      const placeLevelId = await addPlaceLevel(1, { checks: true })
+      await insertPlaceLevel(server, 1, { checks: true }, placeLevelId)
+      const viewId = await addTableView()
+      await enableView(viewId)
+      expect(await layerNamesOf(server)).toEqual([])
+
+      // places_1, checks_1 and the view's layer
+      expect(await ensure(WRITER)).toBe(3)
+      const layer = (await ownLayersOf(client)).find(
+        (row) => row.table_view_id === viewId,
+      )!
+      expect(layer).toMatchObject({
+        name: `view_1_${viewId}`,
+        own_table: 'checks',
+        own_table_level: 1,
+        displays: 1,
+      })
+      const queuedLayer = queued().find(
+        (operation) => operation.draft?.table_view_id === viewId,
+      )!
+      expect(queuedLayer.draft).toMatchObject({
+        name: `view_1_${viewId}`,
+        label_de: 'Kontrollen',
+        label_en: 'Checks',
+      })
+
+      const operations = queued()
+      expect(await applyOnServer(operations)).toEqual(
+        Array(6).fill('applied: 1 rows'),
+      )
+      expect(await ownLayersOf(server)).toEqual(await ownLayersOf(client))
+      expect(await labelsOf(server, layer.vector_layer_id)).toEqual({
+        label_de: 'Kontrollen',
+        label_en: 'Checks',
+      })
+    })
+
+    it('a view enabled for the level: the server makes its layer, and the client builds nothing', async () => {
+      const placeLevelId = await addPlaceLevel(1, { checks: true })
+      await insertPlaceLevel(server, 1, { checks: true }, placeLevelId)
+      await ensure(WRITER)
+      await flush()
+      const viewId = await addTableView()
+      setSpy.mockClear()
+
+      expect(
+        await applyOnServer([
+          {
+            table: 'place_levels',
+            rowIdName: 'place_level_id',
+            rowId: placeLevelId,
+            operation: 'update',
+            draft: { table_views: { [viewId]: true } },
+          },
+        ]),
+      ).toEqual(['applied: 1 rows'])
+      store.store.set(store.operationsQueueAtom, [])
+      const onServer = (await ownLayersOf(server)).find(
+        (row) => row.table_view_id === viewId,
+      )!
+      expect(onServer).toMatchObject({
+        name: `view_1_${viewId}`,
+        own_table: 'checks',
+        own_table_level: 1,
+        displays: 1,
+      })
+      expect(await labelsOf(server, onServer.vector_layer_id)).toEqual({
+        label_de: 'Kontrollen',
+        label_en: 'Checks',
+      })
+
+      expect(await ensure(WRITER)).toBe(0)
+      expect(queued()).toEqual([])
+    })
+
+    it('a view disabled for the level: the server removes its layer, and the client the copy here', async () => {
+      // the view's layer on both sides, as a sync leaves it
+      const placeLevelId = await addPlaceLevel(1, { checks: true })
+      await insertPlaceLevel(server, 1, { checks: true }, placeLevelId)
+      const viewId = await addTableView()
+      await enableView(viewId)
+      await ensure(WRITER)
+      await flush()
+      setSpy.mockClear()
+      expect(await layerNamesOf(client)).toEqual([
+        'checks_1',
+        'places_1',
+        `view_1_${viewId}`,
+      ])
+
+      // switched off for the level — here, and through the server
+      await client.query(
+        `UPDATE place_levels SET table_views = jsonb_set(table_views, '{${viewId}}', 'false') WHERE place_level_id = $1`,
+        [placeLevelId],
+      )
+      expect(
+        await applyOnServer([
+          {
+            table: 'place_levels',
+            rowIdName: 'place_level_id',
+            rowId: placeLevelId,
+            operation: 'update',
+            draft: { table_views: { [viewId]: false } },
+          },
+        ]),
+      ).toEqual(['applied: 1 rows'])
+      store.store.set(store.operationsQueueAtom, [])
+      expect(await layerNamesOf(server)).toEqual(['checks_1', 'places_1'])
+
+      expect(await ensure(WRITER)).toBe(0)
+      expect(await layerNamesOf(client)).toEqual(['checks_1', 'places_1'])
+      expect(queued()).toEqual([])
+    })
   })
 
   describe('a local copy that lacks layers the server has', () => {

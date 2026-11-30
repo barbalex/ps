@@ -53,7 +53,11 @@ describe('own-layer creation parents', () => {
       own_table: 'checks',
       own_table_level: 2,
     }
-    expect(mapCreationTarget(layer)).toEqual({ table: 'check', level: 2 })
+    expect(mapCreationTarget(layer)).toEqual({
+      table: 'check',
+      level: 2,
+      tableViewId: null,
+    })
     for (const change of [
       { type: 'wfs' },
       { layer_type: 'wms' },
@@ -63,6 +67,14 @@ describe('own-layer creation parents', () => {
     ]) {
       expect(mapCreationTarget({ ...layer, ...change })).toBeNull()
     }
+
+    // the layer of a table view: a row created on it belongs to the view
+    const viewId = '0190a000-0000-7000-8000-000000000001'
+    expect(mapCreationTarget({ ...layer, table_view_id: viewId })).toEqual({
+      table: 'check',
+      level: 2,
+      tableViewId: viewId,
+    })
   })
 
   it('prefers the correct writable route ancestor for each layer', async () => {

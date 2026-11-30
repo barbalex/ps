@@ -48,6 +48,8 @@ export default interface TemplatePublicVectorLayersHistory {
   updated_at: Date;
 
   updated_by: string | null;
+
+  table_view_id: string | null;
 }
 
 /** Represents the initializer for the table partman.template_public_vector_layers_history */
@@ -97,6 +99,8 @@ export interface TemplatePublicVectorLayersHistoryInitializer {
   updated_at: Date;
 
   updated_by?: string | null;
+
+  table_view_id?: string | null;
 }
 
 /** Represents the mutator for the table partman.template_public_vector_layers_history */
@@ -146,4 +150,6 @@ export interface TemplatePublicVectorLayersHistoryMutator {
   updated_at?: Date;
 
   updated_by?: string | null;
+
+  table_view_id?: string | null;
 }

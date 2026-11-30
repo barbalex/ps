@@ -57,6 +57,7 @@ export const useVectorLayersNavData = ({ projectId }: Props) => {
         type,
         own_table,
         own_table_level,
+        table_view_id,
         label_de,
         label_en,
         label_fr,

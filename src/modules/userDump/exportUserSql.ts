@@ -15,6 +15,7 @@ const schemaSources = [
   'fieldFollowups',
   'fieldSortItems',
   'projectArea',
+  'ownVectorLayers',
   'triggers',
   'projectAreaLayer',
   'writeAccessHelpers',

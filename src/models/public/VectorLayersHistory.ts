@@ -52,6 +52,8 @@ export default interface VectorLayersHistory {
   updated_at: Date;
 
   updated_by: string | null;
+
+  table_view_id: string | null;
 }
 
 /**
@@ -110,6 +112,8 @@ export interface VectorLayersHistoryInitializer {
   updated_at?: Date;
 
   updated_by?: string | null;
+
+  table_view_id?: string | null;
 }
 
 /**
@@ -163,4 +167,6 @@ export interface VectorLayersHistoryMutator {
   updated_at?: Date;
 
   updated_by?: string | null;
+
+  table_view_id?: string | null;
 }

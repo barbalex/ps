@@ -25,6 +25,8 @@ type NavData = {
   type: VectorLayers['type']
   own_table: VectorLayers['own_table']
   own_table_level: VectorLayers['own_table_level']
+  // set for the layer of a table view, whose label is the view's name
+  table_view_id: VectorLayers['table_view_id']
   vector_layer_displays_count_unfiltered: number
   vector_layer_publications_count_unfiltered: number
 }
@@ -49,6 +51,7 @@ export const useVectorLayerNavData = ({ projectId, vectorLayerId }: Props) => {
       type,
       own_table,
       own_table_level,
+      table_view_id,
       label_de,
       label_en,
       label_fr,

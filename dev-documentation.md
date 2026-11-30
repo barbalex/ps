@@ -942,6 +942,17 @@ a filter presets nothing.
   `field_groups` on existing local databases; fresh ones get the new
   schema from `createTables.sql`. The healing is guarded and idempotent,
   and covered by a test (`tests/fieldGroups.test.ts`).
+- Layers of views (section 9): `04_ownVectorLayers.sql` adds
+  `vector_layers.table_view_id` (live table, history, partman template) and
+  states the rule; `29_ownVectorLayerTriggers.sql` installs the triggers;
+  `26_vectorLayerPublications.sql` refuses to publish a view's layer. Then
+  `NOTIFY pgrst, 'reload schema';` and, once,
+  `30_backfillOwnVectorLayers.sql` — it brings every project in line with its
+  place levels: creates the layers they ask for and removes the ones they no
+  longer do (a back-up of the database first, as before any apply).
+- Client (PGlite): `SqlInitializer.tsx` runs the mirrored `ownVectorLayers.sql`
+  on existing databases, before the sync guards — which it feeds a new
+  foreign key: it adds the column and drops the two old triggers.
 
 ## Apflora example
 
@@ -1124,8 +1135,8 @@ same rows: the user's **owned data** of the local database
   value); more complex filters can be set via SQL/seed
 - no history-compare UI for `filtered_views` itself (history rows are tracked
   and retained, only the compare form is missing)
-- maps: filtered checks are drawn by the normal checks layers; there are no
-  per-view own vector layers
+- maps: a view gets an own vector layer per place level it is enabled on
+  (section 9) — a view on `subprojects` gets none
 
 # 9 Map Own Layers
 
@@ -1153,63 +1164,97 @@ There is one layer per table **and place level** — `own_table` +
 have no suffix, e.g. `observations_to_assess`). It is used for drag/drop state
 and deduplication — never localize or rename it.
 
-## Who creates them
+A **table view** on places, actions or checks has a layer per place level it
+is enabled on (`place_levels.table_views`): `table_view_id` names the view,
+`own_table` + `own_table_level` the table and the level whose places its rows
+belong to, and the `name` is `view_<level>_<table_view_id>`. It draws what the
+view's filter selects. As it draws a table's rows, everything that looks up
+"the" layer of a table at a level — `LayerMenu`, the form's geometry menu, the
+observation header, the assign targets, publishing — asks for
+`table_view_id IS NULL`. Dumps leave these layers out: a dump has no table
+views, and the layer needs its view (a foreign key).
 
-Three creation paths, all idempotent:
+## The rule
 
-1. **Server triggers** (`backend/db/init/07_triggers.sql`, the normal path):
-   - `projects_create_vector_layers_trigger`: on project INSERT, creates the
-     level-1 trio — `places_1`, `actions_1`, `checks_1` — regardless of the
-     place level config (which does not exist yet at that point).
-   - `place_levels_create_vector_layers_trigger`: on INSERT of a level-2
-     `place_levels` row (or UPDATE of its `level`/`actions`/`checks`):
-     `places_2` always; `actions_2` when `actions`; `checks_2` when `checks`.
-   - `vector_layers_insert_trigger`: on every layer INSERT, adds the one
-     `vector_layer_displays` row a layer needs to be drawn — except for a
-     layer a client inserts itself (path 2). Those are direct inserts in an
-     app session (JWT claims set), and the client brings the display as a
-     queued operation. A trigger-made row carries no operation: in a client's
+Stated once, in the database — `own_vector_layers_needed(project)` in
+`backend/db/init/04_ownVectorLayers.sql`, mirrored into the browser database
+— and applied by both sides, so they cannot drift. **A table's own layer
+exists for exactly the place levels it is configured for:**
+
+- the base: `places_1`. Level 1 is there before any level is configured
+- per place level: `actions_<level>`, `checks_<level>`,
+  `observations_assigned_<level>` and `observations_assigned_lines_<level>`
+  where the level's flag is on; a second level also has `places_2`
+- one layer per table view the level enables (`place_levels.table_views`):
+  `view_<level>_<table_view_id>`, for a view on places, actions or checks
+- `observations_to_assess` and `observations_not_to_assign` (level-less)
+  where some level has observations
+
+The observation layers are created once the project has observations to draw
+(`ready` in the rule's answer), and kept. What the rule no longer asks for is
+**removed**, with its displays and presentations: a table switched off, a view
+disabled. Not the places layers — a place level removed leaves its places,
+which are drawn all the same — nor a layer with a name of its own (fixtures
+name them freely; one counts as its table's layer), nor the project area.
+
+`reconcile_own_vector_layers(project)` applies the rule: creates what is
+missing, keeps a layer of that table and level whatever its name, renames the
+layers of a renamed view, deletes the rest.
+
+## Who applies it
+
+Three paths, all idempotent:
+
+1. **Server triggers** (`backend/db/init/29_ownVectorLayerTriggers.sql`, the
+   normal path): a new project gets its base; any change to `place_levels`
+   (a level added, moved or deleted, a table switched on or off, a view
+   enabled) or to `table_views` (added, renamed, deleted) reconciles the
+   project in the same write. They stand back while `electric.syncing` is set
+   (Electric's own writes, seeds, imports): `30_backfillOwnVectorLayers.sql`
+   reconciles every project once, after them.
+   - `vector_layers_insert_trigger` still gives every trigger-made layer the
+     one `vector_layer_displays` row it needs to be drawn — except for a layer
+     a client inserts itself (path 2). Those are direct inserts in an app
+     session (JWT claims set), and the client brings the display as a queued
+     operation. A trigger-made row carries no operation: in a client's
      database it never reached the server, where the trigger made the real
      one for the synced insert — the layer had two displays on the client
-     that created it. `dedupeVectorLayerDisplays`
-     (`src/modules/`) leaves such a layer with one, there and on the server:
-     it keeps the newest, deletes the others and upserts the kept one, so
-     whichever of them the server had, it ends up with that one.
-     `TableLayersProvider` runs it once the sync is done.
-   - **All three skip while `electric.syncing` is set** (Electric's own
-     writes, seeds, imports).
-2. **Client-side** (`createVectorLayer` in `src/modules/createRows.ts` —
-   dedups by name before inserting, so calling it again is free). It creates
-   the layer and its display as two queued operations; the local insert runs
-   with `electric.syncing` set, so the trigger makes no second display.
+     that created it. `dedupeVectorLayerDisplays` (`src/modules/`) leaves such
+     a layer with one, there and on the server: it keeps the newest, deletes
+     the others and upserts the kept one, so whichever of them the server
+     had, it ends up with that one. `TableLayersProvider` runs it once the
+     sync is done.
+   - The two older triggers of `07_triggers.sql` are gone — they made
+     `places_1`/`actions_1`/`checks_1` on every project and the level-2 layers
+     whatever the configuration said. `04` drops them where they still exist,
+     in the browser databases too.
+2. **The client** (`createVectorLayer` in `src/modules/createRows.ts` —
+   dedups by name before inserting, so calling it again is free; it creates
+   the layer and its display as two queued operations, and the local insert
+   runs with `electric.syncing` set, so the trigger makes no second display).
    - new wfs layers: the add buttons of the vector layers list, the layer
      form's header and the map drawer. The form header opens the new layer at
      `vector-layers/<new-id>/vector-layer`, also when a display subform is open.
    - creating a place ensures the level's places layer exists
-     (`src/formsAndLists/places.tsx`, `src/formsAndLists/place/Header.tsx`)
-   - `src/components/TableLayersProvider.tsx` completes every project's own
-     layers **by the place levels' configuration**, once the initial sync is
-     done and again whenever a place level changes
-     (`ensureOwnVectorLayers` in `src/modules/`): a table gets a layer only
-     for a place level that has it switched on. Every level has its places
-     layer (`places_1` from the start, `places_2` once a level-2
-     `place_levels` row exists); `actions_<level>` and `checks_<level>` only
-     where the level's `actions` / `checks` flag is on — level 1 included;
-     and the observation layers only once observations exist —
-     `observations_assigned_<level>` and `observations_assigned_lines_<level>`
-     per place level with `observations = true`, plus
-     `observations_to_assess` and `observations_not_to_assign` (level-less)
-     where some place level has observations. So switching a table on in the
-     place level form builds its layer at once; nothing is removed when it is
-     switched off. This is what gives fixtures, seeds and imports (path 3)
-     their layers, which no trigger made. (The project trigger of path 1
-     still makes `actions_1` and `checks_1` before any level is configured;
-     this rule does not.) A layer counts as present
-     by `own_table` + level, whatever its name. Only for users with write-all+
-     on the project (`user_can_write_project`, the server's rule for
-     `vector_layers`): without the check a lesser role's insert is reverted —
-     by the client's write check or by the server's rejection — and queued
-     again each time the queue changes.
+     (`src/formsAndLists/place/Header.tsx`)
+   - `src/components/TableLayersProvider.tsx` completes what the triggers
+     cannot (`ensureOwnVectorLayers` in `src/modules/`): a project that came
+     in under `electric.syncing` (a fixture, a seed, an import), the
+     observation layers once observations arrive, a server that does not run
+     the triggers yet. Once the initial sync is done, and again whenever the
+     configuration changes or a project gets its first observations, it
+     brings every project the user may write in line with the rule — it asks
+     the rule itself, in the local database: creates what is missing, and
+     removes what is no longer asked for, here and — as the queued delete
+     operation the layer drawer uses — on the server. A run waits until the
+     configuration's own operations are applied: the triggers' work is then
+     the server's, and a layer built before it was a duplicate under an id of
+     its own.
+     - Only for users with write-all+ on the project
+       (`user_can_write_project`, the server's rule for `vector_layers`):
+       without the check a lesser role's insert is reverted — by the client's
+       write check or by the server's rejection — and queued again each time
+       the queue changes.
      - **"Done" is `initialSyncAppliedAtom`** (set by the last stage's
        `onInitialSync`), not the boot gate `initialSyncingAtom`: the gate also
        opens on a database still syncing (inactivity fallback, sync error, a
@@ -1242,21 +1287,21 @@ Three creation paths, all idempotent:
        for everyone. Measured like the layers: only when the server has no
        display for it, the copy has none and none is queued here. A layer
        displayed by a field keeps to its per-value displays.
-3. **Seeds/imports replicate the triggers by hand** — because the triggers
-   skip while syncing. `backend/db/generate_apflora_example_sql.mjs` inserts
-   the apflora project's layers plus one display and one presentation each
+3. **Seeds/imports replicate by hand** — because the triggers skip while
+   syncing. `backend/db/generate_apflora_example_sql.mjs` inserts the
+   apflora project's layers plus one display and one presentation each
    (the import's row-count asserts check all of this). It deviates from the
-   trigger rules deliberately — only the two places layers: apf2's
-   Massnahmen and Kontrollen carry no own geometries (apflora.ch presents
-   them at their TPop's location), so actions/checks layers would stay
-   empty; level-1 ones anyway, as apf2 has no pop-level Massnahmen or
-   Kontrollen at all. A client with write-all+ on the project adds the
-     ones its place levels have on when it opens the project (path 2) —
-     empty ones, here; in the dev import that is `actions_2` only, and
-     `checks_2` once the second level has checks switched on. The observation
-     layers are client-created too (path 2) — the import seeds the species'
-     Beobachtungen (apf2: `beob`) as observations, so those layers appear as
-   soon as a client opens the project.
+   rule deliberately — only the two places layers: apf2's Massnahmen and
+   Kontrollen carry no own geometries (apflora.ch presents them at their
+   TPop's location), so actions/checks layers would stay empty; level-1 ones
+   anyway, as apf2 has no pop-level Massnahmen or Kontrollen at all. What
+   the place levels have on is added anyway — by the backfill (path 1) after
+   a container's init, by the client (path 2) on an existing server: in the
+   dev import that is `actions_2` only, and `checks_2` once the second level
+   has checks switched on. The observation layers are client-created too
+   (path 2) — the import seeds the species' Beobachtungen (apf2: `beob`) as
+   observations, so those layers appear as soon as a client opens the
+   project.
 
 ## Labels are derived, not stored
 
@@ -1270,6 +1315,11 @@ project whose place levels only define German names still gets specific
 labels in an English UI. (This replaced the old
 `updateTableVectorLayerLabels.ts`, which wrote the derived label back into
 `vector_layers.label` on every load, producing spurious pending operations.)
+
+The layer of a table view is the exception: it carries the view's plural names
+in `label_de` … `label_it` — the rule copies them when it makes the layer, and
+a renamed view renames its layers — which `getVectorLayerLabel` shows, like a
+wfs layer's.
 
 WFS and upload layers use the current language's label, then the German
 label. If neither is filled in, the UI shows the layer name, or the layer ID
@@ -1286,16 +1336,21 @@ checks/actions appear on the map only once a geometry was drawn for them
 (neither the demo project nor the apflora import seeds check/action
 geometries). The Own list in the map drawer
 (`Map/LeftMenuDrawer/Layers/Own/index.tsx`) shows the project's inactive own
-layers; activating one creates or reuses its `layer_presentations` row.
-Filtered checks views (section 8) have no layers of their own — the normal
-checks layers draw their rows.
+layers; activating one creates or reuses its `layer_presentations` row. The
+layer of a table view follows its table's layer in that list, and is drawn by
+one component for all of them, `TableLayers/TableViewLayer.tsx` (`Layer.tsx`
+picks it when `table_view_id` is set): the view's rows — places, checks or
+actions of the layer's level — narrowed by the view's filter, otherwise drawn
+by `TableLayer` like the table's own layer.
 
 On active own place, check and action layers, **+** next to **Zoom to layer**
 starts a drawing. It uses the parent selected in the current route if writable;
 otherwise choose a writable parent in the search dialog. Click to place a point,
 or choose a line or area tool. Cancel or press Escape before finishing to leave
 the database unchanged. Finishing the first geometry creates the object and
-opens its regular form in the map's Info drawer. The drawer uses the same
+opens its regular form in the map's Info drawer. A check or action drawn on
+the layer of a table view gets the view's values (`tableViewId`), as one
+created in the view's list does. The drawer uses the same
 route outlet as the data pane, including configured subforms and their lists
 and detail views. For existing objects, Info
 offers separate controls for editing geometry and opening the form.

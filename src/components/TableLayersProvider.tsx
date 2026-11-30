@@ -19,13 +19,14 @@ import {
   userIdAtom,
 } from '../store.ts'
 
-// Own vector layers are created by server-side PostgreSQL triggers on
-// project INSERT and place_levels INSERT/UPDATE. Those skip data written
-// under electric.syncing (fixtures, seeds, imports), and the observation
-// layers need observations to exist first. So once the initial sync is done
-// the client completes every project's set by the place levels'
-// configuration — see modules/ensureOwnVectorLayers.ts — and again whenever
-// a place level changes: a table switched on gets its layer at once.
+// Own vector layers follow the place levels' configuration. The rule is the
+// database's (own_vector_layers_needed) and the server's triggers apply it to
+// every change saved through them. What they cannot do, the client does once
+// the initial sync is done, and again whenever it becomes due — see
+// modules/ensureOwnVectorLayers.ts: seeds and imports, which the triggers
+// skip (electric.syncing); the observation layers, which wait for
+// observations; a server that does not run the triggers yet. So a table
+// switched on gets its layer at once, and one switched off loses it.
 // "Done" is initialSyncAppliedAtom, not the boot gate: that also opens on a
 // database still syncing (inactivity fallback, sync error, a tab that does
 // not sync) — and on such a one this used to rebuild layers the server has,
@@ -49,43 +50,85 @@ export const TableLayersProvider = () => {
   )
   const projectIds = (projectsResult?.rows ?? []).map((p) => p.project_id)
 
-  // cheap existence probe instead of COUNT(*): this live query re-runs on
-  // every observation write, and a full-table count on a GBIF-sized table
-  // scanned all rows each time. EXISTS stops at the first row, and as a
-  // boolean dependency it only re-fires the effect below when observations
-  // appear/disappear — the effect itself reads fresh data anyway
-  const observationExistsResult = useLiveQuery<{ has_observations: boolean }>(
-    `SELECT EXISTS(SELECT 1 FROM observations) AS has_observations`,
-  )
-  const hasObservations: boolean =
-    observationExistsResult?.rows?.[0]?.has_observations ?? false
-
-  // what the place levels activate decides which own layers a project needs
-  // (modules/ensureOwnVectorLayers.ts). A table switched on in the place
-  // level form gets its layer at once, not at the next load: so the run is
-  // due again whenever a level's configuration changes. One key over all
-  // levels, sorted: the rows' order would otherwise make it change at random
+  // What makes a run due again. The rule's answer is read from the database
+  // when the run starts; these keys only trigger it. One key over all rows,
+  // sorted: the rows' order would otherwise make it change at random.
+  //
+  // the configuration: a level added or removed, a table switched on or off
+  // (place_levels), a view added, renamed or deleted (table_views) — and a
+  // view enabled for a level (place_levels.table_views)
   const placeLevelsResult = useLiveQuery<{
     project_id: string
     level: number | null
     observations: boolean | null
     actions: boolean | null
     checks: boolean | null
+    table_views: string | null
   }>(
-    `SELECT project_id, level, observations, actions, checks FROM place_levels`,
+    `SELECT project_id, level, observations, actions, checks, table_views::text AS table_views FROM place_levels`,
   )
-  const placeLevelsKey = (placeLevelsResult?.rows ?? [])
-    .map(
+  const tableViewsResult = useLiveQuery<{
+    project_id: string | null
+    table_view_id: string
+    table_name: string | null
+    name_plural_de: string | null
+    name_plural_en: string | null
+    name_plural_fr: string | null
+    name_plural_it: string | null
+  }>(
+    `SELECT project_id, table_view_id, table_name, name_plural_de, name_plural_en, name_plural_fr, name_plural_it FROM table_views`,
+  )
+  const configurationKey = [
+    ...(placeLevelsResult?.rows ?? []).map(
       (row) =>
-        `${row.project_id}:${row.level}:${row.observations}:${row.actions}:${row.checks}`,
-    )
+        `level:${row.project_id}:${row.level}:${row.observations}:${row.actions}:${row.checks}:${row.table_views}`,
+    ),
+    ...(tableViewsResult?.rows ?? []).map(
+      (row) =>
+        `view:${row.project_id}:${row.table_view_id}:${row.table_name}:${row.name_plural_de}:${row.name_plural_en}:${row.name_plural_fr}:${row.name_plural_it}`,
+    ),
+  ]
     .sort()
     .join('|')
+
+  // the observation layers wait for observations to draw: due again when a
+  // project gets its first. Only the projects with a level that has them.
+  // Both existence checks stop at the first row and start from the project's
+  // side, like the rule's own (project_has_observations) — never from the
+  // observations, which a GBIF-sized import fills while this re-runs
+  const observationsResult = useLiveQuery<{ project_id: string }>(
+    `SELECT l.project_id
+       FROM (SELECT DISTINCT project_id FROM place_levels WHERE observations) l
+      WHERE EXISTS (
+              SELECT 1 FROM subprojects s
+                JOIN observation_imports oi ON oi.subproject_id = s.subproject_id
+                JOIN observations o ON o.observation_import_id = oi.observation_import_id
+               WHERE s.project_id = l.project_id)
+         OR EXISTS (
+              SELECT 1 FROM subprojects s
+                JOIN places p ON p.subproject_id = s.subproject_id
+                JOIN observations o ON o.place_id = p.place_id
+               WHERE s.project_id = l.project_id)`,
+  )
+  const projectsWithObservations = (observationsResult?.rows ?? [])
+    .map((row) => row.project_id)
+    .sort()
+    .join('|')
+
+  const operationsQueue = useAtomValue(operationsQueueAtom)
+
+  // A run waits for the configuration's own operations to be applied. The
+  // server's triggers make or remove the layers in the very write that
+  // saves a level, a view or a new project; a layer built before that
+  // arrived as a duplicate under an id of its own — which kept the server's
+  // layer of that name from arriving.
+  const configurationPending = operationsQueue.some((op) =>
+    ['projects', 'place_levels', 'table_views'].includes(op.table),
+  )
 
   // If there are already queued insert ops for vector_layers for a project,
   // those ops will reach the server and Electric will sync the rows back.
   // Creating new ones here would cause (project_id, name) unique-constraint 409s.
-  const operationsQueue = useAtomValue(operationsQueueAtom)
   const pendingVLProjectIds = new Set(
     operationsQueue
       .filter((op) => op.table === 'vector_layers' && op.operation === 'insert')
@@ -111,7 +154,7 @@ export const TableLayersProvider = () => {
   }, [initialSyncing, sqlInitializing, online, userId, projectIds.length])
 
   // Prevent concurrent effect runs: a second fire while run() is awaiting a db
-  // query would see count=0 and create duplicate vector layers / 409 conflicts.
+  // query would see count=0 and create duplicate vector_layers / 409 conflicts.
   const isRunningRef = useRef(false)
   const needsRunRef = useRef(false)
 
@@ -122,6 +165,7 @@ export const TableLayersProvider = () => {
     if (sqlInitializing) return
     if (initialSyncing) return
     if (!initialSyncApplied) return
+    if (configurationPending) return
 
     if (isRunningRef.current) {
       // Another invocation is already in flight — schedule a re-run once it finishes.
@@ -166,8 +210,9 @@ export const TableLayersProvider = () => {
     // so these only trigger it
   }, [
     projectIds.length,
-    placeLevelsKey,
-    hasObservations,
+    configurationKey,
+    projectsWithObservations,
+    configurationPending,
     initialSyncing,
     initialSyncApplied,
     sqlInitializing,

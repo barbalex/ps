@@ -79,6 +79,8 @@ export function CreateOnMap({ draft }: { draft: MapCreation }) {
           id = await (table === 'check' ? createCheck : createAction)({
             projectId,
             placeId,
+            // a row created on the layer of a table view gets the view's values
+            tableViewId: draft.tableViewId ?? undefined,
             firstGeometry,
           })
         }

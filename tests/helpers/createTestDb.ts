@@ -20,6 +20,7 @@ const SQL_FILES = [
   'fieldFollowups.sql',
   'fieldSortItems.sql',
   'projectArea.sql',
+  'ownVectorLayers.sql',
   'triggers.sql',
   'projectAreaLayer.sql',
   'writeAccessHelpers.sql',

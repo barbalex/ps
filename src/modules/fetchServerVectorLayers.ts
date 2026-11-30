@@ -11,6 +11,8 @@ export type ServerVectorLayer = {
   type: string | null
   own_table: string | null
   own_table_level: number | null
+  // the table view a layer of a view draws (null for the others)
+  table_view_id?: string | null
   // read along with the layer. Absent when a caller reads layers without
   // them: what is not known is not judged
   vector_layer_displays?: { vector_layer_display_id: string }[] | null
@@ -36,7 +38,7 @@ export const fetchServerVectorLayers = async (): Promise<
     const builder = postgrestClient
       .from('vector_layers')
       .select(
-        'vector_layer_id,project_id,name,type,own_table,own_table_level,vector_layer_displays(vector_layer_display_id)',
+        'vector_layer_id,project_id,name,type,own_table,own_table_level,table_view_id,vector_layer_displays(vector_layer_display_id)',
       )
     builder.setHeader('Authorization', `Bearer ${token}`)
     const { data, error } = await builder
