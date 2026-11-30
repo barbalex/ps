@@ -2,6 +2,7 @@ import type { ProjectsProjectId } from './Projects.ts';
 import type { default as VectorLayerTypesEnum } from './VectorLayerTypesEnum.ts';
 import type { default as VectorLayerOwnTablesEnum } from './VectorLayerOwnTablesEnum.ts';
 import type { WfsServicesWfsServiceId } from './WfsServices.ts';
+import type { TableViewsTableViewId } from './TableViews.ts';
 
 /** Identifier type for public.vector_layers */
 export type VectorLayersVectorLayerId = string & { __brand: 'public.vector_layers' };
@@ -63,6 +64,9 @@ export default interface VectorLayers {
   updated_at: Date;
 
   updated_by: string | null;
+
+  /** The table view an own layer draws: one layer per view and place level the view is enabled for. NULL for the layers of whole tables. Deleting the view deletes its layers. */
+  table_view_id: TableViewsTableViewId | null;
 }
 
 /**
@@ -127,6 +131,9 @@ export interface VectorLayersInitializer {
   updated_at?: Date;
 
   updated_by?: string | null;
+
+  /** The table view an own layer draws: one layer per view and place level the view is enabled for. NULL for the layers of whole tables. Deleting the view deletes its layers. */
+  table_view_id?: TableViewsTableViewId | null;
 }
 
 /**
@@ -186,4 +193,7 @@ export interface VectorLayersMutator {
   updated_at?: Date;
 
   updated_by?: string | null;
+
+  /** The table view an own layer draws: one layer per view and place level the view is enabled for. NULL for the layers of whole tables. Deleting the view deletes its layers. */
+  table_view_id?: TableViewsTableViewId | null;
 }

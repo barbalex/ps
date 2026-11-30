@@ -68,6 +68,7 @@ const frontendMappings = [
   ['01_immutableDate.sql', 'immutableDate.sql'],
   ['04_createTables.sql', 'createTables.sql'],
   ['04_projectArea.sql', 'projectArea.sql'],
+  ['04_ownVectorLayers.sql', 'ownVectorLayers.sql'],
   ['04_numericFieldSettings.sql', 'numericFieldSettings.sql'],
   ['04_fieldFollowups.sql', 'fieldFollowups.sql'],
   ['04_fieldSortItems.sql', 'fieldSortItems.sql'],

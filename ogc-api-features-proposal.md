@@ -15,8 +15,8 @@ verified with: dev-documentation.md §18. What differs from this proposal:
   own connection; the service's role reads features only.
 - **Service address** comes from the server (`OAPIF_BASE_URL`), returned with
   the credentials; the client has no configuration of its own.
-- **Not built:** the map drawer's publications tab, the history compare view
-  for publications, a deploy probe for the new host.
+- **Not built:** the map drawer's publications tab and the history compare view
+  for publications.
 
 What changed between the drafts is listed at the end.
 

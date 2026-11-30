@@ -281,6 +281,20 @@ Conceptually: reader (`read-*`) < writer (`write-*`) < designer (`design`) < own
 - Geospatial calculations (distances, extents) run in PostGIS inside PGlite — see `src/modules/geoQueries.ts`; Turf is only used for data that never touches the database (WFS responses, drawn geometries)
 - Map table layers are viewport-culled: their live queries filter with `geometry && ST_MakeEnvelope(...)` (GiST-indexed) against a padded, debounced envelope of the current viewport — see `src/components/Map/layers/viewportEnvelope.ts`. Each query returns `edit_version = max(updated_at)` over its unfiltered scope; TableLayer's `resetKey` uses it so pans reconcile features without rebuilding while edits rebuild
 - WMS capabilities parsing via `wms-capabilities`
+- **Own layers follow the place levels' configuration.** The rule is stated
+  once, in SQL — `own_vector_layers_needed` in
+  `backend/db/init/04_ownVectorLayers.sql`, mirrored into the browser database
+  — and applied by the server's triggers (`29_ownVectorLayerTriggers.sql`;
+  `30_backfillOwnVectorLayers.sql` once on an existing server) and, for what
+  they skip (seeds and imports, the observation layers), by
+  `TableLayersProvider` → `ensureOwnVectorLayers`, which asks the same
+  function in PGlite. A table's layer exists for exactly the place levels
+  that have it switched on; a table view has one per level it is enabled on
+  (`vector_layers.table_view_id`). What the rule no longer asks for is
+  removed, `places_2` with its place level; only the base, `places_1`, and
+  layers with a name of their own stay. A view's layer draws that table's
+  rows too: a lookup of "the" layer of a table at a level filters
+  `table_view_id IS NULL` (dev-documentation.md §9)
 - **OGC API – Features:** designers publish vector layers as collections the auth
   server serves at `/ogc` (dev-documentation.md §18). The row-filter compiler
   and the property naming are shared modules between server and client

@@ -1,7 +1,7 @@
 import type { MapCreation } from './mapCreation.ts'
 import { roleDependencies } from './writeAccess.ts'
 
-type Target = Pick<MapCreation, 'table' | 'level'>
+type Target = Pick<MapCreation, 'table' | 'level' | 'tableViewId'>
 type Route = {
   filterSql?: string
   subprojectId?: string
@@ -21,6 +21,7 @@ export const mapCreationTarget = (layer: {
   type?: string | null
   own_table?: string | null
   own_table_level?: number | null
+  table_view_id?: string | null
 }): Target | null => {
   const level = layer.own_table_level
   if (
@@ -29,13 +30,15 @@ export const mapCreationTarget = (layer: {
     (level !== 1 && level !== 2)
   )
     return null
+  // the layer of a table view: a row created on it belongs to the view
+  const tableViewId = layer.table_view_id ?? null
   switch (layer.own_table) {
     case 'places':
-      return { table: 'place', level }
+      return { table: 'place', level, tableViewId }
     case 'checks':
-      return { table: 'check', level }
+      return { table: 'check', level, tableViewId }
     case 'actions':
-      return { table: 'action', level }
+      return { table: 'action', level, tableViewId }
     default:
       return null
   }

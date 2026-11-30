@@ -15,10 +15,16 @@ type Layer = Pick<
   'project_id' | 'type' | 'own_table' | 'own_table_level' | 'properties'
 >
 
-/** whether a layer's rows may be served at all */
-export const isPublishable = (layer: Pick<VectorLayers, 'type' | 'own_table'>) =>
+/**
+ * whether a layer's rows may be served at all. Not the layer of a table
+ * view: it draws a selection of a table's rows, and the service serves tables
+ */
+export const isPublishable = (
+  layer: Pick<VectorLayers, 'type' | 'own_table' | 'table_view_id'>,
+) =>
   layer.type === 'upload' ||
   (layer.type === 'own' &&
+    layer.table_view_id == null &&
     layer.own_table != null &&
     PUBLISHABLE_OWN_TABLES.includes(layer.own_table))
 
@@ -26,8 +32,11 @@ export const isPublishable = (layer: Pick<VectorLayers, 'type' | 'own_table'>) =
  * Whether a designer can publish the filter currently set on the layer's
  * list: the own layers that are tables with a list view.
  */
-export const hasListFilter = (layer: Pick<VectorLayers, 'type' | 'own_table'>) =>
-  layer.type === 'own' && ['places', 'actions', 'checks'].includes(layer.own_table ?? '')
+export const hasListFilter = (
+  layer: Pick<VectorLayers, 'type' | 'own_table'>,
+) =>
+  layer.type === 'own' &&
+  ['places', 'actions', 'checks'].includes(layer.own_table ?? '')
 
 /**
  * The properties a layer's collection can publish, by the service's own

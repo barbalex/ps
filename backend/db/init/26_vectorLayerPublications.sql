@@ -26,6 +26,7 @@ DECLARE
   v_project_id uuid;
   v_type vector_layer_types_enum;
   v_own_table vector_layer_own_tables_enum;
+  v_table_view_id uuid;
 BEGIN
   IF is_electric_sync() THEN
     RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
@@ -37,7 +38,8 @@ BEGIN
       ELSE ARRAY[OLD.vector_layer_id, NEW.vector_layer_id]
     END) id
   LOOP
-    SELECT project_id, type, own_table INTO v_project_id, v_type, v_own_table
+    SELECT project_id, type, own_table, table_view_id
+      INTO v_project_id, v_type, v_own_table, v_table_view_id
     FROM vector_layers WHERE vector_layer_id = v_layer_id;
     IF v_project_id IS NULL THEN
       RAISE EXCEPTION 'A synced vector layer is required' USING ERRCODE = '42501';
@@ -45,10 +47,13 @@ BEGIN
     IF NOT user_can_design_project(v_project_id, v_user_id) THEN
       RAISE EXCEPTION 'A project designer or owner is required to publish a vector layer' USING ERRCODE = '42501';
     END IF;
-    -- observations are imported data, like wfs layers: not ours to hand out
+    -- observations are imported data, like wfs layers: not ours to hand out.
+    -- Nor is a table view's layer: it draws a selection of a table's rows,
+    -- and a publication serves the table
     IF (TG_OP = 'INSERT' OR v_layer_id = NEW.vector_layer_id) AND NOT (
       v_type = 'upload'
-      OR (v_type = 'own' AND v_own_table IN ('places', 'actions', 'checks', 'current_project_area'))
+      OR (v_type = 'own' AND v_table_view_id IS NULL
+          AND v_own_table IN ('places', 'actions', 'checks', 'current_project_area'))
     ) THEN
       RAISE EXCEPTION 'Only upload layers and own layers of places, actions, checks and the project area can be published' USING ERRCODE = '23514';
     END IF;
@@ -70,8 +75,8 @@ RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = public, pg_temp AS $$
 BEGIN
   IF NOT is_electric_sync()
-    AND (NEW.type, NEW.own_table, NEW.own_table_level, NEW.project_id)
-      IS DISTINCT FROM (OLD.type, OLD.own_table, OLD.own_table_level, OLD.project_id)
+    AND (NEW.type, NEW.own_table, NEW.own_table_level, NEW.table_view_id, NEW.project_id)
+      IS DISTINCT FROM (OLD.type, OLD.own_table, OLD.own_table_level, OLD.table_view_id, OLD.project_id)
     AND EXISTS (SELECT 1 FROM vector_layer_publications WHERE vector_layer_id = OLD.vector_layer_id) THEN
     RAISE EXCEPTION 'Unpublish the layer before changing its type, table, level or project' USING ERRCODE = '23514';
   END IF;

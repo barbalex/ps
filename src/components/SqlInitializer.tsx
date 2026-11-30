@@ -640,6 +640,7 @@ export const SqlInitializer = () => {
           fieldFollowupsSql,
           fieldSortItemsSql,
           projectAreaSql,
+          ownVectorLayersSql,
           projectAreaLayerSql,
           triggersSql,
           writeAccessHelpersSql,
@@ -663,6 +664,7 @@ export const SqlInitializer = () => {
           import(`../sql/fieldFollowups.sql?raw`).then((m) => m.default),
           import(`../sql/fieldSortItems.sql?raw`).then((m) => m.default),
           import(`../sql/projectArea.sql?raw`).then((m) => m.default),
+          import(`../sql/ownVectorLayers.sql?raw`).then((m) => m.default),
           import(`../sql/projectAreaLayer.sql?raw`).then((m) => m.default),
           import(`../sql/triggers.sql?raw`).then((m) => m.default),
           import(`../sql/writeAccessHelpers.sql?raw`).then((m) => m.default),
@@ -688,6 +690,7 @@ export const SqlInitializer = () => {
             fieldFollowupsSql,
             fieldSortItemsSql,
             projectAreaSql,
+            ownVectorLayersSql,
             projectAreaLayerSql,
             triggersSql,
             writeAccessHelpersSql,
@@ -776,6 +779,10 @@ export const SqlInitializer = () => {
           await exec(fieldSortItemsSql, 'fieldSortItems.sql')
           await exec(projectAreaLayerSql, 'projectAreaLayer.sql')
           await exec(healTableViewRenameSql, 'healTableViewRenameSql')
+          // after the rename healing: it needs table_views. Before the sync
+          // guards: it adds a foreign key, and the parked-rows guard is
+          // generated from the catalog
+          await exec(ownVectorLayersSql, 'ownVectorLayers.sql')
           await exec(
             healExistingDbSql,
             'healExistingDbSql (duplicate-guard triggers et al)',
@@ -834,6 +841,7 @@ export const SqlInitializer = () => {
         await exec(fieldFollowupsSql, 'fieldFollowups.sql')
         await exec(fieldSortItemsSql, 'fieldSortItems.sql')
         await exec(projectAreaSql, 'projectArea.sql')
+        await exec(ownVectorLayersSql, 'ownVectorLayers.sql')
         await exec(triggersSql, 'triggers.sql')
         await exec(projectAreaLayerSql, 'projectAreaLayer.sql')
         await exec(writeAccessHelpersSql, 'writeAccessHelpers.sql')
