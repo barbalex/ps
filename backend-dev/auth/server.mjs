@@ -12,6 +12,11 @@ import {
   MIN_PASSWORD_LENGTH,
   isKnownBreachedPassword,
 } from './passwordPolicy.mjs'
+import {
+  isAppAdminEmail,
+  parseAppAdminEmails,
+  signPostgrestToken,
+} from './postgrestToken.mjs'
 import { startPdfThumbnails } from './pdfThumbnails.mjs'
 import {
   createOapifRouters,
@@ -29,6 +34,9 @@ const app = express()
 app.set('trust proxy', ['loopback', '172.16.0.0/12'])
 
 const port = Number(process.env.PORT ?? 3003)
+// app admins: the API token carries the claim the database's policies trust
+// for rows that belong to no project (31_rolePolicies.sql)
+const appAdminEmails = parseAppAdminEmails(process.env.APP_ADMIN_EMAILS)
 const appUrls = ['https://promote-species.app']
 const requiredCorsOrigins = [
   'http://localhost:5176',
@@ -309,20 +317,6 @@ app.get('/auth/two-factor/status', authActionRateLimiter, async (req, res) => {
   }
 })
 
-const base64url = (str) => Buffer.from(str).toString('base64url')
-
-const signPostgrestJwt = (userId, secret) => {
-  const exp = Math.floor(Date.now() / 1000) + 3600 // 1 hour
-  const header = base64url(JSON.stringify({ alg: 'HS256', typ: 'JWT' }))
-  const payload = base64url(
-    JSON.stringify({ role: 'app_user', user_id: userId, exp }),
-  )
-  const sig = createHmac('sha256', secret)
-    .update(`${header}.${payload}`)
-    .digest('base64url')
-  return `${header}.${payload}.${sig}`
-}
-
 // Stateless JWT signature check used by the Caddy forward_auth for Electric.
 // Reads Authorization: Bearer <token>, verifies HMAC-SHA256 signature and exp
 // using the same PGRST_JWT_SECRET as PostgREST.  No DB lookup.
@@ -397,7 +391,11 @@ app.get(
     })
     if (!session?.user?.id)
       return res.status(401).json({ error: 'UNAUTHORIZED' })
-    const token = signPostgrestJwt(session.user.id, jwtSecret)
+    const token = signPostgrestToken({
+      userId: session.user.id,
+      secret: jwtSecret,
+      isAdmin: isAppAdminEmail(appAdminEmails, session.user.email),
+    })
     // the client caches the token in memory per user; an HTTP cache entry
     // would outlive an account switch and hand out the previous user's token
     res.setHeader('Cache-Control', 'no-store')
