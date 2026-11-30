@@ -1,6 +1,6 @@
 import * as fluentUiReactComponents from '@fluentui/react-components'
 import { useLiveQuery, usePGlite } from '@electric-sql/pglite-react'
-import { useAtom, useSetAtom } from 'jotai'
+import { useAtom, useAtomValue, useSetAtom } from 'jotai'
 import { useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import {
@@ -20,7 +20,7 @@ import type { FieldChangeData } from '../../components/shared/fieldChange.ts'
 import {
   authStatusAtom,
   userDialogAtom,
-} from '../../components/LayoutProtected/Header/UserMenu/userDialog.ts'
+} from '../../components/LayoutProtected/Header/User/userDialog.ts'
 import { useSession } from '../../modules/authClient.ts'
 import { getValueFromChange } from '../../modules/getValueFromChange.ts'
 import { DbDump } from '../appStates/DbDump.tsx'
@@ -31,6 +31,7 @@ import {
   enforceDesktopNavigationAtom,
   enforceMobileNavigationAtom,
   languageAtom,
+  operationsQueueAtom,
   themeModeAtom,
   userIdAtom,
   type Language,
@@ -38,6 +39,7 @@ import {
 } from '../../store.ts'
 import type Users from '../../models/public/Users.ts'
 
+import dangerStyles from './dangerButton.module.css'
 import styles from './index.module.css'
 import '../../form.css'
 
@@ -92,8 +94,8 @@ const SignInRow = ({
 
 /**
  * The settings page (/data/settings): everything about the signed-in user
- * and this browser. The user menu leads here. The sign-in dialogs this page
- * opens belong to UserDialogs, which the header renders.
+ * and this browser. The header's avatar button leads here and back. The
+ * dialogs this page opens belong to UserDialogs, which the header renders.
  */
 export const Settings = () => {
   const intl = useIntl()
@@ -117,6 +119,9 @@ export const Settings = () => {
   const [alwaysShowTree, setAlwaysShowTree] = useAtom(alwaysShowTreeAtom)
   const [language, setLanguage] = useAtom(languageAtom)
   const [themeMode, setThemeMode] = useAtom(themeModeAtom)
+  // pending operations are lost with the local data a sign-out wipes, so the
+  // dialogs warn first
+  const pendingOperationsCount = useAtomValue(operationsQueueAtom).length
 
   const res = useLiveQuery(`SELECT * FROM users WHERE user_id = $1`, [
     currentUserId,
@@ -137,6 +142,13 @@ export const Settings = () => {
     ) ??
     false
   const twoFactorEnabled = authStatus?.twoFactorEnabled ?? false
+
+  const onClickLogout = () =>
+    setUserDialog({
+      dialog: 'logout',
+      step: pendingOperationsCount > 0 ? 'pending' : 'wipe',
+      pendingOperationsCount,
+    })
 
   const onChange = async (
     e: React.ChangeEvent<HTMLElement>,
@@ -480,6 +492,7 @@ export const Settings = () => {
           />
           <Button
             appearance="outline"
+            className={dangerStyles.dangerOutline}
             onClick={() => setDeleteAccountOpen(true)}
           >
             <FormattedMessage
@@ -491,7 +504,27 @@ export const Settings = () => {
             open={deleteAccountOpen}
             onClose={() => setDeleteAccountOpen(false)}
             userId={row.user_id}
+            email={row.email}
           />
+        </Section>
+
+        <Section
+          title={
+            <FormattedMessage
+              id="logoutAction"
+              defaultMessage="Abmelden"
+            />
+          }
+        >
+          <Button
+            appearance="outline"
+            onClick={onClickLogout}
+          >
+            <FormattedMessage
+              id="logoutAction"
+              defaultMessage="Abmelden"
+            />
+          </Button>
         </Section>
       </div>
     </div>

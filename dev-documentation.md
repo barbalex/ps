@@ -510,15 +510,16 @@ To enable verification in dev, set `REQUIRE_EMAIL_VERIFICATION=true` in the dev 
 
 ## Settings page
 
-Everything about the signed-in user is on `/data/settings` (`src/formsAndLists/settings/index.tsx`). The user menu (`src/components/LayoutProtected/Header/UserMenu/UserMenu.tsx`) has two entries: "Einstellungen", which leads there, and "Abmelden".
+Everything about the signed-in user is on `/data/settings` (`src/formsAndLists/settings/index.tsx`). The header's avatar button (`src/components/LayoutProtected/Header/User/UserButton.tsx`) opens the page. Pressed again on the page, it goes back to where the page was opened from; opened directly (bookmark, new tab) it goes to the start page.
 
 | Section                | Content                                                            | Stored in                                                             |
 | ---------------------- | ------------------------------------------------------------------ | --------------------------------------------------------------------- |
 | Anmeldung & Sicherheit | e-mail address, sign-in methods, password, 2FA, passkeys           | auth server; the e-mail is the `users` row                            |
 | App-Einstellungen      | form layout, language, appearance, navigation                      | `users` row, or this browser only (`atomWithStorage`)                 |
 | Deine Daten            | export, delete account                                             | —                                                                     |
+| Abmelden               | sign out                                                           | —                                                                     |
 
-The sign-in entries open the dialogs the header owns (`UserDialogs`, through `userDialogAtom` in `userDialog.ts`) — the same dialogs the user menu opened before the page existed.
+The sign-in entries and "Abmelden" open the dialogs the header owns (`UserDialogs` next to the button, through `userDialogAtom` in `userDialog.ts`). The passkey prompt opens the passkey dialog the same way.
 
 The user record (`src/formsAndLists/user/index.tsx`) is a record like any other. On the signed-in user's own row the e-mail is read-only, and the row has no generic delete button: "Konto löschen" on the settings page is the way to delete it, as it clears the local data too.
 
@@ -530,7 +531,7 @@ A user can delete their own account on the settings page (`src/formsAndLists/set
 
 ### What happens
 
-1. A confirmation dialog (`src/formsAndLists/settings/DeleteAccountDialog.tsx`) warns the user that deletion is **permanent and irreversible**, and hints that they can export their data first.
+1. The button is red. A confirmation dialog (`src/formsAndLists/settings/DeleteAccountDialog.tsx`) warns the user that deletion is **permanent and irreversible**, hints that they can export their data first, and asks for the account's e-mail address: "Konto dauerhaft löschen" stays disabled until it is typed.
 2. On confirmation, a `DELETE FROM users WHERE user_id = $1` is sent directly to the PostgREST API (`constants.getPostgrestUri()`). Referential integrity (cascade deletes) removes all related data server-side.
 3. After a successful delete, `clearLocalSyncedData()` is called to wipe local PGlite state, IndexedDB databases, browser caches and persisted localStorage.
 4. The browser is redirected to `/`.
@@ -542,6 +543,8 @@ A user can delete their own account on the settings page (`src/formsAndLists/set
 | `src/formsAndLists/settings/index.tsx`              | "Delete account" button in the data section     |
 | `src/formsAndLists/settings/DeleteAccountDialog.tsx` | Confirmation dialog; executes the delete + wipe |
 | `src/modules/clearLocalSyncedData.ts`               | Clears all local sync state and caches          |
+
+The red outline and text of the two delete buttons come from `src/formsAndLists/settings/dangerButton.module.css`.
 
 # 6 User Roles
 
