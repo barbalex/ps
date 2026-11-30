@@ -1,0 +1,21 @@
+/* A destructive action ("Konto löschen"): an outline button whose border and
+   text take the danger color. Fluent styles a button with single classes, so
+   the doubled class keeps the lead over its :hover, :active and :disabled
+   rules */
+.dangerOutline.dangerOutline {
+  color: var(--colorStatusDangerForeground1);
+  border-color: var(--colorStatusDangerForeground1);
+}
+
+.dangerOutline.dangerOutline:hover,
+.dangerOutline.dangerOutline:active {
+  color: var(--colorStatusDangerForeground1);
+  border-color: var(--colorStatusDangerForeground1);
+  background-color: var(--colorStatusDangerBackground2);
+}
+
+.dangerOutline.dangerOutline:disabled {
+  color: var(--colorNeutralForegroundDisabled);
+  border-color: var(--colorNeutralStrokeDisabled);
+  background-color: transparent;
+}

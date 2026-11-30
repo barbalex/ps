@@ -409,7 +409,7 @@ A provider is enabled by its credentials in the auth server's environment. Witho
 
 A sign-in that fails comes back to the login page with `?error=<code>`, which the page turns into a message (`getOAuthErrorKind` in `src/modules/signInError.ts`).
 
-"Anmeldemethoden" in the user menu lists the ways into the account and lets users link or unlink Google and Microsoft themselves (`account.accountLinking.allowDifferentEmails`: the provider's address may differ from the account's — for this explicit, authenticated flow only; linking at sign-in still needs matching addresses). A provider account that already has an account of its own is refused by the library (`account_already_linked_to_different_user`); uniting two accounts would be a merge. A provider whose sign-in presents an e-mail that already belongs to a verified account links the two (the library's rule); an account whose e-mail was never verified is left alone and the user is told to sign in as before.
+"Anmeldemethoden" on the settings page (`/data/settings`, see "Settings page" below) lists the ways into the account and lets users link or unlink Google and Microsoft themselves (`account.accountLinking.allowDifferentEmails`: the provider's address may differ from the account's — for this explicit, authenticated flow only; linking at sign-in still needs matching addresses). A provider account that already has an account of its own is refused by the library (`account_already_linked_to_different_user`); uniting two accounts would be a merge. A provider whose sign-in presents an e-mail that already belongs to a verified account links the two (the library's rule); an account whose e-mail was never verified is left alone and the user is told to sign in as before.
 
 ### Microsoft (Entra ID)
 
@@ -508,24 +508,43 @@ docker compose logs auth --tail 50
 
 To enable verification in dev, set `REQUIRE_EMAIL_VERIFICATION=true` in the dev environment and restart the auth container.
 
+## Settings page
+
+Everything about the signed-in user is on `/data/settings` (`src/formsAndLists/settings/index.tsx`). The header's avatar button (`src/components/LayoutProtected/Header/User/UserButton.tsx`) opens the page. Pressed again on the page, it goes back to where the page was opened from; opened directly (bookmark, new tab) it goes to the start page.
+
+| Section                | Content                                                            | Stored in                                                             |
+| ---------------------- | ------------------------------------------------------------------ | --------------------------------------------------------------------- |
+| Anmeldung & Sicherheit | e-mail address, sign-in methods, password, 2FA, passkeys           | auth server; the e-mail is the `users` row                            |
+| App-Einstellungen      | form layout, language, appearance, navigation                      | `users` row, or this browser only (`atomWithStorage`)                 |
+| Deine Daten            | export, delete account                                             | —                                                                     |
+| Abmelden               | sign out                                                           | —                                                                     |
+
+The sign-in entries and "Abmelden" open the dialogs the header owns (`UserDialogs` next to the button, through `userDialogAtom` in `userDialog.ts`). The passkey prompt opens the passkey dialog the same way.
+
+The user record (`src/formsAndLists/user/index.tsx`) is a record like any other. On the signed-in user's own row the e-mail is read-only, and the row has no generic delete button: "Konto löschen" on the settings page is the way to delete it, as it clears the local data too.
+
+The e-mail field writes `users.email` — the column better-auth uses as the login identity — through the synced update like any other column. The new address is not verified: better-auth's `/change-email` needs `emailVerification.sendVerificationEmail`, which this server does not configure (it sends OTPs instead).
+
 ## Removing a User
 
-A user can delete their own account from the user form (`src/formsAndLists/user/index.tsx`) in the **Data** section.
+A user can delete their own account on the settings page (`src/formsAndLists/settings/index.tsx`) in the **Deine Daten** section.
 
 ### What happens
 
-1. A confirmation dialog (`src/formsAndLists/user/DeleteAccountDialog.tsx`) warns the user that deletion is **permanent and irreversible**, and hints that they can export their data first.
+1. The button is red. A confirmation dialog (`src/formsAndLists/settings/DeleteAccountDialog.tsx`) warns the user that deletion is **permanent and irreversible**, hints that they can export their data first, and asks for the account's e-mail address: "Konto dauerhaft löschen" stays disabled until it is typed.
 2. On confirmation, a `DELETE FROM users WHERE user_id = $1` is sent directly to the PostgREST API (`constants.getPostgrestUri()`). Referential integrity (cascade deletes) removes all related data server-side.
 3. After a successful delete, `clearLocalSyncedData()` is called to wipe local PGlite state, IndexedDB databases, browser caches and persisted localStorage.
 4. The browser is redirected to `/`.
 
 ### Relevant files
 
-| File                                             | Purpose                                         |
-| ------------------------------------------------ | ----------------------------------------------- |
-| `src/formsAndLists/user/index.tsx`               | "Delete account" button in the Data section     |
-| `src/formsAndLists/user/DeleteAccountDialog.tsx` | Confirmation dialog; executes the delete + wipe |
-| `src/modules/clearLocalSyncedData.ts`            | Clears all local sync state and caches          |
+| File                                                | Purpose                                         |
+| --------------------------------------------------- | ----------------------------------------------- |
+| `src/formsAndLists/settings/index.tsx`              | "Delete account" button in the data section     |
+| `src/formsAndLists/settings/DeleteAccountDialog.tsx` | Confirmation dialog; executes the delete + wipe |
+| `src/modules/clearLocalSyncedData.ts`               | Clears all local sync state and caches          |
+
+The red outline and text of the two delete buttons come from `src/formsAndLists/settings/dangerButton.module.css`.
 
 # 6 User Roles
 

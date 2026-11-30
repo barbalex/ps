@@ -1,2 +1,2 @@
+export { UserButton } from './UserButton.tsx'
 export { UserDialogs } from './UserDialogs.tsx'
-export { UserMenu } from './UserMenu.tsx'
