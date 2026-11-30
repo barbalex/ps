@@ -816,7 +816,7 @@ describe('ensureOwnVectorLayers', () => {
       ])
     })
 
-    it('a place level deleted: its actions and checks go, its places layer stays', async () => {
+    it('a place level deleted: its layers all go, places_2 included', async () => {
       const level1 = await addPlaceLevel(1, { checks: true })
       await insertPlaceLevel(server, 1, { checks: true }, level1)
       const level2 = await addPlaceLevel(2, { actions: true, checks: true })
@@ -847,20 +847,72 @@ describe('ensureOwnVectorLayers', () => {
           },
         ]),
       ).toEqual(['applied: 1 rows'])
-      // its places are drawn all the same
-      expect(await layerNamesOf(server)).toEqual([
-        'checks_1',
-        'places_1',
-        'places_2',
-      ])
+      // its places stay in the database, off the map
+      expect(await layerNamesOf(server)).toEqual(['checks_1', 'places_1'])
 
       expect(await ensure(WRITER)).toBe(0)
-      expect(await layerNamesOf(client)).toEqual([
-        'checks_1',
-        'places_1',
-        'places_2',
-      ])
+      expect(await layerNamesOf(client)).toEqual(['checks_1', 'places_1'])
       expect(queued()).toEqual([])
+    })
+
+    it('a places_2 nobody configures goes — on a server without the triggers too. The base, and a places layer without a level, stay', async () => {
+      // a frontend deployed first
+      await server.exec(
+        `DROP TRIGGER place_levels_follow_configuration_trigger ON place_levels`,
+      )
+      try {
+        const level1 = await addPlaceLevel(1, { checks: true })
+        await insertPlaceLevel(server, 1, { checks: true }, level1)
+        // a places_2 from before the second level went — and a places layer
+        // without a level, from before there were levels
+        const gone = uuidv7()
+        for (const db of [client, server]) {
+          await db.query(
+            `INSERT INTO vector_layers (vector_layer_id, project_id, type, name, own_table, own_table_level)
+             VALUES ($1, $2, 'own', 'places_2', 'places', 2),
+                    ($3, $2, 'own', 'places', 'places', NULL)`,
+            [gone, projectId, uuidv7()],
+          )
+        }
+        await ensure(WRITER)
+
+        expect(await layerNamesOf(client)).toEqual([
+          'checks_1',
+          'places',
+          'places_1',
+        ])
+        // places_1 and checks_1 with their displays, and the delete
+        const operations = queued()
+        expect(
+          operations.filter((operation) => operation.operation === 'delete'),
+        ).toEqual([
+          {
+            table: 'vector_layers',
+            rowIdName: 'vector_layer_id',
+            rowId: gone,
+            operation: 'delete',
+            draft: {},
+            prev: expect.objectContaining({ name: 'places_2' }),
+          },
+        ])
+        expect(operations).toHaveLength(5)
+        expect(await applyOnServer(operations)).toEqual(
+          Array(5).fill('applied: 1 rows'),
+        )
+        expect(await layerNamesOf(server)).toEqual([
+          'checks_1',
+          'places',
+          'places_1',
+        ])
+
+        // free to run again
+        store.store.set(store.operationsQueueAtom, [])
+        setSpy.mockClear()
+        expect(await ensure(WRITER)).toBe(0)
+        expect(queued()).toEqual([])
+      } finally {
+        await server.exec(ownVectorLayerTriggers)
+      }
     })
 
     it('leaves a layer with a name of its own alone when its table is switched off', async () => {

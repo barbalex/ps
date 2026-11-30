@@ -2,7 +2,8 @@ import { useParams, useNavigate } from '@tanstack/react-router'
 import { usePGlite } from '@electric-sql/pglite-react'
 import { useRef, useEffect } from 'react'
 
-import { createPlace, createVectorLayer } from '../../modules/createRows.ts'
+import { createPlace } from '../../modules/createRows.ts'
+import { ensurePlacesLayer } from '../../modules/ensurePlacesLayer.ts'
 import { siblingRecordPath } from '../../modules/siblingRecordPath.ts'
 import { FormHeader } from '../../components/FormHeader/index.tsx'
 import { Geometry } from '../../components/FormMenu/Geometry.tsx'
@@ -50,13 +51,7 @@ export const Header = ({ autoFocusRef, from, nameSingular }: Props) => {
       level: placeId2 ? 2 : 1,
     })
 
-    await createVectorLayer({
-      projectId: projectId!,
-      type: 'own',
-      ownTable: 'places',
-      ownTableLevel: placeId2 ? 2 : 1,
-      name: placeId2 ? 'places_2' : 'places_1',
-    })
+    await ensurePlacesLayer(projectId!, placeId2 ? 2 : 1)
 
     navigate({ to: siblingRecordPath(basePath, newPlaceId, 'place') })
     autoFocusRef?.current?.focus()

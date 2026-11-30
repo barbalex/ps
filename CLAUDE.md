@@ -291,9 +291,10 @@ Conceptually: reader (`read-*`) < writer (`write-*`) < designer (`design`) < own
   function in PGlite. A table's layer exists for exactly the place levels
   that have it switched on; a table view has one per level it is enabled on
   (`vector_layers.table_view_id`). What the rule no longer asks for is
-  removed — never a places layer, never a layer with a name of its own. A
-  view's layer draws that table's rows too: a lookup of "the" layer of a
-  table at a level filters `table_view_id IS NULL` (dev-documentation.md §9)
+  removed, `places_2` with its place level; only the base, `places_1`, and
+  layers with a name of their own stay. A view's layer draws that table's
+  rows too: a lookup of "the" layer of a table at a level filters
+  `table_view_id IS NULL` (dev-documentation.md §9)
 - **OGC API – Features:** designers publish vector layers as collections the auth
   server serves at `/ogc` (dev-documentation.md §18). The row-filter compiler
   and the property naming are shared modules between server and client

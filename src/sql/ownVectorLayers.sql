@@ -24,10 +24,12 @@
 --   exist where some level has observations.
 --
 -- A layer that is no longer configured is deleted, with its displays and
--- presentations: the standard-named layers of actions, checks and
--- observations, and the layers of views (a deleted view takes its layers
--- with it, by the foreign key). Not the places layers — a place level
--- removed leaves its places, which are drawn all the same — nor layers
+-- presentations: the standard-named layers of the tables — places_2 with
+-- its place level, actions, checks and observations with the level's flag —
+-- and the layers of views (a deleted view takes its layers with it, by the
+-- foreign key). A place level removed takes all of its layers, places
+-- included: its places stay in the database, off the map. Only the base,
+-- places_1, is asked for by no level and so never removed; nor are layers
 -- with a name of their own (fixtures name them freely), nor the project
 -- area.
 --
@@ -181,6 +183,12 @@ SET search_path = public, pg_temp AS $$
 DECLARE
   needed record;
 BEGIN
+  -- a project that is gone has nothing to bring in line: its layers go with
+  -- it, on delete cascade, whatever is left of them for a moment
+  IF NOT EXISTS (SELECT 1 FROM projects WHERE project_id = p_project_id) THEN
+    RETURN;
+  END IF;
+
   FOR needed IN
     SELECT * FROM own_vector_layers_needed(p_project_id) WHERE ready
   LOOP
@@ -231,9 +239,12 @@ BEGIN
             AND n.own_table_level IS NOT DISTINCT FROM vl.own_table_level))
        OR
        (vl.table_view_id IS NULL AND vl.type = 'own'
-        AND vl.own_table::text IN ('actions', 'checks',
+        AND vl.own_table::text IN ('places', 'actions', 'checks',
           'observations_assigned', 'observations_assigned_lines',
           'observations_to_assess', 'observations_not_to_assign')
+        -- the base, places_1, is asked for by no level: never removed. Nor a
+        -- places layer without a level, from before there were levels
+        AND (vl.own_table::text <> 'places' OR coalesce(vl.own_table_level, 1) <> 1)
         AND vl.name = CASE WHEN vl.own_table_level IS NULL THEN vl.own_table::text
                            ELSE vl.own_table::text || '_' || vl.own_table_level END
         AND NOT EXISTS (

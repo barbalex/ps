@@ -105,9 +105,10 @@ const fillsSlot = (slot: SlotLike, layer: SlotLike) => {
 }
 
 // the tables whose standard-named layers the rule takes away when it stops
-// asking for them. Not places: a place level removed leaves its places,
-// which are drawn all the same
+// asking for them — places_2 with its place level, as the others with the
+// level's flag
 const RULE_MANAGED_TABLES = new Set([
+  'places',
   'actions',
   'checks',
   'observations_assigned',
@@ -118,11 +119,14 @@ const RULE_MANAGED_TABLES = new Set([
 
 // what the rule made, it may take away: the layer of a view, or the
 // standard-named layer of one of those tables (own_table + '_' + level). Not
-// a layer with a name of its own, not a places layer, not the project area
+// the base, places_1 — asked for by no level — nor a places layer without a
+// level, from before there were levels; not a layer with a name of its own,
+// not the project area
 const isManaged = (layer: LocalOwnLayer) =>
   layer.table_view_id !== null ||
   (layer.type === 'own' &&
     RULE_MANAGED_TABLES.has(layer.own_table ?? '') &&
+    (layer.own_table !== 'places' || (layer.own_table_level ?? 1) !== 1) &&
     layer.name ===
       (layer.own_table_level === null ?
         layer.own_table
@@ -267,11 +271,14 @@ export const ensureOwnVectorLayers = async (
     // reverted right away — by the client's write check (addOperationAtom)
     // or by the server's rejection — and with the queue changed the
     // provider runs this again, only to queue it anew.
-    const writeRes = await db.query<{ allowed: boolean }>(
-      `SELECT user_can_write_project($1, $2) AS allowed`,
+    // And only for a project that is here: the rule asks for nothing for
+    // one that is not, and what nothing asks for is removed
+    const writeRes = await db.query<{ allowed: boolean; here: boolean }>(
+      `SELECT user_can_write_project($1, $2) AS allowed,
+              EXISTS (SELECT 1 FROM projects WHERE project_id = $1) AS here`,
       [projectId, userId],
     )
-    if (!writeRes.rows?.[0]?.allowed) continue
+    if (!writeRes.rows?.[0]?.allowed || !writeRes.rows[0].here) continue
 
     // the rule's answer for the project, from the database — the one the
     // server's triggers apply

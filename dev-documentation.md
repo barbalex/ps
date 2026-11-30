@@ -1193,9 +1193,11 @@ exists for exactly the place levels it is configured for:**
 The observation layers are created once the project has observations to draw
 (`ready` in the rule's answer), and kept. What the rule no longer asks for is
 **removed**, with its displays and presentations: a table switched off, a view
-disabled. Not the places layers — a place level removed leaves its places,
-which are drawn all the same — nor a layer with a name of its own (fixtures
-name them freely; one counts as its table's layer), nor the project area.
+disabled, a place level deleted — all of its layers, `places_2` included (its
+places stay in the database, off the map). Never the base, `places_1` — a
+project can be level 1 alone — nor a places layer without a level (older
+data), nor a layer with a name of its own (fixtures name them freely; one
+counts as its table's layer), nor the project area.
 
 `reconcile_own_vector_layers(project)` applies the rule: creates what is
 missing, keeps a layer of that table and level whatever its name, renames the
@@ -1235,8 +1237,11 @@ Three paths, all idempotent:
    - new wfs layers: the add buttons of the vector layers list, the layer
      form's header and the map drawer. The form header opens the new layer at
      `vector-layers/<new-id>/vector-layer`, also when a display subform is open.
-   - creating a place ensures the level's places layer exists
-     (`src/formsAndLists/place/Header.tsx`)
+   - creating a place ensures the places layer of its level
+     (`ensurePlacesLayer`; `src/formsAndLists/places.tsx`,
+     `src/formsAndLists/place/Header.tsx`): the first level's always, the
+     second's only while that place level is configured — the rule would
+     remove `places_2` at once otherwise
    - `src/components/TableLayersProvider.tsx` completes what the triggers
      cannot (`ensureOwnVectorLayers` in `src/modules/`): a project that came
      in under `electric.syncing` (a fixture, a seed, an import), the

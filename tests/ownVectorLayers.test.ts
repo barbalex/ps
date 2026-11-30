@@ -214,7 +214,7 @@ describe('own vector layers follow the place levels', () => {
     ).toEqual({ n: 0 })
   })
 
-  it('the second place level makes the level-2 layers; its places layer outlives it', async () => {
+  it('the second place level makes the level-2 layers; deleting it takes them all, places_2 included', async () => {
     await addPlaceLevel(2, { actions: true, checks: true })
     expect(await ownLayerNames()).toEqual([
       'actions_2',
@@ -227,9 +227,9 @@ describe('own vector layers follow the place levels', () => {
       `DELETE FROM place_levels WHERE project_id = $1 AND level = 2`,
       [projectId],
     )
-    // that level's actions and checks are no longer configured — its places
-    // are drawn all the same
-    expect(await ownLayerNames()).toEqual(['checks_1', 'places_1', 'places_2'])
+    // configured for no level any more. Its places stay in the database —
+    // off the map, like that level's actions and checks
+    expect(await ownLayerNames()).toEqual(['checks_1', 'places_1'])
   })
 
   it('observation layers wait for observations, are kept without them, then follow their flag', async () => {
@@ -243,7 +243,7 @@ describe('own vector layers follow the place levels', () => {
       'observations_not_to_assign',
       'observations_to_assess',
     ])
-    expect(await ownLayerNames()).toEqual(['checks_1', 'places_1', 'places_2'])
+    expect(await ownLayerNames()).toEqual(['checks_1', 'places_1'])
 
     await addObservation()
     // nothing triggers on observations: the next reconcile, or the client,
@@ -256,7 +256,6 @@ describe('own vector layers follow the place levels', () => {
       'observations_not_to_assign',
       'observations_to_assess',
       'places_1',
-      'places_2',
     ]
     expect(await ownLayerNames()).toEqual(withObservations)
     expect((await ownLayers()).every((row) => row.displays === 1)).toBe(true)
@@ -267,7 +266,7 @@ describe('own vector layers follow the place levels', () => {
     expect(await ownLayerNames()).toEqual(withObservations)
 
     await setFlags(1, { checks: true, observations: false })
-    expect(await ownLayerNames()).toEqual(['checks_1', 'places_1', 'places_2'])
+    expect(await ownLayerNames()).toEqual(['checks_1', 'places_1'])
   })
 
   it('a layer with a name of its own is left alone, and counts as the table’s layer', async () => {
@@ -283,7 +282,6 @@ describe('own vector layers follow the place levels', () => {
       'E2eOwnLayer',
       'checks_1',
       'places_1',
-      'places_2',
     ])
 
     await setFlags(1, { checks: true, actions: false })
@@ -291,7 +289,27 @@ describe('own vector layers follow the place levels', () => {
       'E2eOwnLayer',
       'checks_1',
       'places_1',
-      'places_2',
+    ])
+  })
+
+  it('the base is never removed — nor a places layer without a level, from before there were levels', async () => {
+    // a places_2 of a project that has no second place level: nothing asks
+    // for it
+    await ctx.db.query(
+      `INSERT INTO vector_layers (vector_layer_id, project_id, type, name, own_table, own_table_level)
+       VALUES ($1, $2, 'own', 'places_2', 'places', 2),
+              ($3, $2, 'own', 'places', 'places', NULL)`,
+      [uuidv7(), projectId, uuidv7()],
+    )
+
+    await reconcile()
+
+    // E2eOwnLayer: the previous test's, left alone as before
+    expect(await ownLayerNames()).toEqual([
+      'E2eOwnLayer',
+      'checks_1',
+      'places',
+      'places_1',
     ])
   })
 
