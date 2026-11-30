@@ -973,6 +973,13 @@ a filter presets nothing.
 - Client (PGlite): `SqlInitializer.tsx` runs the mirrored `ownVectorLayers.sql`
   on existing databases, before the sync guards — which it feeds a new
   foreign key: it adds the column and drops the two old triggers.
+- The apflora split ("Two projects", above): `11a` now creates the project
+  `0195a101-0000-7000-8000-000000000001` as `apflora_example`. Rename it
+  once, under `electric.syncing`: `UPDATE projects SET name =
+  'apflora_example', label = 'apflora_example' WHERE project_id =
+  '0195a101-0000-7000-8000-000000000001';`. The init chain does not create
+  `apflora_migrated`: generate its seed and apply it by hand (CLAUDE.md,
+  "Seeding `apflora_migrated`").
 
 ## Apflora example
 
@@ -1031,6 +1038,59 @@ re-run the other script.
 Manual equivalent for a single file: `APF2_APPLY_LATER=1
 npm run apflora:generate`, then psql the file with `SET electric.syncing TO
 'true'` first (the write-permission triggers otherwise reject the writes).
+
+### Two projects: `apflora_example` and `apflora_migrated`
+
+The public backend keeps the apf2 species in two projects (CLAUDE.md,
+"apflora species on the public backend"):
+
+| | `apflora_example` | `apflora_migrated` |
+|---|---|---|
+| id | `0195a101-0000-7000-8000-000000000001` (called `apflora` until 2026-11-30) | `0195a101-0000-7000-8000-000000000101` |
+| holds | Abies alba | the three test species, later all |
+| members | the preview login designs it | the owner alone |
+| seeded by | `11a`–`11d` (the init chain; the pinned Abies-only `11b` on production) | the generator's `migrated` target, applied by hand |
+
+`backend/db/generate_apflora_example_sql.mjs` takes the target as
+`APF2_PROJECT`:
+
+- `example` (default) writes the init seed. apf2's row ids are used
+  verbatim; configuration ids come from the namespace `apflora-example`,
+  unchanged.
+- `migrated` is private: the output must lie outside the init directories
+  (the generator refuses them), `APF2_OWNER_EMAIL` names the owner, and the
+  seed always sets `electric.syncing`. Every apf2-sourced id is derived from
+  apf2's (`derivedId('apf2', id)` in the namespace `apflora-migrated`),
+  because Abies alba lives in both projects and primary keys are global. The
+  seed also copies the example project's DB-TAXREF (2017) into the project —
+  the taxon lookups are scoped by project since —, carries `11c` and `11d`
+  over with mapped ids and without their replacing `DELETE`s, and writes the
+  owner's directory row, `own` role and the cascade to every subproject and
+  place (the statements of `scripts/import-apflora.mjs`). Every id literal
+  in `11c`/`11d` has to be known to the generator; a new one fails it.
+
+Two properties matter when the seed is re-applied:
+
+- Its label refresh (places, check taxa) and the subproject data update
+  touch only rows whose value differs. Otherwise `update_places_updated_at`
+  changes every row and the versioning trigger archives a version of each —
+  and the seed's own `places_history` count refuses the run.
+- It replaces what it seeds for the species in its input: actions, subproject
+  reports, goals, observations and the historized versions are deleted and
+  re-created. Places, checks, check taxa, check and action reports are not.
+  Add species with a seed for the new ones only.
+
+Dev: `npm run apflora:import:migrated` generates
+`seed-data/apflora/apf2-migrated.sql` (gitignored), applies it in one
+transaction and recreates Electric without its state volume
+(`scripts/recreate-electric.mjs`, shared with `import-apflora.mjs`: after a
+seed ran under `electric.syncing`, existing shape handles keep serving the
+old snapshot). `--remove` deletes the project again. The dev login hands out
+`own` on every project, so the dev stack syncs the private project to every
+dev user — remove it when you do not need it.
+
+`11a` deletes its taxonomies scoped to the project id. By name alone it
+would cascade away the copy `apflora_migrated` makes, on every dev reset.
 
 ### PDF attachment thumbnails
 

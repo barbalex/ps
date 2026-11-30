@@ -33,6 +33,7 @@
     "apflora:generate": "node backend/db/generate_apflora_example_sql.mjs",
     "apflora:import:test": "node scripts/import-apflora.mjs test",
     "apflora:import:all": "node scripts/import-apflora.mjs all",
+    "apflora:import:migrated": "node scripts/import-apflora-migrated.mjs",
     "project:dump": "node scripts/dump-project.mjs",
     "project:import:dump": "node scripts/import-project-dump.mjs",
     "exports:generate": "node backend/db/generate_exports_sql.mjs",
