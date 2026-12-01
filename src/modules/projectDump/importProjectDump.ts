@@ -67,11 +67,18 @@ export const countArrivedRows = async (
 }
 // rows the server's insert triggers create on their own (projects and
 // place_levels → vector_layers → vector_layer_displays + layer_presentations,
-// wms_layers → layer_presentations) with fresh ids. They would collide with
-// the dump's rows (unique layer names, duplicate presentations), so they are
-// removed right before the dump's version of the table goes in; the cascade
-// takes the displays along
-const TRIGGER_DERIVED_TABLES = new Set(['vector_layers', 'layer_presentations'])
+// wms_layers → layer_presentations, projects → wms_services and wfs_services,
+// the seeded map providers) with derived ids. They would collide with the
+// dump's rows (unique layer names, duplicate presentations, the same ids for
+// a provider the dumped project already had), so they are removed right
+// before the dump's version of the table goes in; the cascade takes the
+// service layers along
+const TRIGGER_DERIVED_TABLES = new Set([
+  'vector_layers',
+  'layer_presentations',
+  'wms_services',
+  'wfs_services',
+])
 
 export type ImportProgress = { table: string; rows: number; total: number }
 
@@ -287,16 +294,23 @@ export const importProjectDump = async ({
     // Older dumps don't contain the area layer. Keep its freshly provisioned
     // row/children; the other trigger-created layers all have an own_table.
     // The area presentation is the only one provisioned by current triggers.
-    if (TRIGGER_DERIVED_TABLES.has(table) && (includesAreaLayer || table === 'vector_layers')) {
+    // The seeded map providers go whatever the dump holds: the dump's own
+    // services replace them
+    const areaTable = table === 'vector_layers' || table === 'layer_presentations'
+    if (
+      TRIGGER_DERIVED_TABLES.has(table) &&
+      (!areaTable || includesAreaLayer || table === 'vector_layers')
+    ) {
       operations.push({
         id: uuidv7(),
         time: new Date().toISOString(),
         table,
         operation: 'delete',
         filter: { column: 'project_id', function: 'eq', value: dump.projectId },
-        ...(!includesAreaLayer && {
-          filters: [{ column: 'own_table', function: 'neq', value: 'current_project_area' }],
-        }),
+        ...(!includesAreaLayer &&
+          table === 'vector_layers' && {
+            filters: [{ column: 'own_table', function: 'neq', value: 'current_project_area' }],
+          }),
       })
     }
 

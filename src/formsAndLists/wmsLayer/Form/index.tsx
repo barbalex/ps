@@ -38,6 +38,7 @@ export const WmsLayerForm = ({
         name="wms_service_id"
         labelField="url"
         table="wms_services"
+        filterable={true}
         value={row.wms_service_id ?? ''}
         orderBy="url"
         onChange={onChange}

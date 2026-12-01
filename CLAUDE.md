@@ -350,6 +350,24 @@ engine, never as a side effect of viewing.
 - **OGC API – Features:** designers publish vector layers as collections the auth
   server serves at `/ogc` (dev-documentation.md §18). The row-filter compiler
   and the property naming are shared modules between server and client
+- **A new project starts with map services** (dev-documentation.md §21):
+  `provision_project_map_providers` in `backend/db/init/08_mapProviders.sql`
+  seeds the WMS and WFS of its one `VALUES` list through an `AFTER INSERT ON
+  projects` trigger, on the offline creator and on the server alike, under
+  ids derived from service and project — as the project area layer does. Add
+  a provider there, mirror, and run `23_backfillMapProviders.sql` on existing
+  databases. Every seeded url must answer a cross-origin GetCapabilities
+  from the browser (a WMS in 1.3.0, a WFS with GeoJSON); whose terms were
+  read, and what is left out and why, is in §21 — the owner decided on
+  2026-12-01 to seed the cantons' services whose terms were not read one by
+  one. The layer dropdown of the WMS/WFS forms is
+  `components/shared/ServiceLayerPicker.tsx`, the service dropdowns are
+  `filterable` on `DropdownField` — both the `FilterableCombobox`
+- **Backgrounds are built-in, without rows** (`layers/backgroundLayers.ts`):
+  OpenStreetMap, CARTO, Esri, and swisstopo's national map in colour and in
+  grey and its aerial imagery — free, no key, covering Switzerland alone,
+  last level 19, 19 and 20. Their facts are the provider's catalog entry in
+  `src/modules/offlineMaps/sourcePolicies.ts`
 
 ---
 
