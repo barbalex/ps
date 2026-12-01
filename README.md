@@ -44,6 +44,8 @@ You're offline? Just keep working. Back online, your data will be synchronized.
 
 Download a map area beforehand and the background map works offline too, in the field and on a poor connection.
 
+Mark files as available offline and photos, PDFs and documents are at hand in the field as well.
+
 ### Global Search
 
 Type a name, a species or a year and jump straight to it: a place, its checks and reports, anywhere in your data. Press `/` or Ctrl+K to start.

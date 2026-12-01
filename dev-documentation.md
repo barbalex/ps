@@ -1968,13 +1968,13 @@ localStorage) and hidden when running standalone or in desktop view.
   browser's HTTP cache still holding it. The cache keeps one copy: when
   a dependency upgrade changes the bundle, the previous one is dropped.
 - **Files marked offline** (`offline-files`, see
-  [offline-files-proposal.md](offline-files-proposal.md)). Its route serves
-  what a controlled page fetches: the list thumbnail, the preview image, what
-  the document viewer and the download button fetch. A navigation of another
-  origin is outside the worker — an `iframe`, or `<object data={url}>` as the
-  browser loads a PDF — so a marked PDF used to stay empty offline.
-  `FilePreview` fetches a PDF that is on the device and shows it as an object
-  url when offline
+  [offline-files-proposal.md](offline-files-proposal.md); user docs:
+  `docs/docsMd/offline-files_*.md`). Its route serves what a controlled page
+  fetches: the list thumbnail, the preview image, what the document viewer and
+  the download button fetch. A navigation of another origin is outside the
+  worker — an `iframe`, or `<object data={url}>` as the browser loads a PDF —
+  so a marked PDF used to stay empty offline. `FilePreview` fetches a PDF
+  that is on the device and shows it as an object url when offline
   ([useOfflineObjectUrl.ts](src/modules/useOfflineObjectUrl.ts)).
   `e2e/service-worker.spec.ts` pins both.
 

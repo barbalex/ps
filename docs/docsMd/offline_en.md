@@ -28,6 +28,10 @@ Once operations are queued, you can see this as a small number in the top right 
 
 The background map and your own tile layers are loaded from the network tile by tile – offline they are missing until you download an area. How to do that is described under [Using maps offline](/docs/offline-maps).
 
+## Files offline
+
+Images, PDFs and documents are loaded only when you open them – offline they are missing until you mark them available offline. How to do that is described under [Using files offline](/docs/offline-files).
+
 ## Conflicts
 
 If two team members work offline on the same record at the same time, multiple versions may have been recorded. When these versions differ, we call that a conflict. The version that was last synchronised to the server "wins" and will be displayed going forward.
