@@ -2802,7 +2802,8 @@ fields exist, their download is the next step.
 ## Source policies, budgets and the seeded providers
 
 `sourcePolicies.ts` is the single place that decides what may be downloaded.
-Terms read on 2026-12-01 — the links are in the proposal:
+Terms read on 2026-12-01 — the links are in the proposal; the owner confirmed
+the CARTO and swisstopo readings the same day:
 
 - **OpenStreetMap** (`tile.openstreetmap.org`): never, whoever adds the
   server. Its tile usage policy forbids offline use.
@@ -2983,5 +2984,11 @@ between sessions:
   the serving are not built. WMS will answer from the device only when the
   state is not `online` — its layers change, and a downloaded one shown from
   the device would form a seam against everything outside the area.
+- The info of a WMS layer is a GetFeatureInfo request the server answers per
+  click; there is nothing to store for it. While the app is offline, or the
+  map's state is `offline`, a click on the map skips those requests and shows
+  one hint instead of an error per layer (`ClickListener`,
+  `e2e/wms-info-offline.spec.ts`). A layer that is also offered as WFS gets
+  its info offline once WFS downloads exist.
 - Areas prepared for a whole project, a shortcut per place, downloads while
   the app is closed.

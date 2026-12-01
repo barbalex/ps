@@ -1816,5 +1816,6 @@
   "offlineMapsReadyTitle": "Carte hors ligne prête",
   "offlineMapsReadyBody": "« {name} » est disponible hors ligne.",
   "offlineMapsIncompleteTitle": "Téléchargement incomplet",
-  "offlineMapsIncompleteBody": "{failed} tuiles de « {name} » manquent. Vérifiez la connexion et actualisez la carte."
+  "offlineMapsIncompleteBody": "{failed} tuiles de « {name} » manquent. Vérifiez la connexion et actualisez la carte.",
+  "wmsInfoNeedsConnection": "Les infos des couches WMS nécessitent une connexion"
 }

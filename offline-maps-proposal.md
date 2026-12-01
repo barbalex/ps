@@ -19,6 +19,9 @@ verified with: dev-documentation.md §20. What differs from this proposal:
 - The completion notification is shown briefly, the way the sync
   notification is, not for ten seconds.
 
+The owner confirmed the readings of CARTO's and swisstopo's terms (D6)
+on 2026-12-01.
+
 ## Goal
 
 Users download the map layers of an area to their device and work there with
@@ -759,8 +762,8 @@ exist would mislead agents.
 
 ## Caveats
 
-- **Terms.** Two readings in D6 — CARTO and swisstopo — are mine; the owner
-  confirms before the first line of code.
+- **Terms.** The two readings in D6 — CARTO and swisstopo — are confirmed
+  by the owner (2026-12-01).
 - **Budgets.** 20,000 tiles for CARTO and Esri is a starting value, to be
   set with the plans behind the keys.
 - **A free provider can still be asked for too much.** Without a budget, the

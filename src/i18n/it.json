@@ -1820,5 +1820,6 @@
   "offlineMapsReadyTitle": "Mappa offline pronta",
   "offlineMapsReadyBody": "«{name}» è disponibile offline.",
   "offlineMapsIncompleteTitle": "Download incompleto",
-  "offlineMapsIncompleteBody": "{failed} tile di «{name}» mancano. Verificare la connessione e aggiornare la mappa."
+  "offlineMapsIncompleteBody": "{failed} tile di «{name}» mancano. Verificare la connessione e aggiornare la mappa.",
+  "wmsInfoNeedsConnection": "Le informazioni dei livelli WMS richiedono una connessione"
 }
