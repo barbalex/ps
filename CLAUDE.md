@@ -451,6 +451,22 @@ Hooks configured in `.githooks/pre-commit`.
 
 ---
 
+## Branches
+
+- A feature or fix is developed on a branch named for it, `feat/…` or `fix/…`, and
+  merged into `main` with a merge commit: `merge: <what changed> (<branch>)`.
+- **A merged branch is dead and is removed at once, locally and on the remote:**
+  `git branch -d <name> && git push origin --delete <name>`. Before removing a branch,
+  make sure it holds nothing `main` lacks (`git rev-list --count main..<name>` is 0);
+  `-d` refuses an unmerged one, `-D` does not.
+- Only `main` and `production` are permanent. `production` is the deploy target of
+  `npm run deploy` — never delete it.
+- Before pushing, `main` must sit on top of `origin/main`. When the two have diverged,
+  replay the local commits first (`git rebase --autostash origin/main`), so the push is
+  a fast-forward and the history stays linear.
+
+---
+
 ## Common Patterns
 
 ### CRUD Operations
