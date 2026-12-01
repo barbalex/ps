@@ -138,4 +138,47 @@ describe('project dump import through apply_operations', () => {
        WHERE project_id = $1 AND own_table = 'current_project_area'`, [project],
     )).rows).toEqual([{ active: true }])
   })
+
+  it('lets the dump’s map providers replace the ones the new project was seeded with', async () => {
+    const project = source.ids.project
+    // the dumped project has its seeded services minus one, and one of its own
+    await source.db.exec(`
+      SET electric.syncing TO 'true';
+      DELETE FROM wms_services WHERE project_id = '${project}' AND url = 'https://wms.geo.admin.ch/';
+      INSERT INTO wfs_services (wfs_service_id, project_id, url)
+        VALUES ('81000000-0000-7000-8000-000000000001', '${project}', 'https://example.org/wfs');
+      SET electric.syncing TO DEFAULT;
+    `)
+    await server.db.query('DELETE FROM projects WHERE project_id = $1', [project])
+
+    // inserting the project makes the server's trigger seed the services
+    // under their derived ids — the same the dump carries for the ones it has
+    const { parts } = await buildProjectDump(source.db, project)
+    await importProjectDump({
+      db: server.db,
+      dump: parseProjectDump(parts.join('')),
+      accountId: source.ids.account,
+    })
+
+    const urlsOf = (db: PGlite, table: string) =>
+      db
+        .query<{ url: string }>(
+          `SELECT url FROM ${table} WHERE project_id = $1 ORDER BY url`,
+          [project],
+        )
+        .then((res) => res.rows.map((row) => row.url))
+    for (const table of ['wms_services', 'wfs_services']) {
+      const expected = await urlsOf(source.db, table)
+      const imported = await urlsOf(server.db, table)
+      // exactly what was dumped: no copy of the trigger's on top
+      expect(imported).toEqual(expected)
+      expect(new Set(imported).size).toBe(imported.length)
+    }
+    expect(await urlsOf(server.db, 'wms_services')).not.toContain(
+      'https://wms.geo.admin.ch/',
+    )
+    expect(await urlsOf(server.db, 'wfs_services')).toContain(
+      'https://example.org/wfs',
+    )
+  })
 })

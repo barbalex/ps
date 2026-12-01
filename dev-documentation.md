@@ -1162,7 +1162,11 @@ or to restore a deleted project — with its original ids.
   (`importProjectDump.ts`): the project row first (attached to the chosen
   account; the owner trigger grants the importer the `own` role), then
   chunks of 250 rows; access rows are skipped, the cascade triggers recreate
-  them. Nothing is written locally — Electric streams the project down. A
+  them. Rows the project insert's triggers make on their own — the own
+  layers and their presentations, the seeded map providers (§21) — are
+  removed right before the dump's version of their table goes in, so the
+  dump's rows replace them (`TRIGGER_DERIVED_TABLES`). Nothing is written
+  locally — Electric streams the project down. A
   project with the same id must not exist; on any server failure the
   partially imported project is deleted again.
 - **Scripts (dev backend, pg_dump format):** `npm run project:dump <projectId> <file>`
@@ -2738,7 +2742,8 @@ the map stops asking the network outside the downloaded areas. Every raster
 layer of the app renders through one tile layer that does this. A project
 declares for the providers it adds what may be downloaded; the built-in
 backgrounds are decided in code — OpenStreetMap never, the app's CARTO and
-Esri keys within a budget.
+Esri keys within a budget, swisstopo's national map and aerial imagery free
+(§21 has the backgrounds).
 
 Design and decisions: [offline-maps-proposal.md](offline-maps-proposal.md).
 User docs: `docs/docsMd/offline-maps_*.md`.
@@ -2999,3 +3004,201 @@ between sessions:
   its info offline once WFS downloads exist.
 - Areas prepared for a whole project, a shortcut per place, downloads while
   the app is closed.
+
+# 21 Map Providers Of A New Project
+
+## What it is
+
+A new project starts with the map services a Swiss nature-conservation user
+typically needs, without anyone adding them: the federal WMS, the services of
+twenty-one cantons — their general WMS, or the nature-conservation ones where
+the canton has no single service —, the WFS that answer GeoJSON, and four
+intercantonal data sets (wildlife rest zones, forest reserves, biodiversity
+promotion areas, river revitalisation).
+Backgrounds need no rows: swisstopo's national map in colour and in grey and
+its aerial imagery are built-in (`layers/backgroundLayers.ts`), like
+OpenStreetMap, CARTO and Esri — they cover Switzerland alone and end at level
+19, 19 and 20.
+
+## The seed
+
+One list, in `provision_project_map_providers` of
+`backend/db/init/08_mapProviders.sql`, by canton; to add a provider is a line
+there and a re-run of the backfill. Verified on 2026-12-01 and 02, each by a
+request from this machine with the app's origin: GetCapabilities answers 200
+with a real OGC document and `Access-Control-Allow-Origin`, a WFS answered a
+GetFeature in GeoJSON. The counts are what the app's listing offers
+(`listableWmsLayers`, below).
+
+| Canton | URL | What it offers |
+| --- | --- | --- |
+| Bund | `https://wms.geo.admin.ch/` (WMS) | 899 layers: the federal inventories (BLN, amphibians, raised bogs, fens, dry grasslands, floodplains, moor landscapes, forest reserves), wildlife zones, the national park, agriculture, hydrology, boundaries |
+| Zürich | `https://maps.zh.ch/wfs/OGDZHWFS` (WFS) | 532 feature types: nature reserves, protection zones, forest reserves, inventories of dragonflies, reptiles, butterflies, grasshoppers, bird records, waters, forest lines, zoning |
+| Zürich | `https://wms.zh.ch/BundInvZH`, `…/FnsInvZHWMS`, `…/FnsSchutzanordnungenZHWMS`, `…/FnsLRKZHWMS`, `…/FNSAmphZH`, `…/WaldWNBZHWMS`, `…/WaldVKWMS`, `…/OrthoZHWMS` (WMS) | 11, 2, 18, 23, 7, 3, 2 and 27 layers: the federal inventories in the canton's view, the nature reserve inventory of 1980/1995, legally binding protection zones, biotope and vegetation mapping, amphibian passage structures, forest sites of natural value, the forest vegetation map, orthophotos 2014–2025 |
+| Appenzell AR | `https://www.geoportal.ch/services/wms/ktar` (WMS) | 262: all open geodata |
+| Appenzell IR | `https://www.geoportal.ch/services/wms/ktai` (WMS) | 231: all open geodata |
+| Aargau | `https://wms.geo.ag.ch/public/` (WMS) | 387: all open geodata |
+| Basel-Landschaft | `https://geowms.bl.ch` (WMS) | 589 in EPSG:4326: all open geodata — asked for 1.3.0, see below |
+| Basel-Stadt | `https://wms.geo.bs.ch/` (WMS) | 1'899: all open geodata |
+| Bern | `www.geoservice.apps.be.ch/geoservice3/services/a42geo/of_biota01_de_ms_wms/MapServer/WMSServer` (WMS) | 43: hunting and regulation zones, predator reports |
+| Freiburg | `geo.fr.ch/arcgis/services/PortailCarto/{Theme_nature_paysage, Theme_faune_chasse_peche, Theme_foret}/MapServer/WMSServer` (WMS) | 39, 22 and 17: nature and landscape, fauna, hunting and fishing, forest |
+| Genf | `vector.sitg.ge.ch/arcgis/services/{DPS_INVENTAIRE, FFP_CORRIDORS_GRANDE_FAUNE, FFP_SITES_PRIORITAIRES_FAUNE}/MapServer/WMSServer` (WMS) | 1 each: the inventories, wildlife corridors, priority fauna sites |
+| Glarus | `https://wms.geo.gl.ch` (WMS), `https://wfs.geo.gl.ch` (WFS) | 261 layers, 185 feature types: all open geodata |
+| Graubünden | `https://wms.geo.gr.ch/naturschutz` (WMS) | 23: biotopes, fens, floodplains, amphibian spawning areas |
+| Neuenburg | `https://sitn.ne.ch/services/wms` (WMS) | 365: all open geodata |
+| Schaffhausen | `https://wms.geo.sh.ch/wms` (WMS), `https://wfs.geo.sh.ch/wfs` (WFS) | 216 layers, 196 feature types |
+| Schwyz | `https://wms.geo.sz.ch` (WMS) | 172: the layers in EPSG:4326 — the rest of the service is LV95 only |
+| Solothurn | `https://geo.so.ch/api/wms` (WMS), `https://geo.so.ch/api/wfs` (WFS) | 569 layers, 201 feature types |
+| Thurgau | `https://ows.geo.tg.ch/geofy_access_proxy/{oereb_amphibienlaichgebiete, oereb_waldreservate, fischereiverbote, jagdreviere, waldentwicklungsplan}` (WMS) | 8, 4, 6, 4 and 6 layers |
+| Thurgau | `https://ows.geo.tg.ch/geofy_access_proxy/oereb_amphibienlaichgebiete` (WFS) | amphibian spawning areas |
+| Tessin | `https://wms.geo.ti.ch/service` (WMS) | 1'215: all open geodata |
+| Uri | `https://geo.ur.ch/wms` (WMS), `https://geo.ur.ch/wfs` (WFS) | 343 layers, 466 feature types: all open geodata |
+| Waadt | `https://www.ogc.vd.ch/public/services/OGC/wmsVD/Mapserver/Wmsserver` (WMS) | 440: all open geodata |
+| Zug | `https://services.geo.zg.ch/ows/naturschutz` (WMS and WFS), `…/ows/naturobjekte` (WMS) | 11 layers and 9 feature types, 8 layers: nature reserves, contractual areas, natural objects |
+| Wallis | `https://sit.vs.ch/arcgis/services/{Nature, ENVIRONNEMENT}/MapServer/WMSServer` (WMS) | 14 and 35: nature, environment |
+| interkantonal | `https://geodienste.ch/db/{wildruhezonen_v2_1_1, waldreservate_v2_0_0, lwb_biodiversitaetsfoerderflaechen_v2_0_0, revitalisierung_fliessgewaesser_v1_2_0}/deu` (WMS and WFS each) | 6, 6, 6 and 12 layers; the data sets of the harmonised cantonal model, for the cantons that deliver them |
+
+What it costs: the first client that opens a project downloads about 23 MB of
+capabilities for these (the federal service, Tessin, Basel-Stadt,
+Basel-Landschaft, Aargau, Schwyz, Uri, Glarus, Waadt and the two Appenzell
+carry most of it; parsing takes 30–235 ms per service) and stores about
+8'200 WMS layer rows and 1'400 WFS rows, which sync once. The thematic
+services are a few KB each.
+
+Only the url is seeded. Version, formats and layers come from
+`AutoFetchCapabilities`; the offline fields keep their defaults — whether a
+provider may be downloaded is the project's answer to give.
+
+## How it works
+
+As the project area layer (§9), in the same file's manner:
+
+- `provision_project_map_providers(project_id)` inserts the services, each
+  under an id derived (md5, version and variant nibble set to 8) from its
+  kind, url and the project — so the client that creates a project offline
+  and the server that applies its queued insert make the same rows with the
+  same ids, and what Electric delivers of them reconciles by primary key.
+  Nothing is queued for them.
+- `projects_provision_map_providers_trigger` runs after
+  `projects_insert_owner_trigger` and is silent while `electric.syncing` is
+  set: a project that syncs in gets its providers as rows. The browser
+  database installs the file through `SqlInitializer.tsx` (it is part of the
+  sources hash), the unit databases through `tests/helpers/createTestDb.ts`.
+- A service is not seeded over one the project already has with that url,
+  with or without the trailing slash (your own `wms.geo.admin.ch` stayed
+  yours). Zug's WMS and WFS share a url; they are two rows in two tables.
+- A project may remove a seeded service; nothing brings it back but the
+  backfill, which gives every project the providers it lacks.
+- `23_backfillMapProviders.sql` runs it for all projects after the seed data
+  of a from-scratch init, and is safe to apply to an existing server — in a
+  transaction with `electric.syncing` set, as the file does: called plainly it
+  is a write like any other and needs a session with a role on the project.
+- An in-app dump import (`importProjectDump.ts`) removes the freshly seeded
+  services right before the dump's own rows go in (`TRIGGER_DERIVED_TABLES`,
+  §8), so a dump restores exactly what was dumped.
+
+On an existing server or the dev stack: apply `08_mapProviders.sql`, then
+`23_backfillMapProviders.sql`, each in its own transaction (as `postgres`
+into `ps_db`); then `npm run models:generate`, the two new functions get
+models. A rebuilt dev database gets both from its init chain.
+
+## The pickers and the listing
+
+- `components/shared/FilterableCombobox.tsx` is a dropdown with a filter, for
+  lists too long to scroll. The input shows the chosen option's label, typing
+  narrows the options by label and by value, closing without a choice brings
+  the label back. The choice stands while the list is narrowed — an editable
+  combobox reports its selection cleared as soon as the typed text leaves the
+  chosen label, and that report comes from the input, before the component
+  re-renders and whether or not the list is open yet, so it is told apart by
+  the event's target. The filter is `modules/filterOptions.ts`.
+- It is the layer dropdown of the WMS and the WFS form
+  (`ServiceLayerPicker.tsx`), and — `filterable` on `DropdownField` — the
+  service dropdown of both forms. Every other `DropdownField` of the app
+  stays a plain dropdown.
+- `listableWmsLayers` (`getWmsCapabilitiesData.ts`) offers every named layer
+  at any depth that renders in EPSG:4326, each once — with the coordinate
+  systems of its parent where it declares none of its own, as the WMS
+  standard says (Ticino's service declares them on its groups only). The
+  federal service keeps its orthophoto and the wildlife rest zones inside
+  groups of their own name. The listing used to stop at the top level (132
+  of Ticino's 1'215).
+- Asked without a version, a server may answer in WMS 1.1.1 — the parser
+  gives its layers no CRS, so none would be listed.
+  `getWmsCapabilitiesData` asks such a server once more for 1.3.0, quietly (a
+  refusal is no error of the user's, and does not count as the network being
+  down); Basel-Landschaft speaks it. A server that has only 1.1.1 keeps that
+  answer.
+
+## Terms
+
+- **Read, on 2026-12-01.** The [general terms of the
+  FSDI](https://www.geo.admin.ch/en/general-terms-of-use-fsdi) (swisstopo
+  COSIG / 01.01.2025): use "does not require registration and is
+  free-of-charge"; fair use — the WMS is rated at 20 requests a minute for a
+  360'000-pixel image, web applications with 20'000 users a day count as fair
+  use; a source reference is required, as the map viewer shows it. The app
+  requests 256-pixel tiles, one request each. There is no federal WFS any
+  more: `wfs.geo.admin.ch` and `ogc.geo.admin.ch` do not resolve, and the
+  WMS host rejects `service=WFS`. — [swisstopo's terms for the free geodata
+  and geoservices](https://www.swisstopo.admin.ch/de/nutzungsbedingungen-kostenlose-geodaten-und-geodienste)
+  (the backgrounds) §2 allow commercial use, "©swisstopo" is an accepted
+  source reference, the WMTS is rated at 1'200 requests a minute. — Kanton
+  Zürich: opendata.swiss "Freie Nutzung", commercial use allowed, a source
+  reference recommended; every service declares `Fees` and
+  `AccessConstraints` none. — Glarus (Open Data, commercial use allowed,
+  a source reference asked for), Appenzell AR (free for non-commercial and
+  commercial use; "Quelle: Geodaten des Kantons Appenzell Ausserrhoden" when
+  published), Uri (Lisag, Open Government Data, commercial use allowed),
+  Bern (Nutzungsbedingungen kantonaler Geodaten: free for private and
+  commercial use), Aargau (Nutzungsbedingungen AGIS), Basel-Stadt and
+  Solothurn (free of charge), Graubünden (free of charge), Valais
+  (CC BY-SA 4.0), Basel-Landschaft (embedding with the source "WMS data: ©
+  Amt für Geoinformation BL") — the smaller cantons read on 2026-12-02.
+- **Not read one by one:** the services of the remaining cantons. The owner
+  decided on 2026-12-01 to seed them too, on the ground that the cantons are
+  obliged by law to keep their geodata open (the owner's reading; it is the
+  owner who answers for a seeded provider's terms). The intercantonal
+  `geodienste.ch` services defer to the terms of the cantons that deliver
+  the data set.
+
+Left out:
+
+- **Not usable from a browser:** St. Gallen (403 as soon as an `Origin`
+  header is sent; confirmed again on 2026-12-02, no alternative host), Jura
+  (EPSG:4326 on 1 of 540 layers, 10 requests a minute).
+- **Commercial use needs a permit:** Obwalden and Nidwalden, whose operator
+  GIS Daten AG says so in its terms
+  ([gis-daten.ch](https://www.gis-daten.ch/geodaten/nutzungsbedingungen-fuer-geodaten-und-geodienste/),
+  read 2026-12-02). Their services (`https://www.gis-daten.ch/wms/ow/service`
+  and `…/wms/nw/service`) work from a browser and are two lines in the list
+  once the owner holds the permit or decides otherwise.
+- **WFS that answer GML only:** Basel-Stadt, Schwyz, Bern, Fribourg, Valais.
+- **The cadastre** (`AVfarbigZHWMS` and the like): commercial use needs a
+  licence.
+- **Lucerne** serves one product per service and has no general WMS to seed.
+- No public WMS/WFS exists from InfoSpecies, InfoFlora, info fauna/karch, the
+  Vogelwarte, Pro Natura or BirdLife; species records come through the
+  federal service and the cantonal inventories.
+
+## Verified with
+
+- `tests/mapProviders.test.ts` (6): two in-memory Postgres — the offline
+  creator and the server with the permission triggers and
+  `apply_operations` — get the same rows under the same ids, what Electric
+  re-delivers does not double, the trigger is silent for a synced project,
+  the backfill is idempotent and refused outside its transaction, an existing
+  service is not taken over, a removed one stays removed.
+- `tests/wmsServiceLayers.test.ts` (5), `tests/filterOptions.test.ts` (2),
+  `tests/swisstopoBackgrounds.test.ts` (2), `tests/projectDumpImport.test.ts`
+  (the seeded services of a dump), `tests/capabilitiesFetch.test.ts` (the
+  second request for 1.3.0, and a server that has only 1.1.1).
+- `e2e/service-layer-picker.spec.ts`: the pickers in a real browser — the
+  service field narrowed with the service standing, the layer picker's filter
+  by label and by name, nothing matches, Escape, a choice stored and synced,
+  kept over a reload, replaced, cleared with the icon.
+- `e2e/background-layers.spec.ts`: the three swisstopo backgrounds render
+  their tiles, one at a time, with their attribution.
+- On the dev database, in a rolled-back transaction: a project created
+  through `apply_operations` as `app_user` gets its services, the owner reads
+  them through the row policies, a synced insert stays silent.

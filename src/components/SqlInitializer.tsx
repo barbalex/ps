@@ -666,6 +666,7 @@ export const SqlInitializer = () => {
           projectAreaSql,
           ownVectorLayersSql,
           projectAreaLayerSql,
+          mapProvidersSql,
           triggersSql,
           writeAccessHelpersSql,
           repairNestedGeometriesRaw,
@@ -690,6 +691,7 @@ export const SqlInitializer = () => {
           import(`../sql/projectArea.sql?raw`).then((m) => m.default),
           import(`../sql/ownVectorLayers.sql?raw`).then((m) => m.default),
           import(`../sql/projectAreaLayer.sql?raw`).then((m) => m.default),
+          import(`../sql/mapProviders.sql?raw`).then((m) => m.default),
           import(`../sql/triggers.sql?raw`).then((m) => m.default),
           import(`../sql/writeAccessHelpers.sql?raw`).then((m) => m.default),
           // the geometry repair is part of the initialization too: changes
@@ -802,6 +804,7 @@ export const SqlInitializer = () => {
           await exec(fieldFollowupsSql, 'fieldFollowups.sql')
           await exec(fieldSortItemsSql, 'fieldSortItems.sql')
           await exec(projectAreaLayerSql, 'projectAreaLayer.sql')
+          await exec(mapProvidersSql, 'mapProviders.sql')
           await exec(healTableViewRenameSql, 'healTableViewRenameSql')
           // after the rename healing: it needs table_views. Before the sync
           // guards: it adds a foreign key, and the parked-rows guard is
@@ -868,6 +871,7 @@ export const SqlInitializer = () => {
         await exec(ownVectorLayersSql, 'ownVectorLayers.sql')
         await exec(triggersSql, 'triggers.sql')
         await exec(projectAreaLayerSql, 'projectAreaLayer.sql')
+        await exec(mapProvidersSql, 'mapProviders.sql')
         await exec(writeAccessHelpersSql, 'writeAccessHelpers.sql')
         await exec(
           triggersUpdatedAtSql,

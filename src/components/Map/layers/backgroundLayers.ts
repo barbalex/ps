@@ -4,10 +4,17 @@
 // (?layers=, mapLayerSorting atom), so the chosen background is linkable.
 // Available to every account without seeding because nothing is stored.
 import { OSM_LAYER_PRESENTATION_ID } from '../../../modules/useUrlLayers.ts'
+import { catalog } from '../../../modules/offlineMaps/sourcePolicies.ts'
 
 import { POSITRON_LAYER_PRESENTATION_ID, DARK_MATTER_LAYER_PRESENTATION_ID } from '../../../modules/themeBackground.ts'
 export const ESRI_IMAGERY_LAYER_PRESENTATION_ID =
   'dddddddd-dddd-dddd-dddd-dddddddddddd'
+export const SWISSTOPO_MAP_LAYER_PRESENTATION_ID =
+  'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee'
+export const SWISSTOPO_GREY_MAP_LAYER_PRESENTATION_ID =
+  'ffffffff-ffff-ffff-ffff-ffffffffffff'
+export const SWISSTOPO_SWISSIMAGE_LAYER_PRESENTATION_ID =
+  '77777777-7777-7777-7777-777777777777'
 
 // CARTO counts usage on the account and drops the "API key required"
 // watermark when the key is part of the tile urls. Without it the tiles
@@ -39,6 +46,17 @@ export type BackgroundLayer = {
 // https://openmaptiles.org/styles/positron/ and .../dark-matter/ (openmaptiles
 // itself hosts them as vector tiles, which would need an api key and a
 // vector-tile plugin). {r} expands to @2x on retina displays.
+
+// a built-in background from a keyless catalog entry
+const fromCatalog = (id: string): BackgroundLayer => {
+  const entry = catalog.find((candidate) => candidate.id === id)!
+  return {
+    url: entry.template,
+    attribution: entry.attribution,
+    ...(entry.maxNativeZoom ? { maxNativeZoom: entry.maxNativeZoom } : {}),
+  }
+}
+
 export const backgroundLayers: Record<string, BackgroundLayer> = {
   [OSM_LAYER_PRESENTATION_ID]: {
     url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
@@ -67,6 +85,12 @@ export const backgroundLayers: Record<string, BackgroundLayer> = {
         '<a href="https://www.esri.com/">Powered by Esri</a> | Source: Esri, Vantor, Earthstar Geographics, and the GIS User Community',
     },
   }),
+  // swisstopo's national map in colour and in grey, and its aerial imagery:
+  // free, no key, covering Switzerland alone. The facts of each (template,
+  // attribution, last level, download policy) are its catalog entry
+  [SWISSTOPO_MAP_LAYER_PRESENTATION_ID]: fromCatalog('swisstopo-pixelkarte-farbe'),
+  [SWISSTOPO_GREY_MAP_LAYER_PRESENTATION_ID]: fromCatalog('swisstopo-pixelkarte-grau'),
+  [SWISSTOPO_SWISSIMAGE_LAYER_PRESENTATION_ID]: fromCatalog('swisstopo-swissimage'),
 }
 
 export const backgroundLayerIds = Object.keys(backgroundLayers)
@@ -102,5 +126,17 @@ export const backgroundLabels: Record<string, { id: string; defaultMessage: stri
   [ESRI_IMAGERY_LAYER_PRESENTATION_ID]: {
     id: 'mapBackgroundLayerEsriImagery',
     defaultMessage: 'Satellit / Luftbild (Esri)',
+  },
+  [SWISSTOPO_MAP_LAYER_PRESENTATION_ID]: {
+    id: 'mapBackgroundLayerSwisstopoMap',
+    defaultMessage: 'Landeskarte farb (swisstopo)',
+  },
+  [SWISSTOPO_GREY_MAP_LAYER_PRESENTATION_ID]: {
+    id: 'mapBackgroundLayerSwisstopoGrey',
+    defaultMessage: 'Landeskarte grau (swisstopo)',
+  },
+  [SWISSTOPO_SWISSIMAGE_LAYER_PRESENTATION_ID]: {
+    id: 'mapBackgroundLayerSwisstopoSwissimage',
+    defaultMessage: 'Luftbild (swisstopo)',
   },
 }
