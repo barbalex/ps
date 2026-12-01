@@ -18,8 +18,9 @@ import {
  * - unmarking / un-flagging removes the cache entries again.
  *
  * The dev service worker is not active (`npm run dev` has no devOptions), so
- * the spec asserts the cache CONTENTS (the orchestrator works without a SW);
- * offline serving is covered by the production-build check.
+ * the spec asserts the cache CONTENTS (the orchestrator works without a SW).
+ * That the built worker serves the cache offline is pinned in
+ * e2e/service-worker.spec.ts.
  *
  * The seeded file's url points at a same-origin asset so the download
  * succeeds; the derived transform URLs 404 on the dev server (they are
@@ -139,6 +140,56 @@ test.describe('offline files', () => {
     expect(download.suggestedFilename()).toBe('text.txt')
     expect(await readFile(await download.path(), 'utf8')).toBe('text')
     await expect(page).toHaveURL(formUrl)
+  })
+
+  // Offline, the browser loads <object data={url}> of another origin as a
+  // navigation, which the service worker never sees: the cached PDF was not
+  // used and the view stayed empty. The dev stack has no worker, so the
+  // cached copy stands in as a route; what is asserted is the component:
+  // offline, a PDF that is on the device is fetched and shown as object url
+  test('offline, a PDF on the device opens from it', async ({ page, context }) => {
+    await ensureE2eData()
+    const id = '61000000-0000-7000-8000-000000000009'
+    const url = `https://test.ucarecd.net/${id}/`
+    const pdf = '%PDF-1.4 offline'
+    psql(`SET electric.syncing TO 'true';
+      INSERT INTO files (file_id, project_id, name, url, uuid, mimetype, size, offline)
+      VALUES ('${id}', '${E2E_PROJECT_ID}', 'offline.pdf', '${url}', '${id}', 'application/pdf', ${pdf.length}, TRUE)
+      ON CONFLICT (file_id) DO NOTHING;`)
+    await page.route(url, (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/pdf',
+        body: pdf,
+        headers: { 'Access-Control-Allow-Origin': '*' },
+      }),
+    )
+    try {
+      await login(page, E2E_EMAIL, E2E_PASSWORD)
+      // a route the dev server has not served yet cannot be fetched offline
+      await page.goto(
+        `/data/projects/${E2E_PROJECT_ID}/files/${id}/preview?panes=data`,
+      )
+      const object = page.locator('object[type="application/pdf"]')
+      await expect(object).toHaveAttribute('data', url, { timeout: 60_000 })
+
+      await context.setOffline(true)
+      await expect(object).toHaveAttribute('data', /^blob:/, { timeout: 60_000 })
+      expect(
+        await page.evaluate(async () => {
+          const objectUrl = document.querySelector<HTMLObjectElement>(
+            'object[type="application/pdf"]',
+          )!.data
+          return (await fetch(objectUrl)).text()
+        }),
+      ).toBe(pdf)
+
+      // online again: the url itself
+      await context.setOffline(false)
+      await expect(object).toHaveAttribute('data', url, { timeout: 60_000 })
+    } finally {
+      psql(`SET electric.syncing=true; DELETE FROM files WHERE file_id='${id}'`)
+    }
   })
 
   test('a marked file is cached and unmarking frees it again', async ({
