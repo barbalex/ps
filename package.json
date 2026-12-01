@@ -1,7 +1,7 @@
 {
   "name": "ps",
-  "version": "0.1.186",
-  "versionDate": "30.11.2026",
+  "version": "0.1.187",
+  "versionDate": "01.12.2026",
   "author": "Alexander Gabriel",
   "type": "module",
   "scripts": {
