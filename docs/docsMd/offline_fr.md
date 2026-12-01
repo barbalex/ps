@@ -28,6 +28,10 @@ Dès qu'il y a des opérations en attente, tu le vois grâce à un petit chiffre
 
 Le fond de carte et tes propres couches de tuiles sont chargés depuis le réseau tuile par tuile – hors ligne, elles manquent jusqu'à ce que tu télécharges une zone. Comment faire est décrit sous [Utiliser les cartes hors ligne](/docs/offline-maps).
 
+## Fichiers hors ligne
+
+Les images, les PDF et les documents ne sont chargés que lorsque tu les ouvres – hors ligne, ils manquent jusqu'à ce que tu les marques disponibles hors ligne. Comment faire est décrit sous [Utiliser les fichiers hors ligne](/docs/offline-files).
+
 ## Conflits
 
 Si deux collaborateurs travaillent hors ligne sur le même enregistrement en même temps, plusieurs versions peuvent avoir été saisies. Lorsque ces versions diffèrent, on parle d'un conflit. La version synchronisée en dernier avec le serveur « gagne » et sera affichée à l'avenir.

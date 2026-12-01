@@ -28,6 +28,10 @@ Sobald Operationen Schlange stehen, siehst du das an einer kleinen Zahl oben rec
 
 Die Hintergrundkarte und eigene Kachelebenen werden erst pro Kachel aus dem Netz geladen – offline fehlen sie, bis du einen Ausschnitt herunterlädst. Wie das geht, steht unter [Karten offline nutzen](/docs/offline-maps).
 
+## Dateien offline
+
+Bilder, PDFs und Dokumente werden erst geladen, wenn du sie öffnest – offline fehlen sie, bis du sie als offline verfügbar markierst. Wie das geht, steht unter [Dateien offline nutzen](/docs/offline-files).
+
 ## Konflikte
 
 Arbeiten zwei Mitarbeiter gleichzeitig offline am selben Datensatz, kann es sein, dass widersprüchliche Versionen erfasst wurden. Das nennen wir einen Konflikt. Die zuletzt zum Server synchronisierte Version "gewinnt" und wird künftig angezeigt.

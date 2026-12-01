@@ -33,6 +33,14 @@ export const docsMeta: DocMeta[] = [
     isTechnical: false,
   },
   {
+    id: 'offline-files',
+    label_de: 'Dateien offline nutzen',
+    label_en: 'Using files offline',
+    label_fr: 'Utiliser les fichiers hors ligne',
+    label_it: 'Usare i file offline',
+    isTechnical: false,
+  },
+  {
     id: 'histories',
     label_de: 'Geschichte',
     label_en: 'History',
