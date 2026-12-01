@@ -1,6 +1,6 @@
 # Travailler hors ligne
 
-*Dernière mise à jour: 8 mai 2026*
+*Dernière mise à jour: 1 déc. 2026*
 
 ---
 
@@ -23,6 +23,10 @@ En ligne, ces opérations sont immédiatement envoyées au serveur et disponible
 Hors ligne, les opérations attendent patiemment — jusqu'à ce que tu sois à nouveau en ligne. Elles sont alors envoyées au serveur immédiatement.
 
 Dès qu'il y a des opérations en attente, tu le vois grâce à un petit chiffre en haut à droite de l'icône nuage dans la barre de menu. Elles apparaissent également dans l'arbre de navigation (en bas à gauche). Tu pourrais y supprimer des opérations individuelles ou toutes, si nécessaire — mais tu ne le souhaites probablement pas, car elles seraient définitivement perdues.
+
+## Cartes hors ligne
+
+Le fond de carte et tes propres couches de tuiles sont chargés depuis le réseau tuile par tuile – hors ligne, elles manquent jusqu'à ce que tu télécharges une zone. Comment faire est décrit sous [Utiliser les cartes hors ligne](/docs/offline-maps).
 
 ## Conflits
 

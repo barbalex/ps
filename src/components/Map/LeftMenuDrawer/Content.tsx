@@ -8,6 +8,8 @@ import { ErrorBoundary } from '../../shared/ErrorBoundary.tsx'
 import { Layers } from './Layers/index.tsx'
 import { Legends } from './Legends/index.tsx'
 import { MapScope } from './MapScope.tsx'
+import { OfflineMaps } from './OfflineMaps/index.tsx'
+import { OFFLINE_MAPS_DRAWER_TAB } from './OfflineMaps/useOpenOfflineMaps.ts'
 import styles from './Content.module.css'
 
 export const Content = () => {
@@ -31,8 +33,18 @@ export const Content = () => {
           onTabSelect={onTabSelect}
           className={styles.tabList}
         >
-          <Tab value="layers">{formatMessage({ id: 'SmuSBE', defaultMessage: 'Ebenen' })}</Tab>
-          <Tab value="legends">{formatMessage({ id: 'mapLegendsTab', defaultMessage: 'Legenden' })}</Tab>
+          <Tab value="layers">
+            {formatMessage({ id: 'SmuSBE', defaultMessage: 'Ebenen' })}
+          </Tab>
+          <Tab value="legends">
+            {formatMessage({ id: 'mapLegendsTab', defaultMessage: 'Legenden' })}
+          </Tab>
+          <Tab value={OFFLINE_MAPS_DRAWER_TAB}>
+            {formatMessage({
+              id: 'offlineMapsSectionTitle',
+              defaultMessage: 'Offline-Karten',
+            })}
+          </Tab>
         </TabList>
         <div className={styles.form}>
           {tab === 'layers' ?
@@ -40,6 +52,8 @@ export const Content = () => {
               <MapScope />
               <Layers />
             </>
+          : tab === OFFLINE_MAPS_DRAWER_TAB ?
+            <OfflineMaps />
           : <Legends />}
         </div>
       </div>

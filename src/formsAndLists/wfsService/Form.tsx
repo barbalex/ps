@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useIntl } from 'react-intl'
 import { TextField } from '../../components/shared/TextField.tsx'
+import { OfflinePolicyFields } from '../../components/shared/OfflinePolicyFields.tsx'
 import { FetchWfsCapabilities } from '../vectorLayer/Form/FetchWfsCapabilities.tsx'
 import type VectorLayers from '../../models/public/VectorLayers.ts'
 import type WfsServices from '../../models/public/WfsServices.ts'
@@ -70,6 +71,12 @@ export const WfsServiceForm = ({
         value={row.default_crs ?? ''}
         readOnly
         tabIndex={-1}
+      />
+      {/* offline maps: what the project declares its provider allows */}
+      <OfflinePolicyFields
+        onChange={onChange}
+        row={row}
+        vector
       />
     </>
   )

@@ -1,6 +1,6 @@
 # Offline arbeiten
 
-_Zuletzt aktualisiert am 8.5.2026_
+_Zuletzt aktualisiert am 1.12.2026_
 
 ---
 
@@ -23,6 +23,10 @@ Online werden diese Operationen umgehend dem Server geschickt und stehen sofort 
 Offline stehen die Operationen geduldig an. Bis du wieder online bist. Dann werden sie umgehend zum Server geschickt.
 
 Sobald Operationen Schlange stehen, siehst du das an einer kleinen Zahl oben rechts des Wolken-Symbols in der Menü-Leiste. Sie werden auch im Navigations-Baum sichtbar (unten links). Dort könntest du wenn nötig einzelne oder alle Operationen löschen. Aber das willst du vermutlich nicht, denn damit gingen sie verloren.
+
+## Karten offline
+
+Die Hintergrundkarte und eigene Kachelebenen werden erst pro Kachel aus dem Netz geladen – offline fehlen sie, bis du einen Ausschnitt herunterlädst. Wie das geht, steht unter [Karten offline nutzen](/docs/offline-maps).
 
 ## Konflikte
 

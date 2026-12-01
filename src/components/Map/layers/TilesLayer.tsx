@@ -1,6 +1,7 @@
-import { TileLayer } from 'react-leaflet'
-
+import { sourceKeyOfTemplate } from '../../../modules/offlineMaps/tileKeys.ts'
 import type TileLayers from '../../../models/public/TileLayers.ts'
+
+import { OfflineTileLayer } from './offline/OfflineTileLayer.tsx'
 
 // Row of a tile_layers query joined with its layer_presentation columns
 export type TileLayerRow = TileLayers & {
@@ -17,9 +18,12 @@ type Props = {
   opacity?: number
 }
 
+// renders through the offline tile layer: downloaded tiles come from the
+// device first (offline-maps-proposal.md, rule 1)
 export const TilesLayer = ({ tileLayer, opacity = 1 }: Props) => (
-  <TileLayer
+  <OfflineTileLayer
     url={tileLayer.url_template ?? ''}
+    sourceKey={sourceKeyOfTemplate(tileLayer.url_template ?? '')}
     attribution={tileLayer.attribution ?? ''}
     // only forward the optional fields when set: passing subdomains={undefined}
     // overwrites leaflet's 'abc' default and crashes tile urls ({s} has no value)

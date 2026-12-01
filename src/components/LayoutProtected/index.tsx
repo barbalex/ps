@@ -30,6 +30,8 @@ import { TreeOpenNodesSetter } from '../TreeOpenNodesSetter.tsx'
 import { OperationsObserver } from '../OperationsObserver.tsx'
 import { AutoFetchCapabilities } from '../AutoFetchCapabilities.tsx'
 import { OfflineFilesManager } from '../OfflineFilesManager.tsx'
+import { MapConnectivityTracker } from '../MapConnectivityTracker.tsx'
+import { OfflineMapsManager } from '../OfflineMapsManager.tsx'
 
 const tanstackQueryClient = new QueryClient()
 
@@ -134,6 +136,8 @@ export const LayoutProtected = () => {
           <ConfirmDeleteAccount />
           <IsDesktopViewSetter />
           <ApiDetector />
+          <MapConnectivityTracker />
+          <OfflineMapsManager />
           <AppAdminDetector />
           <AutoFetchCapabilities />
           <OperationsObserver />

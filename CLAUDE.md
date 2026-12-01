@@ -51,6 +51,14 @@ npm run test:e2e     # Playwright e2e — requires the dev stack running and Cad
   reload. Run it alone: `npx playwright test e2e/offline-sync.spec.ts` (dev stack must be up; the
   web server starts itself if missing). Don't write your own sync check from scratch — if this spec
   is green, Electric → PGlite sync works.
+- `e2e/offline-maps.spec.ts` is THE test for offline maps, and the only one that runs the
+  IndexedDB store (Node has none; the unit tests use the in-memory double). Change the store,
+  the download engine or the tile layer → run it alone:
+  `npx playwright test e2e/offline-maps.spec.ts`. The specs find tiles by `data-tile-url`, never
+  by `src` — tiles are shown from object URLs (dev-documentation.md §20).
+- The dev server's file watcher has missed an edit once: a spec kept testing a stale module. If a
+  change you know you made does not show in e2e, check what the server serves
+  (`curl http://localhost:5176/src/<file>`), then `touch` the file.
 - Playwright drives headless Chromium with `ignoreHTTPSErrors: true` — no Caddy CA / browser
   certificate setup is needed for e2e. Trusting Caddy's root CA manually (chrome://settings) is
   only for opening the app in a real desktop browser.
@@ -299,6 +307,11 @@ Conceptually: reader (`read-*`) < writer (`write-*`) < designer (`design`) < own
   of that user from syncing, reload after reload.
 - `src/modules/observeOperations.ts` — Operation queue & conflict handling
 
+**Offline maps** (dev-documentation.md §20): raster layers are downloaded per area into an
+IndexedDB database of the app's own, `ps-offline-maps`, and served from the device first, online
+or not. Sign-out and the emergency rebuild delete it with everything else — its name matches
+the wipe filter on purpose, a test pins it. Tiles enter the store only through the download
+engine, never as a side effect of viewing.
 ---
 
 ## Geospatial Features
@@ -309,6 +322,15 @@ Conceptually: reader (`read-*`) < writer (`write-*`) < designer (`design`) < own
 - Geospatial calculations (distances, extents) run in PostGIS inside PGlite — see `src/modules/geoQueries.ts`; Turf is only used for data that never touches the database (WFS responses, drawn geometries)
 - Map table layers are viewport-culled: their live queries filter with `geometry && ST_MakeEnvelope(...)` (GiST-indexed) against a padded, debounced envelope of the current viewport — see `src/components/Map/layers/viewportEnvelope.ts`. Each query returns `edit_version = max(updated_at)` over its unfiltered scope; TableLayer's `resetKey` uses it so pans reconcile features without rebuilding while edits rebuild
 - WMS capabilities parsing via `wms-capabilities`
+- **Every raster layer renders through `OfflineTileLayer`**
+  (`src/components/Map/layers/offline/`): a stored tile from the device, offline a scaled parent
+  beyond the downloaded level, otherwise the network through a capped scheduler whose outcomes
+  feed the connection state. A react-leaflet `<TileLayer>` for map data is a bug.
+- **What may be downloaded is decided in one module**,
+  `src/modules/offlineMaps/sourcePolicies.ts`: OpenStreetMap never (its tile usage policy
+  forbids offline use), the app's CARTO and Esri keys within a budget, and for a provider the
+  project adds the four `offline_*` columns of `tile_layers`, `wms_services` and `wfs_services`.
+  An app key inside a project's template gets the app's budget whatever the columns say.
 - **Own layers follow the place levels' configuration.** The rule is stated
   once, in SQL — `own_vector_layers_needed` in
   `backend/db/init/04_ownVectorLayers.sql`, mirrored into the browser database
@@ -412,7 +434,7 @@ No env file is needed for `npm run dev`, `npm run build`, or the unit tests. Vit
 | App admins on the server                    | `APP_ADMIN_EMAILS`                                                          | The same comma-separated emails as `VITE_APP_ADMIN_EMAILS`; `backend-dev/.env` and the production `.env`. Without it nobody is an admin for the database's policies, and users, accounts and messages stay own-row only |
 | Dev backend stack                           | `backend-dev/.env`                                                          | Copy from `backend-dev/.env.example`                                                                                                                                              |
 | CARTO basemap tiles (background maps)       | `VITE_CARTO_BASEMAPS_KEY` (prod), `VITE_CARTO_BASEMAPS_KEY_LOCALHOST` (dev) | Keys are issued per allowed referer (promote-species.app / localhost). Prod: Netlify env; dev: root `.env`. Without a key CARTO tiles render with an "API key required" watermark |
-| Esri World Imagery (optional background)    | `VITE_ESRI_BASEMAPS_KEY` (prod), `VITE_ESRI_BASEMAPS_KEY_LOCALHOST` (dev) | Use ArcGIS Location Platform browser API keys with the basemap tiles privilege and restrict allowed referrers to the app origin or localhost respectively. Set the production key in Netlify before building; set the dev key in root `.env` and restart Vite. With no key, the picker omits Esri and Esri map links use OpenStreetMap. Tiles load only when selected; no offline downloads. |
+| Esri World Imagery (optional background)    | `VITE_ESRI_BASEMAPS_KEY` (prod), `VITE_ESRI_BASEMAPS_KEY_LOCALHOST` (dev) | Use ArcGIS Location Platform browser API keys with the basemap tiles privilege and restrict allowed referrers to the app origin or localhost respectively. Set the production key in Netlify before building; set the dev key in root `.env` and restart Vite. With no key, the picker omits Esri and Esri map links use OpenStreetMap. Tiles load only when selected; they may be downloaded for offline maps within the app's budget (dev-documentation.md §20). |
 | Email verification in dev                   | `REQUIRE_EMAIL_VERIFICATION` (default: false)                               | `backend-dev/.env`; set `true` to test the verification flow                                                                                                                      |
 | Client error telemetry                      | `VITE_ERROR_TELEMETRY`                                                      | Set `true` in the Netlify env; client errors land in `public.error_report` (see dev-documentation.md §11)                                                                         |
 
@@ -426,6 +448,22 @@ After `npm run hooks:install`, git hooks run:
 2. `i18n:punctuation:check` — Ensure consistent punctuation in translations
 
 Hooks configured in `.githooks/pre-commit`.
+
+---
+
+## Branches
+
+- A feature or fix is developed on a branch named for it, `feat/…` or `fix/…`, and
+  merged into `main` with a merge commit: `merge: <what changed> (<branch>)`.
+- **A merged branch is dead and is removed at once, locally and on the remote:**
+  `git branch -d <name> && git push origin --delete <name>`. Before removing a branch,
+  make sure it holds nothing `main` lacks (`git rev-list --count main..<name>` is 0);
+  `-d` refuses an unmerged one, `-D` does not.
+- Only `main` and `production` are permanent. `production` is the deploy target of
+  `npm run deploy` — never delete it.
+- Before pushing, `main` must sit on top of `origin/main`. When the two have diverged,
+  replay the local commits first (`git rebase --autostash origin/main`), so the push is
+  a fast-forward and the history stays linear.
 
 ---
 

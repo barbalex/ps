@@ -1,18 +1,16 @@
 import { useIntl } from 'react-intl'
 import { useParams } from '@tanstack/react-router'
-import * as fluentUiReactComponents from '@fluentui/react-components'
-const { Accordion, Button } = fluentUiReactComponents
+import { Accordion } from '@fluentui/react-components'
 import type {
   AccordionToggleData,
   AccordionToggleEvent,
 } from '@fluentui/react-components'
-import { FaPlus } from 'react-icons/fa'
 import { useAtom, atom } from 'jotai'
 import { useLiveQuery } from '@electric-sql/pglite-react'
 
 import { ErrorBoundary } from '../../../../shared/ErrorBoundary.tsx'
+import { AddTileLayerButton } from './AddTileLayerButton.tsx'
 import { TileLayerRow } from './TileLayer.tsx'
-import { createTileLayer } from '../../../../../modules/createRows.ts'
 import layerStyles from '../index.module.css'
 import type TileLayersModel from '../../../../../models/public/TileLayers.ts'
 
@@ -44,10 +42,8 @@ export const TileLayers = () => {
   )
   const tileLayers: TileLayerRowModel[] = resTileLayers?.rows ?? []
 
-  const addRow = async () => {
-    const tileLayerId = await createTileLayer({ projectId })
+  const onCreated = (tileLayerId: string) =>
     setOpenItems((prev) => [...prev, tileLayerId])
-  }
 
   const onToggleItem = (
     _event: AccordionToggleEvent,
@@ -63,10 +59,18 @@ export const TileLayers = () => {
   if (projectId === '99999999-9999-9999-9999-999999999999') {
     return (
       <section>
-        <h2 className={layerStyles.title}>{formatMessage({ id: 'mapTileLayers', defaultMessage: 'Kachelebenen' })}</h2>
+        <h2 className={layerStyles.title}>
+          {formatMessage({
+            id: 'mapTileLayers',
+            defaultMessage: 'Kachelebenen',
+          })}
+        </h2>
         <div className={layerStyles.layerList}>
           <p className={layerStyles.none}>
-            {formatMessage({ id: 'mapChooseProjectForLayers', defaultMessage: 'Projekt wählen, um diese Ebenen zu sehen.' })}
+            {formatMessage({
+              id: 'mapChooseProjectForLayers',
+              defaultMessage: 'Projekt wählen, um diese Ebenen zu sehen.',
+            })}
           </p>
         </div>
       </section>
@@ -76,8 +80,18 @@ export const TileLayers = () => {
   return (
     <ErrorBoundary>
       <section>
-        <h2 className={layerStyles.title}>{formatMessage({ id: 'mapTileLayers', defaultMessage: 'Kachelebenen' })}</h2>
-        <Accordion multiple collapsible openItems={openItems} onToggle={onToggleItem}>
+        <h2 className={layerStyles.title}>
+          {formatMessage({
+            id: 'mapTileLayers',
+            defaultMessage: 'Kachelebenen',
+          })}
+        </h2>
+        <Accordion
+          multiple
+          collapsible
+          openItems={openItems}
+          onToggle={onToggleItem}
+        >
           {tileLayers.length ?
             tileLayers.map((l, index) => (
               <TileLayerRow
@@ -87,13 +101,17 @@ export const TileLayers = () => {
                 isOpen={openItems.includes(l.tile_layer_id)}
               />
             ))
-          : <p className={layerStyles.none}>{formatMessage({ id: 'mapNoTileLayers', defaultMessage: 'Noch keine Kachelebenen' })}</p>}
-          <Button
-            size="small"
-            icon={<FaPlus />}
-            onClick={addRow}
-            title={formatMessage({ id: 'mapAddTile', defaultMessage: 'Kachelebene hinzufügen' })}
-            className={layerStyles.addButton}
+          : <p className={layerStyles.none}>
+              {formatMessage({
+                id: 'mapNoTileLayers',
+                defaultMessage: 'Noch keine Kachelebenen',
+              })}
+            </p>
+          }
+          {/* an empty layer, or a known provider prefilled */}
+          <AddTileLayerButton
+            projectId={projectId}
+            onCreated={onCreated}
           />
         </Accordion>
       </section>

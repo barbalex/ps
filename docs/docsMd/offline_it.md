@@ -1,6 +1,6 @@
 # Lavorare offline
 
-*Ultimo aggiornamento: 8 maggio 2026*
+*Ultimo aggiornamento: 1 dic 2026*
 
 ---
 
@@ -23,6 +23,10 @@ Quando sei online, queste operazioni vengono invia immediatamente al server e di
 Quando sei offline, le operazioni attendono pazientemente — finché non torni online. Poi vengono invia subito al server.
 
 Non appena ci sono operazioni in coda, puoi vederlo come un piccolo numero in alto a destra dell'icona della nuvola nella barra dei menu. Appaiono anche nell'albero di navigazione (in basso a sinistra). Da lì potresti eliminare singole operazioni o tutte, se necessario — ma probabilmente non è quello che vuoi, poiché andrebbero perse definitivamente.
+
+## Mappe offline
+
+La mappa di sfondo e i tuoi livelli di tile vengono caricati dalla rete tile per tile – offline mancano finché non scarichi un'area. Come fare è descritto sotto [Usare le mappe offline](/docs/offline-maps).
 
 ## Conflitti
 

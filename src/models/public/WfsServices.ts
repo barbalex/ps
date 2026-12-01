@@ -33,6 +33,10 @@ export default interface WfsServices {
   updated_at: Date;
 
   updated_by: string | null;
+
+  offline_allowed: boolean | null;
+
+  offline_max_days: number | null;
 }
 
 /**
@@ -66,6 +70,11 @@ export interface WfsServicesInitializer {
   updated_at?: Date;
 
   updated_by?: string | null;
+
+  /** Default value: false */
+  offline_allowed?: boolean | null;
+
+  offline_max_days?: number | null;
 }
 
 /**
@@ -96,4 +105,8 @@ export interface WfsServicesMutator {
   updated_at?: Date;
 
   updated_by?: string | null;
+
+  offline_allowed?: boolean | null;
+
+  offline_max_days?: number | null;
 }

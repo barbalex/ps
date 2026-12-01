@@ -83,7 +83,7 @@ A first visit still downloads all 1,237 files. Merging the many tiny scripts int
 
 ---
 
-log out in user menu, then 'sign out' in popup. we should consolidate naming
+Offline files have no user docs yet
 
 ---
 
@@ -118,6 +118,10 @@ Is this a good way for users to be able to work offline? Or do you see an altern
 Please create a proposal.
 
 Part of the work: create docs where users can see how this works. And docs that document offline mapping for agents.
+
+---
+
+map providers: lets seed a bunch. also more background maps (swisstopo lk color/grey and arial)
 
 ---
 

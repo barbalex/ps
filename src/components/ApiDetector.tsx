@@ -1,9 +1,13 @@
 import { useEffect, useRef } from 'react'
-import { useAtom } from 'jotai'
+import { useAtom, useSetAtom } from 'jotai'
 import { useBeforeunload } from '../modules/useBeforeunload.ts'
 
 import { isOnline } from '../modules/isOnline.ts'
-import { onlineAtom, shortTermOnlineAtom } from '../store.ts'
+import {
+  apiProbeResultAtom,
+  onlineAtom,
+  shortTermOnlineAtom,
+} from '../store.ts'
 
 const pollInterval = 5000
 
@@ -11,6 +15,7 @@ const pollInterval = 5000
 export const ApiDetector = () => {
   const [online, setOnline] = useAtom(onlineAtom)
   const [shortTermOnline, setShortTermOnline] = useAtom(shortTermOnlineAtom)
+  const setProbe = useSetAtom(apiProbeResultAtom)
 
   const isActiveRef = useRef(true)
   const pollingIdRef = useRef<NodeJS.Timeout | null>(null)
@@ -25,8 +30,16 @@ export const ApiDetector = () => {
 
   useEffect(() => {
     pollingIdRef.current = setInterval(() => {
+      const startedAt = performance.now()
       isOnline().then((nowOnline) => {
         if (!isActiveRef.current) return
+
+        // for the map's connection state (offline-maps/connectivity.ts)
+        setProbe({
+          at: Date.now(),
+          ok: nowOnline,
+          ms: performance.now() - startedAt,
+        })
 
         const nowOnlineWithClient = nowOnline
         if (online !== nowOnlineWithClient) {
@@ -37,7 +50,7 @@ export const ApiDetector = () => {
         }
       })
     }, pollInterval)
-  }, [online, setOnline, setShortTermOnline, shortTermOnline])
+  }, [online, setOnline, setShortTermOnline, shortTermOnline, setProbe])
 
   return null
 }

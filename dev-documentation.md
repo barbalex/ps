@@ -2725,3 +2725,277 @@ the event trigger. Undo is documented at the top of the file.
 - `tests/helpers/rolePoliciesFixture.ts` seeds one row per table, scope and
   level for them. Against the dev stack the same comparison ran for seven
   staged users over 113 tables (live and history) with no mismatch.
+
+# 20 Offline Maps
+
+## What it is
+
+Users download the map layers of an area — the background map and the
+project's tile layers — to their device and work there with no connection or
+a bad one. Downloaded tiles are served from the device first, online or not;
+offline, a level beyond the download is scaled up from a stored parent, and
+the map stops asking the network outside the downloaded areas. Every raster
+layer of the app renders through one tile layer that does this. A project
+declares for the providers it adds what may be downloaded; the built-in
+backgrounds are decided in code — OpenStreetMap never, the app's CARTO and
+Esri keys within a budget.
+
+Design and decisions: [offline-maps-proposal.md](offline-maps-proposal.md).
+User docs: `docs/docsMd/offline-maps_*.md`.
+
+Own layers and uploaded vector layers rendered offline before this: they
+live in PGlite. WMS and WFS layers are not downloadable yet — their policy
+fields exist, their download is the next step.
+
+## Where things live
+
+| Piece | Where |
+| --- | --- |
+| Web mercator arithmetic, Leaflet's projection | `src/modules/offlineMaps/tileMath.ts` |
+| Tile keys, source keys, template filling | `src/modules/offlineMaps/tileKeys.ts` |
+| Built-in policies, the catalog, whose key whose budget | `src/modules/offlineMaps/sourcePolicies.ts` |
+| Counts per level, budgets, starting levels | `src/modules/offlineMaps/estimate.ts` |
+| The connection state machine; its browser glue; what feeds it | `connectivity.ts`, `connectivityTracker.ts` (same folder); `src/components/MapConnectivityTracker.tsx`, `ApiDetector.tsx` (probe timing) |
+| Capped, timed fetches | `src/modules/offlineMaps/requestScheduler.ts` |
+| The store: interface, IndexedDB, in-memory double | `src/modules/offlineMaps/store/` |
+| The download queue, the engine, what the UI and the manager call | `plan.ts`, `downloadEngine.ts`, `actions.ts` |
+| Which tiles are downloaded; what a layer shows for one tile; object URLs | `coverage.ts`, `offlineTile.ts`, `objectUrls.ts` |
+| What a tile layer needs from the app | `src/modules/offlineMaps/tileHost.ts` |
+| The tile layer every raster layer renders through | `src/components/Map/layers/offline/` |
+| The renderers using it | `Background.tsx`, `TilesLayer.tsx` |
+| Outlines on the map, the pill | `OfflineMapCoverage.tsx`, `OfflineMapStatus.tsx` |
+| Lifecycle between sessions | `src/components/OfflineMapsManager.tsx` |
+| The view in the layer drawer | `src/components/Map/LeftMenuDrawer/OfflineMaps/`, the tab in `Content.tsx`, the section `Layers/OfflineMapsSection.tsx` |
+| The provider picker | `Layers/Tile/AddTileLayerButton.tsx` |
+| The policy fields in the forms | `src/components/shared/OfflinePolicyFields.tsx` |
+| The columns | `backend/db/init/04_createTables.sql` (`tile_layers`, `wms_services`, `wfs_services`); `wms_services` and `wfs_services` list them in `shapeDefinitions.mjs` |
+| The atoms | `src/store.ts`: `offlineMapRegionsAtom`, `offlineMapCoverageAtom`, `mapConnectivityAtom`, `offlineMapsOnlyAtom`, `effectiveMapConnectivityAtom`, `apiProbeResultAtom`, `offlineMapsTabAtom`, `offlineMapsRevisionAtom`, `openLeftDrawerAtom` |
+
+## The store and tile keys
+
+- IndexedDB `ps-offline-maps`, four object stores: `regions`, `tiles`,
+  `region_tiles` (a tile shared by two areas is stored once and goes when
+  the last link goes: `tiles.links` counts), `queue` (what a download still
+  has to fetch — a reload resumes there). The name matches the wipe filter
+  `/ps|pglite|electric/i` of `clearLocalSyncedData.ts` and `ensurePgliteDb.ts`
+  on purpose: sign-out and the emergency rebuild remove it with everything
+  else, and `tests/offlineMaps/sourcePolicies.test.ts` pins the name. A new
+  `OFFLINE_MAPS_DB_VERSION` empties the store — areas are downloadable again.
+- **An index yields its own keys.** `by_region` is keyed by the region id
+  alone: query it with `IDBKeyRange.only(id)` and read rows, never keys —
+  `getAllKeys` on an index returns index keys, and an array range never
+  matches a string key. Both mistakes shipped for a moment and made every
+  "tiles of this area" query come back empty: a refresh planned nothing, a
+  removal unlinked nothing. The e2e caught it; the unit tests could not.
+- Node has no IndexedDB: the unit tests run `MemoryOfflineMapsStore`, the
+  same interface. The IndexedDB store is covered by the e2e only — change it,
+  run the e2e.
+- A tile's key: `sourceKey | z/x/y | r`. The source key is a hash of the
+  URL template with its subdomain label dropped and the values of `key`,
+  `token`, `apikey`, `api_key`, `access_token` removed: the same tile through
+  another subdomain or after a key rotation is one entry. `{r}` is Leaflet's
+  retina suffix: a tile is keyed for the device that downloaded it.
+- A tile is an `ArrayBuffer` (content type, bytes, fetch time, `ETag`,
+  `Last-Modified`), shown through an object URL; a small cache keeps the last
+  400 so a pan does not reread the store per tile.
+
+## Source policies, budgets and the seeded providers
+
+`sourcePolicies.ts` is the single place that decides what may be downloaded.
+Terms read on 2026-12-01 — the links are in the proposal; the owner confirmed
+the CARTO and swisstopo readings the same day:
+
+- **OpenStreetMap** (`tile.openstreetmap.org`): never, whoever adds the
+  server. Its tile usage policy forbids offline use.
+- **CARTO**: 30 days on a device at most; the app's key gets a budget of
+  `APP_BUDGET_TILES` (20,000) tiles per area — the key's fair-use quota
+  belongs to all users of the app together.
+- **Esri**: offline-enabled by default; the app's key gets the same budget.
+- **swisstopo**: free, no budget.
+- **MapTiler**: seeded as not allowed; a project decides for its own key.
+
+`resolvePolicy(template, appKeys, fields)` settles a layer: a template
+carrying one of the app's keys gets the app's budget whatever a project's
+fields say; OpenStreetMap stays never; otherwise the project's fields decide.
+The download view groups the layers by key — all layers on the app's CARTO
+key share one budget, each own-key layer has its own — and `startDownload`
+refuses a plan that breaks one, a second gate behind the disabled button.
+
+The catalog offers known providers in the add-tile-layer menu, prefilled:
+template (a `{key}` placeholder where one is needed), attribution, the
+provider's last level and the policy. `matchCatalog` compares templates
+without their keys. Adding a provider there or changing a built-in policy is
+one edit in this module and one in its test.
+
+## Provider policy fields
+
+Four columns on `tile_layers`, `wms_services` and `wfs_services` (`wfs` has
+the first two only — vectors have no zoom):
+
+```sql
+offline_allowed  boolean DEFAULT FALSE -- the provider allows downloading
+offline_max_days  integer DEFAULT NULL -- how long tiles may stay on a device
+offline_max_zoom  integer DEFAULT NULL -- no level of ours beyond this
+offline_max_tiles integer DEFAULT NULL -- tiles one area may take; NULL: no budget
+```
+
+- Blank means no limit; the placeholders say so ("unbegrenzt", "keine",
+  "kein Budget"). The helper text under the switch names the responsibility.
+- `tile_layers` syncs whole rows, so its columns arrived without a shape
+  change; `wms_services` and `wfs_services` list them in
+  `backend/auth/shapeDefinitions.mjs` and its mirrors.
+- The browser database heals itself: `SqlInitializer.tsx` adds the columns
+  to the three tables and their history tables. An existing server database
+  needs them applied by hand — the statements are the block in
+  `SqlInitializer.tsx`, `grep "offline_"` gives all twenty; run them with
+  psql, then rebuild the auth image on the dev stack
+  (`cd backend-dev && docker compose up -d --build auth`): the shapes are
+  baked into it, not mounted. `npm run models:generate` afterwards.
+
+## Downloading
+
+- `planDownload` queues every tile of an area's layers from zoom 0 to the
+  layer's level, each once, zoom levels ascending and inside a level from
+  the centre out. The levels below 12 are nearly free and are needed: to see
+  a 10 km area whole, a phone zooms to about level 12.
+- A layer starts at 17, aerial imagery at 18, never beyond its limit (the
+  map's 22, the provider's last level, the layer's own "Max. Zoom", the
+  policy's) and within its budget. `deepestLevelWithinBudget` is why small
+  sites go deeper than large ones: with 20,000 tiles, imagery reaches 18 for
+  a 10 km square, 19 for 5 km, 20 for 3 km and 21 for a 1 km site.
+- The engine works through the persisted queue: at most six tiles in flight
+  and four per host, 15 s per request, a pause once on `Retry-After`, a stop
+  after ten failures in a row (the area is `incomplete`, its queue stays). A
+  response counts as a tile only with an `image/*` content type and 0 to 5
+  MB. It waits while `onlineAtom` is false and resumes by itself. Every
+  processed tile leaves the queue as it is processed — a reload resumes.
+- A refresh queues the stored tiles with their validators: an unchanged tile
+  costs a 304 and only its fetch time is renewed. After a refresh the layers
+  redraw (`offlineMapsRevisionAtom`).
+- **Tiles enter the store only through the engine.** For the reason
+  `src/sw.ts` gives for offline files: written as a side effect of viewing,
+  removing an area could never free its space. The map layer fetches for
+  display and stores nothing.
+
+## Serving
+
+`OfflineTileLayer` (a Leaflet `TileLayer` subclass behind a react-leaflet
+wrapper) answers every raster layer of the app — `Background.tsx`,
+`TilesLayer.tsx`; the WMS wrapper is untouched until WMS downloads come.
+
+1. A stored tile is shown from the device, online or not.
+2. Offline — the state, or "Karten nur vom Gerät laden" — a tile beyond the
+   downloaded level gets its nearest stored ancestor, scaled into its place
+   as the image's background (`offline-tile-scaled`), up to three levels up.
+3. Without one, a hatched placeholder (`offline-tile-missing`), so a hole in
+   a download is visible as such.
+4. Otherwise the network, through the scheduler with the state's timeout, the
+   request aborted when the tile leaves the map. The outcome feeds the
+   connection state; a status response counts as reachable.
+
+A server that refuses to be read — no CORS headers, which `fetch` needs and an
+`<img>` does not — is shown the way Leaflet always showed it, as an image:
+such a layer renders as before, it just cannot be downloaded. The first
+refused fetch marks the source (`cors.ts`), the next tiles skip the fetch.
+The download view probes one tile of a selected layer and leaves it out with
+a hint when the probe fails.
+
+`_isValidTile` keeps the layer from asking for anything outside the
+downloaded areas while offline. Every tile carries its URL in
+`data-tile-url` — the e2e specs find tiles by it, since `src` is an object
+URL. A tile past its cache duration is not served.
+
+## Connection states
+
+One atom, `mapConnectivityAtom`, written by `connectivityTracker.ts` from
+`connectivity.ts` — a pure state machine, unit-tested:
+
+- `offline`: `navigator.onLine` is false; or two backend probes failed in a
+  row; or six tile timeouts or network errors within 20 s. Two probes, not
+  the proposal's one: a single dropped probe must not blank the map for five
+  seconds.
+- `unstable`: one failed or slow (over 2 s) probe; or three failed tiles
+  within 10 s; or `navigator.connection` reporting `slow-2g`, `2g` or
+  `saveData`.
+- `online`: the default, and again once the last two probes were fast
+  successes.
+
+`ApiDetector` records each probe's duration into `apiProbeResultAtom`;
+`MapConnectivityTracker` forwards it, the `online`/`offline` events and the
+connection type, and ages outcomes out every second. The states decide the
+tile requests: online 8 s and at most 6 in flight, unstable 5 s and at most
+4, offline none outside downloads. The in-flight cap protects the sync on a
+weak link — one pan starts 20–60 tile requests, and over HTTP/2 they can all
+leave at once. `offlineMapsOnlyAtom` ("Karten nur vom Gerät laden", per
+device) makes the map behave as offline whatever the connection is.
+
+The thresholds are starting values, to be tuned with Chrome's throttling and
+one rehearsal in a dead spot.
+
+## Lifecycle
+
+`OfflineMapsManager` (mounted in `LayoutProtected`) keeps the areas alive
+between sessions:
+
+- at boot: the stored areas into the atom, the sweep of expired tiles, then —
+  online — downloads a reload interrupted and refreshes that are due;
+- every six hours: the sweep and the due refreshes;
+- an area at 80% of its cache duration refreshes by itself while online, one
+  at a time — otherwise CARTO areas would expire in the field;
+- tiles past their duration are deleted; an area that lost every layer to it
+  stays as `expired`, and **Aktualisieren** downloads it again;
+- an area whose project the account no longer has goes — **only once the
+  sync is up to date**. A project whose rows have not arrived yet is not
+  gone; an earlier version removed areas on an empty `projects` table at
+  every start, and the e2e caught it;
+- a leave-page prompt while a download runs.
+
+## Rules for changes
+
+1. Every raster layer renders through `OfflineTileLayer`. A react-leaflet
+   `<TileLayer>` for map data is a bug.
+2. Tiles enter the store only through the download engine.
+3. A new built-in source goes into `sourcePolicies.ts` first, with its terms
+   read and dated. OpenStreetMap stays `never`.
+4. Anything that changes the bytes a URL returns goes into the tile key.
+5. The database name keeps matching `/ps|pglite|electric/i`.
+6. Query the store's indexes by their own keys and read rows, never keys.
+7. The policy columns are the project's to set; an app key in a template
+   overrides them with the app's budget.
+
+## Verified with
+
+- `tests/offlineMaps/tileMath.test.ts` (7): the per-level counts the
+  proposal states, coverage of coarser and finer tiles, the tile pyramid.
+- `tests/offlineMaps/tileKeys.test.ts` (5), `sourcePolicies.test.ts` (11,
+  including the store name and the catalog), `estimate.test.ts` (6),
+  `connectivity.test.ts` (7), `requestScheduler.test.ts` (4),
+  `downloadEngine.test.ts` (10): the engine against the in-memory store with
+  a fetch double — download, linking, failures, pause while offline, cancel,
+  `Retry-After`, the 304 of a refresh, a tile freed with its last area.
+- `e2e/offline-maps.spec.ts`: on the dev stack, with the tile server routed
+  in the page — the download view downloads the view at level 12, the store
+  holds exactly the planned tiles, "device only" serves every tile with no
+  request, a level beyond the download is scaled from a stored parent after a
+  reload, offline (two failed probes) the map asks for nothing, **Refresh**
+  renews every tile with a conditional request, **Remove** empties the store.
+- `e2e/tile-layers.spec.ts`, `e2e/background-layers.spec.ts` read
+  `data-tile-url` now; `e2e/offline-sync.spec.ts` is unaffected.
+- The serving paths were also driven by hand in a browser against a seeded
+  store: 24 tiles from the device with zero requests, scaled parents two
+  levels up, nothing outside the area.
+
+## Not in v1
+
+- WMS and WFS layers: the policy fields are in their forms, the download and
+  the serving are not built. WMS will answer from the device only when the
+  state is not `online` — its layers change, and a downloaded one shown from
+  the device would form a seam against everything outside the area.
+- The info of a WMS layer is a GetFeatureInfo request the server answers per
+  click; there is nothing to store for it. While the app is offline, or the
+  map's state is `offline`, a click on the map skips those requests and shows
+  one hint instead of an error per layer (`ClickListener`,
+  `e2e/wms-info-offline.spec.ts`). A layer that is also offered as WFS gets
+  its info offline once WFS downloads exist.
+- Areas prepared for a whole project, a shortcut per place, downloads while
+  the app is closed.

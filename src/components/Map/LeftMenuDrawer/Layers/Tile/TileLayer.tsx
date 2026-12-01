@@ -14,10 +14,7 @@ const {
   Tab,
   TabList,
 } = fluentUiReactComponents
-import type {
-  SelectTabData,
-  SelectTabEvent,
-} from '@fluentui/react-components'
+import type { SelectTabData, SelectTabEvent } from '@fluentui/react-components'
 import { BsCheckSquareFill, BsSquare } from 'react-icons/bs'
 import { DeleteLayerTrigger } from '../DeleteLayerTrigger.tsx'
 import { useAtom, useSetAtom } from 'jotai'
@@ -27,6 +24,7 @@ import { useIntl } from 'react-intl'
 import { ErrorBoundary } from '../../../../shared/ErrorBoundary.tsx'
 import { useLayerActivation } from '../../../../../modules/useLayerActivation.ts'
 import { useUrlLayers } from '../../../../../modules/useUrlLayers.ts'
+import { TEMPLATE_KEY_PLACEHOLDER } from '../../../../../modules/offlineMaps/sourcePolicies.ts'
 import { addOperationAtom, designingAtom } from '../../../../../store.ts'
 import { LayerPresentationForm } from '../LayerPresentationForm.tsx'
 import { TileLayerEditing } from './Editing.tsx'
@@ -65,9 +63,13 @@ export const TileLayerRow = ({ layer, isLast, isOpen }: Props) => {
     })
   const [tab, setTab] = useState<TabType>('overall-displays')
 
-  // a tile layer without url template has no config yet: open the config tab
+  // a tile layer without url template has no config yet, and one from the
+  // provider catalog waits for its key: open the config tab
   useEffect(() => {
-    if (!layer.url_template) {
+    if (
+      !layer.url_template ||
+      layer.url_template.includes(TEMPLATE_KEY_PLACEHOLDER)
+    ) {
       setTab('config')
     }
   }, [layer.url_template])
@@ -109,7 +111,11 @@ export const TileLayerRow = ({ layer, isLast, isOpen }: Props) => {
     <ErrorBoundary>
       <AccordionItem
         value={layer.tile_layer_id}
-        className={`${styles.accordionItem}${isOpen ? ` ${styles.accordionOpen}` : isLast ? ` ${styles.accordionLast}` : ''}`}
+        className={`${styles.accordionItem}${
+          isOpen ? ` ${styles.accordionOpen}`
+          : isLast ? ` ${styles.accordionLast}`
+          : ''
+        }`}
       >
         <AccordionHeader
           expandIconPosition="end"
@@ -121,13 +127,11 @@ export const TileLayerRow = ({ layer, isLast, isOpen }: Props) => {
             {!layer.is_background && (
               <ToggleButton
                 icon={
-                  isVisible ? (
+                  isVisible ?
                     <BsCheckSquareFill
                       className={layerStyles.headerToggleIcon}
                     />
-                  ) : (
-                    <BsSquare className={layerStyles.headerToggleIcon} />
-                  )
+                  : <BsSquare className={layerStyles.headerToggleIcon} />
                 }
                 checked={isVisible}
                 onClick={(event) => {
@@ -157,16 +161,25 @@ export const TileLayerRow = ({ layer, isLast, isOpen }: Props) => {
               <MenuPopover>
                 <MenuList>
                   <MenuGroupHeader>
-                    {formatMessage({
-                      id: 'layerDeleteConfirmHeader',
-                      defaultMessage: 'Layer {label} löschen?',
-                    }, { label })}
+                    {formatMessage(
+                      {
+                        id: 'layerDeleteConfirmHeader',
+                        defaultMessage: 'Layer {label} löschen?',
+                      },
+                      { label },
+                    )}
                   </MenuGroupHeader>
                   <MenuItem onClick={onDelete}>
-                    {formatMessage({ id: 'layerDeleteYes', defaultMessage: 'Ja' })}
+                    {formatMessage({
+                      id: 'layerDeleteYes',
+                      defaultMessage: 'Ja',
+                    })}
                   </MenuItem>
                   <MenuItem>
-                    {formatMessage({ id: 'layerDeleteNo', defaultMessage: 'Nein' })}
+                    {formatMessage({
+                      id: 'layerDeleteNo',
+                      defaultMessage: 'Nein',
+                    })}
                   </MenuItem>
                 </MenuList>
               </MenuPopover>

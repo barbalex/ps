@@ -1,0 +1,87 @@
+<h1>Utiliser les cartes hors ligne</h1>
+<p><em>Dernière mise à jour : 1 déc. 2026</em></p>
+<hr>
+<h2>À quoi ça sert ?</h2>
+<p>Hors ligne, la carte perd tout ce qu&#39;elle charge depuis le réseau tuile par tuile : le fond de carte et tes propres couches de tuiles. Tes propres couches et les couches vectorielles téléversées fonctionnent sans connexion – elles sont déjà sur ton appareil. Avec les cartes hors ligne, tu télécharges une zone de carte avec les couches dont tu as besoin.</p>
+<h2>Télécharger une zone</h2>
+<ol>
+<li>Ouvre la carte et déplace-la et zoome-la jusqu&#39;à ce qu&#39;elle montre la zone dont tu as besoin hors ligne. La zone est toujours ce que tu vois actuellement.</li>
+<li>Dans le menu des couches, ouvre la section <strong>Cartes hors ligne</strong> et choisis <strong>Télécharger une zone de carte</strong>. Le menu passe à la vue <strong>Cartes hors ligne</strong> avec les onglets <strong>Télécharger</strong> et <strong>Téléchargées</strong>. La carte reste visible : la déplacer et zoomer change la zone, et les chiffres du menu se recalculent au fur et à mesure.</li>
+<li>Dans l&#39;onglet <strong>Télécharger</strong> :<ul>
+<li><strong>Nom</strong> : la date du jour par défaut. Change-le si tu as besoin de plusieurs zones.</li>
+<li><strong>Couches</strong> : chaque couche qui peut être téléchargée, avec une case à cocher et son propre niveau. Les couches actives sur la carte sont déjà cochées, le fond de carte y compris.</li>
+<li><strong>Niveau</strong> : jusqu&#39;où la couche est chargée. À côté se trouve ce que la zone coûte à ce niveau : tuiles, taille et durée estimée. <strong>Afficher les niveaux</strong> liste chaque niveau avec les mètres par pixel, les tuiles et le total jusqu&#39;ici.</li>
+<li>En dessous : le budget des fournisseurs qui en ont un, l&#39;espace libre de l&#39;appareil et le total.</li>
+</ul>
+</li>
+<li>Choisis <strong>Télécharger</strong>. La progression apparaît comme notification, et la vue passe à <strong>Téléchargées</strong>.</li>
+</ol>
+<h2>Bien choisir les niveaux</h2>
+<p>Le niveau décide du niveau de détail que tu vois hors ligne – et de la taille du téléchargement. Chaque niveau montre quatre fois plus de tuiles que le précédent.</p>
+<table>
+<thead>
+<tr>
+<th>Niveau</th>
+<th>Mètres par pixel</th>
+<th>Ce que tu reconnais</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>14</td>
+<td>6.5</td>
+<td>villages, routes principales, champs</td>
+</tr>
+<tr>
+<td>16</td>
+<td>1.6</td>
+<td>bâtiments isolés, chemins</td>
+</tr>
+<tr>
+<td>17</td>
+<td>0.8</td>
+<td>arbres isolés</td>
+</tr>
+<tr>
+<td>18</td>
+<td>0.4</td>
+<td>détails des bâtiments</td>
+</tr>
+</tbody></table>
+<p>Pour une zone de 10 km × 10 km, une couche compte environ 880 tuiles jusqu&#39;au niveau 16 (environ 22 Mo), environ 3&#39;300 jusqu&#39;au niveau 17 (82 Mo) et environ 12&#39;700 jusqu&#39;au niveau 18 (317 Mo). C&#39;est pourquoi une couche commence au niveau 17 et une image aérienne au niveau 18. Au-delà du niveau téléchargé, tu peux quand même zoomer : la carte agrandit alors les tuiles du dernier niveau téléchargé, jusqu&#39;à trois niveaux.</p>
+<h2>Budgets</h2>
+<p>Certains fournisseurs comptent chaque tuile comme une requête, et le contingent de l&#39;appli appartient à tous les utilisateurs ensemble. C&#39;est pourquoi un téléchargement limite ces fournisseurs (aujourd&#39;hui CARTO et Esri) à 20&#39;000 tuiles par zone. La ligne sous les couches montre combien la zone en utilise, et <strong>Pourquoi ?</strong> l&#39;explique. Si le budget est dépassé, <strong>Télécharger</strong> reste désactivé jusqu&#39;à ce que tu baisses d&#39;un niveau ou réduises la zone. Les fournisseurs gratuits comme swisstopo n&#39;ont pas de budget : là, seule la limite est l&#39;espace libre de l&#39;appareil.</p>
+<h2>Sur le terrain</h2>
+<ul>
+<li>Les tuiles téléchargées viennent toujours de l&#39;appareil, en ligne ou non. Elles sont là immédiatement et ne coûtent pas de données.</li>
+<li>Sans connexion, une note en haut de la carte indique <strong>Hors ligne</strong> et nomme la zone où tu te trouves. Les contours des zones téléchargées sont affichés. En dehors, la carte reste vide.</li>
+<li>Sur une connexion instable, la même chose se fait d&#39;elle-même : la carte affiche <strong>Connexion instable</strong>, prend ce qu&#39;elle peut sur l&#39;appareil et ne charge pas la ligne avec des tuiles.</li>
+<li>L&#39;interrupteur <strong>Charger les cartes depuis cet appareil uniquement</strong> (en haut de la vue Cartes hors ligne) garde la carte entièrement hors du réseau, quelle que soit la connexion. Sur le terrain, cela économise des données et de la batterie.</li>
+</ul>
+<h2>Gérer</h2>
+<p>L&#39;onglet <strong>Téléchargées</strong> liste chaque zone avec sa taille, son âge et les couches avec leurs niveaux.</p>
+<ul>
+<li><strong>Afficher</strong> zoome la carte sur la zone. Si le fond de carte actuel n&#39;a aucune tuile téléchargée à cet endroit mais que la zone en a un autre, il te sera demandé de l&#39;activer.</li>
+<li><strong>Actualiser</strong> récupère les tuiles qui ont changé chez le fournisseur. Cela nécessite une connexion.</li>
+<li><strong>Supprimer</strong> efface la zone de l&#39;appareil et libère l&#39;espace.</li>
+<li>Un téléchargement interrompu peut être repris avec <strong>Continuer</strong>.</li>
+</ul>
+<h2>Fournisseurs propres</h2>
+<p>Quand tu ajoutes une couche de tuiles, le <strong>+</strong> (Ajouter une couche de tuiles) propose sous <strong>Fournisseurs</strong> des entrées toutes prêtes : swisstopo Pixelkarte couleur et gris, swisstopo images aériennes, CARTO, Esri images aériennes et MapTiler. Elles remplissent le modèle d&#39;URL, l&#39;attribution et les réglages hors ligne. Pour ceux qui sont payants, mets ta propre clé API à la place de <code>{key}</code>. Avec ta propre clé, tu paies toi-même et tu décides du budget. La clé fait partie de l&#39;URL et est visible pour tous les membres du projet : restreins-la à promote-species.app dans le tableau de bord du fournisseur. Si une couche contient une clé de l&#39;appli, le budget de l&#39;appli s&#39;applique dans tous les cas.</p>
+<p>Ce qui est autorisé hors ligne se règle dans l&#39;onglet Configuration d&#39;une couche de tuiles et dans le formulaire d&#39;un service WMS ou WFS, sous <strong>Cartes hors ligne</strong> :</p>
+<ul>
+<li><strong>Téléchargement autorisé</strong> : la couche peut-elle être téléchargée ? Par défaut : non.</li>
+<li><strong>Durée de cache (jours)</strong> : combien de temps les tuiles peuvent rester sur un appareil. Vide : illimité.</li>
+<li><strong>Zoom max. pour les téléchargements hors ligne</strong> : ne définir que si le fournisseur limite le niveau.</li>
+<li><strong>Budget (tuiles par zone)</strong> : le fournisseur facture-t-il à la tuile ? Alors limite-le ici.</li>
+</ul>
+<p>Tu es responsable de ce que le fournisseur autorise le téléchargement. OpenStreetMap ne peut jamais être téléchargé : son serveur interdit l&#39;utilisation hors ligne, quiconque l&#39;ajoute.</p>
+<p>Si un fournisseur ne laisse pas l&#39;appli lire ses tuiles, sa couche ne peut pas être téléchargée – elle reste visible sur la carte, et la vue le signale.</p>
+<p>Les couches WMS et WFS ne peuvent pas encore être téléchargées. Les champs sont là ; le téléchargement suit dans une étape ultérieure.</p>
+<h2>Bon à savoir</h2>
+<ul>
+<li><strong>Certaines cartes expirent.</strong> CARTO n&#39;autorise les tuiles sur l&#39;appareil que 30 jours. L&#39;appli actualise ces zones d&#39;elle-même quand elles arrivent à échéance et que tu es en ligne. Sinon, elles sont supprimées après 30 jours ; télécharge-les à nouveau avec <strong>Actualiser</strong>.</li>
+<li><strong>Installe l&#39;appli</strong> sur l&#39;écran d&#39;accueil. Sans installation, le navigateur peut supprimer les données après une semaine sans utilisation.</li>
+<li><strong>Se déconnecter supprime</strong> toutes les cartes téléchargées avec les autres données locales.</li>
+<li><strong>Garde l&#39;appli ouverte pendant le téléchargement.</strong> Un téléchargement interrompu peut être repris plus tard.</li>
+<li>L&#39;info obtenue en cliquant sur une couche WMS nécessite toujours une connexion.</li>
+</ul>

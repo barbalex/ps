@@ -34,6 +34,8 @@ import {
   editingCheckGeometryAtom,
   editingActionGeometryAtom,
   addNotificationAtom,
+  mapConnectivityAtom,
+  onlineAtom,
 } from '../../../store.ts'
 import type { MapInfo } from '../../../store.ts'
 import { useUrlPanes } from '../../../modules/useUrlPanes.ts'
@@ -141,6 +143,8 @@ export const ClickListener = () => {
   const [wmsLayersFilter] = useUrlFilter('wmsLayers')
   const [vectorLayersFilter] = useUrlFilter('vectorLayers')
   const language = useAtomValue(languageAtom)
+  const online = useAtomValue(onlineAtom)
+  const connectivity = useAtomValue(mapConnectivityAtom)
   const { formatMessage } = useIntl()
   const navigate = useNavigate()
   const { formSearch } = useOwnLayerScope()
@@ -364,8 +368,23 @@ export const ClickListener = () => {
     )
     const wmsLayers = (resWmsLayers?.rows ?? []) as WmsLayerRow[]
 
+    // offline no WMS can answer: the server works out which feature lies
+    // under the pixel per click, there is nothing stored to ask. Skip the
+    // requests and say so once, instead of an error per layer
+    const offline = !online || connectivity === 'offline'
+    if (offline && wmsLayers.length > 0) {
+      addNotification({
+        intent: 'info',
+        duration: 6000,
+        body: formatMessage({
+          id: 'wmsInfoNeedsConnection',
+          defaultMessage: 'Info von WMS-Ebenen braucht eine Verbindung',
+        }),
+      })
+    }
+
     // loop through wms layers and get infos
-    for (const layer of wmsLayers) {
+    for (const layer of offline ? [] : wmsLayers) {
       const {
         version,
         url,

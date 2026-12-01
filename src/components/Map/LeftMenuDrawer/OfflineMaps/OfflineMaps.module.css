@@ -1,0 +1,205 @@
+.container {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 12px 16px;
+}
+
+.switchRow {
+  display: flex;
+  align-items: center;
+}
+
+.connectivity {
+  margin: 0;
+  font-size: 13px;
+  color: rgb(37, 82, 37);
+}
+
+.bad {
+  color: rgb(176, 58, 12);
+  font-weight: 600;
+}
+
+.tabList {
+  margin-bottom: 4px;
+}
+
+.tab {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.fieldLabel {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.input {
+  width: 100%;
+}
+
+.area {
+  margin: 0;
+  font-size: 13px;
+}
+
+.sectionTitle {
+  margin-top: 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.hint {
+  margin: 0;
+  font-size: 12px;
+  color: rgb(97, 97, 97);
+}
+
+.layer {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  border: 1px solid rgba(128, 128, 128, 0.25);
+  border-radius: 4px;
+}
+
+.layerMeta {
+  font-size: 12px;
+  color: rgb(97, 97, 97);
+}
+
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.stepperValue {
+  min-width: 150px;
+  text-align: center;
+  font-weight: 600;
+}
+
+.counts {
+  font-size: 13px;
+}
+
+.expand {
+  align-self: flex-start;
+}
+
+.levelTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.levelTable th {
+  text-align: left;
+  font-weight: 600;
+  padding: 2px 4px;
+  border-bottom: 1px solid rgba(128, 128, 128, 0.35);
+}
+
+.levelTable td {
+  padding: 2px 4px;
+}
+
+.levelChosen {
+  background-color: rgba(103, 216, 101, 0.2);
+  font-weight: 600;
+}
+
+.levelRadio {
+  display: flex;
+}
+
+.budget {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.budgetOver {
+  color: rgb(176, 58, 12);
+  font-weight: 600;
+}
+
+.summary {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.region {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid rgba(128, 128, 128, 0.25);
+  border-radius: 4px;
+}
+
+.regionHead {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: baseline;
+}
+
+.regionName {
+  font-weight: 600;
+}
+
+.regionMeta {
+  font-size: 12px;
+  color: rgb(97, 97, 97);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.chip {
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 8px;
+  background-color: rgba(103, 216, 101, 0.2);
+}
+
+.progress {
+  height: 6px;
+}
+
+.regionActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+:global(html[data-theme='dark']) .connectivity {
+  color: rgb(140, 200, 140);
+}
+
+:global(html[data-theme='dark']) .hint,
+:global(html[data-theme='dark']) .layerMeta,
+:global(html[data-theme='dark']) .regionMeta {
+  color: rgb(180, 180, 180);
+}
+
+:global(html[data-theme='dark']) .bad,
+:global(html[data-theme='dark']) .budgetOver {
+  color: rgb(240, 140, 90);
+}

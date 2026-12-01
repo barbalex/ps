@@ -31,6 +31,14 @@ export default interface WmsServicesHistory {
   updated_at: Date;
 
   updated_by: string | null;
+
+  offline_allowed: boolean | null;
+
+  offline_max_days: number | null;
+
+  offline_max_zoom: number | null;
+
+  offline_max_tiles: number | null;
 }
 
 /**
@@ -69,6 +77,15 @@ export interface WmsServicesHistoryInitializer {
   updated_at?: Date;
 
   updated_by?: string | null;
+
+  /** Default value: false */
+  offline_allowed?: boolean | null;
+
+  offline_max_days?: number | null;
+
+  offline_max_zoom?: number | null;
+
+  offline_max_tiles?: number | null;
 }
 
 /**
@@ -104,4 +121,12 @@ export interface WmsServicesHistoryMutator {
   updated_at?: Date;
 
   updated_by?: string | null;
+
+  offline_allowed?: boolean | null;
+
+  offline_max_days?: number | null;
+
+  offline_max_zoom?: number | null;
+
+  offline_max_tiles?: number | null;
 }

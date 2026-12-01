@@ -77,3 +77,30 @@ export const availableBackgroundId = (id: string) =>
 
 export const isBackgroundLayerId = (id: string) =>
   Object.hasOwn(backgroundLayers, availableBackgroundId(id))
+
+// The keys the built-in backgrounds run on. A project layer whose template
+// carries one of them runs on the app's quota, and gets the app's offline
+// budget (offline-maps-proposal.md, D6).
+export const appTileKeys = (): Record<'carto' | 'esri', string | undefined> =>
+  ({ carto: cartoKey, esri: esriKey })
+
+// labels of the pseudo background layers, keyed by id (also shown in the
+// offline maps download view)
+export const backgroundLabels: Record<string, { id: string; defaultMessage: string }> = {
+  [OSM_LAYER_PRESENTATION_ID]: {
+    id: 'mapBackgroundLayerOsm',
+    defaultMessage: 'OpenStreetMap',
+  },
+  [POSITRON_LAYER_PRESENTATION_ID]: {
+    id: 'mapBackgroundLayerPositron',
+    defaultMessage: 'Positron (hell)',
+  },
+  [DARK_MATTER_LAYER_PRESENTATION_ID]: {
+    id: 'mapBackgroundLayerDarkMatter',
+    defaultMessage: 'Dark Matter (dunkel)',
+  },
+  [ESRI_IMAGERY_LAYER_PRESENTATION_ID]: {
+    id: 'mapBackgroundLayerEsriImagery',
+    defaultMessage: 'Satellit / Luftbild (Esri)',
+  },
+}

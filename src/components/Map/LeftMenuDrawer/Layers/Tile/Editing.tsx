@@ -5,6 +5,7 @@ import { useIntl } from 'react-intl'
 import { ErrorBoundary } from '../../../../shared/ErrorBoundary.tsx'
 import { getValueFromChange } from '../../../../../modules/getValueFromChange.ts'
 import { SwitchField } from '../../../../../components/shared/SwitchField.tsx'
+import { OfflinePolicyFields } from '../../../../../components/shared/OfflinePolicyFields.tsx'
 import { TextField } from '../../../../../components/shared/TextField.tsx'
 import { addOperationAtom } from '../../../../../store.ts'
 import type TileLayers from '../../../../../models/public/TileLayers.ts'
@@ -36,10 +37,10 @@ export const TileLayerEditing = ({ layer: row }: { layer: TileLayers }) => {
       name === 'subdomains' ? parseSubdomains(value as string) : value
 
     try {
-      await db.query(`UPDATE tile_layers SET ${name} = $1 WHERE tile_layer_id = $2`, [
-        valueToSave,
-        row.tile_layer_id,
-      ])
+      await db.query(
+        `UPDATE tile_layers SET ${name} = $1 WHERE tile_layer_id = $2`,
+        [valueToSave, row.tile_layer_id],
+      )
     } catch (error) {
       console.log('TileLayerEditing, onChange, error:', error)
     }
@@ -134,6 +135,11 @@ export const TileLayerEditing = ({ layer: row }: { layer: TileLayers }) => {
             defaultMessage:
               'Wird im Abschnitt Hintergrundkarte als Basiskarte angeboten statt als stapelbarer Layer',
           })}
+        />
+        {/* offline maps: what the project declares its provider allows */}
+        <OfflinePolicyFields
+          onChange={onChange}
+          row={row}
         />
       </div>
     </ErrorBoundary>
