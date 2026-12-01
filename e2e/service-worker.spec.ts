@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { createReadStream, readdirSync, statSync } from 'node:fs'
+import { createReadStream, readdirSync, readFileSync, statSync } from 'node:fs'
 import { createServer } from 'node:http'
 import type { Server } from 'node:http'
 import { extname, join, resolve, sep } from 'node:path'
@@ -284,6 +284,116 @@ test.describe('the built service worker', () => {
       await context.setOffline(true)
       await page.goto(`${origin}/auth`, { waitUntil: 'load' })
       await expect(page.locator('#email')).toBeVisible()
+    } finally {
+      await context.setOffline(false)
+    }
+  })
+
+  test('a file in the offline-files cache is served offline, as a fetch or an image', async ({
+    page,
+    context,
+  }) => {
+    /**
+     * OfflineFilesManager fills the 'offline-files' cache with the marked
+     * files (src/modules/offlineFiles.ts); the route in src/sw.ts is what
+     * makes them open without a network. It answers from that cache only
+     * and never stores what it fetches, so unmarking frees the space.
+     *
+     * A navigation of another origin — an iframe, or <object data={url}> as
+     * the browser loads a PDF — is outside the worker. That is why the file
+     * view fetches a PDF that is on the device and shows it as an object
+     * url when offline (useOfflineObjectUrl).
+     */
+    const file =
+      'https://test.ucarecd.net/0e000000-0000-7000-8000-000000000001/'
+    const preview = `${file}-/preview/1600x1600/-/format/auto/-/quality/smart/`
+    const uncached =
+      'https://ucarecdn.com/0e000000-0000-7000-8000-000000000002/'
+    await page.goto(`${origin}/sw-test`)
+    await page.waitForFunction(() => !!navigator.serviceWorker.controller)
+    // what the manager stores: the response of a CORS fetch, both domains
+    await page.evaluate(
+      async ({ file, preview, png }) => {
+        const headers = { 'Access-Control-Allow-Origin': '*' }
+        const cache = await caches.open('offline-files')
+        await cache.put(
+          file,
+          new Response('%PDF-1.4', {
+            headers: { 'Content-Type': 'application/pdf', ...headers },
+          }),
+        )
+        await cache.put(
+          preview,
+          new Response(png, {
+            headers: { 'Content-Type': 'image/png', ...headers },
+          }),
+        )
+      },
+      {
+        file,
+        preview,
+        png: new Uint8Array(readFileSync('public/icon_192.png')),
+      },
+    )
+
+    try {
+      // nothing in the browser's HTTP cache, no network: only the worker
+      await context.setOffline(true)
+
+      // the way the file view fetches a PDF that is on the device, and the
+      // document viewer its file
+      expect(
+        await page.evaluate(async (file) => {
+          const response = await fetch(file)
+          return { ok: response.ok, body: await response.text() }
+        }, file),
+      ).toEqual({ ok: true, body: '%PDF-1.4' })
+
+      // the list thumbnail and the preview of a marked image
+      expect(
+        await page.evaluate(
+          (preview) =>
+            new Promise<boolean>((resolve) => {
+              const image = new Image()
+              image.onload = () => resolve(image.naturalWidth > 0)
+              image.onerror = () => resolve(false)
+              image.src = preview
+            }),
+          preview,
+        ),
+      ).toBe(true)
+
+      // a navigation of another origin is not answered by the worker
+      const navigation = page.waitForEvent(
+        'requestfailed',
+        (request) => request.url() === file,
+      )
+      await page.evaluate((file) => {
+        const frame = document.createElement('iframe')
+        frame.src = file
+        document.body.appendChild(frame)
+      }, file)
+      await navigation
+
+      // a file that was never marked has nothing to answer offline
+      expect(
+        await page.evaluate(async (uncached) => {
+          try {
+            return (await fetch(uncached)).ok
+          } catch {
+            return 'failed'
+          }
+        }, uncached),
+      ).toBe('failed')
+
+      // and nothing was stored on the way
+      expect(
+        await page.evaluate(async () =>
+          (await (await caches.open('offline-files')).keys()).map(
+            (key) => key.url,
+          ),
+        ),
+      ).toEqual([file, preview])
     } finally {
       await context.setOffline(false)
     }

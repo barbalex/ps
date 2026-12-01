@@ -4,7 +4,8 @@ import { useLiveQuery } from '@electric-sql/pglite-react'
 import { useAtomValue } from 'jotai'
 
 import { offlinePreviewUrl } from '../../modules/offlineFiles.ts'
-import { offlineFilesStatusAtom } from '../../store.ts'
+import { useOfflineObjectUrl } from '../../modules/useOfflineObjectUrl.ts'
+import { offlineFilesStatusAtom, onlineAtom } from '../../store.ts'
 import { Header } from '../file/Header.tsx'
 import { Uploader } from '../file/Uploader.tsx'
 import { Loading } from '../../components/shared/Loading.tsx'
@@ -35,6 +36,13 @@ export const FilePreview = ({ from }: { from: string }) => {
   const offlineStatuses = useAtomValue(offlineFilesStatusAtom)
   const isEffectivelyOffline =
     row !== undefined && row.file_id in offlineStatuses
+  // a PDF on the device is shown from it when offline (see the hook)
+  const isOnline = useAtomValue(onlineAtom)
+  const pdfObjectUrl = useOfflineObjectUrl(
+    row?.url,
+    isEffectivelyOffline,
+    isOnline,
+  )
 
   if (!res) return <Loading />
 
@@ -102,7 +110,7 @@ export const FilePreview = ({ from }: { from: string }) => {
         )}
         {isPdf && row.url && (
           <object
-            data={row.url}
+            data={pdfObjectUrl ?? row.url}
             type="application/pdf"
             width={width}
             className={styles.object}
