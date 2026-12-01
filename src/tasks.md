@@ -83,17 +83,51 @@ A first visit still downloads all 1,237 files. Merging the many tiny scripts int
 
 ---
 
+log out in user menu, then 'sign out' in popup. we should consolidate naming
+
 ---
+
+the partition-maintenance worker on production logs an error each time it runs (22 times since last night's deploy), and the same appears on dev
 
 ---
 
 ---
 
----
+Here comes a big feature
+
+Goal: enable offline mapping
+
+Users should be able to go offline and still work on/with their maps.
+
+Main feature: use background layers.
+
+Already working: Own layers and vector layers of type upload.
+
+Secondary feature: use WMS and WFS layers.
+
+I imagine the feature to work like this:
+
+- user configures the map to render all the layers he wants to be able to work with offline
+- user zooms the map to the maximal extent he wants to work in
+- user chooses a menu to download all needed resources
+- user goes outside and works in the pre-downloaded area. when offline, the map layers load from the pre-downloaded resources. hardest part: lie-fi (instable/slow internet connection). We need a way to ensure that the maps work well under such circumstances. Not sure what is best. Try to detect it and propose to the user to switch to the pre-downloaded maps?
+- user can open a menu where he sees a list of the pre-downloaded extents and the downloaded layers. He can choose to refresh (if online) or remove them (to free up space) one by one
+
+Is this a good way for users to be able to work offline? Or do you see an alternative way that might work better/easier for users?
+
+Please create a proposal.
+
+Part of the work: create docs where users can see how this works. And docs that document offline mapping for agents.
 
 ---
 
 ---
+
+apflora, field checks and volunteer checks: lets name the consistently to ensure the distinction is clear if a similar view exists on places level 1: always prepend the place level's name. example: field checks > Sub-Populations: field checks
+
+---
+
+publication default names: lets remove the account part - it is not needed as we are using the uuid internally
 
 ---
 
@@ -104,8 +138,6 @@ error_reports
 The e2e suite has stale specs (charts, two layer-activation, three url-layers, one form-design-columns, one choose-geometry); I left them as they are
 
 ---
-
-One step of that other feature is still open. Your docs ("Deploying to an existing database") call for applying its scripts to the existing database once, including 30_backfillOwnVectorLayers.sql, which removes layers. I did not run it; it is not part of this change.
 
 ---
 
