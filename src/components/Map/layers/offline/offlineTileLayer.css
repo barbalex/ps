@@ -1,0 +1,9 @@
+/* Offline maps: a tile that is neither downloaded nor fetchable shows a
+   hatch, so holes in a download are visible as such */
+.leaflet-tile.offline-tile-missing {
+  background-image: repeating-linear-gradient(
+    45deg,
+    transparent 0 6px,
+    rgba(128, 128, 128, 0.3) 6px 8px
+  );
+}

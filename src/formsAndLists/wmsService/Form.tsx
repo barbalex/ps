@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useIntl } from 'react-intl'
 import { TextField } from '../../components/shared/TextField.tsx'
+import { OfflinePolicyFields } from '../../components/shared/OfflinePolicyFields.tsx'
 import { FetchWmsCapabilities } from '../wmsLayer/Form/CreateWmsService/FetchWmsCapabilities.tsx'
 import type WmsLayers from '../../models/public/WmsLayers.ts'
 import type WmsServices from '../../models/public/WmsServices.ts'
@@ -73,6 +74,11 @@ export const WmsServiceForm = ({
         name="default_crs"
         value={row.default_crs ?? ''}
         readOnly
+      />
+      {/* offline maps: what the project declares its provider allows */}
+      <OfflinePolicyFields
+        onChange={onChange}
+        row={row}
       />
     </>
   )

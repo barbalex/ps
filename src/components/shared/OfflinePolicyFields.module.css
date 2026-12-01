@@ -1,0 +1,13 @@
+.container {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 8px;
+  margin-top: 4px;
+  border-top: 1px solid rgba(128, 128, 128, 0.3);
+}
+
+.title {
+  font-weight: 600;
+  font-size: 14px;
+}

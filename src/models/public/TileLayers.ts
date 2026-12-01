@@ -36,6 +36,14 @@ export default interface TileLayers {
   updated_at: Date;
 
   updated_by: string | null;
+
+  offline_allowed: boolean | null;
+
+  offline_max_days: number | null;
+
+  offline_max_zoom: number | null;
+
+  offline_max_tiles: number | null;
 }
 
 /**
@@ -77,6 +85,15 @@ export interface TileLayersInitializer {
   updated_at?: Date;
 
   updated_by?: string | null;
+
+  /** Default value: false */
+  offline_allowed?: boolean | null;
+
+  offline_max_days?: number | null;
+
+  offline_max_zoom?: number | null;
+
+  offline_max_tiles?: number | null;
 }
 
 /**
@@ -112,4 +129,12 @@ export interface TileLayersMutator {
   updated_at?: Date;
 
   updated_by?: string | null;
+
+  offline_allowed?: boolean | null;
+
+  offline_max_days?: number | null;
+
+  offline_max_zoom?: number | null;
+
+  offline_max_tiles?: number | null;
 }

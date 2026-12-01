@@ -1,6 +1,6 @@
 # Working Offline
 
-*Last updated: 8 May 2026*
+*Last updated: 1 Dec 2026*
 
 ---
 
@@ -23,6 +23,10 @@ When online, these operations are immediately sent to the server and become avai
 When offline, the operations wait patiently — until you are online again. Then they are sent to the server immediately.
 
 Once operations are queued, you can see this as a small number in the top right of the cloud icon in the menu bar. They also become visible in the navigation tree (bottom left). From there you could delete individual or all operations if needed — but you probably don't want to, as they would be lost permanently.
+
+## Maps offline
+
+The background map and your own tile layers are loaded from the network tile by tile – offline they are missing until you download an area. How to do that is described under [Using maps offline](/docs/offline-maps).
 
 ## Conflicts
 

@@ -7,7 +7,7 @@ import { useIntl } from 'react-intl'
 
 import { Content } from './Content.tsx'
 import { Resizer } from './Resizer.tsx'
-import { mapHideUiAtom } from '../../../store.ts'
+import { mapHideUiAtom, openLeftDrawerAtom } from '../../../store.ts'
 import { mapCreationAtom } from '../../../modules/mapCreation.ts'
 import { useElementSize } from '../../../modules/useElementSize.ts'
 import styles from './index.module.css'
@@ -32,6 +32,7 @@ export const LeftMenuDrawer = ({
   // hidden for it, see .unmeasured)
   const isNarrow = measuredNarrow ?? false
   const mapHideUi = useAtomValue(mapHideUiAtom)
+  const openRequest = useAtomValue(openLeftDrawerAtom)
 
   const {
     width: ownWidth,
@@ -81,6 +82,13 @@ export const LeftMenuDrawer = ({
       setChosenSize(maxNarrowSize)
     }
   }, [isNarrow, maxNarrowSize, size])
+
+  // another part of the app asked for the drawer (the offline maps pill on
+  // the map, say): open it. Not at mount — the stored size is the user's
+  useEffect(() => {
+    if (!openRequest) return
+    setChosenSize(clampNarrow(isNarrow ? 500 : 380))
+  }, [openRequest, clampNarrow, isNarrow])
 
   const isOpen = size > 40
   const { formatMessage } = useIntl()

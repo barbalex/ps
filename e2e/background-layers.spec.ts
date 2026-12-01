@@ -38,7 +38,7 @@ test('a shared imagery selection renders credited Esri tiles or OSM when unconfi
     await expect.poll(() => requests).toBeGreaterThan(0)
   } else {
     await page.goto(`${PLACES_URL}?layers=${ESRI_LAYER_ID}&panes=map`)
-    await expect(page.locator('img.leaflet-tile[src*="tile.openstreetmap.org"]').first()).toBeVisible({timeout:60_000})
+    await expect(page.locator('img.leaflet-tile[data-tile-url*="tile.openstreetmap.org"]').first()).toBeVisible({timeout:60_000})
     expect(requests).toBe(0)
   }
   await drawer.getByRole('button', {name:'Positron (hell)'}).click()
@@ -58,24 +58,24 @@ test('picking a background swaps it in the render list and persists', async ({
 
   // The default follows live system appearance in both directions.
   await expect(
-    page.locator('img.leaflet-tile[src*="dark_all"]').first(),
+    page.locator('img.leaflet-tile[data-tile-url*="dark_all"]').first(),
   ).toBeVisible({ timeout: 30_000 })
   await page.emulateMedia({ colorScheme: 'light' })
-  await expect(page.locator('img.leaflet-tile[src*="light_all"]').first()).toBeVisible()
+  await expect(page.locator('img.leaflet-tile[data-tile-url*="light_all"]').first()).toBeVisible()
   await page.emulateMedia({ colorScheme: 'dark' })
-  await expect(page.locator('img.leaflet-tile[src*="dark_all"]').first()).toBeVisible()
+  await expect(page.locator('img.leaflet-tile[data-tile-url*="dark_all"]').first()).toBeVisible()
   await page.emulateMedia({ colorScheme: 'light' })
-  await expect(page.locator('img.leaflet-tile[src*="light_all"]').first()).toBeVisible()
+  await expect(page.locator('img.leaflet-tile[data-tile-url*="light_all"]').first()).toBeVisible()
 
   // A deliberately contrasting selection survives a reload.
   await drawer
     .getByRole('button', { name: 'Dark Matter (dunkel)' })
     .click()
   await expect(
-    page.locator('img.leaflet-tile[src*="dark_all"]').first(),
+    page.locator('img.leaflet-tile[data-tile-url*="dark_all"]').first(),
   ).toBeVisible({ timeout: 30_000 })
   await expect(
-    page.locator('img.leaflet-tile[src*="tile.openstreetmap.org"]'),
+    page.locator('img.leaflet-tile[data-tile-url*="tile.openstreetmap.org"]'),
   ).toHaveCount(0)
   const sorting = await page.evaluate(() =>
     window.localStorage.getItem('mapLayerSortingAtom'),
@@ -87,13 +87,13 @@ test('picking a background swaps it in the render list and persists', async ({
   await page.reload()
   await expect(drawer).toBeVisible({ timeout: 60_000 })
   await expect(
-    page.locator('img.leaflet-tile[src*="dark_all"]').first(),
+    page.locator('img.leaflet-tile[data-tile-url*="dark_all"]').first(),
   ).toBeVisible({ timeout: 30_000 })
 
   // An unrelated choice is preserved on a theme change.
   await drawer.getByRole('button', { name: 'OpenStreetMap' }).click()
   await expect(
-    page.locator('img.leaflet-tile[src*="tile.openstreetmap.org"]').first(),
+    page.locator('img.leaflet-tile[data-tile-url*="tile.openstreetmap.org"]').first(),
   ).toBeVisible({ timeout: 30_000 })
   const sortingAfter = await page.evaluate(() =>
     window.localStorage.getItem('mapLayerSortingAtom'),
@@ -101,7 +101,7 @@ test('picking a background swaps it in the render list and persists', async ({
   expect(sortingAfter).toContain(OSM_LAYER_ID)
   await page.emulateMedia({ colorScheme: 'dark' })
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
-  await expect(page.locator('img.leaflet-tile[src*="tile.openstreetmap.org"]').first()).toBeVisible()
+  await expect(page.locator('img.leaflet-tile[data-tile-url*="tile.openstreetmap.org"]').first()).toBeVisible()
 })
 
 test('picking a background under a ?layers= override writes the param', async ({
