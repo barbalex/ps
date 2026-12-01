@@ -14,6 +14,8 @@ const deMessages = {
   aeUjud: 'Beobachtungen zu beurteilen',
   eJfllL: 'Massnahmen',
   h5g7Kk: 'Orte',
+  // the layer of a table view: the place level's plural name, then the view's
+  o9l7Me: '{place}: {view}',
   'oPMDm+': 'Kontrollen',
 } as const
 
@@ -74,9 +76,9 @@ export const getOwnLayerLabels = (language: string) => {
 
   return {
     projectAreaLabel: (project?: string) =>
-      project
-        ? getFormatter(language).formatMessage(namedProjectAreaLabel, { project })
-        : getFormatter(language).formatMessage(projectAreaLabel),
+      project ?
+        getFormatter(language).formatMessage(namedProjectAreaLabel, { project })
+      : getFormatter(language).formatMessage(projectAreaLabel),
     placesLabel,
     actionsLabel,
     checksLabel,
@@ -98,6 +100,11 @@ export const getOwnLayerLabels = (language: string) => {
     observationsAssignedLinesLabel: (place: string) =>
       interpolate(getMessage(language, '3aMKkP', deMessages['3aMKkP']), {
         place,
+      }),
+    viewByPlaceLabel: (place: string, view: string) =>
+      interpolate(getMessage(language, 'o9l7Me', deMessages['o9l7Me']), {
+        place,
+        view,
       }),
   }
 }

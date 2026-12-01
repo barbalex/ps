@@ -101,10 +101,37 @@ const storedLabel = (
 ) => vectorLayer[`label_${language}`]?.trim() || vectorLayer.label_de
 
 /**
+ * Display label for the layer of a table view: the place level's plural name
+ * before the view's own — 'Sub-Populations: Field checks' — so that a view of
+ * the same name on another level is told apart ('Populations: Field checks').
+ * As for the other own layers, the level's part comes from place_levels at
+ * render time: a renamed level renames these labels too. The view's part is
+ * what the layer carries (own_vector_layers_needed copies the view's plural
+ * names; a renamed view renames its layers). Either falls back to German; a
+ * level without any name leaves the view's name alone.
+ */
+export const getOwnViewLayerLabel = (
+  vectorLayer: Pick<
+    VectorLayers,
+    'own_table_level' | 'label_de' | `label_${Language}`
+  >,
+  language: Language,
+  placeLevels: PlaceLevels[] | undefined,
+): string => {
+  const view = storedLabel(vectorLayer, language)?.trim()
+  const placeLevel = placeLevels?.find(
+    (pl) => pl.level == vectorLayer.own_table_level,
+  )
+  const place = pluralName(placeLevel, language)?.trim()
+  return place && view ?
+      getOwnLayerLabels(language).viewByPlaceLabel(place, view)
+    : (view ?? '')
+}
+
+/**
  * Unified display label for any vector layer.
  * - own layers: derived from place_levels + language
- * - the layer of a table view: the view's plural names, which it carries
- *   (own_vector_layers_needed copies them; a renamed view renames its layers)
+ * - the layer of a table view: '{place level}: {view}' (getOwnViewLayerLabel)
  * - wfs/upload: stored label_<language> with de fallback, then name, then id
  */
 export const getVectorLayerLabel = (
@@ -115,9 +142,10 @@ export const getVectorLayerLabel = (
 ): string => {
   if (!vectorLayer) return ''
   const label =
-    vectorLayer.type === 'own' && !vectorLayer.table_view_id ?
-      getOwnVectorLayerLabel(vectorLayer, language, placeLevels, projectLabel)
-    : storedLabel(vectorLayer, language)
+    vectorLayer.type !== 'own' ? storedLabel(vectorLayer, language)
+    : vectorLayer.table_view_id ?
+      getOwnViewLayerLabel(vectorLayer, language, placeLevels)
+    : getOwnVectorLayerLabel(vectorLayer, language, placeLevels, projectLabel)
   return (
     label?.trim() || vectorLayer.name?.trim() || vectorLayer.vector_layer_id
   )

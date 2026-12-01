@@ -322,7 +322,9 @@ Conceptually: reader (`read-*`) < writer (`write-*`) < designer (`design`) < own
   removed, `places_2` with its place level; only the base, `places_1`, and
   layers with a name of their own stay. A view's layer draws that table's
   rows too: a lookup of "the" layer of a table at a level filters
-  `table_view_id IS NULL` (dev-documentation.md §9)
+  `table_view_id IS NULL` — only a view's own list offers the view's layer.
+  A view's layer is shown as "{place level}: {view}"
+  (dev-documentation.md §9)
 - **OGC API – Features:** designers publish vector layers as collections the auth
   server serves at `/ogc` (dev-documentation.md §18). The row-filter compiler
   and the property naming are shared modules between server and client
