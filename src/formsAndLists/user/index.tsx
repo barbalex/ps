@@ -14,7 +14,6 @@ import { useIntl } from 'react-intl'
 import { FaPlus } from 'react-icons/fa'
 
 import { TextField } from '../../components/shared/TextField.tsx'
-import { SwitchField } from '../../components/shared/SwitchField.tsx'
 import { Section } from '../../components/shared/Section.tsx'
 import { FilterButton } from '../../components/shared/FilterButton.tsx'
 import { Accounts } from '../accounts.tsx'
@@ -24,21 +23,19 @@ import { getValueFromChange } from '../../modules/getValueFromChange.ts'
 import { Header } from './Header.tsx'
 import { Loading } from '../../components/shared/Loading.tsx'
 import { NotFound } from '../../components/NotFound.tsx'
-import { DbDump } from '../appStates/DbDump.tsx'
-import { DeleteAccountDialog } from './DeleteAccountDialog.tsx'
-import {
-  addOperationAtom,
-  enforceDesktopNavigationAtom,
-  enforceMobileNavigationAtom,
-  alwaysShowTreeAtom,
-  userIdAtom,
-} from '../../store.ts'
+import { addOperationAtom, userIdAtom } from '../../store.ts'
 import type Users from '../../models/public/Users.ts'
 
 import styles from './index.module.css'
 import '../../form.css'
 import type { FieldChangeData } from '../../components/shared/fieldChange.ts'
 
+/**
+ * A user's record. On the signed-in user's own record the e-mail is only
+ * shown: it is the login address, changed on the settings page
+ * (/data/settings), which also holds the app settings and the data export
+ * and deletion.
+ */
 export const User = () => {
   const intl = useIntl()
   const { userId } = useParams({ strict: false })
@@ -48,17 +45,10 @@ export const User = () => {
   const [validations, setValidations] = useState<
     Record<string, { state: 'error'; message: string }>
   >({})
-  const [deleteAccountOpen, setDeleteAccountOpen] = useState(false)
   const [accountsFilter] = useUrlFilter('accounts')
 
-  const [enforceMobileNavigation, setEnforceMobileNavigation] = useAtom(
-    enforceMobileNavigationAtom,
-  )
-  const [enforceDesktopNavigation, setEnforceDesktopNavigation] = useAtom(
-    enforceDesktopNavigationAtom,
-  )
-  const [alwaysShowTree, setAlwaysShowTree] = useAtom(alwaysShowTreeAtom)
   const [currentUserId] = useAtom(userIdAtom)
+  const isOwnUser = currentUserId === userId
 
   const autoFocusRef = useRef<HTMLInputElement>(null)
 
@@ -162,118 +152,18 @@ export const User = () => {
             onChange={onChange}
             autoFocus
             ref={autoFocusRef}
+            readOnly={isOwnUser}
+            hint={
+              isOwnUser ?
+                intl.formatMessage({
+                  id: 'user.email.readOnly.hint',
+                  defaultMessage: 'Ändern kannst du sie unter Einstellungen.',
+                })
+              : undefined
+            }
             validationState={validations?.email?.state}
             validationMessage={validations?.email?.message}
           />
-
-          {currentUserId === userId && (
-            <Section
-              title={intl.formatMessage({
-                id: 'user.appSettings',
-                defaultMessage: 'App-Einstellungen',
-              })}
-            >
-              <SwitchField
-                label={intl.formatMessage({
-                  id: 'user.enforceMobileNavigation.label',
-                  defaultMessage: 'Mobile Navigation erzwingen',
-                })}
-                value={enforceMobileNavigation}
-                onChange={() =>
-                  setEnforceMobileNavigation(!enforceMobileNavigation)
-                }
-                validationMessage={intl.formatMessage({
-                  id: 'user.enforceMobileNavigation.help',
-                  defaultMessage:
-                    'Wenn aktiviert, wird die mobile Navigation erzwungen.',
-                })}
-              />
-              <SwitchField
-                label={intl.formatMessage({
-                  id: 'user.enforceDesktopNavigation.label',
-                  defaultMessage: 'Desktop-Navigation erzwingen',
-                })}
-                value={enforceDesktopNavigation}
-                onChange={() =>
-                  setEnforceDesktopNavigation(!enforceDesktopNavigation)
-                }
-                validationMessage={intl.formatMessage({
-                  id: 'user.enforceDesktopNavigation.help',
-                  defaultMessage:
-                    'Wenn aktiviert, wird die Desktop-Navigation erzwungen.',
-                })}
-              />
-              <SwitchField
-                label={intl.formatMessage({
-                  id: 'user.alwaysShowTree.label',
-                  defaultMessage: 'Navigationsbaum immer anzeigen',
-                })}
-                value={alwaysShowTree}
-                onChange={() => setAlwaysShowTree(!alwaysShowTree)}
-                validationMessage={intl.formatMessage({
-                  id: 'user.alwaysShowTree.help',
-                  defaultMessage:
-                    'Wenn aktiviert, wird der Navigationsbaum immer angezeigt (auf dem Handy wenig praktisch).',
-                })}
-              />
-              <SwitchField
-                label={intl.formatMessage({
-                  id: 'account.projectFieldsInAccount.label',
-                  defaultMessage: 'Projekt-Felder im Kontoformular',
-                })}
-                name="project_fields_in_account"
-                value={row?.project_fields_in_account ?? true}
-                onChange={onChange}
-                validationMessage={intl.formatMessage({
-                  id: 'account.projectFieldsInAccount.help',
-                  defaultMessage:
-                    'Projekt-Felder im Kontoformular anzeigen statt in einer separaten Navigation.',
-                })}
-              />
-              <SwitchField
-                label={intl.formatMessage({
-                  id: 'user.accountsInUser.label',
-                  defaultMessage: 'Konten im Benutzerformular',
-                })}
-                name="accounts_in_user"
-                value={row?.accounts_in_user ?? false}
-                onChange={onChange}
-                validationMessage={intl.formatMessage({
-                  id: 'user.accountsInUser.help',
-                  defaultMessage:
-                    'Konten direkt im Benutzerformular anzeigen statt in einer separaten Navigation.',
-                })}
-              />
-            </Section>
-          )}
-
-          {currentUserId === userId && (
-            <Section
-              title={intl.formatMessage({
-                id: 'user.data',
-                defaultMessage: 'Daten',
-              })}
-            >
-              <DbDump
-                activeUserId={currentUserId}
-                viewedUserId={userId}
-              />
-              <Button
-                appearance="outline"
-                onClick={() => setDeleteAccountOpen(true)}
-              >
-                {intl.formatMessage({
-                  id: 'deleteAccountBtn',
-                  defaultMessage: 'Konto löschen',
-                })}
-              </Button>
-              <DeleteAccountDialog
-                open={deleteAccountOpen}
-                onClose={() => setDeleteAccountOpen(false)}
-                userId={userId}
-              />
-            </Section>
-          )}
 
           {row.accounts_in_user && (
             <Section

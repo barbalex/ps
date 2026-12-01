@@ -22,7 +22,7 @@ import { constants } from '../../../modules/constants.ts'
 import { Online } from './Online.tsx'
 import { OfflineFiles } from './OfflineFiles.tsx'
 import styles from './Menu.module.css'
-import { UserDialogs, UserMenu } from './UserMenu/index.tsx'
+import { UserButton, UserDialogs } from './User/index.tsx'
 import { Tabs } from './Tabs.tsx'
 import { LanguageChooser } from '../../shared/LanguageChooser.tsx'
 import { ThemeChooser } from '../../shared/ThemeChooser.tsx'
@@ -196,9 +196,8 @@ export const Menu = () => {
         <LanguageChooser width={44} />
         <ThemeChooser />
         {isAuthenticated ? (
-          <UserMenu
+          <UserButton
             authUser={authUser}
-            session={session}
             buttonClassName={styles.button}
           />
         ) : (

@@ -30,9 +30,11 @@ Better-Auth, possible extensions:
 
 ---
 
----
+I am missing places level 2 checks in apflora project.
 
-on with WFS proposal
+Actually: an own layer should only be built, if the corresponding table has been configured in place_levels. We need to implement this. It means also: when a table with geometry has been activated in place_levels, its vector layer has to be built.
+
+---
 
 ---
 
@@ -56,8 +58,6 @@ If you want soft deletes for product reasons, such as a recycle bin or longer un
 user menu in appbar versus user form in data (/data/users/01a22557-6907-7d95-96e4-269fb9f3b128). It could become hard to understand differences. For instance: I searched for 'Delete account' in the abbpar menu first. Maybe we should put all the settings, data and data protection stuff in the form. And auth related stuff in the menu? Plus a 'settings' menu in the user menu that links to the form? What do you think would make sense?
 
 ---
-
-user form (/data/users/01a22557-6907-7d95-96e4-269fb9f3b128): Download data as sql file: add another option as sqlite db
 
 ---
 
@@ -83,25 +83,71 @@ A first visit still downloads all 1,237 files. Merging the many tiny scripts int
 
 ---
 
+log out in user menu, then 'sign out' in popup. we should consolidate naming
+
 ---
+
+the partition-maintenance worker on production logs an error each time it runs (22 times since last night's deploy), and the same appears on dev
 
 ---
 
 ---
 
----
+Here comes a big feature
+
+Goal: enable offline mapping
+
+Users should be able to go offline and still work on/with their maps.
+
+Main feature: use background layers.
+
+Already working: Own layers and vector layers of type upload.
+
+Secondary feature: use WMS and WFS layers.
+
+I imagine the feature to work like this:
+
+- user configures the map to render all the layers he wants to be able to work with offline
+- user zooms the map to the maximal extent he wants to work in
+- user chooses a menu to download all needed resources
+- user goes outside and works in the pre-downloaded area. when offline, the map layers load from the pre-downloaded resources. hardest part: lie-fi (instable/slow internet connection). We need a way to ensure that the maps work well under such circumstances. Not sure what is best. Try to detect it and propose to the user to switch to the pre-downloaded maps?
+- user can open a menu where he sees a list of the pre-downloaded extents and the downloaded layers. He can choose to refresh (if online) or remove them (to free up space) one by one
+
+Is this a good way for users to be able to work offline? Or do you see an alternative way that might work better/easier for users?
+
+Please create a proposal.
+
+Part of the work: create docs where users can see how this works. And docs that document offline mapping for agents.
 
 ---
 
 ---
 
+apflora, field checks and volunteer checks: lets name the consistently to ensure the distinction is clear if a similar view exists on places level 1: always prepend the place level's name. example: field checks > Sub-Populations: field checks
+
 ---
+
+publication default names: lets remove the account part - it is not needed as we are using the uuid internally
+
+---
+
+error_reports
+
+---
+
+The e2e suite has stale specs (charts, two layer-activation, three url-layers, one form-design-columns, one choose-geometry); I left them as they are
 
 ---
 
 ---
 
+10 e2e failures
+
 ---
+
+Enable changing email.
+
+"The e-mail field works exactly as before: it writes the login address with no check of the new address. The auth server has no working verified change (better-auth's /change-email needs a verification-mail setup this server doesn't have). I moved it unchanged and documented the gap."
 
 ---
 

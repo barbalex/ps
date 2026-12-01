@@ -82,6 +82,22 @@ if [ "$FROM_SCRATCH" = 0 ]; then
   [[ "$preview_guards" = 2 ]] || { echo 'error: public demo scope not verified; see CLAUDE.md before deploying' >&2; exit 1; }
 fi
 
+# Same for the role policies (backend/db/init/31_rolePolicies.sql): without
+# them any signed-in user reads every table through PostgREST.
+if [ "$FROM_SCRATCH" = 0 ]; then
+  role_guards=$(ssh -n "$SERVER" "docker exec ps_db psql -XAt -v ON_ERROR_STOP=1 -U postgres -d ps -c \"SELECT (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relname IN ('projects','subprojects','places','actions','checks','users','project_roles','subproject_roles','place_roles') AND c.relrowsecurity) = 9 AND NOT has_table_privilege('app_user','public.auth_sessions','SELECT') AND EXISTS (SELECT 1 FROM pg_event_trigger WHERE evtname = 'role_policies_partition_created')\"")
+  [[ "$role_guards" = t ]] || { echo 'error: role policies not applied to the database — apply backend/db/init/31_rolePolicies.sql, see CLAUDE.md' >&2; exit 1; }
+fi
+
+# The private apflora_migrated project is the owner's alone until the owner
+# opens it (step 3 of the apflora plan): whoever holds its account, and
+# nobody else, may be in its directory. The shared preview login getting a
+# row here would be a path to every private species.
+if [ "$FROM_SCRATCH" = 0 ]; then
+  private_guards=$(ssh -n "$SERVER" "docker exec ps_db psql -XAt -v ON_ERROR_STOP=1 -U postgres -d ps -c \"SELECT NOT EXISTS (SELECT 1 FROM project_users pu JOIN projects p USING (project_id) LEFT JOIN accounts a ON a.account_id = p.account_id LEFT JOIN users u ON u.user_id = a.user_id WHERE p.project_id = '0195a101-0000-7000-8000-000000000101' AND lower(pu.email) IS DISTINCT FROM lower(coalesce(a.email, u.email)))\"")
+  [[ "$private_guards" = t ]] || { echo 'error: apflora_migrated has a member other than its account owner — see CLAUDE.md, apflora plan step 3' >&2; exit 1; }
+fi
+
 echo "==> deploying $(git rev-parse --short HEAD)$(git diff --quiet -- backend/ || echo ' + UNCOMMITTED backend/ changes')"
 
 if [ "$FROM_SCRATCH" = 1 ]; then

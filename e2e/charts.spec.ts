@@ -1,30 +1,35 @@
 import { execFileSync } from 'node:child_process'
 import { test, expect } from '@playwright/test'
-import { ensureUser, login } from './helpers.ts'
+import { ensureUser, login, psql } from './helpers.ts'
 
 /**
- * Charts end-to-end against the apflora demo data (Aldrovanda vesiculosa):
+ * Charts end-to-end against the apflora demo data in apflora_migrated
+ * (Aldrovanda vesiculosa and Pulsatilla vulgaris):
  * 1. "(kontrollierte) Teil-Populationen" — count_rows on places/checks
  * 2. "Populationen nach Status" — count_rows_by_distinct_field_values
  * 3. "'Triebe total' nach Populationen" — sum_values_of_field on check_taxa
  *
- * The charts, subjects and the e2e user's read roles are (re-)created
+ * apflora_migrated is the private project the owner tests with: it keeps
+ * apf2's ids and is seeded with the three report charts. A from-scratch init
+ * does not create it, so the spec skips when it is missing (seed it with
+ * `npm run apflora:import:migrated`). The e2e user's roles are (re-)created
  * idempotently in the dev database before the browser runs.
  */
 
 const E2E_EMAIL = process.env.E2E_EMAIL ?? 'zcode-charts@test.ch'
 const E2E_PASSWORD = process.env.E2E_PASSWORD ?? 'e2e-test-password-123'
 
-const PROJECT_ID = '0195a101-0000-7000-8000-000000000001'
-// apflora demo ids (verify against a fresh dump with:
+const PROJECT_ID = '0195a101-0000-7000-8000-000000000101' // apflora_migrated
+// apf2's own ids, which apflora_migrated keeps (verify with:
 // SELECT subproject_id, name FROM subprojects WHERE name ILIKE '%vesiculosa%')
 const SUBPROJECT_ID = '017d3472-d75d-7095-82f2-34b3a41b09f2' // Aldrovanda
 const OTHER_SUBPROJECT_ID = '017d3472-d75d-7a4f-8040-dfdd5df00bdb' // Pulsatilla
-const UNIT_TRIEBE_TOTAL = '935432b9-fc64-7118-8167-06f985ea181f'
 
-const CHART_TPOPS = 'a1000000-0000-4000-8000-000000000001'
-const CHART_STATUS = 'a2000000-0000-4000-8000-000000000002'
-const CHART_TRIEBE = 'a3000000-0000-4000-8000-000000000003'
+// the three report charts the project is seeded with: 11c's charts with the
+// ids of apflora_migrated (backend/db/generate_apflora_example_sql.mjs)
+const CHART_TPOPS = '8b2b0f0c-38ad-72cf-88cc-c42afb418888'
+const CHART_STATUS = '98dd1a8c-01f2-71ad-83d5-0b8b9c5d5b61'
+const CHART_TRIEBE = 'e179ba2b-8923-7808-8f2f-315adffe5a09'
 
 async function ensureE2eData() {
   const userId = await ensureUser({
@@ -79,19 +84,6 @@ FROM project_users pu
 JOIN places p ON p.subproject_id IN ('${SUBPROJECT_ID}', '${OTHER_SUBPROJECT_ID}')
 WHERE pu.project_id = '${PROJECT_ID}' AND pu.email = '${E2E_EMAIL}'
 ON CONFLICT DO NOTHING;
-
-INSERT INTO charts (chart_id, project_id, name, years_since, subjects_stacked, for_subprojects) VALUES
-  ('${CHART_TPOPS}', '${PROJECT_ID}', '(kontrollierte) Teil-Populationen', 2014, false, true),
-  ('${CHART_STATUS}', '${PROJECT_ID}', 'Populationen nach Status', 2014, true, true),
-  ('${CHART_TRIEBE}', '${PROJECT_ID}', '"Triebe total" nach Populationen', 2014, true, true)
-ON CONFLICT (chart_id) DO NOTHING;
-
-INSERT INTO chart_subjects (chart_subject_id, chart_id, table_name, table_level, calc_method, field, value_unit, name, sort, fill_graded) VALUES
-  ('b1000000-0000-4000-8000-000000000001', '${CHART_TPOPS}', 'places', '2', 'count_rows', NULL, NULL, 'Teil-Populationen', 1, false),
-  ('b2000000-0000-4000-8000-000000000002', '${CHART_TPOPS}', 'checks', '2', 'count_rows', NULL, NULL, 'kontrollierte Teil-Populationen', 2, false),
-  ('b3000000-0000-4000-8000-000000000003', '${CHART_STATUS}', 'places', '1', 'count_rows_by_distinct_field_values', 'status', NULL, 'Status', 1, false),
-  ('b4000000-0000-4000-8000-000000000004', '${CHART_TRIEBE}', 'check_taxa', '1', 'sum_values_of_field', 'quantity_numeric', '${UNIT_TRIEBE_TOTAL}', 'Triebe total', 1, false)
-ON CONFLICT (chart_subject_id) DO NOTHING;
 COMMIT;
 `,
     },
@@ -100,6 +92,14 @@ COMMIT;
 
 test.describe('charts from apflora demo data', () => {
   test('renders the three yearly-report charts', async ({ page }) => {
+    // a from-scratch init does not create apflora_migrated
+    const seeded = psql(
+      `SELECT count(*) FROM subprojects WHERE project_id = '${PROJECT_ID}' AND subproject_id IN ('${SUBPROJECT_ID}', '${OTHER_SUBPROJECT_ID}')`,
+    )
+    test.skip(
+      seeded !== '2',
+      'apflora_migrated is not seeded — run npm run apflora:import:migrated',
+    )
     test.setTimeout(780_000)
     await ensureE2eData()
     await login(page, E2E_EMAIL, E2E_PASSWORD)
@@ -169,12 +169,12 @@ test.describe('charts from apflora demo data', () => {
     })
     await expect(
       page.locator('.recharts-legend-item-text', {
-        hasText: 'angesiedelt, aktuell',
+        hasText: 'angesiedelt (nach Beginn AP)',
       }),
     ).toBeVisible({ timeout: 180_000 })
     await expect(
       page.locator('.recharts-legend-item-text', {
-        hasText: 'ursprünglich, erloschen',
+        hasText: 'erloschen (nach 1950): zuvor autochthon',
       }),
     ).toBeVisible()
 
@@ -210,7 +210,7 @@ test.describe('charts from apflora demo data', () => {
     })
     await expect(
       page.locator('.recharts-legend-item-text', {
-        hasText: 'angesiedelt, aktuell',
+        hasText: 'angesiedelt (nach Beginn AP)',
       }),
     ).toBeVisible({ timeout: 180_000 })
   })

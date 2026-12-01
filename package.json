@@ -1,7 +1,7 @@
 {
   "name": "ps",
-  "version": "0.1.186",
-  "versionDate": "30.11.2026",
+  "version": "0.1.187",
+  "versionDate": "01.12.2026",
   "author": "Alexander Gabriel",
   "type": "module",
   "scripts": {
@@ -31,8 +31,8 @@
     "qcs:generate": "node backend/db/generate_qcs_sql.mjs",
     "apflora:extract": "node backend/db/extract_apflora_example.mjs",
     "apflora:generate": "node backend/db/generate_apflora_example_sql.mjs",
-    "apflora:import:test": "node scripts/import-apflora.mjs test",
-    "apflora:import:all": "node scripts/import-apflora.mjs all",
+    "apflora:import:example": "node scripts/import-apflora.mjs",
+    "apflora:import:migrated": "node scripts/import-apflora-migrated.mjs",
     "project:dump": "node scripts/dump-project.mjs",
     "project:import:dump": "node scripts/import-project-dump.mjs",
     "exports:generate": "node backend/db/generate_exports_sql.mjs",

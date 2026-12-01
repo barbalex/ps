@@ -84,7 +84,10 @@ export const useTableChecksNavData = ({
   // the user's runtime filter on top of the view
   const [filter] = useUrlFilter(`tableView-${tableViewId}`)
   const area = useProjectAreaFilter(projectId)
-  const filterString = andFilters(filterStringFromFilter(filter), area.matches('checks'))
+  const filterString = andFilters(
+    filterStringFromFilter(filter),
+    area.matches('checks'),
+  )
   const isFiltered = !!filterString
 
   // rows are labeled in apf2 manner: 4-digit year, then the value of each
@@ -160,6 +163,7 @@ export const useTableChecksNavData = ({
       countUnfiltered,
       namePlural,
     }),
+    namePlural,
     nameSingular,
     navs,
   }

@@ -16,7 +16,7 @@ import {
   passkeyPromptDeclinedRecently,
   rememberPasskeyPromptDeclined,
 } from '../modules/passkeyPromptDismissal.ts'
-import { userDialogAtom } from './LayoutProtected/Header/UserMenu/userDialog.ts'
+import { userDialogAtom } from './LayoutProtected/Header/User/userDialog.ts'
 
 // a passkey lives in this device's authenticator (fingerprint, face, PIN);
 // a browser without one would only fail at the registration
@@ -111,7 +111,8 @@ export const PasskeyPrompt = () => {
               appearance="primary"
               onClick={() => {
                 setOpen(false)
-                // the user menu's dialog, which starts the registration
+                // the settings page's passkey dialog, which starts the
+                // registration
                 setUserDialog({ dialog: 'passkey' })
               }}
             >

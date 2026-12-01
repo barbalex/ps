@@ -1,11 +1,10 @@
 import { atom } from 'jotai'
 
 /**
- * What the user menu was asked to open. The request lives outside the menu on
- * purpose: in a narrow header the user menu sits in the hamburger menu, whose
- * popover unmounts its content when it closes — which happens on the very
- * click that opens a dialog. A dialog owned by the user menu would be removed
- * with it; UserDialogs, rendered by the header itself, owns them instead.
+ * What was asked to open one of the signed-in user's dialogs: the settings
+ * page asks for the sign-in ones and for sign-out, the passkey prompt for
+ * the passkey dialog. The request is an atom, so that neither has to render
+ * the dialog itself: UserDialogs, rendered once by the header, owns them all.
  */
 export type UserDialogRequest =
   | { dialog: 'password' }
@@ -25,5 +24,5 @@ export type AuthStatus = {
   twoFactorEnabled: boolean
 }
 
-/** from /auth/two-factor/status; loaded by UserDialogs, read by the menu */
+/** from /auth/two-factor/status; loaded by UserDialogs, read by the settings page */
 export const authStatusAtom = atom<AuthStatus | undefined>(undefined)

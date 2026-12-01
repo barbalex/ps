@@ -42,7 +42,7 @@ npm run test:e2e     # Playwright e2e — requires the dev stack running and Cad
 - Unit tests (`tests/`) never touch Docker — `tests/helpers/createTestDb.ts` boots PGlite with the real schema and provides reader/writer/designer/outsider fixtures
 - E2e specs (`e2e/`) provision their own users and roles against the dev stack via `e2e/helpers.ts` (`ensureUser`, `grantRoles`, `ensureProjectFixture`, `login`)
 - `E2E_EMAIL` / `E2E_PASSWORD` env vars override the account a spec uses (each spec has its own default)
-- The charts spec needs the apflora demo data in the dev db: `npm run apflora:import:test` (the import restarts the electric container to drop stale shape snapshots)
+- The charts spec runs on `apflora_migrated`: `npm run apflora:import:migrated` seeds it (requires the local apf2 dump; the import restarts the electric container to drop stale shape snapshots). Without that project the spec skips
 
 ### Testing sync as an agent
 
@@ -107,8 +107,10 @@ Depending on what the pull changed:
 
 - **`backend/db/init/` changed**: the docker entrypoint runs init scripts only on an empty volume —
   rebuild the dev database from scratch with `cd backend-dev && docker compose down -v && docker
-compose up -d --build`. This wipes dev data; re-import the apflora demo data if you need it
-  (`npm run apflora:import:test`, requires the local apf2 dump).
+  compose up -d --build`. This wipes dev data. The init chain already seeds `apflora_example` with
+  Abies alba, as on production; add the private project you test in with `npm run
+  apflora:import:migrated` (requires the local apf2 dump; `--remove` deletes it again, `APF2_JSON`
+  seeds another extract).
 - **After a dev-database rebuild**: reset the local browser client too — log out (logout wipes the
   local synced data) and back in (`test@test.ch` / `test-test-2026`). Smaller schema changes heal
   themselves on the next load (`src/components/SqlInitializer.tsx`).
@@ -121,9 +123,27 @@ compose up -d --build`. This wipes dev data; re-import the apflora demo data if 
 
 ## Deployment
 
-**Public apflora demo privacy boundary (applies to agents and operators):** The public backend must contain only the **Abies alba** test species in its apflora project. Other apf2 species are confidential, including their observations, coordinates, reports and history. The three-species `test` and `all` imports are **local development only**. Never run the dev import/reset script on production, upload a dev seed, commit a dump/seed, or grant the shared preview login ownership of apflora. The production auth server gives it `write-specific` on apflora and `write-all` on the allowlisted Abies subtree only. Do not copy the dev auth bootstrap into production.
+**apflora species on the public backend (applies to agents and operators):** apf2 species other than the public test species **Abies alba** are confidential, including their observations, coordinates, reports and history. Production protects them with roles, not by absence: they may live in its database, but only the owner account (`alex.barbalex@gmail.com`) may see them. Every other account, the shared preview login included, sees Abies alba only. Do not copy the dev auth bootstrap into production.
 
-The private production `11b` seed stays on the server, excluded from rsync. To prepare a replacement, extract **only** `APF2_SCOPE='single:Abies alba Mill.'` to a separate private JSON file. Run `backend/db/generate_apflora_example_sql.mjs` with `APF2_PUBLIC_PREVIEW=1`, that file as `APF2_JSON`, and a separate temporary `APF2_SQL` output (not a dev init directory). The public mode rejects mixed input and omits copied report prose. Review the scope, rehearse a fresh build, then pin the reviewed artifact in `backend/db/public-preview.sha256` before installing it on the server. Never update the pin just to get a failing build through. The production-only database constraints also reject non-Abies apflora subprojects and their history. Existing volumes must be checked separately: a new image does **not** sanitize a live database. For suspected exposure, contain public access, preserve a restricted backup, and verify live rows, child/history records, grants and fresh sync results before reopening. Previously downloaded offline data or exports cannot be remotely recalled.
+The owner's plan, one step at a time — a later step starts only on the owner's explicit request:
+
+1. Two projects — done. `apflora_example` holds Abies alba only and is the preview login's project, which it designs so testers can try the designer features. `apflora_migrated` holds the three test species — Abies alba, Aldrovanda vesiculosa and Pulsatilla vulgaris — for the owner's own testing with real data.
+2. All apf2 species in `apflora_migrated`, owner account only, to find out how the app performs.
+3. The apflora migration: a few dozen Artverantwortliche get accounts in `apflora_migrated`, and every species gets roles so that each user sees what they need and no more.
+
+What holds through all of them:
+
+- **Only the owner's role reaches every species.** A general role (`own`, `design`, `read-all`, `write-all`) reaches everything below its level, private species included. Every other account gets rows on the Abies alba subtree of `apflora_example` only: a specific project role plus explicit subproject and place roles. The shared preview login is such an account and never an owner: `grantPreviewUserAccess` (`backend/auth/server.mjs`) writes its subproject and place rows for that subtree only, and those rows are all it syncs. `apflora_migrated` has a single directory row, the owner's, and its account is theirs.
+- **No path may lead from another account to a private species.**
+  - _Reads and writes._ The database enforces the roles for everything that reaches it as `app_user` (`backend/db/init/31_rolePolicies.sql`, see User Roles & Permissions): a row is readable only with the role rows the sync shapes require, and writable only inside the write scope. `deploy-backend.sh` refuses a database the file has not been applied to.
+  - _Designer rights._ A project designer may manage the members of every subproject and place of its project (`user_can_manage_subproject_roles`, `12_writePermissionTriggers.sql`), and that reaches every species in the project. So private species never go into the project the preview login designs: design rights end at the project.
+  - _A tripwire._ `deploy-backend.sh` also refuses to deploy while `apflora_migrated` lists anyone but its account owner. Step 3 starts by loosening that on purpose.
+- **The database allowlist guards the example project.** `backend/db/public-preview-scope.sql` lets `apflora_example` hold only allowlisted species — today Abies alba alone — and rejects any other subproject and its history; `deploy-backend.sh` refuses to deploy unless the constraints are live. Admitting a species to it means adding its subproject id in the init file and in the live database, nothing wider. `apflora_migrated` has no allowlist: roles alone keep it private, and it holds what the owner last asked to seed.
+- **Seeding `apflora_migrated`.** `backend/db/generate_apflora_example_sql.mjs` has two targets (`APF2_PROJECT`): `example`, the default and the init seed, and `migrated`, which is private. `apflora_migrated` keeps apf2's row ids as they are — it is where the real migration lands one day — while `apflora_example` derives its ids from them: a species lives in both projects, primary keys are global, and the example project's ids may change. That is why the allowlist, the preview login's grant, `16_propagateSeededRoles.sql` and `e2e/charts.spec.ts` name the example project's derived ids. The private seed gives the project its own taxonomy, the example project's charts and report design, and the owner's roles, and resolves the owner's account from `APF2_OWNER_EMAIL` when the seed runs. On the dev stack: `npm run apflora:import:migrated` (`--remove` deletes the project again, `APF2_JSON` seeds another extract). On production: generate to a file outside the init directories, pipe it to `psql` inside `ps_db` in one transaction, then recreate the Electric container without its state volume — after a seed ran under `electric.syncing`, shapes keep serving their old snapshots. Never commit a dump or seed; the JSON files and `seed-data/apflora/apf2-migrated.sql` stay local-only, and the generator refuses an output path inside an init directory.
+- **Re-applying a private seed resets the species it contains** wherever the seed replaces rows: actions, subproject reports, goals, observations and the historized versions go back to the apf2 data. Places, checks, check taxa, check and action reports, charts, fields and the report design are left alone. So add species with a seed generated for the new species only (`APF2_JSON`). Never run the dev import/reset script (`scripts/import-apflora.mjs`) against production: it resets `apflora_example` and wipes the public Abies data and every role on it.
+- **The from-scratch init stays Abies-only.** `apflora_migrated` is not part of it: it lives only in the production database and is gone after a `--from-scratch` rebuild — generate and apply its seed again when the owner asks. A rebuild also leaves the owner without roles on the demo and example projects (the seeds create none): restore them with the owner statements of `scripts/import-apflora.mjs`.
+
+The private production `11b` seed stays on the server, excluded from rsync. To prepare a replacement, extract **only** `APF2_SCOPE='single:Abies alba Mill.'` to a separate private JSON file. Run `backend/db/generate_apflora_example_sql.mjs` with `APF2_PUBLIC_PREVIEW=1`, that file as `APF2_JSON`, and a separate temporary `APF2_SQL` output (not a dev init directory). The public mode rejects mixed input and omits copied report prose. Review the scope, rehearse a fresh build, then pin the reviewed artifact in `backend/db/public-preview.sha256` before installing it on the server. Never update the pin just to get a failing build through; it changes only with a deliberate change of the seed, as when the example project's ids became derived. Existing volumes must be checked separately: a new image does **not** sanitize a live database. For suspected exposure, contain public access, preserve a restricted backup, and verify live rows, child/history records, grants and fresh sync results before reopening. Previously downloaded offline data or exports cannot be remotely recalled.
 
 For agent-driven releases, use the [release skill](.github/skills/release/SKILL.md) to scope the commit, select the deployment target, and verify what went live.
 
@@ -196,11 +216,18 @@ Conceptually: reader (`read-*`) < writer (`write-*`) < designer (`design`) < own
 - Higher roles at lower levels extend downward; parent role required for sync
 - Setting lower role at higher level nukes higher roles at lower levels (inform users!)
 - Only triggers set owner roles; users cannot
-- All writes checked server-side via JWT; permission denied (42501) reverts client-side
+- The database enforces the roles for everything that reaches it as `app_user`: writes by the write-permission triggers (the precise rules, the readable `42501`) and, as a second gate, by row-level policies; reads through PostgREST by row-level policies alone. Permission denied (42501) reverts client-side
+- The database policies deliver the same rows the sync shapes do — keep the two together
 
 **Implementation:**
 
+- `backend/auth/shapeDefinitions.mjs` — the sync shapes: which rows Electric delivers to a user
 - `backend/db/init/12_writePermissionTriggers.sql` — Server-side write checks
+- `backend/db/init/31_rolePolicies.sql` — Row-level security for `app_user`, the role PostgREST assumes for every signed-in user: `select_in_scope`, `insert_in_scope`, `update_in_scope`, `delete_in_scope` on every scoped table and on its `*_history` table
+  - What they say: SELECT the rows the sync shape delivers, nesting included; INSERT, and the new row of an UPDATE, inside the write scope; UPDATE and DELETE only rows in read scope, so the triggers still see the row and refuse it with their clear `42501`
+  - Every policy calls `SECURITY DEFINER` probes only (`user_reads_*`, `user_can_write_*`): about 25 µs per row, whatever the caller can see. Written as `column IN (SELECT …)` a policy made PostgreSQL materialize the caller's whole visible set for a one-row UPDATE
+  - Rules for changes: a table the client syncs needs a shape **and** a row in the spec table of `31_rolePolicies.sql` — without a policy every signed-in user reads it through the API (`tests/rolePolicies.test.ts` fails then). Never select from a table inside a policy: its own table is infinite recursion, and nested policies multiply the cost. Writes that SECURITY INVOKER triggers make run as `app_user` and must pass the policies; under row-level security an `INSERT … ON CONFLICT` also has to pass the read scope for the row it proposes. `app_user` gets no grant on history partitions: read directly, a partition bypasses its parent's policies (an event trigger revokes them)
+- `tests/rolePoliciesParity.test.ts` pins the policies to the shapes; `tests/rolePolicies.test.ts` covers the write rules and the trigger paths
 - `src/modules/fetchPostgrestToken.ts` — JWT token for PostgREST + ElectricSQL
 - `src/modules/executeOperation.ts` / `observeOperations.ts` — Optimistic updates with rollback on 42501
 - To test a role end-to-end: `e2e/helpers.ts` (`ensureUser` + `grantRoles` + `login`) provisions a user with any role against the dev stack
@@ -232,6 +259,7 @@ Conceptually: reader (`read-*`) < writer (`write-*`) < designer (`design`) < own
 
 - Configured via `VITE_APP_ADMIN_EMAILS` env var (comma-separated emails)
 - Use `src/modules/appAdmins.ts` to check admin status — **do not hardcode**
+- The server knows the same list as `APP_ADMIN_EMAILS` (`backend-dev/.env`, the production `.env`): the auth server puts `admin: true` into those users' API tokens (`backend/auth/postgrestToken.mjs`), and the role policies let an admin change any user row and account and write the global messages. Everyone else changes only their own user row and accounts
 
 ---
 
@@ -294,7 +322,9 @@ Conceptually: reader (`read-*`) < writer (`write-*`) < designer (`design`) < own
   removed, `places_2` with its place level; only the base, `places_1`, and
   layers with a name of their own stay. A view's layer draws that table's
   rows too: a lookup of "the" layer of a table at a level filters
-  `table_view_id IS NULL` (dev-documentation.md §9)
+  `table_view_id IS NULL` — only a view's own list offers the view's layer.
+  A view's layer is shown as "{place level}: {view}"
+  (dev-documentation.md §9)
 - **OGC API – Features:** designers publish vector layers as collections the auth
   server serves at `/ogc` (dev-documentation.md §18). The row-filter compiler
   and the property naming are shared modules between server and client
@@ -379,6 +409,7 @@ No env file is needed for `npm run dev`, `npm run build`, or the unit tests. Vit
 | ------------------------------------------- | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Type generation (`npm run models:generate`) | `KANEL_DATABASE_URL` (or `DATABASE_URL`)                                    | Root `.env`, read via dotenv                                                                                                                                                      |
 | App-admin features in dev                   | `VITE_APP_ADMIN_EMAILS`                                                     | Comma-separated emails, root `.env`                                                                                                                                               |
+| App admins on the server                    | `APP_ADMIN_EMAILS`                                                          | The same comma-separated emails as `VITE_APP_ADMIN_EMAILS`; `backend-dev/.env` and the production `.env`. Without it nobody is an admin for the database's policies, and users, accounts and messages stay own-row only |
 | Dev backend stack                           | `backend-dev/.env`                                                          | Copy from `backend-dev/.env.example`                                                                                                                                              |
 | CARTO basemap tiles (background maps)       | `VITE_CARTO_BASEMAPS_KEY` (prod), `VITE_CARTO_BASEMAPS_KEY_LOCALHOST` (dev) | Keys are issued per allowed referer (promote-species.app / localhost). Prod: Netlify env; dev: root `.env`. Without a key CARTO tiles render with an "API key required" watermark |
 | Esri World Imagery (optional background)    | `VITE_ESRI_BASEMAPS_KEY` (prod), `VITE_ESRI_BASEMAPS_KEY_LOCALHOST` (dev) | Use ArcGIS Location Platform browser API keys with the basemap tiles privilege and restrict allowed referrers to the app origin or localhost respectively. Set the production key in Netlify before building; set the dev key in root `.env` and restart Vite. With no key, the picker omits Esri and Esri map links use OpenStreetMap. Tiles load only when selected; no offline downloads. |

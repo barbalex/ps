@@ -22,13 +22,15 @@ const frontendModulesDir = path.join(repoRoot, 'src', 'modules')
 // microsoftIdentity: which e-mail a Microsoft sign-in vouches for (server only);
 // rowFilterSql: table row filters → SQL for list views and for published
 // OGC API – Features collections;
-// oapifProperties: the property names of those collections
+// oapifProperties: the property names of those collections;
+// postgrestToken: the API token both auth servers sign
 const sharedAuthMappings = [
   ['pdfThumbnails.mjs', [path.join(backendDevAuthDir, 'pdfThumbnails.mjs')]],
   [
     'microsoftIdentity.mjs',
     [path.join(backendDevAuthDir, 'microsoftIdentity.mjs')],
   ],
+  ['postgrestToken.mjs', [path.join(backendDevAuthDir, 'postgrestToken.mjs')]],
   // the OGC API – Features service: server only, in both stacks
   ...['oapif.mjs', 'oapifCore.mjs', 'oapifCredentials.mjs'].map((name) => [
     name,

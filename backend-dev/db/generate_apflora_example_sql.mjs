@@ -1,7 +1,14 @@
 #!/usr/bin/env node
-// Regenerates backend/db/init/11b_seedApfloraExampleData.sql
-// from seed-data/apflora/apf2-example.json (created by extract_apflora_example.mjs).
-// Run from the project root: node backend/db/generate_apflora_example_sql.mjs
+// Regenerates the apflora seed for one of two projects (APF2_PROJECT, see
+// TARGETS):
+//   example   backend/db/init/11b_seedApfloraExampleData.sql — the public
+//             test species, Abies alba alone, for the project the preview
+//             login designs
+//   migrated  a private seed outside the init directories — the species the
+//             owner tests with, in the project only they are a member of
+// Run from the project root: npm run apflora:generate (example) resp.
+// npm run apflora:import:migrated (dev stack; for production see CLAUDE.md,
+// "apflora species on the public backend").
 //
 // Maps apf2 (apflora.ch) example data to ps:
 //   ap (per species)     -> subprojects
@@ -17,48 +24,95 @@
 // Taxa are NOT imported: 11a_seedApfloraTaxonomies.sql already seeds
 // DB-TAXREF (2017); this file links into it by id_in_source (taxid).
 //
-// apf2-sourced rows use apf2's own uuidv7 ids verbatim (subprojects, places,
-// checks, check_taxa, actions, *_reports, subproject_taxa). ps-only constructs
-// (project, place levels, table views, lists, units, fields) use
-// deterministic md5-derived uuidv7-shaped ids. Regenerating produces stable
-// ids either way; the seed is idempotent (ON CONFLICT DO NOTHING) and
-// assert-guarded.
+// apf2-sourced rows keep apf2's own uuidv7 ids verbatim in the migrated
+// project (subprojects, places, checks, check_taxa, actions, goals,
+// *_reports, observations, subproject_taxa): that project is where the real
+// migration lands one day, and its ids must stay apf2's. The example project
+// derives its row ids from apf2's instead — a species lives in both projects
+// and primary keys are global, and its ids may change. ps-only constructs
+// (project, place levels, table views, lists, units, fields,
+// observation_imports — apf2 has no import entity) use deterministic
+// md5-derived uuidv7-shaped ids from a namespace per project. Regenerating
+// produces stable ids either way; the seed is idempotent (ON CONFLICT DO
+// NOTHING) and assert-guarded.
 
 import { createHash } from 'crypto'
 import { existsSync, readFileSync, writeFileSync } from 'fs'
 import { fileURLToPath } from 'url'
-import { dirname, join } from 'path'
+import { dirname, join, relative, resolve, sep } from 'path'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const projectRoot = join(__dirname, '..', '..')
+
+// The two apflora projects (CLAUDE.md, "apflora species on the public
+// backend"). 'example' is the project 11a creates and the preview login
+// designs; it holds the public test species, Abies alba alone, on every
+// stack, and its row ids are derived from apf2's (rekey). 'migrated' is the
+// owner's: nobody else is a member, so its seed is private (never committed,
+// never in an init directory) and always runs against a live stack. It keeps
+// apf2's ids. Each has its extract: the Abies-only one for the example
+// project, the three-species one for the private (APF2_JSON overrides)
+const TARGETS = {
+  example: {
+    id: '0195a101-0000-7000-8000-000000000001',
+    name: 'apflora_example',
+    namespace: 'apflora-example',
+    placeLevelIds: ['0195a101-0000-7000-8000-000000000002', '0195a101-0000-7000-8000-000000000003'],
+    jsonPath: join(projectRoot, 'seed-data', 'apflora', 'apf2-abies.json'),
+    sqlPath: join(projectRoot, 'backend', 'db', 'init', '11b_seedApfloraExampleData.sql'),
+    rekey: true,
+  },
+  migrated: {
+    id: '0195a101-0000-7000-8000-000000000101',
+    name: 'apflora_migrated',
+    namespace: 'apflora-migrated',
+    placeLevelIds: ['0195a101-0000-7000-8000-000000000102', '0195a101-0000-7000-8000-000000000103'],
+    jsonPath: join(projectRoot, 'seed-data', 'apflora', 'apf2-example.json'),
+    sqlPath: join(projectRoot, 'seed-data', 'apflora', 'apf2-migrated.sql'),
+    private: true,
+  },
+}
 
 // APF2_JSON / APF2_SQL override input and output; APF2_APPLY_LATER=1 emits
 // `SET LOCAL electric.syncing` so the SQL can run against a database where
 // the write-permission and sync-ignore triggers already exist (psql into a
 // running stack instead of a fresh docker init)
-const jsonPath =
-  process.env.APF2_JSON ?? join(projectRoot, 'seed-data', 'apflora', 'apf2-example.json')
+const targetName = process.env.APF2_PROJECT ?? 'example'
+const target = TARGETS[targetName]
+if (!target) {
+  throw new Error(`APF2_PROJECT: unknown target ${targetName} (example | migrated)`)
+}
+const jsonPath = process.env.APF2_JSON ?? target.jsonPath
 // numbered to run after 11a_seedApfloraTaxonomies.sql (which provides the
 // DB-TAXREF taxa) and before 12_writePermissionTriggers.sql (which would
 // reject these inserts without a JWT session)
-const sqlPath =
-  process.env.APF2_SQL ??
-  join(
-    projectRoot,
-    'backend',
-    'db',
-    'init',
-    '11b_seedApfloraExampleData.sql',
-  )
-const applyLater = process.env.APF2_APPLY_LATER === '1'
+const sqlPath = resolve(process.env.APF2_SQL ?? target.sqlPath)
+// a private seed only ever meets a live stack
+const applyLater = process.env.APF2_APPLY_LATER === '1' || !!target.private
 
-// demo account from 10_seedGeneralTestData.sql; the projects insert owner
-// trigger grants it the 'own' role automatically
-const ACCOUNT_ID = '018cf958-27e2-7000-90d3-59f024d467be'
-const PROJECT_ID = '0195a101-0000-7000-8000-000000000001'
-const PLACE_LEVEL_1_ID = '0195a101-0000-7000-8000-000000000002'
-const PLACE_LEVEL_2_ID = '0195a101-0000-7000-8000-000000000003'
+// the owner of a private project: its account owns the project and holds
+// 'own'. Resolved when the seed runs — account ids differ per database
+const ownerEmail = (process.env.APF2_OWNER_EMAIL ?? '').trim().toLowerCase()
+if (target.private) {
+  // init directories end up in the public image and in the dev mirror
+  const initDirs = ['backend', 'backend-dev'].map((dir) => join(projectRoot, dir, 'db', 'init') + sep)
+  if (initDirs.some((dir) => sqlPath.startsWith(dir))) {
+    throw new Error('A private seed never goes into an init directory — pass APF2_SQL outside backend*/db/init')
+  }
+  if (!ownerEmail) {
+    throw new Error('APF2_OWNER_EMAIL is required for a private project (the account that owns it)')
+  }
+}
+
+const PROJECT_ID = target.id
+const EXAMPLE_PROJECT_ID = TARGETS.example.id
+const PLACE_LEVEL_1_ID = target.placeLevelIds[0]
+const PLACE_LEVEL_2_ID = target.placeLevelIds[1]
 const TAXONOMY_NAME = 'DB-TAXREF (2017)'
+
+// demo account from 10_seedGeneralTestData.sql: it owns the example project,
+// and the projects insert owner trigger grants it the 'own' role
+const ACCOUNT_ID = '018cf958-27e2-7000-90d3-59f024d467be'
 
 // field_type / widget_type ids from 10_seedGeneralTestData.sql
 const FIELD_TYPE = {
@@ -77,6 +131,9 @@ const WIDGET = {
 
 const data = JSON.parse(readFileSync(jsonPath, 'utf8'))
 if (process.env.APF2_PUBLIC_PREVIEW === '1') {
+  if (target.private) {
+    throw new Error('Public preview and a private project exclude each other')
+  }
   const [art] = data.arts
   if (data.arts.length !== 1 || art.ap.id !== '017d3472-d75d-735d-8197-b6db29e70db3' ||
       art.taxonomie.artname !== 'Abies alba Mill.' || !process.env.APF2_SQL) {
@@ -87,14 +144,17 @@ if (process.env.APF2_PUBLIC_PREVIEW === '1') {
   art.ap.erfkrit = []
 }
 
-// deterministic uuidv7-shaped id; version/variant nibbles forced to 7/8
-const derivedId = (kind, key) => {
+// deterministic uuidv7-shaped id from a namespace per project;
+// version/variant nibbles forced to 7/8
+const idIn = (namespace) => (kind, key) => {
   const h = createHash('md5')
-    .update(`apflora-example:${kind}:${key}`)
+    .update(`${namespace}:${kind}:${key}`)
     .digest('hex')
   const u = `${h.slice(0, 12)}7${h.slice(13, 16)}8${h.slice(17, 32)}`
   return `${u.slice(0, 8)}-${u.slice(8, 12)}-${u.slice(12, 16)}-${u.slice(16, 20)}-${u.slice(20, 32)}`
 }
+const derivedId = idIn(target.namespace)
+const derivedIdInExample = idIn(TARGETS.example.namespace)
 
 // table views: the apflora checks are presented as Feld-Kontrollen and
 // Freiwilligen-Kontrollen, filtered on the typ field of the data jsonb
@@ -260,6 +320,86 @@ const defaultUnitEinheit = [...einheitCounts.entries()].sort(
   (a, b) => b[1] - a[1],
 )[0][0]
 
+// ---- charts and report design of the example project (11c, 11d) ----------
+// A private project gets them too: the same statements with this project's
+// ids, minus the statements that replace — this seed is re-run to add
+// species and must not undo the owner's edits. Every id literal in the two
+// files has to be accounted for: one that is neither the example project, a
+// global type/widget, an example unit nor in COMPANION_IDS fails the
+// generator until it is mapped here on purpose
+const COMPANION_FILES = ['11c_seedApfloraCharts.sql', '11d_seedApfloraReport.sql']
+// the hand-written ids of the two files: charts, chart subjects, report
+// fields, the report design
+const COMPANION_IDS = [
+  'a1000000-0000-4000-8000-000000000001',
+  'a2000000-0000-4000-8000-000000000002',
+  'a3000000-0000-4000-8000-000000000003',
+  'b1000000-0000-4000-8000-000000000001',
+  'b2000000-0000-4000-8000-000000000002',
+  'b3000000-0000-4000-8000-000000000003',
+  'b4000000-0000-4000-8000-000000000004',
+  ...['f011', 'f012', 'f002', 'f013', 'f014', 'f004', 'f015', 'f016', 'f017', 'f018', 'f019', 'f01a'].map(
+    (n) => `c1000000-0000-4000-8000-00000000${n}`,
+  ),
+  'c1000000-0000-4000-8000-00000000f101',
+  'c3000000-0000-4000-8000-00000000d001',
+]
+// the statements of 11c/11d that re-create what they seed
+const REPLACE_ONLY = [
+  /DELETE FROM fields\s+WHERE project_id = '0195a101-0000-7000-8000-000000000001'\s+AND table_name = 'subproject_reports';/g,
+  /DELETE FROM subproject_report_designs\s+WHERE project_id = '0195a101-0000-7000-8000-000000000001';/g,
+]
+const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g
+// units the chart subjects name, even where the seeded species do not count
+// in them (the unit's row must exist for the subjects' foreign key)
+const companionUnitCodes = new Set()
+const companionSql = (() => {
+  if (!target.private) return null
+  const globalIds = new Set([...Object.values(FIELD_TYPE), ...Object.values(WIDGET)])
+  const exampleUnitCodes = new Map(
+    data.werte.einheit.map((w) => [derivedIdInExample('unit', `einheit:${w.code}`), parseInt(w.code, 10)]),
+  )
+  const mapId = (file, id) => {
+    if (id === EXAMPLE_PROJECT_ID) return PROJECT_ID
+    if (globalIds.has(id)) return id
+    const unitCode = exampleUnitCodes.get(id)
+    if (unitCode !== undefined) {
+      companionUnitCodes.add(unitCode)
+      return unitId(unitCode)
+    }
+    if (!COMPANION_IDS.includes(id)) {
+      throw new Error(`${file}: unmapped id ${id} — map it in the generator before generating a private seed`)
+    }
+    return derivedId('companion', id)
+  }
+  const files = COMPANION_FILES.map((file) => ({
+    file,
+    sql: readFileSync(join(__dirname, 'init', file), 'utf8'),
+  }))
+  // the copy runs inside this file's transaction, syncing set already
+  for (const { file, sql } of files) {
+    for (const wrapper of ['BEGIN;\n', 'COMMIT;\n']) {
+      if (sql.split(wrapper).length !== 2) {
+        throw new Error(`${file}: expected exactly one ${wrapper.trim()}`)
+      }
+    }
+  }
+  for (const statement of REPLACE_ONLY) {
+    const found = files.filter(({ sql }) => sql.match(statement)?.length === 1)
+    if (found.length !== 1) {
+      throw new Error(`expected one of ${COMPANION_FILES} to hold ${statement.source}`)
+    }
+  }
+  return files
+    .map(({ file, sql }) => {
+      let copy = sql
+      for (const wrapper of ['BEGIN;\n', 'COMMIT;\n']) copy = copy.replace(wrapper, '')
+      for (const statement of REPLACE_ONLY) copy = copy.replace(statement, '')
+      return `-- ${file}, with this project's ids and without its replacing statements\n${copy.replace(UUID, (id) => mapId(file, id))}`
+    })
+    .join('\n')
+})()
+
 // ---- fields --------------------------------------------------------------
 // name = jsonb key in data; option fields carry their list key
 const fieldDefs = [
@@ -378,14 +518,17 @@ const fieldId = (table, level, name) =>
 const out = []
 const emit = (s) => out.push(s)
 
-// apf2's ids are uuidv7 since its migration: use them verbatim, so ps ids
-// and apf2 ids correlate 1:1 (dump/import keeps them stable from here on)
-const place1Id = (popId) => popId
-const place2Id = (tpopId) => tpopId
-const checkId = (kontrId) => kontrId
-const checkTaxonId = (zaehlId) => zaehlId
-const actionId = (massnId) => massnId
-const subprojectId = (apId) => apId
+// apf2's ids are uuidv7 since its migration, and the migrated project uses
+// them as they are. The example project derives its ids from them instead, one
+// id per apf2 id whichever table it belongs to, so references between the
+// rows hold; ps ids and apf2 ids correlate 1:1 in the migrated project
+const apf2Id = (id) => (target.rekey ? derivedId('apf2', id) : id)
+const place1Id = (popId) => apf2Id(popId)
+const place2Id = (tpopId) => apf2Id(tpopId)
+const checkId = (kontrId) => apf2Id(kontrId)
+const checkTaxonId = (zaehlId) => apf2Id(zaehlId)
+const actionId = (massnId) => apf2Id(massnId)
+const subprojectId = (apId) => apf2Id(apId)
 
 // apf2 pop/tpop label convention (createComputedLabels.sql): "nr: name/flurname"
 const popName = (pop) =>
@@ -449,7 +592,7 @@ data.arts.forEach((art, artIndex) => {
     })
     for (const ber of pop.berichte ?? []) {
       checkReports.push({
-        id: ber.id,
+        id: apf2Id(ber.id),
         place: place1Id(pop.id),
         year: ber.jahr,
         data: buildData([
@@ -460,7 +603,7 @@ data.arts.forEach((art, artIndex) => {
     }
     for (const ber of pop.massnberichte ?? []) {
       actionReports.push({
-        id: ber.id,
+        id: apf2Id(ber.id),
         place: place1Id(pop.id),
         year: ber.jahr,
         data: buildData([
@@ -518,7 +661,7 @@ data.arts.forEach((art, artIndex) => {
       })
       for (const ber of tpop.berichte ?? []) {
         checkReports.push({
-          id: ber.id,
+          id: apf2Id(ber.id),
           place: place2Id(tpop.id),
           year: ber.jahr,
           data: buildData([
@@ -529,7 +672,7 @@ data.arts.forEach((art, artIndex) => {
       }
       for (const ber of tpop.massnberichte ?? []) {
         actionReports.push({
-          id: ber.id,
+          id: apf2Id(ber.id),
           place: place2Id(tpop.id),
           year: ber.jahr,
           data: buildData([
@@ -678,7 +821,7 @@ data.arts.forEach((art) => {
       insertedCount: rows.length,
     })
     for (const b of rows) {
-      if (b.tpop_id && !place2Ids.has(b.tpop_id)) {
+      if (b.tpop_id && !place2Ids.has(apf2Id(b.tpop_id))) {
         throw new Error(`beob ${b.id}: assigned to unknown tpop ${b.tpop_id}`)
       }
       const idInSource = b.data?.[idField]
@@ -690,9 +833,9 @@ data.arts.forEach((art) => {
       if (b.autor) dataObj.autor = b.autor
       dataObj.quelle = quelle
       observations.push({
-        id: b.id,
+        id: apf2Id(b.id),
         importId: observationImportId(subprojectId(art.ap.id), quelle),
-        place: b.tpop_id ?? null,
+        place: b.tpop_id ? apf2Id(b.tpop_id) : null,
         notToAssign: b.nicht_zuordnen === true,
         absence: b.absenz === true,
         comment: b.bemerkungen ?? null,
@@ -705,11 +848,29 @@ data.arts.forEach((art) => {
   }
 })
 
+// The seed replaces its own rows delete-first, refreshes labels and counts
+// what it expects. All of that is scoped to the species this file seeds, not to
+// the whole project: a file generated for a few species must leave the other
+// species of the project untouched (adding species to a live database). For a
+// full seed the two are the same.
+const seededScope = (column) =>
+  `${column} IN (${data.arts.map((art) => q(subprojectId(art.ap.id))).join(', ')})`
+
 // ---- SQL assembly ---------------------------------------------------------
 emit('-- GENERATED FILE - DO NOT EDIT')
-emit('-- Source: seed-data/apflora/apf2-example.json (extracted from the apf2 dump)')
-emit('-- Regenerate with: npm run apflora:extract && npm run apflora:generate')
+emit(`-- Source: ${relative(projectRoot, jsonPath)} (extracted from the apf2 dump)`)
+emit(
+  `-- Regenerate with: ${target.private ? 'npm run apflora:import:migrated (dev stack); for production see CLAUDE.md' : 'npm run apflora:import:example (dev stack); for the public seed see CLAUDE.md'}`,
+)
 emit(`-- Extracted: ${data.meta.extractedAt}`)
+emit(`-- Project: ${target.name} (${PROJECT_ID})`)
+if (target.private) {
+  emit('-- PRIVATE: unpublished species for the owner only. Never commit this file,')
+  emit('-- never copy it into an init directory, never ship it in an image')
+  emit('-- Re-applying resets the species in this file to the apf2 data where the seed')
+  emit('-- replaces rows (actions, subproject reports, goals, observations, history);')
+  emit('-- everything else is left alone. Add species with a seed for the new ones only')
+}
 emit('--')
 emit(`-- Example data from apflora.ch for ${data.arts.length} species:`)
 for (const art of data.arts) {
@@ -733,14 +894,34 @@ if (applyLater) {
   emit(`SET LOCAL electric.syncing TO 'true';`)
 }
 
-emit('-- project (owner role for the demo account is set by insert trigger)')
-emit(
-  `INSERT INTO projects(project_id, account_id, name, label, subproject_name_singular, subproject_name_plural, places_label_by, places_order_by) values`,
-)
-emit(
-  `  (${q(PROJECT_ID)}, ${q(ACCOUNT_ID)}, 'apflora', 'apflora', 'Art', 'Arten', 'name', 'nr,name,flurname')`,
-)
-emit(`  ON CONFLICT (project_id) DO NOTHING;`)
+if (target.private) {
+  // the owner's account owns the project. Resolved here, when the seed
+  // runs: account ids differ per database
+  emit('-- project (owned by the account of APF2_OWNER_EMAIL, resolved when the seed runs)')
+  emit(`DO $$`)
+  emit(`BEGIN`)
+  emit(`  IF NOT EXISTS (SELECT 1 FROM accounts a JOIN users u ON u.user_id = a.user_id WHERE lower(u.email) = ${q(ownerEmail)}) THEN`)
+  emit(`    RAISE EXCEPTION 'apflora seed: no account for the owner %', ${q(ownerEmail)};`)
+  emit(`  END IF;`)
+  emit(`END $$;`)
+  emit(
+    `INSERT INTO projects(project_id, account_id, name, label, subproject_name_singular, subproject_name_plural, places_label_by, places_order_by)`,
+  )
+  emit(
+    `  SELECT ${q(PROJECT_ID)}, a.account_id, ${q(target.name)}, ${q(target.name)}, 'Art', 'Arten', 'name', 'nr,name,flurname'`,
+  )
+  emit(`  FROM accounts a JOIN users u ON u.user_id = a.user_id WHERE lower(u.email) = ${q(ownerEmail)}`)
+  emit(`  ON CONFLICT (project_id) DO NOTHING;`)
+} else {
+  emit('-- project (owner role for the demo account is set by insert trigger)')
+  emit(
+    `INSERT INTO projects(project_id, account_id, name, label, subproject_name_singular, subproject_name_plural, places_label_by, places_order_by) values`,
+  )
+  emit(
+    `  (${q(PROJECT_ID)}, ${q(ACCOUNT_ID)}, ${q(target.name)}, ${q(target.name)}, 'Art', 'Arten', 'name', 'nr,name,flurname')`,
+  )
+  emit(`  ON CONFLICT (project_id) DO NOTHING;`)
+}
 emit(
   `UPDATE projects SET places_order_by = 'nr,name,flurname' WHERE project_id = ${q(PROJECT_ID)};`,
 )
@@ -883,7 +1064,12 @@ data.arts.forEach((art, i) => {
 emit(`  ON CONFLICT (subproject_id) DO NOTHING;`)
 emit('-- separate UPDATE because the sync-ignore trigger suppresses ON CONFLICT DO UPDATE')
 for (const art of data.arts) {
-  emit(`UPDATE subprojects SET data = ${jsonbOrNull(subprojectData(art))} WHERE subproject_id = ${q(subprojectId(art.ap.id))};`)
+  // only where the data differs: a re-run leaves an unchanged row untouched
+  // (the versioning trigger would archive a version of it otherwise)
+  const dataSql = jsonbOrNull(subprojectData(art))
+  emit(
+    `UPDATE subprojects SET data = ${dataSql} WHERE subproject_id = ${q(subprojectId(art.ap.id))} AND data IS DISTINCT FROM ${dataSql};`,
+  )
 }
 
 // taxonomies beyond DB-TAXREF (2017) that the arts reference (e.g. SISF
@@ -917,19 +1103,41 @@ for (const [taxonomyName, byTaxid] of extraTaxaByTaxonomy) {
   }
 }
 
+// the private project has its own copy of the taxonomies the arts reference,
+// like 11a gives the example project its DB-TAXREF (2017):
+// subproject_taxa and check_taxa reference them, and every client enforces
+// the foreign keys, so the referenced rows must be inside the project
+if (target.private) {
+  const taxonomyNames = [
+    ...new Set(data.arts.map((art) => art.taxonomie.taxonomie_name ?? TAXONOMY_NAME)),
+  ]
+  const names = taxonomyNames.map(q).join(', ')
+  emit(`-- the project's own copy of the example project's ${names}`)
+  emit(`INSERT INTO taxonomies(project_id, name, type)`)
+  emit(`  SELECT ${q(PROJECT_ID)}, t.name, t.type FROM taxonomies t`)
+  emit(`  WHERE t.project_id = ${q(EXAMPLE_PROJECT_ID)} AND t.name IN (${names})`)
+  emit(`    AND NOT EXISTS (SELECT 1 FROM taxonomies x WHERE x.project_id = ${q(PROJECT_ID)} AND x.name = t.name);`)
+  emit(`INSERT INTO taxa(taxonomy_id, name, id_in_source)`)
+  emit(`  SELECT own.taxonomy_id, src.name, src.id_in_source`)
+  emit(`  FROM taxonomies src_tax JOIN taxa src USING (taxonomy_id)`)
+  emit(`  JOIN taxonomies own ON own.project_id = ${q(PROJECT_ID)} AND own.name = src_tax.name`)
+  emit(`  WHERE src_tax.project_id = ${q(EXAMPLE_PROJECT_ID)} AND src_tax.name IN (${names})`)
+  emit(`    AND NOT EXISTS (SELECT 1 FROM taxa x WHERE x.taxonomy_id = own.taxonomy_id AND x.id_in_source = src.id_in_source);`)
+}
+
 emit('-- link subprojects to their taxon in the seeded taxonomy of its source')
 for (const art of data.arts) {
   emit(
     `INSERT INTO subproject_taxa(subproject_taxon_id, subproject_id, taxon_id)`,
   )
   emit(
-    `  SELECT ${q(art.taxonomie.id)}, ${q(subprojectId(art.ap.id))}, t.taxon_id`,
+    `  SELECT ${q(apf2Id(art.taxonomie.id))}, ${q(subprojectId(art.ap.id))}, t.taxon_id`,
   )
   emit(
     `  FROM taxa t JOIN taxonomies USING (taxonomy_id)`,
   )
   emit(
-    `  WHERE t.id_in_source = ${q(art.taxonomie.taxid)} AND taxonomies.name = ${q(art.taxonomie.taxonomie_name ?? TAXONOMY_NAME)}`,
+    `  WHERE t.id_in_source = ${q(art.taxonomie.taxid)} AND taxonomies.name = ${q(art.taxonomie.taxonomie_name ?? TAXONOMY_NAME)} AND taxonomies.project_id = ${q(PROJECT_ID)}`,
   )
   emit(`  ON CONFLICT (subproject_taxon_id) DO NOTHING;`)
 }
@@ -965,7 +1173,7 @@ const einheitText = Object.fromEntries(
   data.werte.einheit.map((w) => [parseInt(w.code, 10), w.text]),
 )
 emit(`INSERT INTO units(unit_id, project_id, name, summable, sort, type) values`)
-const einheitEntries = [...einheitCounts.keys()].sort((a, b) => a - b)
+const einheitEntries = [...new Set([...einheitCounts.keys(), ...companionUnitCodes])].sort((a, b) => a - b)
 einheitEntries.forEach((code, i) => {
   const name = einheitText[code]
   // "Art ist vorhanden" is a presence statement, not a summable quantity
@@ -1128,7 +1336,7 @@ for (const table of ['places_history', 'subprojects_history']) {
 }
 
 emit('-- historized versions of subprojects (apf2: ap_history snapshots)')
-emit(`DELETE FROM subprojects_history WHERE project_id = ${q(PROJECT_ID)};`)
+emit(`DELETE FROM subprojects_history WHERE ${seededScope('subproject_id')};`)
 emit(`-- subprojects_history (${subprojectHistoryRows.length} rows)`)
 if (subprojectHistoryRows.length) {
   emit(`INSERT INTO subprojects_history(subproject_id, project_id, name, start_year, data, created_at, updated_at, sys_period) values`)
@@ -1136,7 +1344,7 @@ if (subprojectHistoryRows.length) {
 }
 
 emit('-- historized versions of places (apf2: pop/tpop_history snapshots)')
-emit(`DELETE FROM places_history WHERE subproject_id IN (SELECT subproject_id FROM subprojects WHERE project_id = ${q(PROJECT_ID)});`)
+emit(`DELETE FROM places_history WHERE ${seededScope('subproject_id')};`)
 emit(`-- places_history (${placeHistoryRows.length} rows)`)
 for (let i = 0; i < placeHistoryRows.length; i += 500) {
   const chunk = placeHistoryRows.slice(i, i + 500)
@@ -1152,7 +1360,7 @@ emitChunked('checks (apf2: tpopkontr; presented as the table views Feld-Kontroll
 }, checks.map((c) => [q(c.id), q(c.place), qOrNull(c.date), jsonbOrNull(c.data)]))
 
 emit('-- actions are re-created so corrected dates (jahr vs datum conflicts) reach existing databases')
-emit(`DELETE FROM actions WHERE place_id IN (SELECT place_id FROM places WHERE subproject_id IN (SELECT subproject_id FROM subprojects WHERE project_id = ${q(PROJECT_ID)}));`)
+emit(`DELETE FROM actions WHERE place_id IN (SELECT place_id FROM places WHERE ${seededScope('subproject_id')});`)
 emitChunked('actions (apf2: tpopmassn)', {
   table: 'actions',
   cols: ['action_id', 'place_id', 'date', 'data'],
@@ -1206,14 +1414,14 @@ const apberData = (bericht) => {
 }
 
 emit('-- subproject_reports are re-created so apber data replaces hand-written or empty rows')
-emit(`DELETE FROM subproject_reports WHERE subproject_id IN (SELECT subproject_id FROM subprojects WHERE project_id = ${q(PROJECT_ID)});`)
+emit(`DELETE FROM subproject_reports WHERE ${seededScope('subproject_id')};`)
 emitChunked('subproject_reports (apf2: apber)', {
   table: 'subproject_reports',
   cols: ['subproject_report_id', 'subproject_id', 'year', 'data'],
   pk: 'subproject_report_id',
 }, data.arts.flatMap((art) => {
   return (art.ap.berichte ?? []).map((bericht) => ({
-    id: bericht.id,
+    id: apf2Id(bericht.id),
     subproject: subprojectId(art.ap.id),
     year: bericht.jahr,
     data: (() => {
@@ -1228,14 +1436,14 @@ emitChunked('subproject_reports (apf2: apber)', {
 ]))
 
 emit('-- goals (apf2: ziel) — delete-first so re-seeds replace edited rows')
-emit(`DELETE FROM goals WHERE subproject_id IN (SELECT subproject_id FROM subprojects WHERE project_id = ${q(PROJECT_ID)});`)
+emit(`DELETE FROM goals WHERE ${seededScope('subproject_id')};`)
 emitChunked('goals (apf2: ziel)', {
   table: 'goals',
   cols: ['goal_id', 'subproject_id', 'year', 'name', 'data'],
   pk: 'goal_id',
 }, data.arts.flatMap((art) => {
   return (art.ap.ziele ?? []).map((ziel) => ({
-    id: derivedId('goal', ziel.id),
+    id: apf2Id(ziel.id),
     subproject: subprojectId(art.ap.id),
     year: ziel.jahr,
     name: ziel.bezeichnung,
@@ -1273,7 +1481,7 @@ for (const [artIndex, rows] of checkTaxaByArt) {
       .join(', ')}) AS v(check_taxon_id, check_id, unit_id, quantity_numeric)`,
   )
   emit(
-    `  CROSS JOIN (SELECT t2.taxon_id FROM taxa t2 JOIN taxonomies USING (taxonomy_id) WHERE t2.id_in_source = ${q(art.taxonomie.taxid)} AND taxonomies.name = ${q(art.taxonomie.taxonomie_name ?? TAXONOMY_NAME)} LIMIT 1) t`,
+    `  CROSS JOIN (SELECT t2.taxon_id FROM taxa t2 JOIN taxonomies USING (taxonomy_id) WHERE t2.id_in_source = ${q(art.taxonomie.taxid)} AND taxonomies.name = ${q(art.taxonomie.taxonomie_name ?? TAXONOMY_NAME)} AND taxonomies.project_id = ${q(PROJECT_ID)} LIMIT 1) t`,
   )
   emit(
     `  LEFT JOIN units u ON u.unit_id = v.unit_id AND u.project_id = ${q(PROJECT_ID)}`,
@@ -1282,7 +1490,7 @@ for (const [artIndex, rows] of checkTaxaByArt) {
 }
 
 emit('-- observations are re-created so changed assignments reach existing databases')
-emit(`DELETE FROM observation_imports WHERE subproject_id IN (SELECT subproject_id FROM subprojects WHERE project_id = ${q(PROJECT_ID)});`)
+emit(`DELETE FROM observation_imports WHERE ${seededScope('subproject_id')};`)
 emitChunked('observation_imports (apf2: beob, one per art and quelle)', {
   table: 'observation_imports',
   cols: ['observation_import_id', 'subproject_id', 'id_field', 'inserted_count', 'label_creation', 'name'],
@@ -1301,36 +1509,28 @@ emitChunked('observations (apf2: beob; geometry from apf2 geom_point, assignment
 ]))
 
 emit('-- refresh labels of existing rows (the inserts above conflict-do-nothing,')
-emit('-- and the label triggers skip while electric.syncing is set)')
+emit('-- and the label triggers skip while electric.syncing is set). Only rows')
+emit('-- whose label differs: the updated_at trigger would otherwise change')
+emit('-- every row, and the versioning trigger archive a version of each')
+const placeLabelSql = `CASE WHEN projects.places_label_by IS NULL THEN places.place_id::text
+    WHEN projects.places_label_by = 'id' THEN places.place_id::text
+    WHEN projects.places_label_by = 'level' THEN places.level::text
+    WHEN projects.places_label_by = 'name' THEN coalesce(nullif(places.name, ''), places.place_id::text)
+    WHEN places.data -> projects.places_label_by IS NULL THEN places.place_id::text
+    ELSE places.data ->> projects.places_label_by END`
 emit(`UPDATE places SET label =`)
+emit(`  ${placeLabelSql}`)
 emit(
-  `  CASE WHEN projects.places_label_by IS NULL THEN places.place_id::text`,
+  `  FROM projects WHERE projects.project_id = ${q(PROJECT_ID)} AND ${seededScope('places.subproject_id')}`,
 )
-emit(
-  `    WHEN projects.places_label_by = 'id' THEN places.place_id::text`,
-)
-emit(
-  `    WHEN projects.places_label_by = 'level' THEN places.level::text`,
-)
-emit(
-  `    WHEN projects.places_label_by = 'name' THEN coalesce(nullif(places.name, ''), places.place_id::text)`,
-)
-emit(
-  `    WHEN places.data -> projects.places_label_by IS NULL THEN places.place_id::text`,
-)
-emit(
-  `    ELSE places.data ->> projects.places_label_by END`,
-)
-emit(
-  `  FROM projects WHERE projects.project_id = ${q(PROJECT_ID)} AND places.subproject_id IN (SELECT subproject_id FROM subprojects WHERE project_id = ${q(PROJECT_ID)});`,
-)
+emit(`    AND places.label IS DISTINCT FROM (${placeLabelSql});`)
+const checkTaxonLabelSql = `coalesce((SELECT u.name FROM units u WHERE u.unit_id = ct.unit_id AND u.project_id = ${q(PROJECT_ID)}), '(keine Einheit)') || ': ' || coalesce(ct.quantity_numeric::text, '(keine Anzahl)')`
 emit(`UPDATE check_taxa ct SET label =`)
+emit(`  ${checkTaxonLabelSql}`)
 emit(
-  `  coalesce((SELECT u.name FROM units u WHERE u.unit_id = ct.unit_id AND u.project_id = ${q(PROJECT_ID)}), '(keine Einheit)') || ': ' || coalesce(ct.quantity_numeric::text, '(keine Anzahl)')`,
+  `WHERE ct.check_id IN (SELECT c.check_id FROM checks c JOIN places pl ON pl.place_id = c.place_id WHERE ${seededScope('pl.subproject_id')})`,
 )
-emit(
-  `WHERE ct.check_id IN (SELECT c.check_id FROM checks c JOIN places pl ON pl.place_id = c.place_id WHERE pl.subproject_id IN (SELECT subproject_id FROM subprojects WHERE project_id = ${q(PROJECT_ID)}));`,
-)
+emit(`  AND ct.label IS DISTINCT FROM ${checkTaxonLabelSql};`)
 
 emit('-- fail loudly if the seeded data is incomplete')
 emit(`DO $$`)
@@ -1339,52 +1539,52 @@ emit(`  expected constant integer := ${places1.length + places2.length};`)
 emit(`  got integer;`)
 emit(`BEGIN`)
 emit(
-  `  SELECT count(*) INTO got FROM places WHERE subproject_id IN (SELECT subproject_id FROM subprojects WHERE project_id = ${q(PROJECT_ID)});`,
+  `  SELECT count(*) INTO got FROM places WHERE ${seededScope('subproject_id')};`,
 )
 emit(`  IF got <> expected THEN`)
 emit(`    RAISE EXCEPTION 'apflora seed: expected % places, got %', expected, got;`)
 emit(`  END IF;`)
-emit(`  SELECT count(*) INTO got FROM places_history WHERE subproject_id IN (SELECT subproject_id FROM subprojects WHERE project_id = ${q(PROJECT_ID)});`)
+emit(`  SELECT count(*) INTO got FROM places_history WHERE ${seededScope('subproject_id')};`)
 emit(`  IF got <> ${placeHistoryRows.length} THEN`)
 emit(`    RAISE EXCEPTION 'apflora seed: expected % places_history rows, got %', ${placeHistoryRows.length}, got;`)
 emit(`  END IF;`)
-emit(`  SELECT count(*) INTO got FROM checks c JOIN places p USING (place_id) WHERE p.subproject_id IN (SELECT subproject_id FROM subprojects WHERE project_id = ${q(PROJECT_ID)});`)
+emit(`  SELECT count(*) INTO got FROM checks c JOIN places p USING (place_id) WHERE ${seededScope('p.subproject_id')};`)
 emit(`  IF got <> ${checks.length} THEN`)
 emit(`    RAISE EXCEPTION 'apflora seed: expected % checks, got %', ${checks.length}, got;`)
 emit(`  END IF;`)
-emit(`  SELECT count(*) INTO got FROM actions a JOIN places p USING (place_id) WHERE p.subproject_id IN (SELECT subproject_id FROM subprojects WHERE project_id = ${q(PROJECT_ID)});`)
+emit(`  SELECT count(*) INTO got FROM actions a JOIN places p USING (place_id) WHERE ${seededScope('p.subproject_id')};`)
 emit(`  IF got <> ${actions.length} THEN`)
 emit(`    RAISE EXCEPTION 'apflora seed: expected % actions, got %', ${actions.length}, got;`)
 emit(`  END IF;`)
-emit(`  SELECT count(*) INTO got FROM check_reports r JOIN places p USING (place_id) WHERE p.subproject_id IN (SELECT subproject_id FROM subprojects WHERE project_id = ${q(PROJECT_ID)});`)
+emit(`  SELECT count(*) INTO got FROM check_reports r JOIN places p USING (place_id) WHERE ${seededScope('p.subproject_id')};`)
 emit(`  IF got <> ${checkReports.length} THEN`)
 emit(`    RAISE EXCEPTION 'apflora seed: expected % check_reports, got %', ${checkReports.length}, got;`)
 emit(`  END IF;`)
-emit(`  SELECT count(*) INTO got FROM action_reports r JOIN places p USING (place_id) WHERE p.subproject_id IN (SELECT subproject_id FROM subprojects WHERE project_id = ${q(PROJECT_ID)});`)
+emit(`  SELECT count(*) INTO got FROM action_reports r JOIN places p USING (place_id) WHERE ${seededScope('p.subproject_id')};`)
 emit(`  IF got <> ${actionReports.length} THEN`)
 emit(`    RAISE EXCEPTION 'apflora seed: expected % action_reports, got %', ${actionReports.length}, got;`)
 emit(`  END IF;`)
-emit(`  SELECT count(*) INTO got FROM goals WHERE subproject_id IN (SELECT subproject_id FROM subprojects WHERE project_id = ${q(PROJECT_ID)});`)
+emit(`  SELECT count(*) INTO got FROM goals WHERE ${seededScope('subproject_id')};`)
 emit(`  IF got <> ${data.arts.reduce((s2, art) => s2 + (art.ap.ziele?.length ?? 0), 0)} THEN`)
 emit(`    RAISE EXCEPTION 'apflora seed: expected % goals, got %', ${data.arts.reduce((s2, art) => s2 + (art.ap.ziele?.length ?? 0), 0)}, got;`)
 emit(`  END IF;`)
-emit(`  SELECT count(*) INTO got FROM subproject_reports WHERE subproject_id IN (SELECT subproject_id FROM subprojects WHERE project_id = ${q(PROJECT_ID)});`)
+emit(`  SELECT count(*) INTO got FROM subproject_reports WHERE ${seededScope('subproject_id')};`)
 emit(`  IF got <> ${data.arts.reduce((s2, art) => s2 + (art.ap.berichte?.length ?? 0), 0)} THEN`)
 emit(`    RAISE EXCEPTION 'apflora seed: expected % subproject_reports, got %', ${data.arts.reduce((s2, art) => s2 + (art.ap.berichte?.length ?? 0), 0)}, got;`)
 emit(`  END IF;`)
-emit(`  SELECT count(*) INTO got FROM check_taxa ct JOIN checks c USING (check_id) JOIN places p USING (place_id) WHERE p.subproject_id IN (SELECT subproject_id FROM subprojects WHERE project_id = ${q(PROJECT_ID)});`)
+emit(`  SELECT count(*) INTO got FROM check_taxa ct JOIN checks c USING (check_id) JOIN places p USING (place_id) WHERE ${seededScope('p.subproject_id')};`)
 emit(`  IF got <> ${checkTaxaCount} THEN`)
 emit(`    RAISE EXCEPTION 'apflora seed: expected % check_taxa, got %', ${checkTaxaCount}, got;`)
 emit(`  END IF;`)
-emit(`  SELECT count(*) INTO got FROM subproject_taxa st JOIN subprojects s USING (subproject_id) WHERE s.project_id = ${q(PROJECT_ID)};`)
+emit(`  SELECT count(*) INTO got FROM subproject_taxa st JOIN subprojects s USING (subproject_id) WHERE ${seededScope('st.subproject_id')};`)
 emit(`  IF got <> ${data.arts.length} THEN`)
 emit(`    RAISE EXCEPTION 'apflora seed: expected % subproject_taxa (DB-TAXREF taxa missing?), got %', ${data.arts.length}, got;`)
 emit(`  END IF;`)
-emit(`  SELECT count(*) INTO got FROM observation_imports WHERE subproject_id IN (SELECT subproject_id FROM subprojects WHERE project_id = ${q(PROJECT_ID)});`)
+emit(`  SELECT count(*) INTO got FROM observation_imports WHERE ${seededScope('subproject_id')};`)
 emit(`  IF got <> ${observationImports.length} THEN`)
 emit(`    RAISE EXCEPTION 'apflora seed: expected % observation_imports, got %', ${observationImports.length}, got;`)
 emit(`  END IF;`)
-emit(`  SELECT count(*) INTO got FROM observations o JOIN observation_imports oi USING (observation_import_id) JOIN subprojects s ON oi.subproject_id = s.subproject_id WHERE s.project_id = ${q(PROJECT_ID)};`)
+emit(`  SELECT count(*) INTO got FROM observations o JOIN observation_imports oi USING (observation_import_id) JOIN subprojects s ON oi.subproject_id = s.subproject_id WHERE ${seededScope('s.subproject_id')};`)
 emit(`  IF got <> ${observations.length} THEN`)
 emit(`    RAISE EXCEPTION 'apflora seed: expected % observations, got %', ${observations.length}, got;`)
 emit(`  END IF;`)
@@ -1406,11 +1606,61 @@ emit(`    RAISE EXCEPTION 'apflora seed: % own vector layers without a presentat
 emit(`  END IF;`)
 emit(`END $$;`)
 
+if (target.private) {
+  emit('-- charts, report fields and the report design')
+  emit(companionSql)
+
+  emit('-- the owner: a directory row and the own role, and both down to every')
+  emit('-- subproject and place. That is what projects_insert_owner_trigger and')
+  emit('-- the role cascade write (both skip while electric.syncing is set) — the')
+  emit('-- statements of scripts/import-apflora.mjs. Only the account owner gets')
+  emit('-- own: a re-run adds the roles of new species and must not raise')
+  emit('-- anyone the owner added since')
+  emit(`INSERT INTO project_users(project_id, email, auth_user_id)`)
+  emit(`  SELECT ${q(PROJECT_ID)}, coalesce(a.email, u.email), a.user_id`)
+  emit(`  FROM projects p`)
+  emit(`  JOIN accounts a ON a.account_id = p.account_id`)
+  emit(`  LEFT JOIN users u ON u.user_id = a.user_id`)
+  emit(`  WHERE p.project_id = ${q(PROJECT_ID)} AND a.user_id IS NOT NULL AND coalesce(a.email, u.email) IS NOT NULL`)
+  emit(`ON CONFLICT (project_id, email) DO UPDATE SET auth_user_id = EXCLUDED.auth_user_id;`)
+  emit(`INSERT INTO project_roles(project_id, project_user_id, role, label)`)
+  emit(`  SELECT ${q(PROJECT_ID)}, pu.project_user_id, 'own', roles_label(pu.project_user_id, 'own'::user_roles_enum)`)
+  emit(`  FROM project_users pu`)
+  emit(`  WHERE pu.project_id = ${q(PROJECT_ID)} AND lower(pu.email) = ${q(ownerEmail)}`)
+  emit(`ON CONFLICT (project_user_id, project_id) DO NOTHING;`)
+  emit(`INSERT INTO subproject_roles(subproject_id, project_user_id, role, label)`)
+  emit(`  SELECT s.subproject_id, pr.project_user_id, pr.role, roles_label(pr.project_user_id, pr.role)`)
+  emit(`  FROM project_roles pr`)
+  emit(`  JOIN subprojects s ON s.project_id = pr.project_id`)
+  emit(`  WHERE pr.project_id = ${q(PROJECT_ID)} AND pr.role NOT IN ('read-specific', 'write-specific')`)
+  emit(`ON CONFLICT (project_user_id, subproject_id) DO UPDATE SET role = EXCLUDED.role, label = EXCLUDED.label;`)
+  emit(`INSERT INTO place_roles(place_id, project_user_id, role, label)`)
+  emit(`  SELECT p.place_id, pr.project_user_id, pr.role, roles_label(pr.project_user_id, pr.role)`)
+  emit(`  FROM project_roles pr`)
+  emit(`  JOIN subprojects s ON s.project_id = pr.project_id`)
+  emit(`  JOIN places p ON p.subproject_id = s.subproject_id`)
+  emit(`  WHERE pr.project_id = ${q(PROJECT_ID)} AND pr.role NOT IN ('read-specific', 'write-specific')`)
+  emit(`ON CONFLICT (project_user_id, place_id) DO UPDATE SET role = EXCLUDED.role, label = EXCLUDED.label;`)
+
+  emit('-- fail loudly if the owner did not get their role')
+  emit(`DO $$`)
+  emit(`DECLARE`)
+  emit(`  got integer;`)
+  emit(`BEGIN`)
+  emit(`  SELECT count(*) INTO got FROM project_roles pr JOIN project_users pu USING (project_user_id)`)
+  emit(`  WHERE pr.project_id = ${q(PROJECT_ID)} AND pr.role = 'own' AND lower(pu.email) = ${q(ownerEmail)};`)
+  emit(`  IF got <> 1 THEN`)
+  emit(`    RAISE EXCEPTION 'apflora seed: expected the own role of the owner %, got % rows', ${q(ownerEmail)}, got;`)
+  emit(`  END IF;`)
+  emit(`END $$;`)
+}
+
 emit('COMMIT;')
 emit('')
 
 writeFileSync(sqlPath, out.join('\n'))
 console.log(`Written: ${sqlPath}`)
+console.log(`Project: ${target.name} (${PROJECT_ID})${target.private ? ` — private, owner ${ownerEmail}` : ''}`)
 console.log(
   `Rows: ${places1.length} places L1, ${places2.length} places L2, ${checks.length} checks, ${actions.length} actions, ${checkReports.length} check_reports, ${actionReports.length} action_reports, ${placeHistoryRows.length} places_history, ${checkTaxaCount} check_taxa, ${observations.length} observations (${observationImports.length} imports), ${fieldDefs.length} fields`,
 )

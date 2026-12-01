@@ -409,7 +409,7 @@ A provider is enabled by its credentials in the auth server's environment. Witho
 
 A sign-in that fails comes back to the login page with `?error=<code>`, which the page turns into a message (`getOAuthErrorKind` in `src/modules/signInError.ts`).
 
-"Anmeldemethoden" in the user menu lists the ways into the account and lets users link or unlink Google and Microsoft themselves (`account.accountLinking.allowDifferentEmails`: the provider's address may differ from the account's — for this explicit, authenticated flow only; linking at sign-in still needs matching addresses). A provider account that already has an account of its own is refused by the library (`account_already_linked_to_different_user`); uniting two accounts would be a merge. A provider whose sign-in presents an e-mail that already belongs to a verified account links the two (the library's rule); an account whose e-mail was never verified is left alone and the user is told to sign in as before.
+"Anmeldemethoden" on the settings page (`/data/settings`, see "Settings page" below) lists the ways into the account and lets users link or unlink Google and Microsoft themselves (`account.accountLinking.allowDifferentEmails`: the provider's address may differ from the account's — for this explicit, authenticated flow only; linking at sign-in still needs matching addresses). A provider account that already has an account of its own is refused by the library (`account_already_linked_to_different_user`); uniting two accounts would be a merge. A provider whose sign-in presents an e-mail that already belongs to a verified account links the two (the library's rule); an account whose e-mail was never verified is left alone and the user is told to sign in as before.
 
 ### Microsoft (Entra ID)
 
@@ -508,24 +508,43 @@ docker compose logs auth --tail 50
 
 To enable verification in dev, set `REQUIRE_EMAIL_VERIFICATION=true` in the dev environment and restart the auth container.
 
+## Settings page
+
+Everything about the signed-in user is on `/data/settings` (`src/formsAndLists/settings/index.tsx`). The header's avatar button (`src/components/LayoutProtected/Header/User/UserButton.tsx`) opens the page. Pressed again on the page, it goes back to where the page was opened from; opened directly (bookmark, new tab) it goes to the start page.
+
+| Section                | Content                                                            | Stored in                                                             |
+| ---------------------- | ------------------------------------------------------------------ | --------------------------------------------------------------------- |
+| Anmeldung & Sicherheit | e-mail address, sign-in methods, password, 2FA, passkeys           | auth server; the e-mail is the `users` row                            |
+| App-Einstellungen      | form layout, language, appearance, navigation                      | `users` row, or this browser only (`atomWithStorage`)                 |
+| Deine Daten            | export, delete account                                             | —                                                                     |
+| Abmelden               | sign out                                                           | —                                                                     |
+
+The sign-in entries and "Abmelden" open the dialogs the header owns (`UserDialogs` next to the button, through `userDialogAtom` in `userDialog.ts`). The passkey prompt opens the passkey dialog the same way.
+
+The user record (`src/formsAndLists/user/index.tsx`) is a record like any other. On the signed-in user's own row the e-mail is read-only, and the row has no generic delete button: "Konto löschen" on the settings page is the way to delete it, as it clears the local data too.
+
+The e-mail field writes `users.email` — the column better-auth uses as the login identity — through the synced update like any other column. The new address is not verified: better-auth's `/change-email` needs `emailVerification.sendVerificationEmail`, which this server does not configure (it sends OTPs instead).
+
 ## Removing a User
 
-A user can delete their own account from the user form (`src/formsAndLists/user/index.tsx`) in the **Data** section.
+A user can delete their own account on the settings page (`src/formsAndLists/settings/index.tsx`) in the **Deine Daten** section.
 
 ### What happens
 
-1. A confirmation dialog (`src/formsAndLists/user/DeleteAccountDialog.tsx`) warns the user that deletion is **permanent and irreversible**, and hints that they can export their data first.
+1. The button is red. A confirmation dialog (`src/formsAndLists/settings/DeleteAccountDialog.tsx`) warns the user that deletion is **permanent and irreversible**, hints that they can export their data first, and asks for the account's e-mail address: "Konto dauerhaft löschen" stays disabled until it is typed.
 2. On confirmation, a `DELETE FROM users WHERE user_id = $1` is sent directly to the PostgREST API (`constants.getPostgrestUri()`). Referential integrity (cascade deletes) removes all related data server-side.
 3. After a successful delete, `clearLocalSyncedData()` is called to wipe local PGlite state, IndexedDB databases, browser caches and persisted localStorage.
 4. The browser is redirected to `/`.
 
 ### Relevant files
 
-| File                                             | Purpose                                         |
-| ------------------------------------------------ | ----------------------------------------------- |
-| `src/formsAndLists/user/index.tsx`               | "Delete account" button in the Data section     |
-| `src/formsAndLists/user/DeleteAccountDialog.tsx` | Confirmation dialog; executes the delete + wipe |
-| `src/modules/clearLocalSyncedData.ts`            | Clears all local sync state and caches          |
+| File                                                | Purpose                                         |
+| --------------------------------------------------- | ----------------------------------------------- |
+| `src/formsAndLists/settings/index.tsx`              | "Delete account" button in the data section     |
+| `src/formsAndLists/settings/DeleteAccountDialog.tsx` | Confirmation dialog; executes the delete + wipe |
+| `src/modules/clearLocalSyncedData.ts`               | Clears all local sync state and caches          |
+
+The red outline and text of the two delete buttons come from `src/formsAndLists/settings/dangerButton.module.css`.
 
 # 6 User Roles
 
@@ -576,6 +595,7 @@ The user-facing documentation of this model lives in `docs/docsMd/user-roles_{de
 18. Critical for speed: Sync subqueries
 19. Critical for speed: Write checks, especially when data is imported. Batch imports!
 20. Most critical for speed: Ensure that changing a role does not lead to re-syncing already synced rows other than `..._users` or for users not involved. This rules out the array-column per role approach!
+21. Reads through PostgREST were not covered by 12–16: the write-permission triggers gate writes, the Electric shapes gate sync, so any signed-in user could read every table through the API. Done: `backend/db/init/31_rolePolicies.sql` adds row-level security for `app_user` — see section 19.
 
 You can now log in at the dev backend as test@test.ch / test-test-2026 and see all the seeded data (email verification is disabled in dev; accounts older than the 1-hour grace period need `email_verified = true` in the db)
 
@@ -953,6 +973,12 @@ a filter presets nothing.
 - Client (PGlite): `SqlInitializer.tsx` runs the mirrored `ownVectorLayers.sql`
   on existing databases, before the sync guards — which it feeds a new
   foreign key: it adds the column and drops the two old triggers.
+- The apflora split ("Two projects", above) is not applied to an existing
+  database: the example project's row ids became derived, so both stacks were
+  rebuilt from scratch (`cd backend-dev && docker compose down -v && docker
+  compose up -d --build`; on production `--from-scratch`). The init chain
+  does not create `apflora_migrated`: generate its seed and apply it by hand
+  (CLAUDE.md, "Seeding `apflora_migrated`").
 
 ## Apflora example
 
@@ -984,33 +1010,101 @@ Labels follow apflora.ch (`apf2/sql/apflora/createComputedLabels.sql`):
 
 ### Importing apflora data into the dev backend
 
-Two npm scripts drive the whole pipeline (extract → generate → apply):
+The dev stack holds what production holds (see "Two projects" below):
+`apflora_example` with Abies alba alone, and the private `apflora_migrated`
+to test with. Two npm scripts drive the pipeline (extract → generate →
+apply):
 
 ```bash
-npm run apflora:import:test   # the three example species (Abies alba, Aldrovanda vesiculosa, Pulsatilla vulgaris)
-npm run apflora:import:all    # every art of the apf2 dump
+npm run apflora:import:example    # resets apflora_example: Abies alba, as on production
+npm run apflora:import:migrated   # adds (or re-applies) apflora_migrated: the three test species
 ```
 
 `scripts/import-apflora.mjs` extracts the apf2 dump (default
 `../apf2/backend-dev/db/apflora.backup`, override with `APF2_DUMP`) to
-`seed-data/apflora/apf2-example.json` resp. `apf2-all.json` if missing,
-regenerates `11b` from it (`APF2_APPLY_LATER=1`), resets the apflora project
-(the delete cascades all its data), applies 11a–11d inside the `ps_db`
-container (files copied to `/var/tmp` — `/tmp` is a tmpfs mount where
-`docker cp` does not stick), and refreshes the place labels (the label
-triggers skip while `electric.syncing` is set, because normally Electric
-delivers labels with the rows). The reset cascades away all access rows
-(`project_users`, `project_roles`, `subproject_roles`, `place_roles`) and the
-triggers that would recreate them skip while `electric.syncing` is set, so
-the script snapshots them first and restores them afterwards by hand
-(re-creating the owner's directory row and `own` role, replicating the
-role-propagation triggers) — without this, nobody can read the imported data
-and the app's sync shows stale remnants. Switching between the modes is free:
-re-run the other script.
+`seed-data/apflora/apf2-abies.json` if missing, regenerates the local `11b`
+from it (`APF2_APPLY_LATER=1`), resets `apflora_example` (the delete
+cascades all its data), applies 11a–11d inside the `ps_db` container (files
+copied to `/var/tmp` — `/tmp` is a tmpfs mount where `docker cp` does not
+stick), and refreshes the place labels (the label triggers skip while
+`electric.syncing` is set, because normally Electric delivers labels with
+the rows). The reset cascades away all access rows (`project_users`,
+`project_roles`, `subproject_roles`, `place_roles`) and the triggers that
+would recreate them skip while `electric.syncing` is set, so the script
+snapshots them first and restores them afterwards by hand (re-creating the
+owner's directory row and `own` role, replicating the role-propagation
+triggers) — without this, nobody can read the imported data and the app's
+sync shows stale remnants.
+
+`scripts/import-apflora-migrated.mjs` is additive: it never resets anything.
+`APF2_JSON` seeds another extract into `apflora_migrated` — `apf2-all.json`
+for every species, which then has to exist already.
 
 Manual equivalent for a single file: `APF2_APPLY_LATER=1
 npm run apflora:generate`, then psql the file with `SET electric.syncing TO
 'true'` first (the write-permission triggers otherwise reject the writes).
+
+### Two projects: `apflora_example` and `apflora_migrated`
+
+The public backend keeps the apf2 species in two projects (CLAUDE.md,
+"apflora species on the public backend"):
+
+| | `apflora_example` | `apflora_migrated` |
+|---|---|---|
+| id | `0195a101-0000-7000-8000-000000000001` (called `apflora` until 2026-11-30) | `0195a101-0000-7000-8000-000000000101` |
+| holds | Abies alba | the three test species, later all |
+| members | the preview login designs it | the owner alone |
+| row ids | derived from apf2's | apf2's, unchanged |
+| seeded by | `11a`–`11d` (the init chain; the pinned Abies-only `11b` on production) | the generator's `migrated` target, applied by hand |
+
+`backend/db/generate_apflora_example_sql.mjs` takes the target as
+`APF2_PROJECT`:
+
+- `example` (default) writes the init seed from the Abies-only extract
+  (`apf2-abies.json`): the project holds the public test species alone, on
+  every stack. Its row ids are derived from apf2's (`derivedId('apf2', id)`
+  in the namespace `apflora-example`), one id per apf2 id whichever table it
+  belongs to; configuration ids come from the same namespace as before.
+  Whatever names an example-project row outside the seed therefore names a
+  derived id: `public-preview-scope.sql`, the preview login's grant in
+  `backend/auth/server.mjs` and `16_propagateSeededRoles.sql`.
+- `migrated` is private: the output must lie outside the init directories
+  (the generator refuses them), `APF2_OWNER_EMAIL` names the owner, and the
+  seed always sets `electric.syncing`. It keeps apf2's row ids as they are —
+  subprojects, places, checks, check taxa, actions, goals, reports,
+  observations — because it is where the real migration lands one day; only
+  `observation_imports` get derived ids, apf2 having no import entity. Since
+  Abies alba lives in both projects and primary keys are global, that is why
+  the example project derives its ids. The seed also copies the example
+  project's DB-TAXREF (2017) into the project — the taxon lookups are scoped
+  by project since —, carries `11c` and `11d` over with mapped ids and
+  without their replacing `DELETE`s, and writes the owner's directory row,
+  `own` role and the cascade to every subproject and place (the statements of
+  `scripts/import-apflora.mjs`). Every id literal in `11c`/`11d` has to be
+  known to the generator; a new one fails it.
+
+Two properties matter when the seed is re-applied:
+
+- Its label refresh (places, check taxa) and the subproject data update
+  touch only rows whose value differs. Otherwise `update_places_updated_at`
+  changes every row and the versioning trigger archives a version of each —
+  and the seed's own `places_history` count refuses the run.
+- It replaces what it seeds for the species in its input: actions, subproject
+  reports, goals, observations and the historized versions are deleted and
+  re-created. Places, checks, check taxa, check and action reports are not.
+  Add species with a seed for the new ones only.
+
+Dev: `npm run apflora:import:migrated` generates
+`seed-data/apflora/apf2-migrated.sql` (gitignored), applies it in one
+transaction and recreates Electric without its state volume
+(`scripts/recreate-electric.mjs`, shared with `import-apflora.mjs`: after a
+seed ran under `electric.syncing`, existing shape handles keep serving the
+old snapshot). `--remove` deletes the project again. The dev login hands out
+`own` on every project, so the dev stack syncs the private project to every
+dev user — remove it when you do not need it.
+
+`11a` deletes its taxonomies scoped to the project id. By name alone it
+would cascade away the copy `apflora_migrated` makes, on every dev reset.
 
 ### PDF attachment thumbnails
 
@@ -1169,10 +1263,14 @@ is enabled on (`place_levels.table_views`): `table_view_id` names the view,
 `own_table` + `own_table_level` the table and the level whose places its rows
 belong to, and the `name` is `view_<level>_<table_view_id>`. It draws what the
 view's filter selects. As it draws a table's rows, everything that looks up
-"the" layer of a table at a level — `LayerMenu`, the form's geometry menu, the
-observation header, the assign targets, publishing — asks for
-`table_view_id IS NULL`. Dumps leave these layers out: a dump has no table
-views, and the layer needs its view (a foreign key).
+"the" layer of a table at a level — the form's geometry menu, the observation
+header, the assign targets, publishing — asks for `table_view_id IS NULL`.
+The `LayerMenu` of a list goes by what the list shows
+(`src/modules/layerMenuQueries.ts`): a table's list offers the table's layer
+and zooms to all of its rows; the list of a view (`tableChecks.tsx`) offers
+the view's layer, names its buttons after the view and zooms to the view's
+rows. Dumps leave these layers out: a dump has no table views, and the layer
+needs its view (a foreign key).
 
 ## The rule
 
@@ -1321,10 +1419,14 @@ labels in an English UI. (This replaced the old
 `updateTableVectorLayerLabels.ts`, which wrote the derived label back into
 `vector_layers.label` on every load, producing spurious pending operations.)
 
-The layer of a table view is the exception: it carries the view's plural names
-in `label_de` … `label_it` — the rule copies them when it makes the layer, and
-a renamed view renames its layers — which `getVectorLayerLabel` shows, like a
-wfs layer's.
+The layer of a table view carries the view's plural names in `label_de` …
+`label_it` — the rule copies them when it makes the layer, and a renamed view
+renames its layers. Its display label puts the place level's plural name
+before them, read from `place_levels` at render time like the other own
+layers' parts: 'Sub-Populations: Field checks', so that a view of the same
+name on another level is told apart ('Populations: Field checks'). Either part
+falls back to German; where no place level is known, the view's name stands
+alone.
 
 WFS and upload layers use the current language's label, then the German
 label. If neither is filled in, the UI shows the layer name, or the layer ID
@@ -2499,3 +2601,127 @@ User docs: `docs/docsMd/ogc-api-features_*.md`.
 - Known simplifications: a collection's extent is its layer's, not the
   filtered subset's; `datetime` is the row's `updated_at`; the collection
   document declares no property types.
+
+# 19 Row-Level Security: The Database Enforces The Roles
+
+Decision, 2026-11-30. Until now the roles were enforced in two places: the
+Electric shapes (`backend/auth/shapeDefinitions.mjs`, checked by the auth
+server) scoped what a client _synced_, and the write-permission triggers
+(`12_writePermissionTriggers.sql`) scoped what it _wrote_. Reads through
+PostgREST were not scoped at all: PostgREST runs every signed-in user as
+`app_user`, and `00_roles.sql` grants that role `SELECT` on every table. Any
+account could read every project, and the `auth_*` tables. Child tables such
+as `check_taxa` also had no write check (section 6, item 15 knew).
+
+## What it does
+
+`backend/db/init/31_rolePolicies.sql` enables row-level security on every
+table a shape scopes, on `project_qc_assignments`, and on their `*_history`
+tables, with four policies for `app_user` on each:
+
+| Policy            | Says                                                                                                                                                                   |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `select_in_scope` | the rows the sync shape delivers, nesting included: a subproject only in a project the caller holds a role on, a place only in a subproject the caller holds a role on |
+| `insert_in_scope` | the row is inside the caller's write scope (`user_can_write_*` at its level, or at the parent's for a child row)                                                       |
+| `update_in_scope` | the row is in read scope (`USING`), the new row in write scope (`WITH CHECK`)                                                                                          |
+| `delete_in_scope` | the row is in read scope                                                                                                                                               |
+
+The write-permission triggers stay and keep the precise rules (designers
+create subprojects, only the account owner creates a project, only triggers
+set `own`) and the readable `42501`. The policies are the second gate, and
+the only one on reads and on tables without a trigger.
+
+Tables that belong to no project: `users`, `accounts` and `user_messages` are
+each user's own (an app admin may change any user row and account);
+`messages` are read by everybody and written by app admins only. The admin
+claim comes from the auth server (`backend/auth/postgrestToken.mjs`,
+`APP_ADMIN_EMAILS`: the list the client reads as `VITE_APP_ADMIN_EMAILS`).
+
+better-auth's tables (`auth_*`) and pg_jobmon's get no API access at all.
+
+## Why every policy calls probes only
+
+apf2's write policies were slow for the same reason a first draft of this
+was slow here: a policy written as `column IN (SELECT … FROM role tables …)`
+becomes a hashed subplan that materializes the caller's whole visible set —
+and PostgreSQL applies the SELECT policy to every `UPDATE` and `DELETE` with
+a `WHERE`, so a one-row save paid it too. On the dev stack (1410 visible
+places): 561 ms for one `UPDATE checks … WHERE check_id = …`, and the nested
+policies of the role tables ran three probes for every _other_ user's row.
+
+Now every policy calls `SECURITY DEFINER` functions that answer by index
+lookups outward from the row: `user_reads_project`, `user_reads_subproject`,
+`user_reads_place`, `user_reads_scoped`, `user_reads_parent`,
+`user_reads_taxonomy`, `user_reads_taxon`, `user_reads_vector_layer`,
+`user_reads_observation_import`, `user_reads_user`, `user_reads_account`,
+and `user_can_write_scoped`, `user_can_write_parent`,
+`user_can_write_place_row`, `user_can_write_observation`. The same update
+takes 0.3 ms, whatever the caller can see. A bulk read pays per row (about
+25 µs): one species' 9216 `places_history` rows take 0.24 s as `app_user`.
+Those are the reports, the only bulk reads through PostgREST; Electric syncs
+by replication and sees no policy.
+
+## Rules for changes
+
+- A table the client syncs needs a shape **and** a row in the spec table of
+  `31_rolePolicies.sql`. Without a policy every signed-in user reads it
+  through the API. `tests/rolePolicies.test.ts` fails when a shaped table
+  lacks one of the four policies.
+- Never select from a table inside a policy. From its own table it is
+  infinite recursion; from another, that table's policies nest into every
+  row checked. Write a probe.
+- Writes that SECURITY INVOKER triggers make run as `app_user` and must pass
+  the policies. The role cascade, inherit and label triggers write rows for
+  _other_ members, so the role tables let whoever manages or writes a scope
+  read and write its role rows; `projects_insert_owner_trigger` writes the
+  creator's directory and owner rows before any role exists, so the account
+  owner may read and write the member rows of their own projects.
+- Under row-level security an `INSERT … ON CONFLICT` also has to pass the
+  read scope for the row it proposes (a plain INSERT does not; verified on
+  PostgreSQL 18.7). `projects_insert_owner_trigger` inserts the owner row
+  with `ON CONFLICT DO UPDATE`: project creation failed until the read scope
+  of `project_roles` had the account-owner arm.
+- A partition read directly does not get its parent's policies (PostgreSQL
+  18.7). `app_user` loses its grants on history partitions, and the event
+  trigger `role_policies_partition_created` revokes them on every partition
+  made under a protected parent (pg_partman's, a seed's, an import's).
+  Through the parent a partition needs no grant.
+- `versioning()` runs as the caller: the history tables' write checks accept
+  a row in the caller's write or read scope.
+- Reference data (`field_types`, `widget_types`, `widgets_for_fields`,
+  `crs`, `qcs`, `exports`) has no policy: readable and writable by any
+  signed-in user, as before. `qcs_name_update_qc_assignments_label_trigger`
+  and `exports_name_update_export_assignments_label_trigger` propagate a
+  renamed row's label only into projects the caller can read.
+- The OGC API – Features role `oapif_reader` gets `USING (true)` on the six
+  tables it reads (section 18).
+
+## Applying it to an existing database
+
+The init scripts do not run on an existing volume; the file needs the
+helpers of `11e`, `get_jwt_user_id` of `12` and the role `oapif_reader` of
+`27`. Apply it as `postgres` in one transaction. It is idempotent and ends
+with `NOTIFY pgrst, 'reload schema'`:
+
+```bash
+docker exec -i ps_db psql -X -v ON_ERROR_STOP=1 -1 -U postgres -d ps \
+  < backend/db/init/31_rolePolicies.sql
+```
+
+`deploy-backend.sh` refuses to deploy a database without the policies and
+the event trigger. Undo is documented at the top of the file.
+
+## Tests
+
+- `tests/rolePoliciesParity.test.ts`: for six users, every scoped table, live
+  and in its history table, shows `app_user` exactly the rows the shape's
+  `where` clause selects. This is the guard against drift between the shapes
+  and the policies.
+- `tests/rolePolicies.test.ts`: coverage, who may write what, the trigger
+  paths (project creation, subproject, place, granting and lowering roles),
+  history partitions, users/accounts/messages, the OGC reader role, and that
+  a one-row update's plan scans none of the role tables.
+- `tests/postgrestToken.test.ts`: the admin claim.
+- `tests/helpers/rolePoliciesFixture.ts` seeds one row per table, scope and
+  level for them. Against the dev stack the same comparison ran for seven
+  staged users over 113 tables (live and history) with no mismatch.
