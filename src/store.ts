@@ -6,6 +6,16 @@ import type { PGlite } from '@electric-sql/pglite'
 import type { PostgrestClient } from '@supabase/postgrest-js'
 import type { LatLngBoundsExpression } from 'leaflet'
 import { constants } from './modules/constants.ts'
+import type {
+  MapConnectivity,
+  OfflineMapRegion,
+} from './modules/offlineMaps/types.ts'
+import type { ProbeResult } from './modules/offlineMaps/connectivity.ts'
+import {
+  coverageKey,
+  coverageOf,
+  type Coverage,
+} from './modules/offlineMaps/coverage.ts'
 import { v7 as uuidv7 } from 'uuid'
 import { checkWritePermission } from './modules/checkWritePermission.ts'
 import { inferPkColumn } from './modules/inferPkColumn.ts'
@@ -392,8 +402,18 @@ export const mapBoundsAtom = atom<LatLngBoundsExpression | null>(null)
 // - Any spatial queries that need to know what's currently visible
 export const mapViewportBoundsAtom = atom<ViewportBounds | null>(null)
 // center and zoom are used to set the map view to a specific center and zoom level. They are set as [lat, lng] and number respectively
-export const mapCenterAtom = atomWithStorage<number[] | null>('mapCenter', null, undefined, { getOnInit: true })
-export const mapZoomAtom = atomWithStorage<number | null>('mapZoom', null, undefined, { getOnInit: true })
+export const mapCenterAtom = atomWithStorage<number[] | null>(
+  'mapCenter',
+  null,
+  undefined,
+  { getOnInit: true },
+)
+export const mapZoomAtom = atomWithStorage<number | null>(
+  'mapZoom',
+  null,
+  undefined,
+  { getOnInit: true },
+)
 
 // map of id (layer.id, key) and show boolean
 export const showLocalMapAtom = atomWithStorage('showLocalMapAtom', false)
@@ -416,7 +436,10 @@ export const mapLocateAtom = atomWithStorage('mapLocateAtom', false)
 // Information presented, when user clicks on a map. Array of: {label, properties} where properties is an array of [key, value]
 export const mapInfoAtom = atomWithStorage<MapInfo | null>('mapInfoAtom', null)
 export const mapInfoPreferFormAtom = atomWithStorage(
-  'mapInfoPreferForm', true, undefined, { getOnInit: true },
+  'mapInfoPreferForm',
+  true,
+  undefined,
+  { getOnInit: true },
 )
 export const mapShowCenterAtom = atomWithStorage('mapShowCenterAtom', false)
 export const personalMapCrsAtom = atomWithStorage<Record<string, string>>(
@@ -435,7 +458,10 @@ export const mapLayerSortingAtom = atomWithStorage<string[]>(
   { getOnInit: true },
 )
 export const lastThemeBackgroundAtom = atomWithStorage<string | null>(
-  'lastThemeBackground', null, undefined, { getOnInit: true },
+  'lastThemeBackground',
+  null,
+  undefined,
+  { getOnInit: true },
 )
 export const mapDrawerVectorLayerDisplayAtom = atomWithStorage<string | null>(
   'mapDrawerVectorLayerDisplayAtom',
@@ -754,13 +780,10 @@ export const shortTermOnlineAtom = atom(true)
 // record means not offline. Filled by the manager; read by the file form
 // header toggle, the files list indicator and the status view.
 export type OfflineFileStatus =
-  | 'queued'
-  | 'downloading'
-  | 'cached'
-  | 'error'
-  | 'too-large'
-  | 'no-url'
-export const offlineFilesStatusAtom = atom<Record<string, OfflineFileStatus>>({})
+  'queued' | 'downloading' | 'cached' | 'error' | 'too-large' | 'no-url'
+export const offlineFilesStatusAtom = atom<Record<string, OfflineFileStatus>>(
+  {},
+)
 export const offlineStorageAtom = atom<{
   usage: number
   quota: number
@@ -860,3 +883,47 @@ export const addNotificationAtom = atom(
     return notification.id
   },
 )
+
+// offline maps (src/modules/offlineMaps, offline-maps-proposal.md)
+// the downloaded areas as the store holds them; filled by OfflineMapsManager
+export const offlineMapRegionsAtom = atom<OfflineMapRegion[]>([])
+// the tiles of the downloaded areas, by tile source (coverage.ts). Kept as
+// long as regions only change their counters, so tile layers redraw on real
+// changes only
+let coverageCache: { key: string; value: Coverage } = {
+  key: '',
+  value: new Map(),
+}
+export const offlineMapCoverageAtom = atom((get) => {
+  const regions = get(offlineMapRegionsAtom)
+  const key = coverageKey(regions)
+  if (key !== coverageCache.key) {
+    coverageCache = { key, value: coverageOf(regions) }
+  }
+  return coverageCache.value
+})
+// the map's connection state, derived from the backend probe, the outcomes of
+// tile requests and navigator.onLine (connectivityTracker.ts)
+export const mapConnectivityAtom = atom<MapConnectivity>('online')
+// "Karten nur vom Gerät laden": the map behaves as offline, whatever the
+// connection is
+export const offlineMapsOnlyAtom = atomWithStorage(
+  'offlineMapsOnly',
+  false,
+  undefined,
+  { getOnInit: true },
+)
+// the state the tile layers follow
+export const effectiveMapConnectivityAtom = atom((get) =>
+  get(offlineMapsOnlyAtom) ? 'offline' : get(mapConnectivityAtom),
+)
+// the last backend probe (ApiDetector), for the state above
+export const apiProbeResultAtom = atom<ProbeResult | null>(null)
+// the tab of the offline maps view in the layer drawer
+export type OfflineMapsTab = 'download' | 'downloaded'
+export const offlineMapsTabAtom = atom<OfflineMapsTab>('download')
+// bumped when stored tiles changed without the coverage doing so (a refresh,
+// a removal): the tile layers redraw
+export const offlineMapsRevisionAtom = atom(0)
+// bumped to open the layer drawer (its size is local state of the drawer)
+export const openLeftDrawerAtom = atom(0)

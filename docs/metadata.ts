@@ -25,6 +25,14 @@ export const docsMeta: DocMeta[] = [
     isTechnical: false,
   },
   {
+    id: 'offline-maps',
+    label_de: 'Karten offline nutzen',
+    label_en: 'Using maps offline',
+    label_fr: 'Utiliser les cartes hors ligne',
+    label_it: 'Usare le mappe offline',
+    isTechnical: false,
+  },
+  {
     id: 'histories',
     label_de: 'Geschichte',
     label_en: 'History',

@@ -3,6 +3,7 @@ import { v7 as uuidv7 } from 'uuid'
 import { addOperationAtom, store, pgliteDbAtom, userIdAtom } from '../store.ts'
 import { projectTypeNames } from './projectTypeNames.ts'
 import type WfsServices from '../models/public/WfsServices.ts'
+import type TileLayersModel from '../models/public/TileLayers.ts'
 
 // TODO: run insert query?
 const getPresetData = async ({
@@ -1588,12 +1589,23 @@ export const createWmsLayer = async ({ projectId }: { projectId: string }) => {
 // tile layers always get their layer_presentation right away: background
 // tile layers must render for viewers without write access, so choosing
 // them in the Hintergrundkarte section stays pure view state
-export const createTileLayer = async ({ projectId }: { projectId: string }) => {
+// fields: a known provider from the catalog arrives prefilled (template,
+// attribution, offline policy) — see the add menu of the tile layers
+export const createTileLayer = async ({
+  projectId,
+  fields = {},
+}: {
+  projectId: string
+  fields?: Partial<TileLayersModel>
+}) => {
   const db = store.get(pgliteDbAtom)!
   const tile_layer_id = uuidv7()
+  const columns = ['tile_layer_id', 'project_id', ...Object.keys(fields)]
   await db.query(
-    `INSERT INTO tile_layers (tile_layer_id, project_id) VALUES ($1, $2)`,
-    [tile_layer_id, projectId],
+    `INSERT INTO tile_layers (${columns.join(', ')}) VALUES (${columns
+      .map((_, index) => `$${index + 1}`)
+      .join(', ')})`,
+    [tile_layer_id, projectId, ...Object.values(fields)],
   )
 
   store.set(addOperationAtom, {
@@ -1602,6 +1614,7 @@ export const createTileLayer = async ({ projectId }: { projectId: string }) => {
     draft: {
       tile_layer_id,
       project_id: projectId,
+      ...fields,
     },
   })
 

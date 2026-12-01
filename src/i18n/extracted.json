@@ -1,4 +1,13 @@
 {
+  "+4szo8": {
+    "defaultMessage": "Existiert nicht mehr. Abwählen, um es aus der Sammlung zu entfernen."
+  },
+  "+V0a8S": {
+    "defaultMessage": "Kopiert"
+  },
+  "+VUXax": {
+    "defaultMessage": "Was die Sammlung an jedem Objekt liefert. Eine neue Eigenschaft wird veröffentlicht, sobald sie hier angewählt wird."
+  },
   "/40i9A": {
     "defaultMessage": "Konten"
   },
@@ -23,6 +32,9 @@
   "1lA2wN": {
     "defaultMessage": "nur Jahr"
   },
+  "1t7JV6": {
+    "defaultMessage": "Publikationen"
+  },
   "1uPFgu": {
     "defaultMessage": "Baum"
   },
@@ -34,6 +46,12 @@
   },
   "2D6IvE": {
     "defaultMessage": "Grösse"
+  },
+  "2UzEEy": {
+    "defaultMessage": "{name} ist {value}"
+  },
+  "2XyIGZ": {
+    "defaultMessage": "Noch keine Zugangsdaten. Neue erstellen, um eine Sammlung in einem GIS öffnen zu können."
   },
   "2hj7nH": {
     "defaultMessage": "Du kannst arten-fördern.app deinen eigenen Bedürfnissen {anpassen}. Vermisst du eine Funktion? {link}"
@@ -65,6 +83,9 @@
   "61ELuB": {
     "defaultMessage": "Feld"
   },
+  "6H01kr": {
+    "defaultMessage": "Die Zugangsdaten konnten nicht geladen werden: Eine Verbindung zum Server ist nötig."
+  },
   "6MNIJU": {
     "defaultMessage": "Taxonomie"
   },
@@ -79,6 +100,9 @@
   },
   "788tpA": {
     "defaultMessage": "Arten fördern"
+  },
+  "7G27AY": {
+    "defaultMessage": "Filter entfernen"
   },
   "7bQ1wE": {
     "defaultMessage": "Namen"
@@ -97,6 +121,9 @@
   },
   "88zF4u": {
     "defaultMessage": "Beginnt"
+  },
+  "8ClTgl": {
+    "defaultMessage": "Kein Filter gesetzt: Die Sammlung liefert alle Zeilen."
   },
   "8cR2wF": {
     "defaultMessage": "Zeilen und Spalten"
@@ -142,6 +169,15 @@
   },
   "9oUdHT": {
     "defaultMessage": "Widget-Typ"
+  },
+  "A1gTOy": {
+    "defaultMessage": "In QGIS oder ArcGIS Pro als OGC API – Features-Verbindung mit dieser Adresse hinzufügen."
+  },
+  "A5MrLO": {
+    "defaultMessage": "Jede Zugangsdaten öffnen alle publizierten Sammlungen dieses Projekts. Das Passwort wird einmal angezeigt und nirgends gespeichert."
+  },
+  "AFMQ4e": {
+    "defaultMessage": "Welche Zeilen die Sammlung liefert. Der Filter gilt für das ganze Projekt, für alle Teilprojekte."
   },
   "Ab1CdE": {
     "defaultMessage": "Standard-KBS"
@@ -202,6 +238,9 @@
   },
   "CxtPgu": {
     "defaultMessage": "Karte einblenden"
+  },
+  "DBFEWl": {
+    "defaultMessage": "Widerrufen"
   },
   "DIgaIu": {
     "defaultMessage": "Mimetype"
@@ -266,6 +305,9 @@
   "H5/rUM": {
     "defaultMessage": "Flexible Konfiguration"
   },
+  "H7RpU7": {
+    "defaultMessage": "Bezeichnung"
+  },
   "Hg6IjK": {
     "defaultMessage": "Ungültige URL"
   },
@@ -308,6 +350,9 @@
   "IKLYLz": {
     "defaultMessage": "WMS-Ebenen"
   },
+  "Id8H4Y": {
+    "defaultMessage": "Eigenschaften"
+  },
   "Igo7tK": {
     "defaultMessage": "WMS-Ebene"
   },
@@ -340,6 +385,9 @@
   },
   "Jou8/E": {
     "defaultMessage": "Teilprojekte"
+  },
+  "K5PIYN": {
+    "defaultMessage": "Benutzername"
   },
   "Kj9LmN": {
     "defaultMessage": "Kein WMS gefunden. Du kannst einen hinzufügen."
@@ -377,14 +425,14 @@
   "Lo5MpR": {
     "defaultMessage": "Web Feature Service (WFS)"
   },
-  "LqnqIT": {
-    "defaultMessage": "{email}"
-  },
   "Ls6dFg": {
     "defaultMessage": "Liste (Werte aus Liste verwenden)"
   },
   "Lv9nRx": {
     "defaultMessage": "Stufe"
+  },
+  "MduT0h": {
+    "defaultMessage": "{name} enthält eines von: {value}"
   },
   "Mn1OpQ": {
     "defaultMessage": "WMS-Dienst-Ebene"
@@ -398,11 +446,17 @@
   "N3qLx9": {
     "defaultMessage": "Benutzer in {subprojectNameSingular} anzeigen"
   },
+  "NKXIHQ": {
+    "defaultMessage": "Beschreibung"
+  },
   "NdL8pA": {
     "defaultMessage": "Benötigt eine Liste"
   },
   "NkWsj+": {
     "defaultMessage": "Karte"
+  },
+  "NmdITu": {
+    "defaultMessage": "Zugangsdaten"
   },
   "No2PqR": {
     "defaultMessage": "Abfragbar"
@@ -422,6 +476,9 @@
   "OOvRTo": {
     "defaultMessage": "Datei anzeigen"
   },
+  "OPt6bj": {
+    "defaultMessage": "{count} Publikation(en) dieser Ebene werden mitgelöscht. Wer sie nutzt, verliert den Zugriff."
+  },
   "OSk4zO": {
     "defaultMessage": "Taxon"
   },
@@ -431,8 +488,14 @@
   "OW3d3V.weiterArbeiten": {
     "defaultMessage": "weiter arbeiten"
   },
+  "OWiwC9": {
+    "defaultMessage": "{name} enthält alle: {value}"
+  },
   "Ob2kQz": {
     "defaultMessage": "Obsolet"
+  },
+  "OmTre4": {
+    "defaultMessage": "Neu, noch nicht veröffentlicht"
   },
   "OogWmh": {
     "defaultMessage": "Ich bin interessiert!"
@@ -520,6 +583,12 @@
   },
   "SmwFfB": {
     "defaultMessage": "Ziel-Berichte"
+  },
+  "SrEZsE": {
+    "defaultMessage": "ODER"
+  },
+  "StoHd+": {
+    "defaultMessage": "Alle abwählen"
   },
   "Sv2TwY": {
     "defaultMessage": "Anzahl Punkte"
@@ -632,6 +701,9 @@
   "YMGqLf": {
     "defaultMessage": "Massnahmen-Bericht"
   },
+  "YTYRGU": {
+    "defaultMessage": "Noch nicht benutzt"
+  },
   "Yb8ZcE": {
     "defaultMessage": "URL"
   },
@@ -643,6 +715,9 @@
   },
   "Yx8gIR": {
     "defaultMessage": "Feld-Typen"
+  },
+  "YyJOBo": {
+    "defaultMessage": "Die Zugangsdaten konnten nicht geändert werden: Eine Verbindung zum Server ist nötig, und eine Designer-Rolle im Projekt."
   },
   "Yz9AbC": {
     "defaultMessage": "Version"
@@ -1541,6 +1616,9 @@
   "cancel": {
     "defaultMessage": "Abbrechen"
   },
+  "changePasswordAction": {
+    "defaultMessage": "Passwort ändern"
+  },
   "changePasswordAllFieldsRequired": {
     "defaultMessage": "Bitte alle Passwortfelder ausfüllen."
   },
@@ -1558,9 +1636,6 @@
   },
   "changePasswordHidePassword": {
     "defaultMessage": "Passwort verbergen"
-  },
-  "changePasswordMenuItem": {
-    "defaultMessage": "Passwort ändern"
   },
   "changePasswordMismatch": {
     "defaultMessage": "Die neuen Passwörter stimmen nicht überein."
@@ -1678,6 +1753,9 @@
   },
   "deleteAccountTitle": {
     "defaultMessage": "Konto löschen"
+  },
+  "deleteAccountTypeEmailLabel": {
+    "defaultMessage": "Gib deine E-Mail-Adresse ein, um das Löschen zu bestätigen."
   },
   "deleteAccountWarning": {
     "defaultMessage": "Das Löschen deines Kontos entfernt alle deine Daten dauerhaft und kann nicht rückgängig gemacht werden."
@@ -1840,6 +1918,9 @@
   },
   "exportsRun.year": {
     "defaultMessage": "Bericht Jahr"
+  },
+  "f5Bd54": {
+    "defaultMessage": "Alle auswählen"
   },
   "fAA1bB": {
     "defaultMessage": "Filter löschen"
@@ -2144,6 +2225,9 @@
   "h5g7Kk": {
     "defaultMessage": "Orte"
   },
+  "h5hsVB": {
+    "defaultMessage": "Zuletzt benutzt"
+  },
   "hJ9sD2": {
     "defaultMessage": "Tabelle"
   },
@@ -2152,6 +2236,9 @@
   },
   "hZ9EyU": {
     "defaultMessage": "Französisch: Einzahl"
+  },
+  "hgViQU": {
+    "defaultMessage": "Sammlung"
   },
   "hideProjectAreaDiscard": {
     "defaultMessage": "Projektgebiet ausblenden und die Bearbeitung beenden? Eine nicht abgeschlossene Zeichnung geht verloren."
@@ -2216,6 +2303,9 @@
   "installPromptMsg": {
     "defaultMessage": "App installieren – dann bleiben die Daten auf dem Gerät erhalten und die App funktioniert offline."
   },
+  "izU7Mw": {
+    "defaultMessage": "{name} enthält {value}"
+  },
   "jA4BeC": {
     "defaultMessage": "...Werte auf mehreren Ort-Stufen"
   },
@@ -2236,6 +2326,9 @@
   },
   "kL3MnO": {
     "defaultMessage": "Dateien"
+  },
+  "kgMxOU": {
+    "defaultMessage": "Neue Zugangsdaten"
   },
   "lBlAlS": {
     "defaultMessage": "Alle {count} Beobachtungen haben Beschriftungen"
@@ -2357,6 +2450,9 @@
   "localTimeInvalid": {
     "defaultMessage": "Diese Ortszeit existiert nicht."
   },
+  "logoutAction": {
+    "defaultMessage": "Abmelden"
+  },
   "logoutCancelBtn": {
     "defaultMessage": "Abbrechen"
   },
@@ -2365,9 +2461,6 @@
   },
   "logoutLocalDataWipeConfirm": {
     "defaultMessage": "Beim Abmelden werden lokale Daten auf diesem Gerät gelöscht, damit der nächste Benutzer keine alten (= deine) Daten sieht. Deine Daten wurden auf den Server synchronisiert. Daher gehen sie nicht verloren und werden bei deiner nächsten Anmeldung wieder verfügbar. Jetzt abmelden?"
-  },
-  "logoutMenuItem": {
-    "defaultMessage": "Abmelden"
   },
   "logoutNowBtn": {
     "defaultMessage": "Jetzt abmelden"
@@ -2407,6 +2500,12 @@
   },
   "mapAddTile": {
     "defaultMessage": "Kachelebene hinzufügen"
+  },
+  "mapAddTileEmpty": {
+    "defaultMessage": "Leere Kachelebene"
+  },
+  "mapAddTileProviders": {
+    "defaultMessage": "Anbieter"
   },
   "mapAddVector": {
     "defaultMessage": "Vektorebene hinzufügen"
@@ -2612,6 +2711,9 @@
   "multiMatchAll": {
     "defaultMessage": "Alle ausgewählten Werte müssen vorkommen"
   },
+  "n7yYXG": {
+    "defaultMessage": "Service"
+  },
   "nDt0Pr": {
     "defaultMessage": "Keine Daten für die Vorschau"
   },
@@ -2741,6 +2843,216 @@
   "offlineFilesStorage": {
     "defaultMessage": "Speicherplatz der App auf diesem Gerät: {usage} von {quota}"
   },
+  "offlineMapsAppKey": {
+    "defaultMessage": "App-Schlüssel"
+  },
+  "offlineMapsArea": {
+    "defaultMessage": "Ausschnitt: {width} km × {height} km · {area} km²"
+  },
+  "offlineMapsBudgetOver": {
+    "defaultMessage": "über dem Budget"
+  },
+  "offlineMapsBudgetUsed": {
+    "defaultMessage": "{used} von {budget} Kacheln"
+  },
+  "offlineMapsBudgetWhyApp": {
+    "defaultMessage": "{provider} zählt jede Kachel als Anfrage. Das Kontingent gilt für alle Nutzer gemeinsam. Darum begrenzt ein Download {provider} auf {budget} Kacheln."
+  },
+  "offlineMapsBudgetWhyOwn": {
+    "defaultMessage": "Das Projekt hat für diesen Anbieter ein Budget von {budget} Kacheln festgelegt."
+  },
+  "offlineMapsCancel": {
+    "defaultMessage": "Abbrechen"
+  },
+  "offlineMapsContinue": {
+    "defaultMessage": "Fortsetzen"
+  },
+  "offlineMapsCost": {
+    "defaultMessage": "{tiles} Kacheln · {size} · ca. {time}"
+  },
+  "offlineMapsCumulative": {
+    "defaultMessage": "alles bis hier"
+  },
+  "offlineMapsDownloadArea": {
+    "defaultMessage": "Kartenbereich herunterladen"
+  },
+  "offlineMapsExpired": {
+    "defaultMessage": "abgelaufen"
+  },
+  "offlineMapsInterrupted": {
+    "defaultMessage": "unterbrochen"
+  },
+  "offlineMapsLayerChanged": {
+    "defaultMessage": "Ebene geändert – aktualisieren"
+  },
+  "offlineMapsLayers": {
+    "defaultMessage": "Ebenen"
+  },
+  "offlineMapsLevel": {
+    "defaultMessage": "Stufe"
+  },
+  "offlineMapsLevelDown": {
+    "defaultMessage": "Stufe senken"
+  },
+  "offlineMapsLevelShort": {
+    "defaultMessage": "Stufe {level}"
+  },
+  "offlineMapsLevelUp": {
+    "defaultMessage": "Stufe erhöhen"
+  },
+  "offlineMapsMetres": {
+    "defaultMessage": "{metres} m"
+  },
+  "offlineMapsMissingTiles": {
+    "defaultMessage": "{failed} Kacheln fehlen"
+  },
+  "offlineMapsName": {
+    "defaultMessage": "Name"
+  },
+  "offlineMapsNoAreaHere": {
+    "defaultMessage": "kein Kartenausschnitt heruntergeladen"
+  },
+  "offlineMapsNoBudget": {
+    "defaultMessage": "kein Budget"
+  },
+  "offlineMapsNoLayers": {
+    "defaultMessage": "Keine Ebene darf heruntergeladen werden. Eigene Anbieter im Config-Tab einer Kachelebene freischalten."
+  },
+  "offlineMapsNoView": {
+    "defaultMessage": "Die Karte verschieben und zoomen, bis der Ausschnitt passt."
+  },
+  "offlineMapsNoneDownloaded": {
+    "defaultMessage": "Noch kein Kartenausschnitt heruntergeladen."
+  },
+  "offlineMapsOffline": {
+    "defaultMessage": "Offline"
+  },
+  "offlineMapsOfflineHint": {
+    "defaultMessage": "Ohne Verbindung kann nichts heruntergeladen werden."
+  },
+  "offlineMapsOnlyDevice": {
+    "defaultMessage": "Karten nur vom Gerät geladen"
+  },
+  "offlineMapsOnlyDeviceSwitch": {
+    "defaultMessage": "Karten nur vom Gerät laden"
+  },
+  "offlineMapsOpenDownloaded": {
+    "defaultMessage": "Heruntergeladene Karten"
+  },
+  "offlineMapsOwnKey": {
+    "defaultMessage": "eigener Schlüssel"
+  },
+  "offlineMapsPerPixel": {
+    "defaultMessage": "m/Pixel"
+  },
+  "offlineMapsPolicyAllowed": {
+    "defaultMessage": "Herunterladen erlaubt"
+  },
+  "offlineMapsPolicyMaxDays": {
+    "defaultMessage": "Cache-Dauer (Tage)"
+  },
+  "offlineMapsPolicyMaxDaysHint": {
+    "defaultMessage": "Wie lange die Kacheln auf einem Gerät bleiben dürfen."
+  },
+  "offlineMapsPolicyMaxTiles": {
+    "defaultMessage": "Budget (Kacheln pro Ausschnitt)"
+  },
+  "offlineMapsPolicyMaxTilesHint": {
+    "defaultMessage": "Rechnet der Anbieter pro Kachel ab? Dann hier begrenzen."
+  },
+  "offlineMapsPolicyMaxZoom": {
+    "defaultMessage": "Max. Zoom für Offline-Downloads"
+  },
+  "offlineMapsPolicyMaxZoomHint": {
+    "defaultMessage": "Nur setzen, wenn der Anbieter die Stufe begrenzt."
+  },
+  "offlineMapsPolicyNoBudget": {
+    "defaultMessage": "kein Budget"
+  },
+  "offlineMapsPolicyNone": {
+    "defaultMessage": "keine"
+  },
+  "offlineMapsPolicyResponsibility": {
+    "defaultMessage": "Sie sind verantwortlich, dass der Anbieter das Herunterladen erlaubt."
+  },
+  "offlineMapsPolicyTitle": {
+    "defaultMessage": "Offline-Karten"
+  },
+  "offlineMapsPolicyUnlimited": {
+    "defaultMessage": "unbegrenzt"
+  },
+  "offlineMapsRefresh": {
+    "defaultMessage": "Aktualisieren"
+  },
+  "offlineMapsRefreshNeedsOnline": {
+    "defaultMessage": "Aktualisieren geht nur mit Verbindung."
+  },
+  "offlineMapsRemove": {
+    "defaultMessage": "Entfernen"
+  },
+  "offlineMapsRemoveBody": {
+    "defaultMessage": "Die heruntergeladenen Kacheln werden von diesem Gerät gelöscht. Ohne Verbindung sind sie dann nicht mehr verfügbar."
+  },
+  "offlineMapsRemoveNow": {
+    "defaultMessage": "Entfernen"
+  },
+  "offlineMapsRemoveTitle": {
+    "defaultMessage": "«{name}» entfernen?"
+  },
+  "offlineMapsSectionCount": {
+    "defaultMessage": "{count} Karten · {size}"
+  },
+  "offlineMapsSectionTitle": {
+    "defaultMessage": "Offline-Karten"
+  },
+  "offlineMapsShow": {
+    "defaultMessage": "Anzeigen"
+  },
+  "offlineMapsShowLevels": {
+    "defaultMessage": "Stufen anzeigen"
+  },
+  "offlineMapsStart": {
+    "defaultMessage": "Herunterladen"
+  },
+  "offlineMapsStorageFree": {
+    "defaultMessage": "Speicher frei auf diesem Gerät: {free} von {quota}"
+  },
+  "offlineMapsStorageUsage": {
+    "defaultMessage": "Speicherplatz der App auf diesem Gerät: {usage} von {quota}"
+  },
+  "offlineMapsSwitchBackgroundBody": {
+    "defaultMessage": "Die aktuelle Hintergrundkarte hat in diesem Ausschnitt keine heruntergeladenen Kacheln. «{layer}» einschalten?"
+  },
+  "offlineMapsSwitchBackgroundTitle": {
+    "defaultMessage": "Hintergrundkarte einschalten?"
+  },
+  "offlineMapsTabDownload": {
+    "defaultMessage": "Herunterladen"
+  },
+  "offlineMapsTabDownloaded": {
+    "defaultMessage": "Heruntergeladen"
+  },
+  "offlineMapsTiles": {
+    "defaultMessage": "Kacheln"
+  },
+  "offlineMapsTotal": {
+    "defaultMessage": "Total: {tiles} Kacheln · {size} · ca. {time}"
+  },
+  "offlineMapsTotalSize": {
+    "defaultMessage": "{count} Karten · {size}"
+  },
+  "offlineMapsUnstable": {
+    "defaultMessage": "Verbindung instabil"
+  },
+  "offlineMapsUpToLevel": {
+    "defaultMessage": "bis Stufe {level} · {metres} m/Pixel"
+  },
+  "offlineMapsWhy": {
+    "defaultMessage": "Warum?"
+  },
+  "offlineMapsYes": {
+    "defaultMessage": "Ja"
+  },
   "onlineStatusOffline": {
     "defaultMessage": "Du bist offline"
   },
@@ -2761,6 +3073,9 @@
   },
   "pH7MgC": {
     "defaultMessage": "Massnahmen"
+  },
+  "pPBxG/": {
+    "defaultMessage": "Kopieren"
   },
   "pPWZGx": {
     "defaultMessage": "...beschreiben und beurteilen die Entwicklung, den Erfolg der Massnahmen und die Erreichung der Ziele."
@@ -2861,11 +3176,11 @@
   "passkeyUpdateFailed": {
     "defaultMessage": "Passkey konnte nicht geändert werden."
   },
+  "passkeysAction": {
+    "defaultMessage": "Passkeys verwalten"
+  },
   "passkeysDialogTitle": {
     "defaultMessage": "Passkeys"
-  },
-  "passkeysMenuItem": {
-    "defaultMessage": "Passkeys verwalten"
   },
   "pdExportDone": {
     "defaultMessage": "{count} Zeilen aus {tables} Tabellen exportiert (die lokal synchronisierten Daten)."
@@ -3038,6 +3353,9 @@
   "pvImpVl": {
     "defaultMessage": "Wurden Beobachtungen bereits zuvor aus derselben Quelle importiert? Falls ja: den vorherigen Import auswählen. Falls nein: leer lassen."
   },
+  "q7sd5p": {
+    "defaultMessage": "Zeilen"
+  },
   "qB8CdE": {
     "defaultMessage": "Standard-Einheit für Kontroll-Mengen"
   },
@@ -3197,8 +3515,20 @@
   "qoRevertBtn": {
     "defaultMessage": "widerrufen"
   },
+  "quKBQd": {
+    "defaultMessage": "Die Bezeichnung der Sammlung in allen Sprachen. Fehlt eine Sprache, wird Deutsch verwendet."
+  },
+  "qvan14": {
+    "defaultMessage": "Passwort"
+  },
   "qyI8KV": {
     "defaultMessage": "Benutzer"
+  },
+  "r0rp9I": {
+    "defaultMessage": "widerrufen"
+  },
+  "r3c0KI": {
+    "defaultMessage": "Publikation"
   },
   "rE7gH5": {
     "defaultMessage": "Feldergruppe für diese Tabelle erstellen →"
@@ -3208,6 +3538,9 @@
   },
   "rEN8QI.duSiehst": {
     "defaultMessage": "Du siehst"
+  },
+  "rEfZcG": {
+    "defaultMessage": "Zugriff"
   },
   "rN5QwT": {
     "defaultMessage": "Dateien in Kontrolle anzeigen"
@@ -3359,6 +3692,9 @@
   "selectionCount": {
     "defaultMessage": "{count} ausgewählt"
   },
+  "setPasswordAction": {
+    "defaultMessage": "Passwort setzen"
+  },
   "setPasswordAlreadyExists": {
     "defaultMessage": "Passwort ist gesetzt. Du kannst es jetzt über \"Passwort ändern\" aktualisieren."
   },
@@ -3371,9 +3707,6 @@
   "setPasswordFlowDescription": {
     "defaultMessage": "Gib dein neues Passwort ein und wir richten es sofort für dich ein."
   },
-  "setPasswordMenuItem": {
-    "defaultMessage": "Passwort setzen"
-  },
   "setPasswordNeedsRecentSignIn": {
     "defaultMessage": "Bitte melde dich erneut an und setze das Passwort danach."
   },
@@ -3382,6 +3715,42 @@
   },
   "setPasswordSuccess": {
     "defaultMessage": "Passwort erfolgreich gesetzt. Du kannst dich jetzt mit E-Mail und Passwort anmelden."
+  },
+  "settings.back": {
+    "defaultMessage": "Zurück"
+  },
+  "settings.data.title": {
+    "defaultMessage": "Deine Daten"
+  },
+  "settings.deviceOnly": {
+    "defaultMessage": "Die folgenden Einstellungen gelten nur in diesem Browser."
+  },
+  "settings.email.hint": {
+    "defaultMessage": "Mit dieser Adresse meldest du dich an."
+  },
+  "settings.email.label": {
+    "defaultMessage": "E-Mail-Adresse"
+  },
+  "settings.language.label": {
+    "defaultMessage": "Sprache"
+  },
+  "settings.signIn.title": {
+    "defaultMessage": "Anmeldung & Sicherheit"
+  },
+  "settings.theme.dark": {
+    "defaultMessage": "Dunkel"
+  },
+  "settings.theme.label": {
+    "defaultMessage": "Darstellung"
+  },
+  "settings.theme.light": {
+    "defaultMessage": "Hell"
+  },
+  "settings.theme.system": {
+    "defaultMessage": "Wie System"
+  },
+  "settings.title": {
+    "defaultMessage": "Einstellungen"
   },
   "signInMethodsActionFailed": {
     "defaultMessage": "Das hat nicht geklappt. Bitte erneut versuchen."
@@ -3421,9 +3790,6 @@
   },
   "signInMethodsManage": {
     "defaultMessage": "verwalten"
-  },
-  "signInMethodsMenuItem": {
-    "defaultMessage": "Anmeldemethoden"
   },
   "signInMethodsNotLinked": {
     "defaultMessage": "nicht verknüpft"
@@ -3644,6 +4010,9 @@
   "twoFactorDialogTitle": {
     "defaultMessage": "Zwei-Faktor-Authentifizierung"
   },
+  "twoFactorDisableAction": {
+    "defaultMessage": "2FA deaktivieren"
+  },
   "twoFactorDisableBtn": {
     "defaultMessage": "2FA deaktivieren"
   },
@@ -3653,11 +4022,11 @@
   "twoFactorDisableHelp": {
     "defaultMessage": "2FA ist derzeit aktiv. Du kannst es hier deaktivieren."
   },
-  "twoFactorDisableMenuItem": {
-    "defaultMessage": "2FA deaktivieren"
-  },
   "twoFactorDisabledSuccess": {
     "defaultMessage": "Zwei-Faktor-Authentifizierung deaktiviert."
+  },
+  "twoFactorEnableAction": {
+    "defaultMessage": "2FA aktivieren"
   },
   "twoFactorEnableBtn": {
     "defaultMessage": "2FA aktivieren"
@@ -3667,9 +4036,6 @@
   },
   "twoFactorEnableHelp": {
     "defaultMessage": "2FA ist derzeit deaktiviert. Du kannst es hier aktivieren."
-  },
-  "twoFactorEnableMenuItem": {
-    "defaultMessage": "2FA aktivieren"
   },
   "twoFactorEnabledSuccess": {
     "defaultMessage": "Zwei-Faktor-Authentifizierung aktiviert. Beim nächsten Login wird ein Code per E-Mail verlangt."
@@ -3734,6 +4100,9 @@
   "uT5VwX": {
     "defaultMessage": "Typ"
   },
+  "uVB4AO": {
+    "defaultMessage": "{name} ist nicht {value}"
+  },
   "undoDeleteManyText": {
     "defaultMessage": "{count, plural, one {# Eintrag} other {# Einträge}} gelöscht"
   },
@@ -3761,8 +4130,8 @@
   "user.appSettings": {
     "defaultMessage": "App-Einstellungen"
   },
-  "user.data": {
-    "defaultMessage": "Daten"
+  "user.email.readOnly.hint": {
+    "defaultMessage": "Ändern kannst du sie unter Einstellungen."
   },
   "user.enforceDesktopNavigation.help": {
     "defaultMessage": "Wenn aktiviert, wird die Desktop-Navigation erzwungen."
@@ -3778,9 +4147,6 @@
   },
   "user.openDocs": {
     "defaultMessage": "Dokumentation öffnen"
-  },
-  "userMenuOpen": {
-    "defaultMessage": "Benutzermenü öffnen"
   },
   "vMlktr": {
     "defaultMessage": "Diagramm"
@@ -3917,6 +4283,9 @@
   "vldsInVL": {
     "defaultMessage": "Vektor-Ebene-Anzeigen in Vektor-Ebene anzeigen"
   },
+  "vptvaD": {
+    "defaultMessage": "Dieses Passwort wird nur dieses eine Mal angezeigt: jetzt kopieren."
+  },
   "w63miQ": {
     "defaultMessage": "Daten"
   },
@@ -3940,6 +4309,9 @@
   },
   "wmsLayerNoLayerChosen": {
     "defaultMessage": "Kein Layer gewählt"
+  },
+  "x1rmnB": {
+    "defaultMessage": "{name} ist leer"
   },
   "x9x+dX": {
     "defaultMessage": "Projekte"
@@ -3988,6 +4360,9 @@
   },
   "yubcwe": {
     "defaultMessage": "Wer zahlt, befiehlt. Wer befiehlt, zahlt..."
+  },
+  "z6GZkK": {
+    "defaultMessage": "Erstellt"
   },
   "zM4NoP": {
     "defaultMessage": "Projekt-Konfiguration"

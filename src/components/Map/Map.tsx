@@ -15,6 +15,8 @@ import { LocationMarker } from './LocationMarker.tsx'
 // import { tableNameFromIdField } from '../../modules/tableNameFromIdField.ts'
 import { DrawControl } from './DrawControl/index.tsx'
 import { BoundsListener } from './BoundsListener.tsx'
+import { OfflineMapCoverage } from './OfflineMapCoverage.tsx'
+import { OfflineMapStatus } from './OfflineMapStatus.tsx'
 // import { Control } from './Control.tsx'
 import { BottomRightControl as BottomRightControlWithProps } from './BottomRightControl/index.tsx'
 import { ClickListener } from './ClickListener/index.tsx'
@@ -89,6 +91,8 @@ export const Map = () => {
           <DrawControl />
           <BottomRightControl position="bottomright" visible={true} />
           <BoundsListener />
+          <OfflineMapCoverage />
+          <OfflineMapStatus />
           {mapInfo && <InfoMarker mapInfo={mapInfo} />}
           {mapShowCenter && <CenterMarker />}
         </MapContainer>

@@ -1736,6 +1736,11 @@ CREATE TABLE IF NOT EXISTS wms_services(
   info_format text DEFAULT NULL, -- preferred info format
   default_crs text DEFAULT NULL, -- TODO: does this exist in capabilities? if yes: use as in wfs. If not: remove
   label text GENERATED ALWAYS AS (coalesce(nullif(url, ''), wms_service_id::text)) STORED,
+  -- offline maps (offline-maps-proposal.md, D6), as on tile_layers
+  offline_allowed boolean DEFAULT FALSE,
+  offline_max_days integer DEFAULT NULL,
+  offline_max_zoom integer DEFAULT NULL,
+  offline_max_tiles integer DEFAULT NULL,
   sys_period tstzrange DEFAULT NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
@@ -1810,6 +1815,9 @@ CREATE TABLE IF NOT EXISTS wfs_services(
   info_format text DEFAULT NULL, -- preferred info format
   default_crs text DEFAULT NULL, -- TODO: does this exist in capabilities? if yes: use as in wfs. If not: remove
   label text GENERATED ALWAYS AS (coalesce(nullif(url, ''), wfs_service_id::text)) STORED,
+  -- offline maps (offline-maps-proposal.md, D6): vectors have no zoom
+  offline_allowed boolean DEFAULT FALSE,
+  offline_max_days integer DEFAULT NULL,
   sys_period tstzrange DEFAULT NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
@@ -2051,6 +2059,12 @@ CREATE TABLE IF NOT EXISTS tile_layers(
   max_native_zoom integer DEFAULT NULL,
   attribution text DEFAULT NULL,
   is_background boolean DEFAULT FALSE,
+  -- offline maps (offline-maps-proposal.md, D6): the project declares what
+  -- the provider allows and answers for its terms
+  offline_allowed boolean DEFAULT FALSE,
+  offline_max_days integer DEFAULT NULL,
+  offline_max_zoom integer DEFAULT NULL,
+  offline_max_tiles integer DEFAULT NULL,
   sys_period tstzrange DEFAULT NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
@@ -2065,6 +2079,10 @@ COMMENT ON COLUMN tile_layers.url_template IS 'Leaflet TileLayer url. Supports {
 COMMENT ON COLUMN tile_layers.subdomains IS 'Array of subdomain characters for the {s} placeholder, e.g. ["a","b","c","d"]. Null: leaflet default abc';
 COMMENT ON COLUMN tile_layers.max_native_zoom IS 'Highest zoom level the provider serves tiles for. Leaflet over-zooms beyond it. Null: no limit';
 COMMENT ON COLUMN tile_layers.is_background IS 'If true: offered in the Hintergrundkarte section as a base map (radio semantics, visibility = render list membership). If false: a stackable layer like wms layers';
+COMMENT ON COLUMN tile_layers.offline_allowed IS 'Offline maps: the provider allows downloading its tiles for offline use. The project sets this and answers for the provider terms. Default false: not offered for download.';
+COMMENT ON COLUMN tile_layers.offline_max_days IS 'Offline maps: how long tiles may stay on a device, in days. NULL: no limit.';
+COMMENT ON COLUMN tile_layers.offline_max_zoom IS 'Offline maps: deepest zoom level downloaded, where the provider terms limit the level. NULL: no limit of ours (the provider last level and the layer max zoom still apply).';
+COMMENT ON COLUMN tile_layers.offline_max_tiles IS 'Offline maps: tiles one offline map may take from this provider, where the provider charges per request. NULL: no budget. A template carrying one of the app keys gets the app budget whatever this says.';
 
 --------------------------------------------------------------
 -- layer_presentations

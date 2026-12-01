@@ -234,6 +234,30 @@ const healExistingDbSql = `
             CREATE INDEX IF NOT EXISTS tile_layers_label_idx ON tile_layers USING btree(label);
             ALTER TABLE IF EXISTS layer_presentations ADD COLUMN IF NOT EXISTS tile_layer_id uuid DEFAULT NULL REFERENCES tile_layers(tile_layer_id) ON DELETE CASCADE ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED;
             CREATE INDEX IF NOT EXISTS layer_presentations_tile_layer_id_idx ON layer_presentations USING btree(tile_layer_id);
+            -- offline maps (2026-12): what a project declares its tile, wms
+            -- and wfs providers allow (offline-maps-proposal.md, D6). The
+            -- history tables are created LIKE the tables, so an existing
+            -- database needs the columns on both
+            ALTER TABLE IF EXISTS tile_layers ADD COLUMN IF NOT EXISTS offline_allowed boolean DEFAULT FALSE;
+            ALTER TABLE IF EXISTS tile_layers ADD COLUMN IF NOT EXISTS offline_max_days integer DEFAULT NULL;
+            ALTER TABLE IF EXISTS tile_layers ADD COLUMN IF NOT EXISTS offline_max_zoom integer DEFAULT NULL;
+            ALTER TABLE IF EXISTS tile_layers ADD COLUMN IF NOT EXISTS offline_max_tiles integer DEFAULT NULL;
+            ALTER TABLE IF EXISTS tile_layers_history ADD COLUMN IF NOT EXISTS offline_allowed boolean DEFAULT FALSE;
+            ALTER TABLE IF EXISTS tile_layers_history ADD COLUMN IF NOT EXISTS offline_max_days integer DEFAULT NULL;
+            ALTER TABLE IF EXISTS tile_layers_history ADD COLUMN IF NOT EXISTS offline_max_zoom integer DEFAULT NULL;
+            ALTER TABLE IF EXISTS tile_layers_history ADD COLUMN IF NOT EXISTS offline_max_tiles integer DEFAULT NULL;
+            ALTER TABLE IF EXISTS wms_services ADD COLUMN IF NOT EXISTS offline_allowed boolean DEFAULT FALSE;
+            ALTER TABLE IF EXISTS wms_services ADD COLUMN IF NOT EXISTS offline_max_days integer DEFAULT NULL;
+            ALTER TABLE IF EXISTS wms_services ADD COLUMN IF NOT EXISTS offline_max_zoom integer DEFAULT NULL;
+            ALTER TABLE IF EXISTS wms_services ADD COLUMN IF NOT EXISTS offline_max_tiles integer DEFAULT NULL;
+            ALTER TABLE IF EXISTS wms_services_history ADD COLUMN IF NOT EXISTS offline_allowed boolean DEFAULT FALSE;
+            ALTER TABLE IF EXISTS wms_services_history ADD COLUMN IF NOT EXISTS offline_max_days integer DEFAULT NULL;
+            ALTER TABLE IF EXISTS wms_services_history ADD COLUMN IF NOT EXISTS offline_max_zoom integer DEFAULT NULL;
+            ALTER TABLE IF EXISTS wms_services_history ADD COLUMN IF NOT EXISTS offline_max_tiles integer DEFAULT NULL;
+            ALTER TABLE IF EXISTS wfs_services ADD COLUMN IF NOT EXISTS offline_allowed boolean DEFAULT FALSE;
+            ALTER TABLE IF EXISTS wfs_services ADD COLUMN IF NOT EXISTS offline_max_days integer DEFAULT NULL;
+            ALTER TABLE IF EXISTS wfs_services_history ADD COLUMN IF NOT EXISTS offline_allowed boolean DEFAULT FALSE;
+            ALTER TABLE IF EXISTS wfs_services_history ADD COLUMN IF NOT EXISTS offline_max_days integer DEFAULT NULL;
 
             CREATE OR REPLACE FUNCTION subproject_taxon_label_trigger()
             RETURNS TRIGGER AS $$

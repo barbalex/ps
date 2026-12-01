@@ -33,6 +33,14 @@ export default interface WmsServices {
   updated_at: Date;
 
   updated_by: string | null;
+
+  offline_allowed: boolean | null;
+
+  offline_max_days: number | null;
+
+  offline_max_zoom: number | null;
+
+  offline_max_tiles: number | null;
 }
 
 /** Represents the initializer for the table public.wms_services */
@@ -66,6 +74,15 @@ export interface WmsServicesInitializer {
   updated_at?: Date;
 
   updated_by?: string | null;
+
+  /** Default value: false */
+  offline_allowed?: boolean | null;
+
+  offline_max_days?: number | null;
+
+  offline_max_zoom?: number | null;
+
+  offline_max_tiles?: number | null;
 }
 
 /** Represents the mutator for the table public.wms_services */
@@ -96,4 +113,12 @@ export interface WmsServicesMutator {
   updated_at?: Date;
 
   updated_by?: string | null;
+
+  offline_allowed?: boolean | null;
+
+  offline_max_days?: number | null;
+
+  offline_max_zoom?: number | null;
+
+  offline_max_tiles?: number | null;
 }

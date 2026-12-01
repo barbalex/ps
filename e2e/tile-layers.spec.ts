@@ -114,10 +114,10 @@ test('a background tile layer is offered and chosen in the Hintergrundkarte sect
     )
     .toContain(TILE_BG_LP)
   await expect(
-    page.locator('img.leaflet-tile[src*="light_all"]').first(),
+    page.locator('img.leaflet-tile[data-tile-url*="light_all"]').first(),
   ).toBeVisible({ timeout: 30_000 })
   await expect(
-    page.locator('img.leaflet-tile[src*="tile.openstreetmap.org"]'),
+    page.locator('img.leaflet-tile[data-tile-url*="tile.openstreetmap.org"]'),
   ).toHaveCount(0)
   const sorting = await page.evaluate(() =>
     window.localStorage.getItem('mapLayerSortingAtom'),
@@ -128,7 +128,7 @@ test('a background tile layer is offered and chosen in the Hintergrundkarte sect
   await page.reload()
   await expect(drawer).toBeVisible({ timeout: 60_000 })
   await expect(
-    page.locator('img.leaflet-tile[src*="light_all"]').first(),
+    page.locator('img.leaflet-tile[data-tile-url*="light_all"]').first(),
   ).toBeVisible({ timeout: 30_000 })
 
   // back to the default background
@@ -137,7 +137,7 @@ test('a background tile layer is offered and chosen in the Hintergrundkarte sect
     .filter({ hasText: 'OpenStreetMap' })
     .click()
   await expect(
-    page.locator('img.leaflet-tile[src*="tile.openstreetmap.org"]').first(),
+    page.locator('img.leaflet-tile[data-tile-url*="tile.openstreetmap.org"]').first(),
   ).toBeVisible({ timeout: 30_000 })
   const sortingAfter = await page.evaluate(() =>
     window.localStorage.getItem('mapLayerSortingAtom'),
@@ -154,6 +154,9 @@ test('adding a tile layer through the drawer UI works', async ({ page }) => {
   await drawer
     .getByRole('button', { name: 'Add tile layer', exact: true })
     .dispatchEvent('click')
+  // the add button offers known providers, prefilled; an empty layer is
+  // the first entry of its menu
+  await page.getByRole('menuitem', { name: 'Empty tile layer' }).click()
 
   // createTileLayer adds the presentation right away: the new row opens
   // with the config tab (no url template yet)
@@ -198,7 +201,7 @@ test('adding a tile layer through the drawer UI works', async ({ page }) => {
   // the first tile in DOM order is not necessarily a displayed one
   await bgOption.click()
   await expect(
-    page.locator('img.leaflet-tile[src*="voyager"]:visible').first(),
+    page.locator('img.leaflet-tile[data-tile-url*="voyager"]:visible').first(),
   ).toBeVisible({ timeout: 30_000 })
 })
 
@@ -216,13 +219,13 @@ test('a stackable tile layer renders and toggles like a wms layer', async ({
   await expect(toggle).toHaveCount(1, { timeout: 60_000 })
   await expect(toggle).toHaveAttribute('aria-pressed', 'true')
   await expect(
-    page.locator('img.leaflet-tile[src*="dark_all"]').first(),
+    page.locator('img.leaflet-tile[data-tile-url*="dark_all"]').first(),
   ).toBeVisible({ timeout: 30_000 })
 
   // deactivating removes the row from Active and stops rendering it
   await toggle.click()
   await expect(toggle).toHaveCount(0, { timeout: 20_000 })
   await expect(
-    page.locator('img.leaflet-tile[src*="dark_all"]'),
+    page.locator('img.leaflet-tile[data-tile-url*="dark_all"]'),
   ).toHaveCount(0, { timeout: 20_000 })
 })

@@ -1,0 +1,86 @@
+<h1>Usare le mappe offline</h1>
+<p><em>Ultimo aggiornamento: 1 dic 2026</em></p>
+<hr>
+<h2>A cosa serve</h2>
+<p>Offline, la mappa perde tutto ciò che carica dalla rete tile per tile: la mappa di sfondo e i tuoi livelli di tile. I tuoi livelli e i livelli vettoriali caricati funzionano senza connessione – sono già sul tuo dispositivo. Con le mappe offline scarichi un&#39;area di mappa insieme ai livelli di cui hai bisogno.</p>
+<h2>Scaricare un&#39;area</h2>
+<ol>
+<li>Apri la mappa e spostala e ingrandiscila finché non mostra l&#39;area che ti serve offline. L&#39;area è sempre quella che vedi attualmente.</li>
+<li>Nel menu dei livelli, apri la sezione <strong>Mappe offline</strong> e scegli <strong>Scaricare un&#39;area di mappa</strong>. Il menu passa alla vista <strong>Mappe offline</strong> con le schede <strong>Scaricare</strong> e <strong>Scaricate</strong>. La mappa resta visibile: spostarla e zoomarla cambia l&#39;area, e i numeri nel menu si ricalcolano di volta in volta.</li>
+<li>Nella scheda <strong>Scaricare</strong>:<ul>
+<li><strong>Nome</strong>: la data di oggi per impostazione predefinita. Cambialo se ti servono più aree.</li>
+<li><strong>Livelli</strong>: ogni livello che può essere scaricato, con una casella di controllo e un livello di zoom tutto suo. I livelli attivi sulla mappa sono già selezionati, la mappa di sfondo compresa.</li>
+<li><strong>Fino al livello</strong>: fino a dove viene caricato il livello. Accanto c&#39;è quanto costa l&#39;area a quel livello: tile, dimensione e durata stimata. <strong>Mostrare i livelli</strong> elenca ogni livello con i metri per pixel, le tile e il totale fino a lì.</li>
+<li>Sotto: il budget dei fornitori che ne hanno uno, lo spazio libero del dispositivo e il totale.</li>
+</ul>
+</li>
+<li>Scegli <strong>Scaricare</strong>. L&#39;avanzamento appare come notifica e la vista passa a <strong>Scaricate</strong>.</li>
+</ol>
+<h2>Scegliere bene i livelli</h2>
+<p>Il livello decide quanti dettagli vedi offline – e quanto grande diventa il download. Ogni livello mostra quattro volte più tile del precedente.</p>
+<table>
+<thead>
+<tr>
+<th>Livello</th>
+<th>Metri per pixel</th>
+<th>Cosa riconosci</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>14</td>
+<td>6.5</td>
+<td>villaggi, strade principali, campi</td>
+</tr>
+<tr>
+<td>16</td>
+<td>1.6</td>
+<td>singoli edifici, sentieri</td>
+</tr>
+<tr>
+<td>17</td>
+<td>0.8</td>
+<td>singoli alberi</td>
+</tr>
+<tr>
+<td>18</td>
+<td>0.4</td>
+<td>dettagli degli edifici</td>
+</tr>
+</tbody></table>
+<p>Per un&#39;area di 10 km × 10 km, un livello conta circa 880 tile fino al livello 16 (circa 22 MB), circa 3&#39;300 fino al livello 17 (82 MB) e circa 12&#39;700 fino al livello 18 (317 MB). Ecco perché un livello inizia al livello 17 e un&#39;immagine aerea al livello 18. Oltre il livello scaricato puoi comunque ingrandire: la mappa ingrandisce le tile dell&#39;ultimo livello scaricato, fino a tre livelli.</p>
+<h2>Budget</h2>
+<p>Alcuni fornitori contano ogni tile come richiesta, e la quota dell&#39;app è condivisa da tutti gli utenti. Per questo un download limita questi fornitori (oggi CARTO ed Esri) a 20&#39;000 tile per area. La riga sotto i livelli mostra quanto ne usa l&#39;area, e <strong>Perché?</strong> lo spiega. Se il budget è superato, <strong>Scaricare</strong> resta disattivato finché non abbassi un livello o riduci l&#39;area. I fornitori gratuiti come swisstopo non hanno budget: lì il limite è solo lo spazio libero del dispositivo.</p>
+<h2>Sul terreno</h2>
+<ul>
+<li>Le tile scaricate vengono sempre dal dispositivo, online o no. Sono subito lì e non costano dati.</li>
+<li>Senza connessione, una nota in alto sulla mappa indica <strong>Offline</strong> e nomina l&#39;area in cui ti trovi. I contorni delle aree scaricate vengono mostrati. Fuori da esse la mappa resta vuota.</li>
+<li>Con una connessione instabile succede lo stesso da sé: la mappa mostra <strong>Connessione instabile</strong>, prende ciò che può dal dispositivo e non carica la linea con tile.</li>
+<li>L&#39;interruttore <strong>Caricare le mappe solo da questo dispositivo</strong> (in alto nella vista Mappe offline) tiene la mappa completamente fuori dalla rete, qualunque sia la connessione. Sul terreno risparmia dati e batteria.</li>
+</ul>
+<h2>Gestire</h2>
+<p>La scheda <strong>Scaricate</strong> elenca ogni area con la sua dimensione, la sua età e i livelli con i loro livelli di zoom.</p>
+<ul>
+<li><strong>Mostrare</strong> zooma la mappa sull&#39;area. Se la mappa di sfondo attuale non ha tile scaricate lì ma l&#39;area ne ha un&#39;altra, ti verrà chiesto di attivarla.</li>
+<li><strong>Aggiornare</strong> recupera le tile cambiate presso il fornitore. Richiede una connessione.</li>
+<li><strong>Rimuovere</strong> elimina l&#39;area dal dispositivo e libera lo spazio.</li>
+<li>Un download interrotto può essere ripreso con <strong>Continua</strong>.</li>
+</ul>
+<h2>Fornitori propri</h2>
+<p>Quando aggiungi un livello di tile, il <strong>+</strong> (Aggiungere un livello di tile) propone sotto <strong>Fornitori</strong> voci già pronte: swisstopo Pixelkarte colore e grigio, swisstopo immagini aeree, CARTO, Esri immagini aeree e MapTiler. Compilano il modello di URL, l&#39;attribuzione e le impostazioni offline. Per quelli a pagamento, metti la tua chiave API al posto di <code>{key}</code>. Con una chiave tua paghi tu stesso e decidi tu il budget. La chiave fa parte dell&#39;URL ed è visibile a tutti i membri del progetto: limitala a promote-species.app nella dashboard del fornitore. Se un livello contiene una chiave dell&#39;app, il budget dell&#39;app vale in ogni caso.</p>
+<p>Cosa è permesso offline si imposta nella scheda Configurazione di un livello di tile e nel modulo di un servizio WMS o WFS, sotto <strong>Mappe offline</strong>:</p>
+<ul>
+<li><strong>Download consentito</strong>: il livello può essere scaricato? Predefinito: no.</li>
+<li><strong>Durata della cache (giorni)</strong>: per quanto tempo le tile possono restare su un dispositivo. Vuoto: illimitato.</li>
+<li><strong>Zoom max. per i download offline</strong>: impostalo solo se il fornitore limita il livello.</li>
+<li><strong>Budget (tile per area)</strong>: il fornitore addebita per tile? Allora limita qui.</li>
+</ul>
+<p>Sei responsabile che il fornitore consenta il download. OpenStreetMap non può mai essere scaricato: il suo server vieta l&#39;uso offline, chiunque lo aggiunga.</p>
+<p>I livelli WMS e WFS non possono ancora essere scaricati. I campi ci sono; il download segue in un passo successivo.</p>
+<h2>Bene a sapersi</h2>
+<ul>
+<li><strong>Alcune mappe scadono.</strong> CARTO consente le tile sul dispositivo solo per 30 giorni. L&#39;app aggiorna da sé queste aree quando sono in scadenza e sei online. Altrimenti vengono rimosse dopo 30 giorni; scaricale di nuovo con <strong>Aggiornare</strong>.</li>
+<li><strong>Installa l&#39;app</strong> sulla schermata iniziale. Senza installazione il browser può eliminare i dati dopo una settimana senza utilizzo.</li>
+<li><strong>Disconnettersi elimina</strong> tutte le mappe scaricate insieme agli altri dati locali.</li>
+<li><strong>Tieni l&#39;app aperta durante il download.</strong> Un download interrotto può essere ripreso più avanti.</li>
+<li>Le informazioni che ottieni facendo clic su un livello WMS richiedono sempre una connessione.</li>
+</ul>
