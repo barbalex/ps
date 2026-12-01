@@ -3,7 +3,9 @@
 // downloaded level is scaled up from its nearest stored parent, and one that
 // is not there gets a hatched placeholder. Network requests go through the
 // scheduler (capped, with a timeout) and their outcomes feed the connection
-// state (offline-maps-proposal.md, "Serving").
+// state (offline-maps-proposal.md, "Serving"). A server that refuses to be
+// read (no CORS) is shown the way Leaflet always showed it, as an image: it
+// renders as before, it just cannot be downloaded.
 
 import { TileLayer } from 'leaflet'
 import type {
@@ -14,6 +16,10 @@ import type {
 } from 'leaflet'
 
 import type { Coverage } from '../../../../modules/offlineMaps/coverage.ts'
+import {
+  markSourceLackingCors,
+  sourceLacksCors,
+} from '../../../../modules/offlineMaps/cors.ts'
 import { coveringEntries } from '../../../../modules/offlineMaps/coverage.ts'
 import { resolveOfflineTile } from '../../../../modules/offlineMaps/offlineTile.ts'
 import { objectUrlFor } from '../../../../modules/offlineMaps/objectUrls.ts'
@@ -132,8 +138,23 @@ export class OfflineTileLayer extends TileLayer<OfflineTileLayerOptions> {
       case 'placeholder':
         return this.showPlaceholder(el, context.done)
       case 'miss':
+        // a source already known to refuse fetches goes straight to the image
+        if (sourceLacksCors(host.sourceKey)) {
+          return this.showDirect(el, context.url, context.done)
+        }
         return this.fetchNetwork(el, context.url, context.done)
     }
+  }
+
+  // the image, as Leaflet's own TileLayer would load it: for a server that
+  // withholds CORS. Nothing is stored this way
+  private showDirect(el: HTMLImageElement, url: string, done: DoneCallback) {
+    el.addEventListener('load', () => done(null, el), { once: true })
+    el.addEventListener('error', () => {
+      this.options.offline.report('network-error')
+      this.showPlaceholder(el, done)
+    })
+    el.src = url
   }
 
   private showImage(el: HTMLImageElement, url: string, done: DoneCallback) {
@@ -206,6 +227,13 @@ export class OfflineTileLayer extends TileLayer<OfflineTileLayerOptions> {
     } catch (error) {
       const kind = classifyFetchError(error)
       if (kind === 'abort') return
+      if (kind === 'network-error') {
+        // the server answered but the browser would not hand the answer over:
+        // no CORS. Show the tile as an image instead, as it was before the
+        // offline maps, and spare the next tiles the refused request
+        markSourceLackingCors(host.sourceKey)
+        return this.showDirect(el, url, done)
+      }
       host.report(kind)
       this.showPlaceholder(el, done)
     } finally {

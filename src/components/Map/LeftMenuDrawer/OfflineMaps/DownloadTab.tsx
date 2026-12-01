@@ -21,6 +21,7 @@ import {
   onlineAtom,
 } from '../../../../store.ts'
 import { startDownload } from '../../../../modules/offlineMaps/actions.ts'
+import { probeCors } from '../../../../modules/offlineMaps/cors.ts'
 import {
   budgetLines,
   budgetsExceeded,
@@ -206,11 +207,26 @@ export const DownloadTab = ({ projectId, plans, activeIds }: Props) => {
       .catch(() => undefined)
   }, [])
 
+  // per layer: did its server let the page read a tile? A server without
+  // CORS renders on the map but cannot be downloaded — it is left out with a
+  // hint instead of a download that can only fail
+  const [readable, setReadable] = useState<Record<string, boolean>>({})
+  useEffect(() => {
+    if (!isOnline) return
+    for (const plan of plans) {
+      if (levels[plan.id] === undefined || readable[plan.id] !== undefined)
+        continue
+      void probeCors(plan.template, plan.subdomains).then((ok) =>
+        setReadable((prev) => ({ ...prev, [plan.id]: ok })),
+      )
+    }
+  }, [levels, plans, readable, isOnline])
+
   const items: SelectionItem[] =
     bounds ?
       Object.entries(levels)
         .map(([id, level]) => ({ plan: byId.get(id)!, level }))
-        .filter((item) => item.plan)
+        .filter((item) => item.plan && readable[item.plan.id] !== false)
     : []
   const lines = bounds ? budgetLines(bounds, items) : []
   const exceeded = budgetsExceeded(lines)
@@ -339,7 +355,16 @@ export const DownloadTab = ({ projectId, plans, activeIds }: Props) => {
               {plan.resolved.policy.budget === null &&
                 ` · ${intl.formatMessage({ id: 'offlineMapsNoBudget', defaultMessage: 'kein Budget' })}`}
             </div>
-            {selected && (
+            {selected && readable[plan.id] === false && (
+              <p className={styles.hint}>
+                {intl.formatMessage({
+                  id: 'offlineMapsLayerNotReadable',
+                  defaultMessage:
+                    'Der Anbieter erlaubt der App nicht, seine Kacheln zu lesen. Herunterladen geht nicht, auf der Karte bleibt die Ebene sichtbar.',
+                })}
+              </p>
+            )}
+            {selected && readable[plan.id] !== false && (
               <>
                 <div className={styles.stepper}>
                   <Button

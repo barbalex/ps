@@ -65,6 +65,8 @@ What is allowed offline is set in the Config tab of a tile layer and in the form
 
 You are responsible that the provider allows downloading. OpenStreetMap can never be downloaded: its server forbids offline use, whoever adds it.
 
+If a provider does not let the app read its tiles, its layer cannot be downloaded – it stays visible on the map, and the view says so.
+
 WMS and WFS layers cannot be downloaded yet. The fields are there; the download follows in a later step.
 
 ## Good to know

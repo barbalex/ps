@@ -65,6 +65,8 @@ Ce qui est autorisé hors ligne se règle dans l'onglet Configuration d'une couc
 
 Tu es responsable de ce que le fournisseur autorise le téléchargement. OpenStreetMap ne peut jamais être téléchargé : son serveur interdit l'utilisation hors ligne, quiconque l'ajoute.
 
+Si un fournisseur ne laisse pas l'appli lire ses tuiles, sa couche ne peut pas être téléchargée – elle reste visible sur la carte, et la vue le signale.
+
 Les couches WMS et WFS ne peuvent pas encore être téléchargées. Les champs sont là ; le téléchargement suit dans une étape ultérieure.
 
 ## Bon à savoir

@@ -1817,5 +1817,6 @@
   "offlineMapsReadyBody": "«{name}» is available offline.",
   "offlineMapsIncompleteTitle": "Download incomplete",
   "offlineMapsIncompleteBody": "{failed} tiles of «{name}» are missing. Check the connection and refresh the map.",
-  "wmsInfoNeedsConnection": "Info from WMS layers needs a connection"
+  "wmsInfoNeedsConnection": "Info from WMS layers needs a connection",
+  "offlineMapsLayerNotReadable": "This provider does not let the app read its tiles. It cannot be downloaded; on the map the layer stays visible."
 }

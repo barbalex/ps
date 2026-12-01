@@ -65,6 +65,8 @@ Cosa è permesso offline si imposta nella scheda Configurazione di un livello di
 
 Sei responsabile che il fornitore consenta il download. OpenStreetMap non può mai essere scaricato: il suo server vieta l'uso offline, chiunque lo aggiunga.
 
+Se un fornitore non consente all'app di leggere le sue tile, il suo livello non può essere scaricato – resta visibile sulla mappa e la vista lo segnala.
+
 I livelli WMS e WFS non possono ancora essere scaricati. I campi ci sono; il download segue in un passo successivo.
 
 ## Bene a sapersi

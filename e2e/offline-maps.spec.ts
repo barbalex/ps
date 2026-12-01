@@ -118,9 +118,10 @@ async function ensureE2eData() {
 
 // the tile server: one png for every tile, an etag so a refresh can 304
 const tileRoute = async (page: Page, png: Buffer) => {
-  const requests = { tiles: 0, conditional: 0 }
+  const requests = { tiles: 0, conditional: 0, urls: [] as string[] }
   await page.route('**/e2e-tiles/**', async (route) => {
     requests.tiles++
+    requests.urls.push(route.request().url())
     const request = route.request()
     if (request.headers()['if-none-match']) {
       requests.conditional++
@@ -241,7 +242,11 @@ test.describe('offline maps', () => {
       timeout: 60_000,
     })
     await page.waitForTimeout(1000)
-    expect(requests.tiles).toBe(networkBefore)
+    // nothing is asked for the map — only the download view's probe, one
+    // tile at zoom 0, since the view mounted again with the reload
+    const afterReload = requests.urls.slice(networkBefore)
+    expect(afterReload.every((url) => url.endsWith('/0/0/0.png'))).toBe(true)
+    expect(afterReload.length).toBeLessThanOrEqual(1)
     // the pill names the state and the area
     const devicePill = page
       .getByRole('status')

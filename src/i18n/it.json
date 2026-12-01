@@ -1821,5 +1821,6 @@
   "offlineMapsReadyBody": "«{name}» è disponibile offline.",
   "offlineMapsIncompleteTitle": "Download incompleto",
   "offlineMapsIncompleteBody": "{failed} tile di «{name}» mancano. Verificare la connessione e aggiornare la mappa.",
-  "wmsInfoNeedsConnection": "Le informazioni dei livelli WMS richiedono una connessione"
+  "wmsInfoNeedsConnection": "Le informazioni dei livelli WMS richiedono una connessione",
+  "offlineMapsLayerNotReadable": "Questo fornitore non consente all'app di leggere le sue tile. Il download non funziona; sulla mappa il livello resta visibile."
 }

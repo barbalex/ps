@@ -2893,6 +2893,13 @@ wrapper) answers every raster layer of the app — `Background.tsx`,
    request aborted when the tile leaves the map. The outcome feeds the
    connection state; a status response counts as reachable.
 
+A server that refuses to be read — no CORS headers, which `fetch` needs and an
+`<img>` does not — is shown the way Leaflet always showed it, as an image:
+such a layer renders as before, it just cannot be downloaded. The first
+refused fetch marks the source (`cors.ts`), the next tiles skip the fetch.
+The download view probes one tile of a selected layer and leaves it out with
+a hint when the probe fails.
+
 `_isValidTile` keeps the layer from asking for anything outside the
 downloaded areas while offline. Every tile carries its URL in
 `data-tile-url` — the e2e specs find tiles by it, since `src` is an object

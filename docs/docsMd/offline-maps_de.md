@@ -65,6 +65,8 @@ Was offline erlaubt ist, legst du im Config-Tab einer Kachelebene und im Formula
 
 Du bist verantwortlich, dass der Anbieter das Herunterladen erlaubt. OpenStreetMap kann nie heruntergeladen werden: Sein Server verbietet die Offline-Nutzung, wer auch immer ihn hinzufügt.
 
+Erlaubt ein Anbieter der App nicht, seine Kacheln zu lesen, lässt sich seine Ebene nicht herunterladen – auf der Karte bleibt sie sichtbar, und die Ansicht weist darauf hin.
+
 WMS- und WFS-Ebenen können heute noch nicht heruntergeladen werden. Die Felder sind vorhanden, das Herunterladen folgt in einem späteren Schritt.
 
 ## Gut zu wissen
