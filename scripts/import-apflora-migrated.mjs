@@ -7,22 +7,22 @@
 //
 // What it does:
 // 1. generates seed-data/apflora/apf2-migrated.sql from the three-species
-//    apf2 extract (backend/db/generate_apflora_example_sql.mjs, target
-//    "migrated"). Unpublished data: the file is gitignored and never goes
-//    into an init directory
+//    apf2 extract — or the one APF2_JSON names (backend/db/
+//    generate_apflora_example_sql.mjs, target "migrated"). Unpublished data:
+//    the file is gitignored and never goes into an init directory
 // 2. applies it inside the ps_db container in one transaction. The seed
 //    creates the project under the account of APF2_OWNER_EMAIL (the owner of
-//    the seeded demo account by default) with ids of its own, its own
-//    taxonomy, the charts and the report design of the example project, and
-//    the owner's roles. The dev login hands out 'own' on every project
-//    anyway — this is for testing with the two species that have real data
+//    the seeded demo account by default) with apf2's ids as they are, its
+//    own taxonomy, the charts and the report design of the example project,
+//    and the owner's roles. The dev login hands out 'own' on every project
+//    anyway — this is the project to test with real data in
 // 3. recreates the electric container (scripts/recreate-electric.mjs)
 //
 // Re-applying resets every species the seed contains to the apf2 data as far
 // as the seed replaces rows: actions, subproject reports, goals,
 // observations and the historized versions are deleted and re-created.
 // Places, checks, check taxa, check and action reports, charts, fields and
-// the report design are left as they are. To add species, generate the seed
+// the report design are left alone. To add species, generate the seed
 // for the new species only (APF2_JSON).
 //
 // Never run it against production: production takes the generated file by
@@ -42,7 +42,10 @@ const PROJECT_ID = '0195a101-0000-7000-8000-000000000101'
 // the owner of the seeded demo account (10_seedGeneralTestData.sql), the
 // same on every database built from the init scripts
 const OWNER_EMAIL = process.env.APF2_OWNER_EMAIL ?? 'alex.barbalex@gmail.com'
-const jsonPath = join(projectRoot, 'seed-data', 'apflora', 'apf2-example.json')
+// the three-species extract; APF2_JSON names another one (apf2-all.json for
+// every species), which then has to exist — only the default is extracted
+const DEFAULT_JSON = join(projectRoot, 'seed-data', 'apflora', 'apf2-example.json')
+const jsonPath = process.env.APF2_JSON ?? DEFAULT_JSON
 const seedPath = join(projectRoot, 'seed-data', 'apflora', 'apf2-migrated.sql')
 
 const run = (command, args, env = {}) => {
@@ -120,8 +123,13 @@ COMMIT;`,
 
 console.log('Seeding apflora_migrated ...')
 
-// 1. the three-species extract, if it is missing
+// 1. the extract: the three species by default (extracted here if missing);
+//    APF2_JSON names another one — apf2-all.json for every species, e.g.
 if (!existsSync(jsonPath)) {
+  if (jsonPath !== DEFAULT_JSON) {
+    console.error(`APF2_JSON points to a missing file: ${jsonPath}`)
+    process.exit(1)
+  }
   console.log(
     'Extracting the apf2 dump (scope: example) — this can take a while ...',
   )

@@ -572,13 +572,14 @@ const grantPreviewUserAccess = async () => {
     // apflora: design, so testers can try the designer features. The role has
     // to sit on the project (user_can_design_project knows no subproject-level
     // form); not own — the shared login must not hand out designer roles. The
-    // rows below stay pinned to the allowlisted Abies alba subtree, and so
-    // does what the login syncs — but only because the project holds nothing
-    // else: with design on the project the login may write role rows for any
-    // subproject of apflora (user_can_manage_subproject_roles) and publish
-    // project-wide collections. public_apflora_abies_only is what makes that
-    // harmless; a private species in this project needs those paths closed
-    // first (see CLAUDE.md)
+    // rows below stay pinned to the allowlisted Abies alba subtree — its id is
+    // the example project's derived one (backend/db/public-preview-scope.sql)
+    // — and so does what the login syncs — but only because the project holds
+    // nothing else: with design on the project the login may write role rows
+    // for any subproject of apflora (user_can_manage_subproject_roles) and
+    // publish project-wide collections. public_apflora_abies_only is what
+    // makes that harmless; a private species in this project needs those
+    // paths closed first (see CLAUDE.md)
     await client.query(
       `INSERT INTO project_roles(project_id, project_user_id, role, label, sys_period)
        SELECT p.project_id, pu.project_user_id, r.role, roles_label(pu.project_user_id, r.role), tstzrange(now(), NULL)
@@ -599,7 +600,7 @@ const grantPreviewUserAccess = async () => {
        JOIN project_users pu ON pu.project_user_id = pr.project_user_id AND pu.email = $1
        JOIN subprojects s ON s.project_id = pr.project_id
        WHERE s.project_id='018cfcf7-6424-7000-a100-851c5cc2c878'
-          OR (s.project_id='0195a101-0000-7000-8000-000000000001' AND s.subproject_id='017d3472-d75d-735d-8197-b6db29e70db3')
+          OR (s.project_id='0195a101-0000-7000-8000-000000000001' AND s.subproject_id='69bffb2f-5431-758a-8014-c43b930cb552')
        ON CONFLICT (project_user_id, subproject_id) DO UPDATE SET role=EXCLUDED.role,label=EXCLUDED.label
        WHERE subproject_roles.role IS DISTINCT FROM EXCLUDED.role`,
       [PREVIEW_TEST_EMAIL],
@@ -612,7 +613,7 @@ const grantPreviewUserAccess = async () => {
        JOIN subprojects s ON s.subproject_id = pr.subproject_id
        JOIN places p ON p.subproject_id = s.subproject_id
        WHERE s.project_id='018cfcf7-6424-7000-a100-851c5cc2c878'
-          OR (s.project_id='0195a101-0000-7000-8000-000000000001' AND s.subproject_id='017d3472-d75d-735d-8197-b6db29e70db3')
+          OR (s.project_id='0195a101-0000-7000-8000-000000000001' AND s.subproject_id='69bffb2f-5431-758a-8014-c43b930cb552')
        ON CONFLICT (project_user_id, place_id) DO UPDATE SET role=EXCLUDED.role,label=EXCLUDED.label
        WHERE place_roles.role IS DISTINCT FROM EXCLUDED.role`,
       [PREVIEW_TEST_EMAIL],
