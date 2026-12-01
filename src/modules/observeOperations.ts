@@ -130,7 +130,7 @@ const processBatch = async (operations: QueuedOperation[]) => {
       store.set(addNotificationAtom, {
         intent: 'error',
         title: 'Authentication error',
-        body: 'Please log out and log back in to continue syncing your changes.',
+        body: 'Please sign out and sign back in to continue syncing your changes.',
       })
       return
     }
@@ -276,7 +276,7 @@ const processOneByOne = async (operations: QueuedOperation[]) => {
       return store.set(addNotificationAtom, {
         intent: 'error',
         title: 'Authentication error',
-        body: 'Please log out and log back in to continue syncing your changes.',
+        body: 'Please sign out and sign back in to continue syncing your changes.',
       })
     } else if (
       err?.code === '42501' ||
