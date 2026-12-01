@@ -2,8 +2,15 @@
 ARG TEMPORAL_TABLES_VERSION="1.2.2"
 ARG JOBMON_VERSION="v1.4.1"
 ARG JOBMON_SHA256="1dcd190107dded06a53703c2034f8e79d5f9d20e6338edfb4593a8e9a01c2c49"
-ARG PARTMAN_VERSION="v5.4.3"
-ARG PARTMAN_SHA256="c52e3b8cf80d306468f48fbdb1905e4c2574bf8362240af57aebbbf9e18c6fe2"
+# 5.5.1 fixes the background worker for PostgreSQL 18.7, whose PortalDrop refuses
+# a portal that is still being set up: the 5.4.3 worker logged "cannot drop portal
+# "<unnamed portal 1>" while it is being set up" and exit code 1 after every run,
+# once all partition sets had been maintained and committed. An existing database
+# keeps its old SQL objects until they are updated by hand, once per stack, after
+# the image change (until then the worker warns once per partition set per run):
+#   docker exec ps_db psql -U postgres -d ps -c "ALTER EXTENSION pg_partman UPDATE"
+ARG PARTMAN_VERSION="v5.5.1"
+ARG PARTMAN_SHA256="03671eb27a0dc0056a3eacf1435c0e2651dfb4d32d235fb3075e066106f68a9b"
 
 FROM --platform=linux/amd64 postgis/postgis:18-3.7 AS builder
 

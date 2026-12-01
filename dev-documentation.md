@@ -979,6 +979,23 @@ a filter presets nothing.
   compose up -d --build`; on production `--from-scratch`). The init chain
   does not create `apflora_migrated`: generate its seed and apply it by hand
   (CLAUDE.md, "Seeding `apflora_migrated`").
+- pg_partman (`PARTMAN_VERSION` in both Dockerfiles; 5.4.3 → 5.5.1 on
+  2026-12-01): the extension's SQL objects in an existing database stay at the
+  old version until they are updated by hand, once per stack, after the new
+  image is up: `docker exec ps_db psql -U postgres -d ps -c "ALTER EXTENSION
+  pg_partman UPDATE"` — no target version, it takes the image's. Until then the
+  new worker runs on the old SQL: maintenance completes, with one version
+  warning per partition set per run. 5.5.1 fixes the worker for PostgreSQL
+  18.7, whose `PortalDrop` refuses a portal that is still being set up — the
+  5.4.3 worker logged `cannot drop portal "<unnamed portal 1>" while it is
+  being set up` and exit code 1 after every run, with every partition set
+  already maintained and committed. Rehearsed on a throwaway volume for both
+  paths (existing volume, from scratch): the init chain,
+  `15_historyPartitionOwners.sql` and the `run_maintenance(_proc)` signatures
+  are the same on 5.5.1. A from-scratch init logs one `FATAL: role
+  "partman_user" does not exist` before its scripts: the worker starts on the
+  entrypoint's temporary server, and `03_extensions.sql` creates its role; the
+  first real run follows with the final server.
 
 ## Apflora example
 

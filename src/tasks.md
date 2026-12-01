@@ -91,7 +91,11 @@ A first visit still downloads all 1,237 files. Merging the many tiny scripts int
 
 ---
 
+docs: I edited /home/alex/Documents/GitHub/ps/docs/docsMd/technologies_de.md. Please translate, then build .html using docs:build script. then commit and push
+
 ---
+
+docs: active document needs highlighting in the left list
 
 ---
 
