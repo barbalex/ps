@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// Regenerates the apflora seed from seed-data/apflora/apf2-example.json
-// (created by extract_apflora_example.mjs) for one of two projects
-// (APF2_PROJECT, see TARGETS):
+// Regenerates the apflora seed for one of two projects (APF2_PROJECT, see
+// TARGETS):
 //   example   backend/db/init/11b_seedApfloraExampleData.sql — the public
-//             test species, for the project the preview login designs
+//             test species, Abies alba alone, for the project the preview
+//             login designs
 //   migrated  a private seed outside the init directories — the species the
 //             owner tests with, in the project only they are a member of
 // Run from the project root: npm run apflora:generate (example) resp.
@@ -24,15 +24,17 @@
 // Taxa are NOT imported: 11a_seedApfloraTaxonomies.sql already seeds
 // DB-TAXREF (2017); this file links into it by id_in_source (taxid).
 //
-// apf2-sourced rows use apf2's own uuidv7 ids verbatim in the example project
-// (subprojects, places, checks, check_taxa, actions, *_reports,
-// subproject_taxa), so ps ids and apf2 ids correlate 1:1 there. ps-only
-// constructs (project, place levels, table views, lists, units, fields) use
-// deterministic md5-derived uuidv7-shaped ids from a namespace per project.
-// The migrated project derives its apf2-sourced ids the same way: a species
-// lives in both projects and primary keys are global. Regenerating produces
-// stable ids either way; the seed is idempotent (ON CONFLICT DO NOTHING) and
-// assert-guarded.
+// apf2-sourced rows keep apf2's own uuidv7 ids verbatim in the migrated
+// project (subprojects, places, checks, check_taxa, actions, goals,
+// *_reports, observations, subproject_taxa): that project is where the real
+// migration lands one day, and its ids must stay apf2's. The example project
+// derives its row ids from apf2's instead — a species lives in both projects
+// and primary keys are global, and its ids may change. ps-only constructs
+// (project, place levels, table views, lists, units, fields,
+// observation_imports — apf2 has no import entity) use deterministic
+// md5-derived uuidv7-shaped ids from a namespace per project. Regenerating
+// produces stable ids either way; the seed is idempotent (ON CONFLICT DO
+// NOTHING) and assert-guarded.
 
 import { createHash } from 'crypto'
 import { existsSync, readFileSync, writeFileSync } from 'fs'
@@ -44,24 +46,29 @@ const projectRoot = join(__dirname, '..', '..')
 
 // The two apflora projects (CLAUDE.md, "apflora species on the public
 // backend"). 'example' is the project 11a creates and the preview login
-// designs. 'migrated' is the owner's: nobody else is a member, so its seed is
-// private (never committed, never in an init directory), it always runs
-// against a live stack, and it derives its row ids from apf2's (rekey)
+// designs; it holds the public test species, Abies alba alone, on every
+// stack, and its row ids are derived from apf2's (rekey). 'migrated' is the
+// owner's: nobody else is a member, so its seed is private (never committed,
+// never in an init directory) and always runs against a live stack. It keeps
+// apf2's ids. Each has its extract: the Abies-only one for the example
+// project, the three-species one for the private (APF2_JSON overrides)
 const TARGETS = {
   example: {
     id: '0195a101-0000-7000-8000-000000000001',
     name: 'apflora_example',
     namespace: 'apflora-example',
     placeLevelIds: ['0195a101-0000-7000-8000-000000000002', '0195a101-0000-7000-8000-000000000003'],
+    jsonPath: join(projectRoot, 'seed-data', 'apflora', 'apf2-abies.json'),
     sqlPath: join(projectRoot, 'backend', 'db', 'init', '11b_seedApfloraExampleData.sql'),
+    rekey: true,
   },
   migrated: {
     id: '0195a101-0000-7000-8000-000000000101',
     name: 'apflora_migrated',
     namespace: 'apflora-migrated',
     placeLevelIds: ['0195a101-0000-7000-8000-000000000102', '0195a101-0000-7000-8000-000000000103'],
+    jsonPath: join(projectRoot, 'seed-data', 'apflora', 'apf2-example.json'),
     sqlPath: join(projectRoot, 'seed-data', 'apflora', 'apf2-migrated.sql'),
-    rekey: true,
     private: true,
   },
 }
@@ -70,13 +77,12 @@ const TARGETS = {
 // `SET LOCAL electric.syncing` so the SQL can run against a database where
 // the write-permission and sync-ignore triggers already exist (psql into a
 // running stack instead of a fresh docker init)
-const jsonPath =
-  process.env.APF2_JSON ?? join(projectRoot, 'seed-data', 'apflora', 'apf2-example.json')
 const targetName = process.env.APF2_PROJECT ?? 'example'
 const target = TARGETS[targetName]
 if (!target) {
   throw new Error(`APF2_PROJECT: unknown target ${targetName} (example | migrated)`)
 }
+const jsonPath = process.env.APF2_JSON ?? target.jsonPath
 // numbered to run after 11a_seedApfloraTaxonomies.sql (which provides the
 // DB-TAXREF taxa) and before 12_writePermissionTriggers.sql (which would
 // reject these inserts without a JWT session)
@@ -348,7 +354,7 @@ const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g
 // in them (the unit's row must exist for the subjects' foreign key)
 const companionUnitCodes = new Set()
 const companionSql = (() => {
-  if (!target.rekey) return null
+  if (!target.private) return null
   const globalIds = new Set([...Object.values(FIELD_TYPE), ...Object.values(WIDGET)])
   const exampleUnitCodes = new Map(
     data.werte.einheit.map((w) => [derivedIdInExample('unit', `einheit:${w.code}`), parseInt(w.code, 10)]),
@@ -512,11 +518,10 @@ const fieldId = (table, level, name) =>
 const out = []
 const emit = (s) => out.push(s)
 
-// apf2's ids are uuidv7 since its migration. The example project uses them
-// verbatim, so ps ids and apf2 ids correlate 1:1 (dump/import keeps them
-// stable from here on). A project with its own namespace derives its ids
-// from them instead, one id per apf2 id whichever table it belongs to, so
-// references between the rows hold
+// apf2's ids are uuidv7 since its migration, and the migrated project uses
+// them as they are. The example project derives its ids from them instead, one
+// id per apf2 id whichever table it belongs to, so references between the
+// rows hold; ps ids and apf2 ids correlate 1:1 in the migrated project
 const apf2Id = (id) => (target.rekey ? derivedId('apf2', id) : id)
 const place1Id = (popId) => apf2Id(popId)
 const place2Id = (tpopId) => apf2Id(tpopId)
@@ -855,7 +860,7 @@ const seededScope = (column) =>
 emit('-- GENERATED FILE - DO NOT EDIT')
 emit(`-- Source: ${relative(projectRoot, jsonPath)} (extracted from the apf2 dump)`)
 emit(
-  `-- Regenerate with: ${target.private ? 'npm run apflora:import:migrated (dev stack); for production see CLAUDE.md' : 'npm run apflora:extract && npm run apflora:generate'}`,
+  `-- Regenerate with: ${target.private ? 'npm run apflora:import:migrated (dev stack); for production see CLAUDE.md' : 'npm run apflora:import:example (dev stack); for the public seed see CLAUDE.md'}`,
 )
 emit(`-- Extracted: ${data.meta.extractedAt}`)
 emit(`-- Project: ${target.name} (${PROJECT_ID})`)
@@ -1098,11 +1103,11 @@ for (const [taxonomyName, byTaxid] of extraTaxaByTaxonomy) {
   }
 }
 
-// a project with its own ids has its own copy of the taxonomies the arts
-// reference, like 11a gives the example project its DB-TAXREF (2017):
+// the private project has its own copy of the taxonomies the arts reference,
+// like 11a gives the example project its DB-TAXREF (2017):
 // subproject_taxa and check_taxa reference them, and every client enforces
 // the foreign keys, so the referenced rows must be inside the project
-if (target.rekey) {
+if (target.private) {
   const taxonomyNames = [
     ...new Set(data.arts.map((art) => art.taxonomie.taxonomie_name ?? TAXONOMY_NAME)),
   ]
@@ -1438,7 +1443,7 @@ emitChunked('goals (apf2: ziel)', {
   pk: 'goal_id',
 }, data.arts.flatMap((art) => {
   return (art.ap.ziele ?? []).map((ziel) => ({
-    id: derivedId('goal', ziel.id),
+    id: apf2Id(ziel.id),
     subproject: subprojectId(art.ap.id),
     year: ziel.jahr,
     name: ziel.bezeichnung,

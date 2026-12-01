@@ -20,11 +20,14 @@ BEGIN;
 SET LOCAL electric.syncing TO 'true';
 
 CREATE TEMP TABLE demo_subprojects(subproject_id uuid) ON COMMIT DROP;
+-- apflora_example derives its row ids from apf2's (the seed generator,
+-- derivedId('apf2', …)); the ids below are its Aldrovanda vesiculosa and
+-- Pulsatilla vulgaris subprojects
 INSERT INTO demo_subprojects(subproject_id) VALUES
   -- Aldrovanda vesiculosa
-  ('017d3472-d75d-7095-82f2-34b3a41b09f2'),
+  ('fad0bc5d-23a2-73f6-89dc-1df378eb0c37'),
   -- Pulsatilla vulgaris
-  ('017d3472-d75d-7a4f-8040-dfdd5df00bdb');
+  ('a745f7d6-1fdf-79c7-86ff-a3d10e1fd1cc');
 
 -- general project roles cascade to the demo subprojects
 INSERT INTO subproject_roles(subproject_id, project_user_id, role, label)

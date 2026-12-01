@@ -973,13 +973,12 @@ a filter presets nothing.
 - Client (PGlite): `SqlInitializer.tsx` runs the mirrored `ownVectorLayers.sql`
   on existing databases, before the sync guards — which it feeds a new
   foreign key: it adds the column and drops the two old triggers.
-- The apflora split ("Two projects", above): `11a` now creates the project
-  `0195a101-0000-7000-8000-000000000001` as `apflora_example`. Rename it
-  once, under `electric.syncing`: `UPDATE projects SET name =
-  'apflora_example', label = 'apflora_example' WHERE project_id =
-  '0195a101-0000-7000-8000-000000000001';`. The init chain does not create
-  `apflora_migrated`: generate its seed and apply it by hand (CLAUDE.md,
-  "Seeding `apflora_migrated`").
+- The apflora split ("Two projects", above) is not applied to an existing
+  database: the example project's row ids became derived, so both stacks were
+  rebuilt from scratch (`cd backend-dev && docker compose down -v && docker
+  compose up -d --build`; on production `--from-scratch`). The init chain
+  does not create `apflora_migrated`: generate its seed and apply it by hand
+  (CLAUDE.md, "Seeding `apflora_migrated`").
 
 ## Apflora example
 
@@ -1011,29 +1010,35 @@ Labels follow apflora.ch (`apf2/sql/apflora/createComputedLabels.sql`):
 
 ### Importing apflora data into the dev backend
 
-Two npm scripts drive the whole pipeline (extract → generate → apply):
+The dev stack holds what production holds (see "Two projects" below):
+`apflora_example` with Abies alba alone, and the private `apflora_migrated`
+to test with. Two npm scripts drive the pipeline (extract → generate →
+apply):
 
 ```bash
-npm run apflora:import:test   # the three example species (Abies alba, Aldrovanda vesiculosa, Pulsatilla vulgaris)
-npm run apflora:import:all    # every art of the apf2 dump
+npm run apflora:import:example    # resets apflora_example: Abies alba, as on production
+npm run apflora:import:migrated   # adds (or re-applies) apflora_migrated: the three test species
 ```
 
 `scripts/import-apflora.mjs` extracts the apf2 dump (default
 `../apf2/backend-dev/db/apflora.backup`, override with `APF2_DUMP`) to
-`seed-data/apflora/apf2-example.json` resp. `apf2-all.json` if missing,
-regenerates `11b` from it (`APF2_APPLY_LATER=1`), resets the apflora project
-(the delete cascades all its data), applies 11a–11d inside the `ps_db`
-container (files copied to `/var/tmp` — `/tmp` is a tmpfs mount where
-`docker cp` does not stick), and refreshes the place labels (the label
-triggers skip while `electric.syncing` is set, because normally Electric
-delivers labels with the rows). The reset cascades away all access rows
-(`project_users`, `project_roles`, `subproject_roles`, `place_roles`) and the
-triggers that would recreate them skip while `electric.syncing` is set, so
-the script snapshots them first and restores them afterwards by hand
-(re-creating the owner's directory row and `own` role, replicating the
-role-propagation triggers) — without this, nobody can read the imported data
-and the app's sync shows stale remnants. Switching between the modes is free:
-re-run the other script.
+`seed-data/apflora/apf2-abies.json` if missing, regenerates the local `11b`
+from it (`APF2_APPLY_LATER=1`), resets `apflora_example` (the delete
+cascades all its data), applies 11a–11d inside the `ps_db` container (files
+copied to `/var/tmp` — `/tmp` is a tmpfs mount where `docker cp` does not
+stick), and refreshes the place labels (the label triggers skip while
+`electric.syncing` is set, because normally Electric delivers labels with
+the rows). The reset cascades away all access rows (`project_users`,
+`project_roles`, `subproject_roles`, `place_roles`) and the triggers that
+would recreate them skip while `electric.syncing` is set, so the script
+snapshots them first and restores them afterwards by hand (re-creating the
+owner's directory row and `own` role, replicating the role-propagation
+triggers) — without this, nobody can read the imported data and the app's
+sync shows stale remnants.
+
+`scripts/import-apflora-migrated.mjs` is additive: it never resets anything.
+`APF2_JSON` seeds another extract into `apflora_migrated` — `apf2-all.json`
+for every species, which then has to exist already.
 
 Manual equivalent for a single file: `APF2_APPLY_LATER=1
 npm run apflora:generate`, then psql the file with `SET electric.syncing TO
@@ -1049,25 +1054,34 @@ The public backend keeps the apf2 species in two projects (CLAUDE.md,
 | id | `0195a101-0000-7000-8000-000000000001` (called `apflora` until 2026-11-30) | `0195a101-0000-7000-8000-000000000101` |
 | holds | Abies alba | the three test species, later all |
 | members | the preview login designs it | the owner alone |
+| row ids | derived from apf2's | apf2's, unchanged |
 | seeded by | `11a`–`11d` (the init chain; the pinned Abies-only `11b` on production) | the generator's `migrated` target, applied by hand |
 
 `backend/db/generate_apflora_example_sql.mjs` takes the target as
 `APF2_PROJECT`:
 
-- `example` (default) writes the init seed. apf2's row ids are used
-  verbatim; configuration ids come from the namespace `apflora-example`,
-  unchanged.
+- `example` (default) writes the init seed from the Abies-only extract
+  (`apf2-abies.json`): the project holds the public test species alone, on
+  every stack. Its row ids are derived from apf2's (`derivedId('apf2', id)`
+  in the namespace `apflora-example`), one id per apf2 id whichever table it
+  belongs to; configuration ids come from the same namespace as before.
+  Whatever names an example-project row outside the seed therefore names a
+  derived id: `public-preview-scope.sql`, the preview login's grant in
+  `backend/auth/server.mjs` and `16_propagateSeededRoles.sql`.
 - `migrated` is private: the output must lie outside the init directories
   (the generator refuses them), `APF2_OWNER_EMAIL` names the owner, and the
-  seed always sets `electric.syncing`. Every apf2-sourced id is derived from
-  apf2's (`derivedId('apf2', id)` in the namespace `apflora-migrated`),
-  because Abies alba lives in both projects and primary keys are global. The
-  seed also copies the example project's DB-TAXREF (2017) into the project —
-  the taxon lookups are scoped by project since —, carries `11c` and `11d`
-  over with mapped ids and without their replacing `DELETE`s, and writes the
-  owner's directory row, `own` role and the cascade to every subproject and
-  place (the statements of `scripts/import-apflora.mjs`). Every id literal
-  in `11c`/`11d` has to be known to the generator; a new one fails it.
+  seed always sets `electric.syncing`. It keeps apf2's row ids as they are —
+  subprojects, places, checks, check taxa, actions, goals, reports,
+  observations — because it is where the real migration lands one day; only
+  `observation_imports` get derived ids, apf2 having no import entity. Since
+  Abies alba lives in both projects and primary keys are global, that is why
+  the example project derives its ids. The seed also copies the example
+  project's DB-TAXREF (2017) into the project — the taxon lookups are scoped
+  by project since —, carries `11c` and `11d` over with mapped ids and
+  without their replacing `DELETE`s, and writes the owner's directory row,
+  `own` role and the cascade to every subproject and place (the statements of
+  `scripts/import-apflora.mjs`). Every id literal in `11c`/`11d` has to be
+  known to the generator; a new one fails it.
 
 Two properties matter when the seed is re-applied:
 

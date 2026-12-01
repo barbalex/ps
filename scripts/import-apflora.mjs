@@ -1,28 +1,24 @@
 #!/usr/bin/env node
-// Imports apflora data into the running dev database (docker container ps_db).
-//
-//   node scripts/import-apflora.mjs test   — the three example species
-//   node scripts/import-apflora.mjs abies  — only Abies alba (with all its data)
-//   node scripts/import-apflora.mjs all    — every art of the apf2 dump
+// Resets the apflora_example project in the running dev database (docker
+// container ps_db) with what production holds too: Abies alba alone, the
+// public test species. The richer data for testing with lives in
+// apflora_migrated — scripts/import-apflora-migrated.mjs.
 //
 // What it does:
-// 1. extracts the apf2 dump to seed-data/apflora/apf2-example.json resp.
-//    apf2-all.json if that file is missing (backend/db/extract_apflora_example.mjs;
-//    the json files are gitignored because of the unpublished apf2 data)
+// 1. extracts the apf2 dump to seed-data/apflora/apf2-abies.json if that
+//    file is missing (backend/db/extract_apflora_example.mjs; the json files
+//    are gitignored because of the unpublished apf2 data)
 // 2. regenerates backend/db/init/11b_seedApfloraExampleData.sql from it
 //    (APF2_APPLY_LATER=1 so it runs against a live stack) and mirrors it
 //    via sync-sql
-// 3. resets the apflora project (delete cascades all its data — places,
-//    checks, charts, taxonomies, ...), then applies the seed files in order:
-//    11a (taxonomies), 11b (data), 11c (charts), 11d (report)
+// 3. resets the apflora_example project (delete cascades all its data —
+//    places, checks, charts, taxonomies, ...), then applies the seed files
+//    in order: 11a (taxonomies), 11b (data), 11c (charts), 11d (report)
 //    inside the ps_db container, with the write-permission triggers
 //    bypassed via electric.syncing (like Electric itself does)
 // 4. restarts the electric container: its shape store keeps serving
 //    snapshots built from the previous dataset otherwise (subquery shapes
 //    are not invalidated by direct writes), streaming stale data to clients
-//
-// The apflora data is self-contained: re-running with the other mode freely
-// switches between the full dataset and the three-species test data.
 
 import { spawnSync } from 'child_process'
 import { existsSync } from 'fs'
@@ -36,32 +32,11 @@ const projectRoot = join(__dirname, '..')
 const CONTAINER = process.env.PS_DB_CONTAINER ?? 'ps_db'
 const PROJECT_ID = '0195a101-0000-7000-8000-000000000001'
 
-const modes = {
-  test: {
-    json: join(projectRoot, 'seed-data', 'apflora', 'apf2-example.json'),
-    scope: 'example',
-    label: 'three example species',
-  },
-  abies: {
-    json: join(projectRoot, 'seed-data', 'apflora', 'apf2-abies.json'),
-    scope: 'single:Abies alba Mill.',
-    label: 'only Abies alba (with all its data)',
-  },
-  all: {
-    json: join(projectRoot, 'seed-data', 'apflora', 'apf2-all.json'),
-    scope: 'all',
-    label: 'every art of the apf2 dump',
-  },
-}
-
-const modeName = process.argv[2]
-const mode = modes[modeName]
-if (!mode) {
-  console.error('Usage: node scripts/import-apflora.mjs test|abies|all')
-  console.error('  test  — the three example species (Abies alba, Aldrovanda vesiculosa, Pulsatilla vulgaris)')
-  console.error('  abies — only Abies alba (with all its data)')
-  console.error('  all   — every art of the apf2 dump')
-  process.exit(1)
+// Abies alba alone, as on production
+const source = {
+  json: join(projectRoot, 'seed-data', 'apflora', 'apf2-abies.json'),
+  scope: 'single:Abies alba Mill.',
+  label: 'Abies alba, as on production',
 }
 
 const run = (command, args, env = {}) => {
@@ -102,25 +77,25 @@ const queryInDb = (sql) => {
   return result.stdout.trim()
 }
 
-console.log(`Importing apflora data (${mode.label}) ...`)
+console.log(`Importing apflora data (${source.label}) ...`)
 
 // 1. extract the dump if the json is missing
-if (!existsSync(mode.json)) {
-  console.log(`Extracting the apf2 dump (scope: ${mode.scope}) — this can take a while ...`)
+if (!existsSync(source.json)) {
+  console.log(`Extracting the apf2 dump (scope: ${source.scope}) — this can take a while ...`)
   run('node', ['backend/db/extract_apflora_example.mjs'], {
-    APF2_SCOPE: mode.scope,
-    APF2_OUT: mode.json,
+    APF2_SCOPE: source.scope,
+    APF2_OUT: source.json,
   })
-  if (!existsSync(mode.json)) {
-    console.error(`Extraction did not produce ${mode.json}`)
+  if (!existsSync(source.json)) {
+    console.error(`Extraction did not produce ${source.json}`)
     process.exit(1)
   }
 }
 
 // 2. regenerate the seed sql from it
-console.log(`Generating seed SQL from ${mode.json} ...`)
+console.log(`Generating seed SQL from ${source.json} ...`)
 run('node', ['backend/db/generate_apflora_example_sql.mjs'], {
-  APF2_JSON: mode.json,
+  APF2_JSON: source.json,
   APF2_APPLY_LATER: '1',
 })
 // keep the mirrored copies in sync (pre-commit hook checks this)
@@ -224,7 +199,7 @@ INSERT INTO project_roles(project_id, project_user_id, role, label)
     )
 ON CONFLICT (project_user_id, project_id) DO NOTHING;
 
--- saved subproject/place roles that survived the mode switch, with their
+-- saved subproject/place roles that still have their subproject or place, with their
 -- original ids; before the cascade propagation so its upserts reuse them
 INSERT INTO subproject_roles(subproject_role_id, subproject_id, project_user_id, role, label)
   SELECT r.subproject_role_id, r.subproject_id, r.project_user_id, r.role, roles_label(r.project_user_id, r.role)
