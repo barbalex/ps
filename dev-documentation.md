@@ -1415,10 +1415,14 @@ labels in an English UI. (This replaced the old
 `updateTableVectorLayerLabels.ts`, which wrote the derived label back into
 `vector_layers.label` on every load, producing spurious pending operations.)
 
-The layer of a table view is the exception: it carries the view's plural names
-in `label_de` … `label_it` — the rule copies them when it makes the layer, and
-a renamed view renames its layers — which `getVectorLayerLabel` shows, like a
-wfs layer's.
+The layer of a table view carries the view's plural names in `label_de` …
+`label_it` — the rule copies them when it makes the layer, and a renamed view
+renames its layers. Its display label puts the place level's plural name
+before them, read from `place_levels` at render time like the other own
+layers' parts: 'Sub-Populations: Field checks', so that a view of the same
+name on another level is told apart ('Populations: Field checks'). Either part
+falls back to German; where no place level is known, the view's name stands
+alone.
 
 WFS and upload layers use the current language's label, then the German
 label. If neither is filled in, the UI shows the layer name, or the layer ID
