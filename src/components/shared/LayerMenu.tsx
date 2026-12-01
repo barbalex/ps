@@ -14,6 +14,11 @@ import {
   type Extent,
 } from '../../modules/geoQueries.ts'
 import { createLayerPresentation } from '../../modules/createRows.ts'
+import { filterStringFromFilter } from '../../modules/filterStringFromFilter.ts'
+import {
+  layerOfListSql,
+  listRowsExtentSql,
+} from '../../modules/layerMenuQueries.ts'
 import { useUrlLayers } from '../../modules/useUrlLayers.ts'
 import { useUrlPanes } from '../../modules/useUrlPanes.ts'
 import {
@@ -21,6 +26,7 @@ import {
   addOperationAtom,
   addNotificationAtom,
   mapLayerSortingAtom,
+  type TableRowFilter,
 } from '../../store.ts'
 import type LayerPresentations from '../../models/public/LayerPresentations.ts'
 
@@ -28,11 +34,19 @@ type Props = {
   table: string
   level: number
   placeNamePlural?: string | null
+  // the list of a table view gives its view: the menu offers that view's
+  // layer — which draws the view's rows of this table — and zooms to them
+  tableViewId?: string | null
   // accepted for compatibility but not used
   from?: string
 }
 
-export const LayerMenu = ({ table, level, placeNamePlural }: Props) => {
+export const LayerMenu = ({
+  table,
+  level,
+  placeNamePlural,
+  tableViewId = null,
+}: Props) => {
   const setMapBounds = useSetAtom(mapBoundsAtom)
   const addOperation = useSetAtom(addOperationAtom)
   const addNotification = useSetAtom(addNotificationAtom)
@@ -48,32 +62,39 @@ export const LayerMenu = ({ table, level, placeNamePlural }: Props) => {
     checks: { id: 'bEcChH', defaultMessage: 'Kontrollen' },
     places: { id: 'bEbBgG', defaultMessage: 'Orte' },
   }
-  const tableLabel = tableLabelMessages[table]
-    ? formatMessage(tableLabelMessages[table])
-    : table
+  const tableLabel =
+    tableLabelMessages[table] ? formatMessage(tableLabelMessages[table]) : table
 
   const { projectId, subprojectId } = useParams({ strict: false })
 
   const db = usePGlite()
 
-  const res = useLiveQuery(
-    `SELECT vl.vector_layer_id AS vl_vector_layer_id, lp.*
-    FROM vector_layers vl
-      LEFT JOIN layer_presentations lp ON lp.vector_layer_id = vl.vector_layer_id
-    WHERE vl.project_id = $1 AND vl.own_table = $2 AND vl.own_table_level = $3
-      -- the table's own layer, not a table view's (which draws that table too)
-      AND vl.table_view_id IS NULL
-    ORDER BY lp.active DESC, lp.layer_presentation_id
-    LIMIT 1`,
-    [projectId, table, level],
+  const res = useLiveQuery(layerOfListSql, [
+    projectId,
+    table,
+    level,
+    tableViewId,
+  ])
+
+  // the view's filter, as its list compiles it: on the table's columns, and
+  // as literals — it shifts no parameter of the queries below
+  const viewRes = useLiveQuery<{ filter: TableRowFilter[] | null }>(
+    `SELECT filter FROM table_views WHERE table_view_id = $1::uuid`,
+    [tableViewId],
   )
+  const viewFilter = filterStringFromFilter(
+    viewRes?.rows?.[0]?.filter ?? [],
+    undefined,
+  )
+  // only the view's rows are zoomed to
+  const rowsInView = viewFilter ? ` AND (${viewFilter})` : ''
   const row = res?.rows?.[0]
-  const vectorLayerId: string | undefined =
-    row?.vl_vector_layer_id as string | undefined
+  const vectorLayerId: string | undefined = row?.vl_vector_layer_id as
+    string | undefined
   const layerPresentation: LayerPresentations | undefined =
-    row?.layer_presentation_id
-      ? (row as unknown as LayerPresentations)
-      : undefined
+    row?.layer_presentation_id ?
+      (row as unknown as LayerPresentations)
+    : undefined
 
   const showLayer = layerPresentation?.active ?? false
   // with an active ?layers= override, show/hide is a view action on the
@@ -84,9 +105,7 @@ export const LayerMenu = ({ table, level, placeNamePlural }: Props) => {
     showLayer,
   )
   const onClickShowLayer = async () => {
-    const lpId = layerPresentation?.layer_presentation_id as
-      | string
-      | undefined
+    const lpId = layerPresentation?.layer_presentation_id as string | undefined
     if (isOverridden && lpId) {
       setLayerVisible(lpId, !showLayerView)
       return
@@ -192,23 +211,17 @@ export const LayerMenu = ({ table, level, placeNamePlural }: Props) => {
         [subprojectId, level],
       )
     } else if (table === 'actions') {
-      extent = await queryExtent(
-        db,
-        `SELECT ${extentSelect()} FROM actions WHERE place_id = ANY($1)`,
-        [places.map((place) => place.place_id)],
-      )
+      extent = await queryExtent(db, listRowsExtentSql('actions', rowsInView), [
+        places.map((place) => place.place_id),
+      ])
     } else if (table === 'checks') {
-      extent = await queryExtent(
-        db,
-        `SELECT ${extentSelect()} FROM checks WHERE place_id = ANY($1)`,
-        [places.map((place) => place.place_id)],
-      )
+      extent = await queryExtent(db, listRowsExtentSql('checks', rowsInView), [
+        places.map((place) => place.place_id),
+      ])
     } else if (table === 'observations') {
-      extent = await queryExtent(
-        db,
-        `SELECT ${extentSelect()} FROM observations WHERE place_id = ANY($1)`,
-        [places.map((place) => place.place_id)],
-      )
+      extent = await queryExtent(db, listRowsExtentSql('observations'), [
+        places.map((place) => place.place_id),
+      ])
     }
     if (!extent) {
       addNotification({
@@ -240,21 +253,21 @@ export const LayerMenu = ({ table, level, placeNamePlural }: Props) => {
         icon={showLayerView ? <MdLayersClear /> : <MdLayers />}
         onClick={onClickShowLayer}
         label={
-          showLayerView
-            ? formatMessage(
-                {
-                  id: 'bCLmNo',
-                  defaultMessage: '{places}-Ebene aus Karte entfernen',
-                },
-                { places: placeNamePlural ?? tableLabel },
-              )
-            : formatMessage(
-                {
-                  id: 'bCKlMn',
-                  defaultMessage: '{places}-Ebene in Karte anzeigen',
-                },
-                { places: placeNamePlural ?? tableLabel },
-              )
+          showLayerView ?
+            formatMessage(
+              {
+                id: 'bCLmNo',
+                defaultMessage: '{places}-Ebene aus Karte entfernen',
+              },
+              { places: placeNamePlural ?? tableLabel },
+            )
+          : formatMessage(
+              {
+                id: 'bCKlMn',
+                defaultMessage: '{places}-Ebene in Karte anzeigen',
+              },
+              { places: placeNamePlural ?? tableLabel },
+            )
         }
       />
       <TooltipButton

@@ -1263,10 +1263,14 @@ is enabled on (`place_levels.table_views`): `table_view_id` names the view,
 `own_table` + `own_table_level` the table and the level whose places its rows
 belong to, and the `name` is `view_<level>_<table_view_id>`. It draws what the
 view's filter selects. As it draws a table's rows, everything that looks up
-"the" layer of a table at a level — `LayerMenu`, the form's geometry menu, the
-observation header, the assign targets, publishing — asks for
-`table_view_id IS NULL`. Dumps leave these layers out: a dump has no table
-views, and the layer needs its view (a foreign key).
+"the" layer of a table at a level — the form's geometry menu, the observation
+header, the assign targets, publishing — asks for `table_view_id IS NULL`.
+The `LayerMenu` of a list goes by what the list shows
+(`src/modules/layerMenuQueries.ts`): a table's list offers the table's layer
+and zooms to all of its rows; the list of a view (`tableChecks.tsx`) offers
+the view's layer, names its buttons after the view and zooms to the view's
+rows. Dumps leave these layers out: a dump has no table views, and the layer
+needs its view (a foreign key).
 
 ## The rule
 

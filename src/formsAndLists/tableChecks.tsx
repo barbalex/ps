@@ -11,8 +11,9 @@ import { Loading } from '../components/shared/Loading.tsx'
 import '../form.css'
 
 export const TableChecks = ({ from }: { from: string }) => {
-  const { projectId, subprojectId, placeId, placeId2, tableViewId } =
-    useParams({ strict: false })
+  const { projectId, subprojectId, placeId, placeId2, tableViewId } = useParams(
+    { strict: false },
+  )
   const navigate = useNavigate()
 
   const { loading, navData, isFiltered } = useTableChecksNavData({
@@ -22,7 +23,7 @@ export const TableChecks = ({ from }: { from: string }) => {
     placeId2,
     tableViewId: tableViewId!,
   })
-  const { navs, label, nameSingular } = navData
+  const { navs, label, namePlural, nameSingular } = navData
 
   const add = async () => {
     const id = await createCheck({
@@ -48,6 +49,10 @@ export const TableChecks = ({ from }: { from: string }) => {
             <LayerMenu
               table="checks"
               level={placeId2 ? 2 : 1}
+              // this list shows a view: it offers the view's layer, named
+              // after the view
+              tableViewId={tableViewId}
+              placeNamePlural={namePlural}
               from={from}
             />
             <FilterButton isFiltered={isFiltered} />
@@ -55,13 +60,16 @@ export const TableChecks = ({ from }: { from: string }) => {
         }
       />
       <div className="list-container">
-        {loading ? (
+        {loading ?
           <Loading />
-        ) : (
-          navs.map(({ id, label }) => (
-            <Row key={id} label={label ?? id} to={id} />
+        : navs.map(({ id, label }) => (
+            <Row
+              key={id}
+              label={label ?? id}
+              to={id}
+            />
           ))
-        )}
+        }
       </div>
     </div>
   )
