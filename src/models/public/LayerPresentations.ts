@@ -26,6 +26,8 @@ export default interface LayerPresentations {
   /** As numeric is not supported by electric-sql, we cant use values between 0 and 1 for opacity. So we use integer values between 0 and 100 and divide by 100 in the frontend. */
   opacity_percent: number | null;
 
+  cluster_markers: boolean;
+
   transparent: boolean | null;
 
   grayscale: boolean | null;
@@ -43,8 +45,6 @@ export default interface LayerPresentations {
   updated_at: Date;
 
   updated_by: string | null;
-
-  cluster_markers: boolean;
 }
 
 /**
@@ -73,6 +73,9 @@ export interface LayerPresentationsInitializer {
   opacity_percent?: number | null;
 
   /** Default value: true */
+  cluster_markers?: boolean;
+
+  /** Default value: true */
   transparent?: boolean | null;
 
   /** Default value: false */
@@ -93,9 +96,6 @@ export interface LayerPresentationsInitializer {
   updated_at?: Date;
 
   updated_by?: string | null;
-
-  /** Default value: true */
-  cluster_markers?: boolean;
 }
 
 /**
@@ -118,6 +118,8 @@ export interface LayerPresentationsMutator {
   /** As numeric is not supported by electric-sql, we cant use values between 0 and 1 for opacity. So we use integer values between 0 and 100 and divide by 100 in the frontend. */
   opacity_percent?: number | null;
 
+  cluster_markers?: boolean;
+
   transparent?: boolean | null;
 
   grayscale?: boolean | null;
@@ -133,6 +135,4 @@ export interface LayerPresentationsMutator {
   updated_at?: Date;
 
   updated_by?: string | null;
-
-  cluster_markers?: boolean;
 }

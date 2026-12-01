@@ -38,14 +38,6 @@ export default interface FieldsHistory {
 
   updated_by: string | null;
 
-  numeric_unit: string | null;
-
-  numeric_min: number | null;
-
-  numeric_max: number | null;
-
-  numeric_step: number | null;
-
   instructions: string | null;
 
   followup_field_id: string | null;
@@ -53,6 +45,14 @@ export default interface FieldsHistory {
   followup_test: string | null;
 
   followup_answer: string | null;
+
+  numeric_unit: string | null;
+
+  numeric_min: number | null;
+
+  numeric_max: number | null;
+
+  numeric_step: number | null;
 }
 
 /**
@@ -100,14 +100,6 @@ export interface FieldsHistoryInitializer {
 
   updated_by?: string | null;
 
-  numeric_unit?: string | null;
-
-  numeric_min?: number | null;
-
-  numeric_max?: number | null;
-
-  numeric_step?: number | null;
-
   instructions?: string | null;
 
   followup_field_id?: string | null;
@@ -115,6 +107,14 @@ export interface FieldsHistoryInitializer {
   followup_test?: string | null;
 
   followup_answer?: string | null;
+
+  numeric_unit?: string | null;
+
+  numeric_min?: number | null;
+
+  numeric_max?: number | null;
+
+  numeric_step?: number | null;
 }
 
 /**
@@ -157,14 +157,6 @@ export interface FieldsHistoryMutator {
 
   updated_by?: string | null;
 
-  numeric_unit?: string | null;
-
-  numeric_min?: number | null;
-
-  numeric_max?: number | null;
-
-  numeric_step?: number | null;
-
   instructions?: string | null;
 
   followup_field_id?: string | null;
@@ -172,4 +164,12 @@ export interface FieldsHistoryMutator {
   followup_test?: string | null;
 
   followup_answer?: string | null;
+
+  numeric_unit?: string | null;
+
+  numeric_min?: number | null;
+
+  numeric_max?: number | null;
+
+  numeric_step?: number | null;
 }

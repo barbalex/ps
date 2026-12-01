@@ -34,6 +34,8 @@ export default interface Places {
   /** geometry of place */
   geometry: unknown | null;
 
+  gps_accuracy_m: number | null;
+
   /** bbox of the geometry. Set client-side on every change of geometry. Used to filter geometries for viewport client-side */
   bbox: unknown | null;
 
@@ -50,8 +52,6 @@ export default interface Places {
   updated_at: Date;
 
   updated_by: string | null;
-
-  gps_accuracy_m: number | null;
 }
 
 /**
@@ -92,6 +92,8 @@ export interface PlacesInitializer {
    */
   geometry?: unknown | null;
 
+  gps_accuracy_m?: number | null;
+
   /** bbox of the geometry. Set client-side on every change of geometry. Used to filter geometries for viewport client-side */
   bbox?: unknown | null;
 
@@ -113,8 +115,6 @@ export interface PlacesInitializer {
   updated_at?: Date;
 
   updated_by?: string | null;
-
-  gps_accuracy_m?: number | null;
 }
 
 /**
@@ -148,6 +148,8 @@ export interface PlacesMutator {
   /** geometry of place */
   geometry?: unknown | null;
 
+  gps_accuracy_m?: number | null;
+
   /** bbox of the geometry. Set client-side on every change of geometry. Used to filter geometries for viewport client-side */
   bbox?: unknown | null;
 
@@ -164,6 +166,4 @@ export interface PlacesMutator {
   updated_at?: Date;
 
   updated_by?: string | null;
-
-  gps_accuracy_m?: number | null;
 }

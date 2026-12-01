@@ -19,6 +19,8 @@ export default interface Checks {
 
   geometry: unknown | null;
 
+  gps_accuracy_m: number | null;
+
   /** bbox of the geometry. Set client-side on every change of geometry. Used to filter geometries for viewport client-side */
   bbox: unknown | null;
 
@@ -34,8 +36,6 @@ export default interface Checks {
   updated_at: Date;
 
   updated_by: string | null;
-
-  gps_accuracy_m: number | null;
 }
 
 /**
@@ -57,6 +57,8 @@ export interface ChecksInitializer {
   /** Default value: NULL::geometry */
   geometry?: unknown | null;
 
+  gps_accuracy_m?: number | null;
+
   /** bbox of the geometry. Set client-side on every change of geometry. Used to filter geometries for viewport client-side */
   bbox?: unknown | null;
 
@@ -73,8 +75,6 @@ export interface ChecksInitializer {
   updated_at?: Date;
 
   updated_by?: string | null;
-
-  gps_accuracy_m?: number | null;
 }
 
 /**
@@ -93,6 +93,8 @@ export interface ChecksMutator {
 
   geometry?: unknown | null;
 
+  gps_accuracy_m?: number | null;
+
   /** bbox of the geometry. Set client-side on every change of geometry. Used to filter geometries for viewport client-side */
   bbox?: unknown | null;
 
@@ -106,6 +108,4 @@ export interface ChecksMutator {
   updated_at?: Date;
 
   updated_by?: string | null;
-
-  gps_accuracy_m?: number | null;
 }

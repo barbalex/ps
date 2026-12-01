@@ -20,6 +20,8 @@ export default interface Actions {
   /** geometry of action */
   geometry: unknown | null;
 
+  gps_accuracy_m: number | null;
+
   /** bbox of the geometry. Set client-side on every change of geometry. Used to filter geometries for viewport client-side */
   bbox: unknown | null;
 
@@ -36,8 +38,6 @@ export default interface Actions {
   updated_at: Date;
 
   updated_by: string | null;
-
-  gps_accuracy_m: number | null;
 }
 
 /**
@@ -62,6 +62,8 @@ export interface ActionsInitializer {
    */
   geometry?: unknown | null;
 
+  gps_accuracy_m?: number | null;
+
   /** bbox of the geometry. Set client-side on every change of geometry. Used to filter geometries for viewport client-side */
   bbox?: unknown | null;
 
@@ -81,8 +83,6 @@ export interface ActionsInitializer {
   updated_at?: Date;
 
   updated_by?: string | null;
-
-  gps_accuracy_m?: number | null;
 }
 
 /**
@@ -102,6 +102,8 @@ export interface ActionsMutator {
   /** geometry of action */
   geometry?: unknown | null;
 
+  gps_accuracy_m?: number | null;
+
   /** bbox of the geometry. Set client-side on every change of geometry. Used to filter geometries for viewport client-side */
   bbox?: unknown | null;
 
@@ -116,6 +118,4 @@ export interface ActionsMutator {
   updated_at?: Date;
 
   updated_by?: string | null;
-
-  gps_accuracy_m?: number | null;
 }

@@ -33,6 +33,22 @@ export default interface TemplatePublicFieldsHistory {
   updated_at: Date;
 
   updated_by: string | null;
+
+  instructions: string | null;
+
+  followup_field_id: string | null;
+
+  followup_test: string | null;
+
+  followup_answer: string | null;
+
+  numeric_unit: string | null;
+
+  numeric_min: number | null;
+
+  numeric_max: number | null;
+
+  numeric_step: number | null;
 }
 
 /** Represents the initializer for the table partman.template_public_fields_history */
@@ -70,6 +86,22 @@ export interface TemplatePublicFieldsHistoryInitializer {
   updated_at: Date;
 
   updated_by?: string | null;
+
+  instructions?: string | null;
+
+  followup_field_id?: string | null;
+
+  followup_test?: string | null;
+
+  followup_answer?: string | null;
+
+  numeric_unit?: string | null;
+
+  numeric_min?: number | null;
+
+  numeric_max?: number | null;
+
+  numeric_step?: number | null;
 }
 
 /** Represents the mutator for the table partman.template_public_fields_history */
@@ -107,4 +139,20 @@ export interface TemplatePublicFieldsHistoryMutator {
   updated_at?: Date;
 
   updated_by?: string | null;
+
+  instructions?: string | null;
+
+  followup_field_id?: string | null;
+
+  followup_test?: string | null;
+
+  followup_answer?: string | null;
+
+  numeric_unit?: string | null;
+
+  numeric_min?: number | null;
+
+  numeric_max?: number | null;
+
+  numeric_step?: number | null;
 }

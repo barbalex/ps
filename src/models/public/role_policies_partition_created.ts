@@ -1,0 +1,2 @@
+export interface role_policies_partition_created_params {
+}
