@@ -3,6 +3,8 @@
 // a running download. Browser glue around the download engine.
 
 import { v7 as uuidv7 } from 'uuid'
+import { canonicalBackgroundId } from '../backgroundIds.ts'
+import { exceededRefreshBudget } from './refreshBudget.ts'
 
 import {
   addNotificationAtom,
@@ -19,6 +21,8 @@ import {
   budgetLines,
   budgetsExceeded,
   highestLevelOf,
+  coverLevelOf,
+  sourceLevelOf,
   MAP_MAX_LEVEL,
   partTilesUpTo,
   sourceKeyOf,
@@ -32,7 +36,7 @@ import {
 import { forgetObjectUrls } from './objectUrls.ts'
 import { changedLayersOf, planDownload } from './plan.ts'
 import { getOfflineMapsStore } from './store/idbStore.ts'
-import { SWITZERLAND_BOUNDS } from './tileMath.ts'
+import { swissAreas } from './tileMath.ts'
 import { sourceKeyOfTemplate } from './tileKeys.ts'
 import type {
   OfflineBounds,
@@ -113,7 +117,7 @@ export type DownloadPlan = {
 
 // the layers a plan of the download view stores in an area: a background's
 // cover — swisstopo's tiles over Switzerland — and the plan's own source,
-// which a cover hides inside the rectangle and leaves the tiles outside. A
+// which an opaque cover hides on interior tiles. A
 // part that takes no tile of the area, or that its policy does not allow, is
 // not stored
 const layersOf = (
@@ -122,25 +126,26 @@ const layersOf = (
 ): OfflineMapLayer[] => {
   const highest = Math.min(level, highestLevelOf(plan))
   const layers: OfflineMapLayer[] = []
-  if (plan.cover && partTilesUpTo(bounds, plan, highest).cover > 0) {
+  const parts = partTilesUpTo(bounds, plan, highest)
+  if (plan.cover && parts.cover > 0) {
     const { resolved } = plan.cover
     layers.push({
       template: plan.cover.template,
       subdomains: null,
-      area: { within: SWITZERLAND_BOUNDS },
+      area: swissAreas(plan.cover).cover,
       sourceKey: sourceKeyOfTemplate(plan.cover.template),
       layerId: plan.id,
       label: plan.cover.label,
       provider: resolved.provider.label,
       keyKind: resolved.keyKind,
-      level: highest,
+      level: Math.min(highest, coverLevelOf(plan.cover, plan.maxLayerZoom)),
       maxDays: resolved.policy.maxDays,
       budget: resolved.policy.budget,
       imagery: plan.imagery,
       configHash: plan.configHash,
     })
   }
-  if (!plan.cover || partTilesUpTo(bounds, plan, highest).under > 0) {
+  if (!plan.cover || parts.under > 0) {
     layers.push({
       ...(plan.kind === 'wms' ? { kind: 'wms' as const, wms: plan.wms }
         : plan.kind === 'wfs' ?
@@ -149,12 +154,12 @@ const layersOf = (
             template: plan.template,
             subdomains: plan.subdomains ?? null,
             ...(plan.cover ?
-              { area: { outside: SWITZERLAND_BOUNDS } as const }
+              { area: swissAreas(plan.cover).under }
             : {}),
           }),
       sourceKey: sourceKeyOf(plan),
       layerId: plan.id,
-      label: plan.cover ?
+      label: plan.cover?.transparent ? plan.resolved.provider.label : plan.cover ?
           format(
             'offlineMapsOutsideLayer',
             '{provider} · ausserhalb der Schweiz',
@@ -164,7 +169,7 @@ const layersOf = (
       provider: plan.resolved.provider.label,
       keyKind: plan.resolved.keyKind,
       // a WFS layer has no level
-      level: plan.kind === 'wfs' ? MAP_MAX_LEVEL : highest,
+      level: plan.kind === 'wfs' ? MAP_MAX_LEVEL : Math.min(highest, sourceLevelOf(plan)),
       maxDays: plan.resolved.policy.maxDays,
       budget: plan.resolved.policy.budget,
       imagery: plan.imagery,
@@ -257,9 +262,10 @@ export const refreshRegion = async (
     // renew both, at the deepest level the stored ones had
     const levels = new Map<string, number>()
     for (const layer of changed) {
+      const id = canonicalBackgroundId(layer.layerId!)
       levels.set(
-        layer.layerId!,
-        Math.max(levels.get(layer.layerId!) ?? 0, layer.level),
+        id,
+        Math.max(levels.get(id) ?? 0, layer.level),
       )
     }
     const layers: OfflineMapLayer[] = []
@@ -269,12 +275,25 @@ export const refreshRegion = async (
         layers.push(layer)
         continue
       }
-      const plan = plansById.get(layer.layerId!)
+      const plan = plansById.get(canonicalBackgroundId(layer.layerId!))
       // a layer whose plan is gone keeps what it has
       if (!plan || renewed.has(plan.id)) continue
       renewed.add(plan.id)
       // the layers keep their level, where the configuration of today has it
       layers.push(...layersOf({ plan, level: levels.get(plan.id)! }, region.bounds))
+    }
+    const overBudget = exceededRefreshBudget(
+      region.bounds,
+      layers,
+      new Set(current.filter((plan) => plan.cover).map((plan) => plan.id)),
+    )
+    if (overBudget) {
+      store.set(addNotificationAtom, {
+        intent: 'warning',
+        title: format('offlineMapsBudgetOver', 'über dem Budget'),
+        body: `${region.name} · ${overBudget.provider}`,
+      })
+      return
     }
     const keysOf = (of: OfflineMapLayer[]) =>
       new Set(

@@ -1,7 +1,6 @@
-import type { LatLngBoundsExpression } from 'leaflet'
-
 import { sourceKeyOfTemplate } from '../../../modules/offlineMaps/tileKeys.ts'
-import { SWITZERLAND_BOUNDS } from '../../../modules/offlineMaps/tileMath.ts'
+import { swissAreas } from '../../../modules/offlineMaps/tileMath.ts'
+import { MAP_MAX_LEVEL } from '../../../modules/offlineMaps/estimate.ts'
 
 import { OfflineTileLayer } from './offline/OfflineTileLayer.tsx'
 import type { BackgroundLayer } from './backgroundLayers.ts'
@@ -10,30 +9,17 @@ type Props = {
   background: BackgroundLayer
 }
 
-// Switzerland as Leaflet takes a rectangle
-const switzerland: LatLngBoundsExpression = [
-  { lat: SWITZERLAND_BOUNDS.swLat, lng: SWITZERLAND_BOUNDS.swLng },
-  { lat: SWITZERLAND_BOUNDS.neLat, lng: SWITZERLAND_BOUNDS.neLng },
-]
-
-// renders through the offline tile layer: downloaded tiles come from the
-// device first (offline-maps-proposal.md, rule 1)
-//
-// A background is a pair: its source lies under swisstopo's cover. The cover
-// loads the tiles overlapping Switzerland only (Leaflet's `bounds`), the
-// source those outside it (`outside`) — a tile inside Switzerland is not
-// asked of OpenStreetMap, CARTO or Esri at all. Only the tiles straddling the
-// rectangle's edge come from both, the cover's on top
 export const Background = ({ background }: Props) => {
   const { cover } = background
+  const areas = cover && swissAreas(cover)
   return (
     <>
       <OfflineTileLayer
         url={background.url}
         sourceKey={sourceKeyOfTemplate(background.url)}
         attribution={background.attribution}
-        {...(background.cover ? { outside: switzerland } : {})}
-        {...(background.maxZoom ? { maxZoom: background.maxZoom } : {})}
+        area={areas?.under}
+        maxZoom={background.maxZoom ?? MAP_MAX_LEVEL}
         {...(background.maxNativeZoom ?
           { maxNativeZoom: background.maxNativeZoom }
         : {})}
@@ -47,7 +33,9 @@ export const Background = ({ background }: Props) => {
           sourceKey={sourceKeyOfTemplate(cover.template)}
           // the background's attribution names both sources and is shown once
           attribution=""
-          bounds={switzerland}
+          area={areas?.cover}
+          minZoom={cover.firstLevel ?? 0}
+          maxZoom={MAP_MAX_LEVEL}
           maxNativeZoom={cover.maxNativeZoom}
           {...(cover.inverted ?
             { className: 'ps-offline-tiles-inverted' }

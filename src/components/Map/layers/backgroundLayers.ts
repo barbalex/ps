@@ -5,28 +5,32 @@
 // Available to every account without seeding because nothing is stored.
 //
 // Every background is a pair (swisstopo-backgrounds-proposal.md): swisstopo's
-// tiles cover Switzerland and hide the other source there; outside the
-// rectangle that source shows, and is the only one asked for its tiles. So
-// OpenStreetMap's, CARTO's and Esri's servers are spared the views of
-// Switzerland, and a download inside it takes swisstopo's free tiles only.
-import { OSM_LAYER_PRESENTATION_ID } from '../../../modules/useUrlLayers.ts'
+// tiles are clipped to Switzerland. Opaque maps replace the other source
+// on interior tiles; transparent covers need the other source beneath them.
+import {
+  backgroundAliases,
+  canonicalBackgroundId,
+  ESRI_IMAGERY_LAYER_PRESENTATION_ID,
+  OSM_LAYER_PRESENTATION_ID,
+  SWISSTOPO_MAP_LAYER_PRESENTATION_ID,
+  SWISSTOPO_GREY_MAP_LAYER_PRESENTATION_ID,
+  SWISSTOPO_SWISSIMAGE_LAYER_PRESENTATION_ID,
+} from '../../../modules/backgroundIds.ts'
+import { sourceKeyOfTemplate } from '../../../modules/offlineMaps/tileKeys.ts'
 import { catalog } from '../../../modules/offlineMaps/sourcePolicies.ts'
+import type { SwissCoverRules } from '../../../modules/offlineMaps/tileMath.ts'
 
 import {
   POSITRON_LAYER_PRESENTATION_ID,
   DARK_MATTER_LAYER_PRESENTATION_ID,
 } from '../../../modules/themeBackground.ts'
-export const ESRI_IMAGERY_LAYER_PRESENTATION_ID =
-  'dddddddd-dddd-dddd-dddd-dddddddddddd'
-// swisstopo's ids from before the backgrounds were pairs: a saved selection
-// or a link with one shows the same map inside Switzerland as back then —
-// the pair it belongs to. The picker offers the pairs under their first ids
-export const SWISSTOPO_MAP_LAYER_PRESENTATION_ID =
-  'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee'
-export const SWISSTOPO_GREY_MAP_LAYER_PRESENTATION_ID =
-  'ffffffff-ffff-ffff-ffff-ffffffffffff'
-export const SWISSTOPO_SWISSIMAGE_LAYER_PRESENTATION_ID =
-  '77777777-7777-7777-7777-777777777777'
+export {
+  canonicalBackgroundId,
+  ESRI_IMAGERY_LAYER_PRESENTATION_ID,
+  SWISSTOPO_MAP_LAYER_PRESENTATION_ID,
+  SWISSTOPO_GREY_MAP_LAYER_PRESENTATION_ID,
+  SWISSTOPO_SWISSIMAGE_LAYER_PRESENTATION_ID,
+}
 export const SWISSTOPO_WINTER_LAYER_PRESENTATION_ID =
   '11111111-1111-1111-1111-111111111111'
 export const SWISSTOPO_TLM_COLOUR_LAYER_PRESENTATION_ID =
@@ -54,7 +58,7 @@ const esriKey = (isLocalhost ?
   import.meta.env.VITE_ESRI_BASEMAPS_KEY_LOCALHOST
   : import.meta.env.VITE_ESRI_BASEMAPS_KEY)?.trim()
 
-export type BackgroundCover = {
+export type BackgroundCover = SwissCoverRules & {
   template: string
   attribution: string
   maxNativeZoom: number
@@ -89,6 +93,7 @@ type Source = Pick<
 // the source outside Switzerland
 const osm: Source = {
   url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+  maxNativeZoom: 19,
   attribution: '&copy; <a href="//osm.org/copyright">OpenStreetMap</a>',
 }
 const positron: Source = {
@@ -113,13 +118,13 @@ const imagerySource: Source = esriKey ?
 
 // swisstopo's map over Switzerland: the facts of each (template, attribution,
 // last level, download policy) are its catalog entry
-const coverOf = (id: string, inverted = false): BackgroundCover => {
+const coverOf = (id: string, options: SwissCoverRules & { inverted?: boolean } = {}): BackgroundCover => {
   const entry = catalog.find((candidate) => candidate.id === id)!
   return {
     template: entry.template,
     attribution: entry.attribution,
     maxNativeZoom: entry.maxNativeZoom!,
-    ...(inverted ? { inverted: true } : {}),
+    ...options,
   }
 }
 
@@ -137,12 +142,13 @@ const nationalMapGrey = pair(
 )
 const nationalMapDark = pair(
   darkMatter,
-  coverOf('swisstopo-pixelkarte-grau', true),
+  coverOf('swisstopo-pixelkarte-grau', { inverted: true }),
 )
 const aerialImagery: BackgroundLayer = {
   ...pair(imagerySource, coverOf('swisstopo-swissimage')),
   imagery: true,
 }
+const transparent = { firstLevel: 9, transparent: true }
 
 // the picker's backgrounds, in its order: swisstopo's maps first
 export const backgroundLayerIds = [
@@ -156,7 +162,7 @@ export const backgroundLayerIds = [
   ESRI_IMAGERY_LAYER_PRESENTATION_ID,
 ]
 
-export const backgroundLayers: Record<string, BackgroundLayer> = {
+const backgroundsById: Record<string, BackgroundLayer> = {
   [OSM_LAYER_PRESENTATION_ID]: nationalMap,
   [POSITRON_LAYER_PRESENTATION_ID]: nationalMapGrey,
   [DARK_MATTER_LAYER_PRESENTATION_ID]: nationalMapDark,
@@ -166,25 +172,51 @@ export const backgroundLayers: Record<string, BackgroundLayer> = {
   ),
   [SWISSTOPO_TLM_COLOUR_LAYER_PRESENTATION_ID]: pair(
     osm,
-    coverOf('swisstopo-tlm-karte-farbe'),
+    coverOf('swisstopo-tlm-karte-farbe', transparent),
   ),
   [SWISSTOPO_TLM_GREY_LAYER_PRESENTATION_ID]: pair(
     positron,
-    coverOf('swisstopo-tlm-karte-grau'),
+    coverOf('swisstopo-tlm-karte-grau', transparent),
   ),
   [SWISSTOPO_RELIEF_LAYER_PRESENTATION_ID]: pair(
     positron,
-    coverOf('swisstopo-leichte-basiskarte-relief'),
+    coverOf('swisstopo-leichte-basiskarte-relief', transparent),
   ),
   [ESRI_IMAGERY_LAYER_PRESENTATION_ID]: aerialImagery,
-  // the ids from before the pairs lead to theirs
-  [SWISSTOPO_MAP_LAYER_PRESENTATION_ID]: nationalMap,
-  [SWISSTOPO_GREY_MAP_LAYER_PRESENTATION_ID]: nationalMapGrey,
-  [SWISSTOPO_SWISSIMAGE_LAYER_PRESENTATION_ID]: aerialImagery,
+}
+
+export const backgroundLayers: Record<string, BackgroundLayer> = {
+  ...backgroundsById,
+  ...Object.fromEntries(
+    Array.from(backgroundAliases, ([id, canonical]) => [
+      id,
+      backgroundsById[canonical],
+    ]),
+  ),
 }
 
 export const isBackgroundLayerId = (id: string) =>
   Object.hasOwn(backgroundLayers, id)
+
+// Only records from before downloads stored ids need a source lookup.
+// Several pairs use the same CARTO underlay or national-map cover.
+export const downloadedBackgroundId = (layer: {
+  layerId?: string
+  sourceKey: string
+}) => {
+  if (layer.layerId !== undefined) {
+    return isBackgroundLayerId(layer.layerId) ?
+      canonicalBackgroundId(layer.layerId)
+    : undefined
+  }
+  return backgroundLayerIds.find((id) => {
+    const { url, cover } = backgroundsById[id]
+    return (
+      sourceKeyOfTemplate(url) === layer.sourceKey ||
+      (cover && sourceKeyOfTemplate(cover.template) === layer.sourceKey)
+    )
+  })
+}
 
 // The keys the built-in backgrounds run on. A project layer whose template
 // carries one of them runs on the app's quota, and gets the app's offline

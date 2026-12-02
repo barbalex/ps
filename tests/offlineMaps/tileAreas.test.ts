@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   rangeSize,
   sharedSize,
+  swissAreas,
   SWITZERLAND_BOUNDS,
   tileBounds,
   tileInArea,
@@ -49,6 +50,36 @@ const munich: OfflineBounds = {
 }
 
 describe('offline maps: the areas of a layer’s tiles', () => {
+  it('distinguishes the national outline, its foreign enclaves and the rectangle’s blank corners', () => {
+    const areas = swissAreas({})
+    for (const [lat, lng, swiss] of [
+      [46.948, 7.447, true], // Bern
+      [46.203, 6.143, true], // Geneva
+      [47.696, 8.689, false], // Büsingen (DE)
+      [45.969, 8.971, false], // Campione d'Italia (IT)
+      [47.8, 6.0, false], // inside the old rectangle, in France
+    ] as const) {
+      const { minX: x, minY: y } = tileRange(
+        {
+          swLat: lat,
+          neLat: lat,
+          swLng: lng,
+          neLng: lng,
+        },
+        19,
+      )
+      expect(tileInArea({ x, y, z: 19 }, areas.cover), `${lat},${lng}`).toBe(
+        swiss,
+      )
+      expect(tileInArea({ x, y, z: 19 }, areas.under!), `${lat},${lng}`).toBe(
+        !swiss,
+      )
+    }
+    for (const area of [areas.cover, areas.under!]) {
+      expect(tileInArea({ x: 1067, y: 715, z: 11 }, area)).toBe(true) // Basel/Lörrach
+    }
+  })
+
   it('are the tiles Leaflet’s two tests pick, at every zoom', () => {
     for (const zoom of [0, 1, 3, 6, 8, 10, 12, 14]) {
       const tiles = tilesOfRange(tileRange(around, zoom), zoom)

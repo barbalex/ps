@@ -4,16 +4,24 @@
 // is not there gets a hatched placeholder. The showing is the shared loader's
 // (offlineTileLoader.ts); this class ties it to Leaflet's grid.
 
-import { LatLngBounds, TileLayer } from 'leaflet'
+import { Bounds, LineUtil, Point, PolyUtil, TileLayer } from 'leaflet'
 import type {
   Coords,
   DoneCallback,
-  LatLngBoundsExpression,
   LeafletMap,
   TileLayerOptions,
 } from 'leaflet'
 
 import type { OfflineTileHost } from '../../../../modules/offlineMaps/tileHost.ts'
+import {
+  swissRings,
+  swissTile,
+} from '../../../../modules/offlineMaps/swissTiles.ts'
+import {
+  tileInArea,
+  TILE_SIZE,
+} from '../../../../modules/offlineMaps/tileMath.ts'
+import type { TileArea } from '../../../../modules/offlineMaps/types.ts'
 import {
   bindGrid,
   loadTile,
@@ -26,10 +34,25 @@ import './offlineTileLayer.css'
 
 export type OfflineTileLayerOptions = TileLayerOptions & {
   offline: OfflineTileHost
-  // the source under a cover (a background's swisstopo tiles over
-  // Switzerland): it leaves out every tile that lies inside the rectangle
-  // and shows the rest. The cover above limits itself with Leaflet's `bounds`
-  outside?: LatLngBoundsExpression
+  area?: TileArea
+}
+
+const tileBox = new Bounds(new Point(0, 0), new Point(TILE_SIZE, TILE_SIZE))
+const borderClip = ({ x, y, z }: Coords) => {
+  const n = 2 ** z
+  const paths = swissRings.map((ring) => {
+    const points = ring.map(
+      (p) => new Point((p.x * n - x) * TILE_SIZE, (p.y * n - y) * TILE_SIZE),
+    )
+    const clipped = LineUtil.simplify(
+      PolyUtil.clipPolygon(points, tileBox, false),
+      0.2,
+    )
+    return clipped.length < 3 ?
+        ''
+      : `M${clipped.map((p) => `${p.x.toFixed(2)} ${p.y.toFixed(2)}`).join('L')}Z`
+  })
+  return `path(evenodd, "${paths.join('') || 'M0 0Z'}")`
 }
 
 export class OfflineTileLayer extends TileLayer<OfflineTileLayerOptions> {
@@ -48,14 +71,11 @@ export class OfflineTileLayer extends TileLayer<OfflineTileLayerOptions> {
   }
 
   _isValidTile(coords: Coords): boolean {
+    const wrapped = this._wrapCoords(coords)
     return (
       super._isValidTile(coords) &&
-      // a tile inside Switzerland is the cover's, not this source's
-      (!this.options.outside ||
-        !new LatLngBounds(this.options.outside).contains(
-          this._tileCoordsToBounds(coords),
-        )) &&
-      tileIsWantedOffline(this.options.offline, coords)
+      (!this.options.area || tileInArea(wrapped, this.options.area)) &&
+      tileIsWantedOffline(this.options.offline, wrapped)
     )
   }
 
@@ -67,6 +87,15 @@ export class OfflineTileLayer extends TileLayer<OfflineTileLayerOptions> {
   createTile(coords: Coords, done: DoneCallback): HTMLElement {
     const url = this.getTileUrl(coords)
     const tile = newTileElement(url)
+    const { area } = this.options
+    if (
+      area &&
+      'swiss' in area &&
+      area.swiss === 'cover' &&
+      swissTile(coords) === 'border'
+    ) {
+      tile.style.clipPath = borderClip(coords)
+    }
     loadTile(this, tile, coords, url, done)
     return tile
   }

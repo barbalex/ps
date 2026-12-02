@@ -32,6 +32,14 @@ Die Stufe entscheidet, wie viele Details du offline siehst – und wie gross der
 
 Für einen Ausschnitt von 10 km × 10 km hat eine Ebene bis Stufe 16 etwa 880 Kacheln (rund 22 MB), bis Stufe 17 rund 3'300 (82 MB) und bis Stufe 18 rund 12'700 (317 MB). Deshalb beginnt eine Ebene bei Stufe 17 und ein Luftbild bei 18. Über die heruntergeladene Stufe hinaus kannst du trotzdem weiter zoomen: Die Karte vergrössert dann die Kacheln der letzten geladenen Stufe, bis drei Stufen weit.
 
+## Hintergrundkarten in der Schweiz und im Ausland
+
+Die acht Hintergrundkarten verbinden jeweils eine Schweizer Karte mit einer Karte fürs Ausland. In der Schweiz hast du die Wahl zwischen der Landeskarte in Farbe, Grau, Dunkel oder Winterdarstellung, der TLM-Karte in Farbe oder Grau, dem Relief und dem Luftbild. Die Schweizer Karte endet an der Landesgrenze, auch wenn eine Kachel über die Grenze reicht. Ausserhalb siehst du OpenStreetMap, CARTO oder beim Luftbild Esri. Das Luftbild kannst du auch ohne Esri-Schlüssel wählen: In der Schweiz siehst du das Luftbild von swisstopo, ausserhalb OpenStreetMap.
+
+Die TLM-Karten und das Relief erscheinen ab Stufe 9. Sie sind transparent, deshalb liegt die Karte des Anbieters fürs Ausland auch darunter. Unterhalb von Stufe 9 siehst du nur dessen Karte. Die anderen Schweizer Karten sind deckend: Nur an der Grenze brauchen sie Kacheln beider Anbieter. Beim Download werden die Kacheln pro Anbieter gezählt; nur die Kacheln von CARTO oder Esri zählen für deren Budget.
+
+Auch bei einem Ausschnitt mitten in der Schweiz kann eine Kachel auf einer tiefen Zoomstufe über die Grenze reichen. Dann braucht sie beide Quellen. Jede Quelle behält ihre eigene höchste Stufe: CARTO reicht ausserhalb der Schweiz bis Stufe 20, auch wenn die Schweizer Karte bei 19 endet.
+
 ## Budgets
 
 Manche Anbieter rechnen jede Kachel als Anfrage, und das Kontingent der App gilt für alle Nutzer gemeinsam. Darum begrenzt ein Download diese Anbieter (heute CARTO und Esri) auf 20'000 Kacheln pro Ausschnitt. Die Zeile unter den Ebenen zeigt, wie viel davon der Ausschnitt braucht, und **Warum?** erklärt es. Ist das Budget überschritten, bleibt **Herunterladen** deaktiviert, bis du eine Stufe senkst oder den Ausschnitt verkleinerst. Kostenlose Anbieter wie swisstopo haben kein Budget: Dort ist nur der freie Speicher des Geräts die Grenze.
@@ -57,7 +65,7 @@ Der Reiter **Heruntergeladen** listet jeden Ausschnitt mit Grösse, Alter und de
 
 ## Eigene Anbieter
 
-Fügst du eine Kachelebene hinzu, bietet das **+** (Kachelebene hinzufügen) unter **Anbieter** vorgefertigte Einträge an: swisstopo Pixelkarte farb und grau, swisstopo Luftbild, CARTO, Esri Luftbild und MapTiler. Sie füllen die URL-Vorlage, die Attribution und die Offline-Einstellungen aus. Bei den kostenpflichten setzt du deinen eigenen API-Schlüssel an die Stelle `{key}`. Mit einem eigenen Schlüssel zahlst du selbst und entscheidest über das Budget. Der Schlüssel liegt in der URL und ist für alle Mitglieder des Projekts sichtbar: Beschränke ihn im Anbieter-Dashboard auf promote-species.app. Enthält eine Ebene einen Schlüssel der App, gilt in jedem Fall das Budget der App.
+Fügst du eine Kachelebene hinzu, bietet das **+** (Kachelebene hinzufügen) unter **Anbieter** vorgefertigte Einträge an: die Landeskarten von swisstopo in Farbe, Grau und Winterdarstellung, die TLM-Karten in Farbe und Grau, Relief und Luftbild sowie CARTO, Esri Luftbild und MapTiler. Sie füllen die URL-Vorlage, die Attribution und die Offline-Einstellungen aus. Bei den kostenpflichtigen setzt du deinen eigenen API-Schlüssel an die Stelle `{key}`. Mit einem eigenen Schlüssel zahlst du selbst und entscheidest über das Budget. Der Schlüssel liegt in der URL und ist für alle Mitglieder des Projekts sichtbar: Beschränke ihn im Anbieter-Dashboard auf promote-species.app. Enthält eine Ebene einen Schlüssel der App, gilt in jedem Fall das Budget der App.
 
 Was offline erlaubt ist, legst du im Config-Tab einer Kachelebene und im Formular eines WMS- oder WFS-Dienstes unter **Offline-Karten** fest:
 
@@ -66,7 +74,7 @@ Was offline erlaubt ist, legst du im Config-Tab einer Kachelebene und im Formula
 - **Max. Zoom für Offline-Downloads**: nur setzen, wenn der Anbieter die Stufe begrenzt.
 - **Budget (Kacheln pro Ausschnitt)**: rechnet der Anbieter pro Kachel ab? Dann hier begrenzen.
 
-Du bist verantwortlich, dass der Anbieter das Herunterladen erlaubt. OpenStreetMap kann nie heruntergeladen werden: Sein Server verbietet die Offline-Nutzung, wer auch immer ihn hinzufügt.
+Prüfe, ob dein Anbieter das Herunterladen erlaubt. Der Kachelserver von OpenStreetMap verbietet die Offline-Nutzung. Nutzt eine Hintergrundkarte OpenStreetMap im Ausland oder als Unterlage, lassen sich diese Kacheln nicht herunterladen, die Schweizer Karte von swisstopo aber schon.
 
 Erlaubt ein Anbieter der App nicht, seine Kacheln zu lesen, lässt sich seine Ebene nicht herunterladen – auf der Karte bleibt sie sichtbar, und die Ansicht weist darauf hin.
 

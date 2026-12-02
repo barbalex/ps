@@ -30,7 +30,7 @@ import {
   costSeconds,
   highestLevelOf,
   LOWEST_CHOOSABLE_LEVEL,
-  selectionTiles,
+  selectionParts,
   startingLevelOf,
   tileCostOf,
   tilesUpToOf,
@@ -241,7 +241,7 @@ export const DownloadTab = ({ projectId, plans, activeIds }: Props) => {
           setCoverReadable((prev) => ({ ...prev, [plan.id]: ok })),
         )
       }
-      if (readable[plan.id] !== undefined) continue
+      if (!plan.resolved.policy.allowed || readable[plan.id] !== undefined) continue
       // a WFS layer is counted, not probed
       if (plan.kind === 'wfs') continue
       if (plan.kind === 'wms') {
@@ -320,7 +320,10 @@ export const DownloadTab = ({ projectId, plans, activeIds }: Props) => {
   const items: SelectionItem[] =
     bounds ?
       Object.entries(levels)
-        .map(([id, level]) => ({ plan: asDownloaded(byId.get(id)!), level }))
+        .flatMap(([id, level]) => {
+          const plan = byId.get(id)
+          return plan ? [{ plan: asDownloaded(plan), level }] : []
+        })
         .filter(
           (item) =>
             item.plan &&
@@ -332,18 +335,15 @@ export const DownloadTab = ({ projectId, plans, activeIds }: Props) => {
   const exceeded = budgetsExceeded(lines)
   const tileItems = items.filter(({ plan }) => !isWfs(plan))
   const features = items.filter(({ plan }) => isWfs(plan))
-  const total = bounds ? selectionTiles(bounds, tileItems) : 0
+  const counts = bounds ? selectionParts(bounds, tileItems) : []
+  const total = counts.reduce((sum, { under, cover }) => sum + under + cover, 0)
   const costOf = (plan: LayerPlan) => tileCostOf(plan, samples[plan.id])
   // the whole selection: bytes and time over its layers, each at its own pace
   const totalCost =
     bounds ?
       tileItems.reduce(
-        (sum, { plan, level }) => {
-          const count = tilesUpToOf(
-            bounds,
-            plan,
-            Math.min(level, highestLevelOf(plan)),
-          )
+        (sum, { plan }, i) => {
+          const count = counts[i].under + counts[i].cover
           const cost = costOf(plan)
           return {
             bytes: sum.bytes + costBytes(cost, count),
@@ -371,7 +371,7 @@ export const DownloadTab = ({ projectId, plans, activeIds }: Props) => {
   const featuresUnknown =
     features.some(({ plan }) => measures[plan.id]?.count == null) &&
     features.some(({ plan }) => measures[plan.id]?.count != null)
-  const canStart = !!bounds && isOnline && items.length > 0 && !exceeded
+  const canStart = !!bounds && isOnline && (total > 0 || features.length > 0) && !exceeded
 
   const toggle = (plan: LayerPlan) => {
     if (levels[plan.id] === undefined && bounds) {
@@ -440,9 +440,12 @@ export const DownloadTab = ({ projectId, plans, activeIds }: Props) => {
         ` · ${intl.formatMessage({ id: 'offlineMapsNoBudget', defaultMessage: 'kein Budget' })}`
       : ''
     }`
+    const location = plan.cover.transparent ? intl.formatMessage({
+      id: 'offlineMapsUnderlay', defaultMessage: 'Unterlage (auch in der Schweiz)',
+    }) : outside
     const source = taken(plan).under ?
-        `${sourceOf(plan, plan.resolved.keyKind === 'app')} · ${outside}`
-      : `${plan.resolved.provider.label} · ${outside} · ${notDownloadable}`
+        `${sourceOf(plan, plan.resolved.keyKind === 'app')} · ${location}`
+      : `${plan.resolved.provider.label} · ${location} · ${notDownloadable}`
     return `${cover} · ${source}`
   }
 
@@ -573,7 +576,12 @@ export const DownloadTab = ({ projectId, plans, activeIds }: Props) => {
             )}
             {selected && !parts.under && !!plan.cover && (
               <p className={styles.hint}>
-                {plan.resolved.policy.allowed ?
+                {plan.cover.transparent ?
+                  intl.formatMessage({
+                    id: 'offlineMapsUnderlayNotDownloadable',
+                    defaultMessage: '{provider} kann als Unterlage nicht heruntergeladen werden.',
+                  }, { provider: plan.resolved.provider.label })
+                : plan.resolved.policy.allowed ?
                   intl.formatMessage(
                     {
                       id: 'offlineMapsOutsideNotReadable',

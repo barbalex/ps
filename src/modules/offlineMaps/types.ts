@@ -18,13 +18,10 @@ export type OfflineBounds = {
   neLng: number
 }
 
-// which of an area's tiles a tile layer takes. A background of two sources
-// splits them at Switzerland (SWITZERLAND_BOUNDS in tileMath.ts): swisstopo's
-// tiles cover the rectangle and the source under them takes the rest. The
-// two tests are Leaflet's — the `bounds` option of a tile layer and the
-// `outside` option of the offline tile layer — so a download fetches exactly
-// the tiles the map shows
+// Persist the same rule used by the visible tile grid. The rectangle
+// variants describe downloads made by the earlier prototype.
 export type TileArea =
+  | { swiss: 'cover' | 'under'; firstLevel: number }
   // the tiles overlapping the rectangle: those the covering layer shows
   | { within: OfflineBounds }
   // the tiles not inside the rectangle: those the source under it shows

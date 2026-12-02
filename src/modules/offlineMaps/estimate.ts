@@ -4,15 +4,19 @@
 
 import {
   rangeSize,
-  SWITZERLAND_BOUNDS,
+  swissAreas,
   tileRange,
+  tileInArea,
   tilesOfArea,
   tilesOfRange,
 } from './tileMath.ts'
+import type { SwissCoverRules } from './tileMath.ts'
+import { swissTilesOfRange } from './swissTiles.ts'
 import { budgetGroupId } from './sourcePolicies.ts'
+import { nestedTileCounts } from './nestedTileCounts.ts'
 import type { ResolvedPolicy } from './sourcePolicies.ts'
 import { sourceKeyOfTemplate } from './tileKeys.ts'
-import type { OfflineBounds } from './types.ts'
+import type { OfflineBounds, TileArea } from './types.ts'
 import {
   ASSUMED_WMS_LATENCY_MS,
   AVG_WMS_TILE_BYTES,
@@ -47,9 +51,9 @@ export type LayerPlanSource =
   | { kind: 'wfs'; wfs: WfsConfig }
 
 // the tiles a built-in background of two sources draws over Switzerland:
-// swisstopo's map covers the rectangle and hides the source under it there
+// swisstopo's map is clipped to the national outline
 // (swisstopo-backgrounds-proposal.md)
-export type CoverPlan = {
+export type CoverPlan = SwissCoverRules & {
   template: string
   maxNativeZoom: number | null
   resolved: ResolvedPolicy
@@ -97,25 +101,21 @@ const levelLimitOf = (
     maxLayerZoom ?? MAP_MAX_LEVEL,
   )
 
-// the deepest level a layer can be downloaded to: both of its parts' — the
-// source outside Switzerland goes no deeper than the cover inside it
-export const highestLevelOf = (plan: LayerPlan) => {
-  const own = levelLimitOf(
-    plan.resolved.policy,
-    plan.maxNativeZoom,
-    plan.maxLayerZoom,
-  )
-  return plan.cover ?
-      Math.min(
-        own,
-        levelLimitOf(
-          plan.cover.resolved.policy,
-          plan.cover.maxNativeZoom,
-          plan.maxLayerZoom,
-        ),
-      )
-    : own
-}
+export const sourceLevelOf = (plan: LayerPlan) =>
+  levelLimitOf(plan.resolved.policy, plan.maxNativeZoom, plan.maxLayerZoom)
+
+export const coverLevelOf = (cover: CoverPlan, maxLayerZoom: number | null) =>
+  levelLimitOf(cover.resolved.policy, cover.maxNativeZoom, maxLayerZoom)
+
+export const highestLevelOf = (plan: LayerPlan) =>
+  plan.cover ?
+    Math.max(
+      plan.resolved.policy.allowed ? sourceLevelOf(plan) : 0,
+      plan.cover.resolved.policy.allowed ?
+        coverLevelOf(plan.cover, plan.maxLayerZoom)
+      : 0,
+    )
+  : sourceLevelOf(plan)
 
 // tiles of one level for a bounds
 export const tilesAtLevel = (bounds: OfflineBounds, level: number) =>
@@ -148,6 +148,29 @@ export const tilesUpTo = (bounds: OfflineBounds, level: number) =>
 // every tile
 export type PartTiles = { under: number; cover: number }
 
+const partsAtLevel = (
+  bounds: OfflineBounds,
+  plan: LayerPlan,
+  level: number,
+) => {
+  const range = tileRange(bounds, level)
+  if (!plan.cover) return { under: rangeSize(range), cover: 0 }
+  const areas = swissAreas(plan.cover)
+  return {
+    under:
+      plan.resolved.policy.allowed && level <= sourceLevelOf(plan) ?
+        tilesOfArea(range, level, areas.under)
+      : 0,
+    cover:
+      (
+        plan.cover.resolved.policy.allowed &&
+        level <= coverLevelOf(plan.cover, plan.maxLayerZoom)
+      ) ?
+        tilesOfArea(range, level, areas.cover)
+      : 0,
+  }
+}
+
 export const partTilesUpTo = (
   bounds: OfflineBounds,
   plan: LayerPlan,
@@ -157,13 +180,9 @@ export const partTilesUpTo = (
   let under = 0
   let cover = 0
   for (let l = 0; l <= level; l++) {
-    const range = tileRange(bounds, l)
-    if (plan.resolved.policy.allowed) {
-      under += tilesOfArea(range, l, { outside: SWITZERLAND_BOUNDS })
-    }
-    if (plan.cover.resolved.policy.allowed) {
-      cover += tilesOfArea(range, l, { within: SWITZERLAND_BOUNDS })
-    }
+    const parts = partsAtLevel(bounds, plan, l)
+    under += parts.under
+    cover += parts.cover
   }
   return { under, cover }
 }
@@ -187,9 +206,10 @@ export const levelCountsOf = (
   if (!plan.cover) return levelCounts(bounds, upTo)
   const counts: LevelCount[] = []
   for (let level = 0; level <= upTo; level++) {
-    const tiles = tilesUpToOf(bounds, plan, level)
+    const { under, cover } = partsAtLevel(bounds, plan, level)
+    const tiles = under + cover
     const previous = counts.at(-1)?.cumulative ?? 0
-    counts.push({ level, tiles: tiles - previous, cumulative: tiles })
+    counts.push({ level, tiles, cumulative: previous + tiles })
   }
   return counts
 }
@@ -269,13 +289,35 @@ export const startingLevelOf = (bounds: OfflineBounds, plan: LayerPlan) =>
 
 export type SelectionItem = { plan: LayerPlan; level: number }
 
+// Two pairs can draw the same template (grey/dark covers, CARTO underlays).
+// At any given level their tiles are identical, or the full underlay is a
+// superset of the opaque map's underlay. The queue fetches the union once.
+export const selectionParts = (
+  bounds: OfflineBounds,
+  selection: SelectionItem[],
+) => {
+  const extra = nestedTileCounts()
+  return selection.map(({ plan, level }) => {
+    const highest = Math.min(level, highestLevelOf(plan))
+    if (!plan.cover || plan.kind !== 'tiles')
+      return partTilesUpTo(bounds, plan, highest)
+    let under = 0
+    let cover = 0
+    for (let z = 0; z <= highest; z++) {
+      const parts = partsAtLevel(bounds, plan, z)
+      under += extra(plan.template, z, parts.under)
+      cover += extra(plan.cover.template, z, parts.cover)
+    }
+    return { under, cover }
+  })
+}
+
 export const selectionTiles = (
   bounds: OfflineBounds,
   selection: SelectionItem[],
 ) =>
-  selection.reduce(
-    (sum, { plan, level }) =>
-      sum + tilesUpToOf(bounds, plan, Math.min(level, highestLevelOf(plan))),
+  selectionParts(bounds, selection).reduce(
+    (sum, { under, cover }) => sum + under + cover,
     0,
   )
 
@@ -312,15 +354,17 @@ export const budgetLines = (
     line.used += used
     lines.set(groupId, line)
   }
-  for (const { plan, level } of selection) {
-    const tiles = partTilesUpTo(
-      bounds,
-      plan,
-      Math.min(level, highestLevelOf(plan)),
-    )
+  const counts = selectionParts(bounds, selection)
+  for (const [i, { plan }] of selection.entries()) {
+    const tiles = counts[i]
     // the source's tiles count against its quota — in Switzerland a cover
     // spares it them
-    add(plan.resolved, budgetGroupId(plan.resolved, plan.id), plan.label, tiles.under)
+    add(
+      plan.resolved,
+      budgetGroupId(plan.resolved, plan.id),
+      plan.label,
+      tiles.under,
+    )
     // a cover with a budget of its own is a group of its own
     if (plan.cover && plan.cover.resolved.policy.budget !== null) {
       add(
@@ -338,9 +382,20 @@ export const budgetsExceeded = (lines: BudgetLine[]) =>
   lines.some((line) => line.budget !== null && line.used > line.budget)
 
 // the coordinates of a bounds' tiles at a level, in download order
-export const orderedTiles = (bounds: OfflineBounds, level: number) => {
+export const orderedTiles = (
+  bounds: OfflineBounds,
+  level: number,
+  area?: TileArea,
+) => {
   const range = tileRange(bounds, level)
-  const tiles = tilesOfRange(range, level)
+  const tiles =
+    !area ? tilesOfRange(range, level)
+    : 'swiss' in area ?
+      level >= area.firstLevel ?
+        swissTilesOfRange(range, level, area.swiss === 'cover')
+      : area.swiss === 'cover' ? []
+      : tilesOfRange(range, level)
+    : tilesOfRange(range, level).filter((coords) => tileInArea(coords, area))
   const center = {
     x: (range.minX + range.maxX) / 2,
     y: (range.minY + range.maxY) / 2,

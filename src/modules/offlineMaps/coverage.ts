@@ -62,7 +62,12 @@ export const coverageKey = (regions: OfflineMapRegion[]) =>
     .map(
       (region) =>
         `${region.offline_map_id}:${region.status}:${JSON.stringify(region.bounds)}:` +
-        region.layers.map((l) => `${l.sourceKey}@${l.level}`).join(','),
+        region.layers
+          .map(
+            (l) =>
+              `${l.sourceKey}@${l.level}:${l.maxDays}:${'area' in l ? JSON.stringify(l.area) : ''}`,
+          )
+          .join(','),
     )
     .join('|')
 

@@ -1,26 +1,18 @@
 import { readFileSync } from 'node:fs'
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
-/**
- * The swisstopo backgrounds are built-in: reserved ids rendered client-side
- * (layers/backgroundLayers.ts), no rows, so every account has them. Their
- * facts come from the provider catalog (offlineMaps/sourcePolicies.ts), the
- * one place that knows each provider's template, attribution, last level and
- * download policy.
- *
- * Which backgrounds exist depends on the build's keys: Esri's imagery is
- * offered only with one. The tests set the keys themselves, so they say the
- * same on a machine with a root .env as in CI, where there is none.
- */
+import {
+  matchCatalog,
+  matchProvider,
+  resolvePolicy,
+} from '../src/modules/offlineMaps/sourcePolicies.ts'
+import { sourceKeyOfTemplate } from '../src/modules/offlineMaps/tileKeys.ts'
 
-// the module reads the app's store for the OSM id; that needs a browser
-vi.mock('../src/modules/useUrlLayers.ts', () => ({
-  OSM_LAYER_PRESENTATION_ID: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
-}))
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
-const APP_KEYS = ['app-carto-key', 'app-esri-key'] as const
-const ESRI_ID = 'dddddddd-dddd-dddd-dddd-dddddddddddd'
+beforeEach(() => {
+  vi.stubGlobal('window', { location: { hostname: 'promote-species.app' } })
+  vi.stubEnv('VITE_CARTO_BASEMAPS_KEY', 'carto-test-key')
+  vi.stubEnv('VITE_ESRI_BASEMAPS_KEY', 'esri-test-key')
+})
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -28,94 +20,131 @@ afterEach(() => {
   vi.resetModules()
 })
 
-it('offers the swisstopo national map and aerial imagery as backgrounds, from the catalog', async () => {
-  vi.stubGlobal('window', { location: { hostname: 'promote-species.app' } })
-  vi.stubEnv('VITE_ESRI_BASEMAPS_KEY', '')
-  const backgrounds = await import(
-    '../src/components/Map/layers/backgroundLayers.ts'
-  )
-  const { catalog, matchCatalog, resolvePolicy } = await import(
-    '../src/modules/offlineMaps/sourcePolicies.ts'
-  )
+// Persisted presentation ids (in picker order); changing one breaks old links.
+const rows = [
+  ['aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'swisstopo-pixelkarte-farbe', 'osm'],
+  [
+    'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
+    'swisstopo-pixelkarte-grau',
+    'carto-light_all',
+  ],
+  [
+    'cccccccc-cccc-cccc-cccc-cccccccccccc',
+    'swisstopo-pixelkarte-grau',
+    'carto-dark_all',
+  ],
+  [
+    '11111111-1111-1111-1111-111111111111',
+    'swisstopo-pixelkarte-winter',
+    'osm',
+  ],
+  ['22222222-2222-2222-2222-222222222222', 'swisstopo-tlm-karte-farbe', 'osm'],
+  [
+    '33333333-3333-3333-3333-333333333333',
+    'swisstopo-tlm-karte-grau',
+    'carto-light_all',
+  ],
+  [
+    '44444444-4444-4444-4444-444444444444',
+    'swisstopo-leichte-basiskarte-relief',
+    'carto-light_all',
+  ],
+  [
+    'dddddddd-dddd-dddd-dddd-dddddddddddd',
+    'swisstopo-swissimage',
+    'esri-world-imagery',
+  ],
+] as const
 
-  const expected: [string, string][] = [
-    [backgrounds.SWISSTOPO_MAP_LAYER_PRESENTATION_ID, 'swisstopo-pixelkarte-farbe'],
-    [backgrounds.SWISSTOPO_GREY_MAP_LAYER_PRESENTATION_ID, 'swisstopo-pixelkarte-grau'],
-    [backgrounds.SWISSTOPO_SWISSIMAGE_LAYER_PRESENTATION_ID, 'swisstopo-swissimage'],
-  ]
-  for (const [id, catalogId] of expected) {
-    // a reserved id of its own, in the picker
-    expect(id).toMatch(UUID)
-    expect(backgrounds.backgroundLayerIds).toContain(id)
-    expect(backgrounds.isBackgroundLayerId(id)).toBe(true)
-
-    // the catalog entry is the background: template, attribution, last level
-    const entry = catalog.find((candidate) => candidate.id === catalogId)!
-    expect(backgrounds.backgroundLayers[id]).toEqual({
-      url: entry.template,
-      attribution: entry.attribution,
-      ...(entry.maxNativeZoom ? { maxNativeZoom: entry.maxNativeZoom } : {}),
-    })
-    expect(matchCatalog(backgrounds.backgroundLayers[id].url)?.id).toBe(catalogId)
-
-    // free and keyless: anyone can download it for an offline map
-    expect(entry.template).not.toContain('{key}')
+it('offers eight distinct pairs with the intended Swiss cover and outside source', async () => {
+  const { backgroundLayerIds, backgroundLayers, appTileKeys } =
+    await import('../src/components/Map/layers/backgroundLayers.ts')
+  expect(backgroundLayerIds).toEqual(rows.map(([id]) => id))
+  for (const [id, catalogId, outside] of rows) {
+    const { cover, url, attribution, imagery } = backgroundLayers[id]
+    const entry = matchCatalog(cover!.template)
+    expect(entry?.id).toBe(catalogId)
+    expect(cover!.maxNativeZoom).toBe(entry!.maxNativeZoom)
+    expect(attribution).toContain(entry!.attribution)
+    expect(matchCatalog(url)?.id ?? matchProvider(url).id).toBe(outside)
+    expect(!!imagery).toBe(catalogId === 'swisstopo-swissimage')
+    expect(!!cover!.inverted).toBe(outside === 'carto-dark_all')
+    const transparent =
+      catalogId.startsWith('swisstopo-tlm-') ||
+      catalogId === 'swisstopo-leichte-basiskarte-relief'
+    expect(cover!.transparent ?? false).toBe(transparent)
+    expect(cover!.firstLevel ?? 0).toBe(transparent ? 9 : 0)
+    expect(cover!.template).toContain('/default/current/3857/')
+    expect(cover!.template).not.toContain('{key}')
     expect(
-      resolvePolicy(entry.template, [...APP_KEYS]).policy,
+      resolvePolicy(cover!.template, Object.values(appTileKeys())).policy,
     ).toEqual({ allowed: true, maxDays: null, maxZoom: null, budget: null })
   }
-
-  // one id per background, and a label for each
-  expect(new Set(backgrounds.backgroundLayerIds).size).toBe(
-    backgrounds.backgroundLayerIds.length,
+  // Inversion is a display decision: downloading grey also serves dark.
+  const [, [grey], [dark]] = rows
+  expect(sourceKeyOfTemplate(backgroundLayers[grey].cover!.template)).toBe(
+    sourceKeyOfTemplate(backgroundLayers[dark].cover!.template),
   )
-  for (const id of backgrounds.backgroundLayerIds) {
-    expect(backgrounds.backgroundLabels[id]?.defaultMessage).toBeTruthy()
+})
+
+it('resolves old links to their pair for rendering and selection without listing aliases', async () => {
+  const {
+    backgroundLayerIds,
+    backgroundLayers,
+    canonicalBackgroundId,
+    isBackgroundLayerId,
+  } = await import('../src/components/Map/layers/backgroundLayers.ts')
+  for (const [alias, canonical] of [
+    ['eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee', rows[0][0]],
+    ['ffffffff-ffff-ffff-ffff-ffffffffffff', rows[1][0]],
+    ['77777777-7777-7777-7777-777777777777', rows[7][0]],
+  ]) {
+    expect(isBackgroundLayerId(alias)).toBe(true)
+    expect(backgroundLayerIds).not.toContain(alias)
+    expect(canonicalBackgroundId(alias)).toBe(canonical)
+    expect(backgroundLayers[alias]).toEqual(backgroundLayers[canonical])
   }
-
-  // without Esri's key the imagery is not offered: OpenStreetMap, CARTO's
-  // two, and the three of swisstopo
-  expect(backgrounds.backgroundLayerIds).not.toContain(ESRI_ID)
-  expect(backgrounds.backgroundLayerIds).toHaveLength(6)
-
-  // the labels cover every background there can be — a saved selection may
-  // come from a build with the key — and each has an id of its own
-  expect(Object.keys(backgrounds.backgroundLabels)).toContain(ESRI_ID)
-  expect(
-    new Set(Object.values(backgrounds.backgroundLabels).map((l) => l.id)).size,
-  ).toBe(Object.keys(backgrounds.backgroundLabels).length)
+  const projectLayer = '12345678-9abc-4def-b012-3456789abcde'
+  expect(isBackgroundLayerId(projectLayer)).toBe(false)
+  expect(canonicalBackgroundId(projectLayer)).toBe(projectLayer)
 })
 
-it("with Esri's key the imagery is a background too, on that key", async () => {
-  vi.stubGlobal('window', { location: { hostname: 'promote-species.app' } })
-  vi.stubEnv('VITE_ESRI_BASEMAPS_KEY', 'e2e-esri-key')
-  const backgrounds = await import(
-    '../src/components/Map/layers/backgroundLayers.ts'
-  )
-
-  expect(backgrounds.backgroundLayerIds).toContain(ESRI_ID)
-  expect(backgrounds.backgroundLayerIds).toHaveLength(7)
-  expect(backgrounds.backgroundLayers[ESRI_ID]?.url).toContain(
-    'token=e2e-esri-key',
-  )
-  expect(backgrounds.isBackgroundLayerId(ESRI_ID)).toBe(true)
-  expect(backgrounds.availableBackgroundId(ESRI_ID)).toBe(ESRI_ID)
-  expect(
-    backgrounds.backgroundLabels[ESRI_ID]?.defaultMessage,
-  ).toBeTruthy()
-})
-
-it('names every background in each translation', async () => {
-  vi.stubGlobal('window', { location: { hostname: 'localhost' } })
-  const { backgroundLabels } = await import(
-    '../src/components/Map/layers/backgroundLayers.ts'
-  )
+it('names each picker choice in every language', async () => {
+  const { backgroundLayerIds, backgroundLabels } =
+    await import('../src/components/Map/layers/backgroundLayers.ts')
+  const labels = backgroundLayerIds.map((id) => backgroundLabels[id])
+  expect(new Set(labels.map((label) => label.defaultMessage)).size).toBe(8)
   for (const language of ['en', 'fr', 'it']) {
     const messages: Record<string, string> = JSON.parse(
-      readFileSync(new URL(`../src/i18n/${language}.json`, import.meta.url), 'utf8'),
+      readFileSync(
+        new URL(`../src/i18n/${language}.json`, import.meta.url),
+        'utf8',
+      ),
     )
-    for (const label of Object.values(backgroundLabels)) {
+    for (const label of labels) {
       expect(messages[label.id], `${language}: ${label.id}`).toBeTruthy()
     }
   }
+})
+
+it('shows the downloaded pair, not the first background sharing a source', async () => {
+  const { downloadedBackgroundId, backgroundLayers } =
+    await import('../src/components/Map/layers/backgroundLayers.ts')
+  const grey = rows[1][0],
+    dark = rows[2][0],
+    tlm = rows[5][0]
+  const carto = sourceKeyOfTemplate(backgroundLayers[grey].url)
+  const cover = sourceKeyOfTemplate(backgroundLayers[grey].cover!.template)
+  expect(downloadedBackgroundId({ layerId: tlm, sourceKey: carto })).toBe(tlm)
+  expect(downloadedBackgroundId({ layerId: dark, sourceKey: cover })).toBe(dark)
+  expect(
+    downloadedBackgroundId({
+      layerId: 'ffffffff-ffff-ffff-ffff-ffffffffffff',
+      sourceKey: cover,
+    }),
+  ).toBe(grey)
+  expect(
+    downloadedBackgroundId({ layerId: 'project-layer', sourceKey: carto }),
+  ).toBeUndefined()
+  expect(downloadedBackgroundId({ sourceKey: cover })).toBe(grey)
 })

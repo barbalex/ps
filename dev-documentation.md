@@ -2874,9 +2874,40 @@ offline, a level beyond the download is scaled up from a stored parent, and
 the map stops asking the network outside the downloaded areas. Every raster
 layer of the app renders through one tile layer that does this. A project
 declares for the providers it adds what may be downloaded; the built-in
-backgrounds are decided in code — OpenStreetMap never, the app's CARTO and
-Esri keys within a budget, swisstopo's national map and aerial imagery free
-(§21 has the backgrounds).
+backgrounds pair two sources; each keeps its own download policy.
+
+### Swiss backgrounds
+
+The eight choices in `layers/backgroundLayers.ts` pair swisstopo with an
+outside source. The colour and winter national maps and colour TLM map use
+OpenStreetMap; the grey national map, grey TLM map and relief use CARTO
+Positron; the dark national map (the grey tiles inverted) uses CARTO Dark
+Matter. SWISSIMAGE uses Esri outside Switzerland, or OpenStreetMap if the app
+has no Esri key. The saved ids of the former Swiss-only backgrounds are
+aliases, not extra picker entries.
+
+The offline mask in `src/modules/offlineMaps/swissOutline.json` is derived
+from [swissBOUNDARIES3D, © swisstopo (CH feature)](https://api3.geo.admin.ch/rest/services/api/MapServer/ch.swisstopo.swissboundaries3d-land-flaeche.fill/CH?sr=4326&geometryFormat=geojson).
+It is a display boundary, not a survey boundary. To update it, extract
+`feature.geometry`, simplify with OGR `-simplify 0.00015` in EPSG:4326 and
+write the polygon rings at five decimal places, retaining both foreign
+enclaves. Bump the outline version in `useLayerPlans.ts` so existing areas
+offer a refresh. No boundary service is contacted in the field.
+
+The same tile rule applies to rendering, estimates and offline downloads:
+
+- Clip Swiss covers to the national outline. For an opaque cover, request
+  only swisstopo on wholly Swiss tiles, only the outside source on wholly
+  foreign tiles, and both on tiles crossing the border. A low-zoom tile can
+  cross the border even when the selected area is entirely inland.
+- For the transparent TLM and relief maps, use only the outside source below
+  zoom 9. From zoom 9, keep that source underneath the Swiss cover as well.
+- Count only eligible tiles from each source. swisstopo is free and keyless;
+  CARTO and Esri tiles count towards their respective budgets, including
+  tiles needed underneath a cover. OpenStreetMap’s tile server is never
+  downloaded; that does not prevent downloading the Swiss part of a pair.
+- Each source keeps its own native zoom ceiling: for example, CARTO outside
+  goes to level 20 even when its Swiss cover stops at level 19.
 
 Design and decisions: [offline-maps-proposal.md](offline-maps-proposal.md).
 User docs: `docs/docsMd/offline-maps_*.md`.
@@ -3040,6 +3071,12 @@ offline_max_tiles integer DEFAULT NULL -- tiles one area may take; NULL: no budg
 - A refresh queues the stored tiles with their validators: an unchanged tile
   costs a 304 and only its fetch time is renewed. After a refresh the layers
   redraw (`offlineMapsRevisionAtom`).
+- “Show” identifies a downloaded background by its stored layer id, not its
+  tile source: grey and dark share a cover, and multiple pairs use Positron.
+  Only records without ids fall back to source matching. Refresh resolves
+  legacy swisstopo ids to the paired plans. If a changed plan would exceed a
+  provider budget together with the retained layers, it leaves the existing
+  area and its tiles untouched.
 - **Tiles enter the store only through the engine.** For the reason
   `src/sw.ts` gives for offline files: written as a side effect of viewing,
   removing an area could never free its space. The map layer fetches for
@@ -3323,10 +3360,9 @@ twenty-one cantons — their general WMS, or the nature-conservation ones where
 the canton has no single service —, the WFS that answer GeoJSON, and four
 intercantonal data sets (wildlife rest zones, forest reserves, biodiversity
 promotion areas, river revitalisation).
-Backgrounds need no rows: swisstopo's national map in colour and in grey and
-its aerial imagery are built-in (`layers/backgroundLayers.ts`), like
-OpenStreetMap, CARTO and Esri — they cover Switzerland alone and end at level
-19, 19 and 20.
+Backgrounds need no rows. The eight built-in pairs and their download rules
+are described in §20. The Swiss covers end at native level 19, or 20 for
+SWISSIMAGE.
 
 ## The seed
 
@@ -3532,8 +3568,8 @@ Left out:
   service field narrowed with the service standing, the layer picker's filter
   by label and by name, nothing matches, Escape, a choice stored and synced,
   kept over a reload, replaced, cleared with the icon.
-- `e2e/background-layers.spec.ts`: the three swisstopo backgrounds render
-  their tiles, one at a time, with their attribution.
+- `e2e/background-layers.spec.ts`: browser coverage for the background picker,
+  tile sources and attribution.
 - On the dev database, in a rolled-back transaction: a project created
   through `apply_operations` as `app_user` gets its services, the owner reads
   them through the row policies, a synced insert stays silent.

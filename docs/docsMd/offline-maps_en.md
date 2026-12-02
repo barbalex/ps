@@ -32,6 +32,14 @@ The level decides how much detail you see offline – and how large the download
 
 For an area of 10 km × 10 km, one layer has about 880 tiles to level 16 (around 22 MB), about 3,300 to level 17 (82 MB) and about 12,700 to level 18 (317 MB). That is why a layer starts at level 17 and aerial imagery at 18. Beyond the downloaded level you can still zoom in: the map then scales up the tiles of the last downloaded level, for up to three levels.
 
+## Background maps in and outside Switzerland
+
+The eight backgrounds pair a Swiss map with a map for neighbouring countries. In Switzerland you can choose the national map in colour, grey, dark or winter style, the TLM map in colour or grey, relief, or aerial imagery. At the border the Swiss map stops at the national outline, even where a tile straddles the border. Outside it you see OpenStreetMap, CARTO or, for aerial imagery, Esri. Without an Esri key you can still choose aerial imagery: Switzerland shows swisstopo and the rest shows OpenStreetMap.
+
+The TLM and relief maps appear from zoom level 9. They are transparent, so the outside provider’s map also supplies the background underneath them. Below level 9 you see only that provider’s map. The other Swiss maps are opaque: only border tiles need both sources. A download counts each provider’s tiles separately; only the CARTO or Esri tiles count towards their budgets.
+
+Even for an area well inside Switzerland, a low-zoom tile may reach beyond the border and need both sources. Each source keeps its own maximum level: CARTO outside Switzerland goes to level 20 even when the Swiss map stops at 19.
+
 ## Budgets
 
 Some providers count every tile as a request, and the app's quota belongs to all users together. That is why a download limits these providers (today CARTO and Esri) to 20,000 tiles per area. The line under the layers shows how much of it the area uses, and **Why?** explains it. When the budget is exceeded, **Download** stays disabled until you lower a level or make the area smaller. Free providers such as swisstopo have no budget: there only the free storage of the device is the limit.
@@ -57,7 +65,7 @@ The **Downloaded** tab lists every area with its size, its age and the layers wi
 
 ## Own providers
 
-When you add a tile layer, the **+** (Add tile layer) offers ready-made entries under **Providers**: swisstopo Pixelkarte farbe and grau, swisstopo aerial imagery, CARTO, Esri aerial imagery and MapTiler. They fill in the URL template, the attribution and the offline settings. For the paid ones, put your own API key in place of `{key}`. With your own key you pay yourself and decide on the budget. The key is part of the URL and visible to every member of the project: restrict it to promote-species.app in the provider's dashboard. If a layer contains one of the app's keys, the app's budget applies in any case.
+When you add a tile layer, the **+** (Add tile layer) offers ready-made entries under **Providers**: swisstopo’s colour, grey and winter national maps, colour and grey TLM maps, relief and aerial imagery, as well as CARTO, Esri aerial imagery and MapTiler. They fill in the URL template, the attribution and the offline settings. For the paid ones, put your own API key in place of `{key}`. With your own key you pay yourself and decide on the budget. The key is part of the URL and visible to every member of the project: restrict it to promote-species.app in the provider's dashboard. If a layer contains one of the app's keys, the app's budget applies in any case.
 
 What is allowed offline is set in the Config tab of a tile layer and in the form of a WMS or WFS service, under **Offline maps**:
 
@@ -66,7 +74,7 @@ What is allowed offline is set in the Config tab of a tile layer and in the form
 - **Max. zoom for offline downloads**: only set this if the provider limits the level.
 - **Budget (tiles per area)**: does the provider charge per tile? Then limit it here.
 
-You are responsible that the provider allows downloading. OpenStreetMap can never be downloaded: its server forbids offline use, whoever adds it.
+Make sure your provider allows downloads. OpenStreetMap’s tile server forbids offline use. If a background uses OpenStreetMap outside Switzerland or as an underlay, those tiles cannot be downloaded, but you can still download the Swiss map from swisstopo.
 
 If a provider does not let the app read its tiles, its layer cannot be downloaded – it stays visible on the map, and the view says so.
 

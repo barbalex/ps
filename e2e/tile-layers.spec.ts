@@ -77,7 +77,7 @@ test.beforeEach(() => {
 
 const openDrawer = async (page: import('@playwright/test').Page) => {
   await login(page, E2E_EMAIL, E2E_PASSWORD)
-  await page.goto(`${BASE_URL}?panes=map`)
+  await page.goto(`${BASE_URL}?panes=map&c=46.948,7.447&z=12`)
   const drawer = page.locator('.map-layers-drawer')
   await expect(drawer).toBeVisible({ timeout: 60_000 })
   // let the initial sync and the drawer's live queries settle before
@@ -134,10 +134,10 @@ test('a background tile layer is offered and chosen in the Hintergrundkarte sect
   // back to the default background
   await drawer
     .locator('button[class*="_row_"]')
-    .filter({ hasText: 'OpenStreetMap' })
+    .filter({ hasText: 'National map, colour' })
     .click()
   await expect(
-    page.locator('img.leaflet-tile[data-tile-url*="tile.openstreetmap.org"]').first(),
+    page.locator('img.leaflet-tile[data-tile-url*="wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/"]').first(),
   ).toBeVisible({ timeout: 30_000 })
   const sortingAfter = await page.evaluate(() =>
     window.localStorage.getItem('mapLayerSortingAtom'),

@@ -16,6 +16,7 @@ import {
   type OfflineMapsTab,
 } from '../../../../store.ts'
 import { useUrlLayers } from '../../../../modules/useUrlLayers.ts'
+import { canonicalBackgroundId } from '../../layers/backgroundLayers.ts'
 import { DownloadedTab } from './DownloadedTab.tsx'
 import { DownloadTab } from './DownloadTab.tsx'
 import { useLayerPlans } from './useLayerPlans.ts'
@@ -41,7 +42,7 @@ export const OfflineMaps = () => {
   // the layers active on the map: the render list — the background's id and
   // the presentations — and the project's tile, WMS and WFS layers behind them
   const activeIds = [
-    ...layers,
+    ...layers.map(canonicalBackgroundId),
     ...[...project, ...wfs]
       .filter(
         (plan) =>

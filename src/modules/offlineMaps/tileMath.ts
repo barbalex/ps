@@ -3,6 +3,17 @@
 // download enumerates exactly the tiles the map requests.
 
 import type { OfflineBounds, TileArea } from './types.ts'
+import { swissCounts, swissTile } from './swissTiles.ts'
+
+export type SwissCoverRules = { firstLevel?: number; transparent?: boolean }
+
+export const swissAreas = ({
+  firstLevel = 0,
+  transparent,
+}: SwissCoverRules) => ({
+  cover: { swiss: 'cover', firstLevel } as const,
+  under: transparent ? undefined : ({ swiss: 'under', firstLevel } as const),
+})
 
 export type TileCoords = { z: number; x: number; y: number }
 
@@ -67,8 +78,7 @@ export const sharedSize = (a: TileRange, b: TileRange) => {
   return width > 0 && height > 0 ? width * height : 0
 }
 
-// Switzerland with ten kilometres around it: inside this rectangle swisstopo's
-// tiles cover the built-in backgrounds, outside it the source under them shows
+// Rectangle used by the original prototype, before national-outline clipping.
 export const SWITZERLAND_BOUNDS: OfflineBounds = {
   swLat: 45.72,
   swLng: 5.82,
@@ -129,7 +139,11 @@ const inRange = (range: TileRange, coords: TileCoords) =>
 
 // the tiles of a layer's area among an area's tiles
 export const tileInArea = (coords: TileCoords, area: TileArea) =>
-  'within' in area ?
+  'swiss' in area ?
+    area.swiss === 'cover' ?
+      coords.z >= area.firstLevel && swissTile(coords) !== 'outside'
+    : coords.z < area.firstLevel || swissTile(coords) !== 'inside'
+  : 'within' in area ?
     inRange(tileRangeOverlapping(area.within, coords.z), coords)
   : !inRange(tileRangeInside(area.outside, coords.z), coords)
 
@@ -141,6 +155,12 @@ export const tilesOfArea = (
   area: TileArea | undefined,
 ) => {
   if (!area) return rangeSize(range)
+  if ('swiss' in area) {
+    const cover = area.swiss === 'cover'
+    if (zoom < area.firstLevel) return cover ? 0 : rangeSize(range)
+    const counts = swissCounts(range, zoom)
+    return cover ? counts.cover : rangeSize(range) - counts.inside
+  }
   const share =
     'within' in area ?
       sharedSize(range, tileRangeOverlapping(area.within, zoom))

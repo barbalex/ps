@@ -1,9 +1,8 @@
 # Proposal: swisstopo covers the backgrounds inside Switzerland
 
-Status: **in progress, handed off** (2026-12-02). The first build is on
-`feat/swisstopo-backgrounds`. It type-checks and lints, it has **never run in
-a browser**, and its unit tests are red where "Red tests" says so. This file
-is the handoff.
+Status (2026-12-02): **Option B implemented** on `feat/swisstopo-backgrounds`.
+The original rectangle prototype is recorded below for context; the accepted
+outline rule is what the app uses.
 
 ## The owner's decisions (2026-12-02)
 
@@ -11,12 +10,12 @@ is the handoff.
    is shelved. Inside Switzerland the backgrounds show swisstopo's maps.
 2. Outside Switzerland everything stays as it is: OpenStreetMap, CARTO, Esri,
    with the budgets and the project's own keys.
-3. **Cover, not nudge:** inside a rectangle around Switzerland the
-   third-party source is neither shown nor requested.
+3. **Cover to the Swiss outline**, not the surrounding rectangle. Whether
+   the outside source is needed underneath depends on the cover and zoom.
 4. New maps: Landeskarte Winter, TLM-Karte farb and grau, Leichte Basiskarte
    Relief, and a dark map (the grey national map, inverted).
 
-## What is built
+## First implementation (before the outline decision)
 
 - **The rectangle:** `SWITZERLAND_BOUNDS` in `tileMath.ts` — Switzerland plus
   10 km: 5.82–10.63 east, 45.72–47.90 north.
@@ -61,73 +60,33 @@ is the handoff.
   9). **Outside Switzerland their tiles are empty** (334 bytes, transparent)
   at every level — inside the rectangle's corners too.
 
-## Open: the rule for the source under a cover
+## Accepted rule: option B
 
-Built is: cover = tiles overlapping the rectangle; source = tiles the
-rectangle does not contain. The measurements show three problems.
+Clip all eight Swiss covers to the national outline. For the five opaque
+covers, tiles wholly inside need only swisstopo; tiles crossing the border
+need both sources so the outside part is visible. Wholly foreign tiles use
+only the outside source. For TLM colour, TLM grey and Relief, use only the
+outside source below zoom 9. From zoom 9 use the clipped transparent cover
+and keep that source underneath, even on wholly Swiss tiles. Downloads and
+estimates follow the same split, subject to each source’s policy and native
+zoom ceiling (CARTO to 20 outside). Coarse border-crossing tiles can require
+an underlay even for a download area wholly inside Switzerland.
 
-1. **Below level 9 the TLM and Relief covers are empty.** The source has to
-   show there: a cover needs a first level, below which the source takes
-   every tile.
-2. **Transparent covers leave holes.** Under TLM and Relief the source's
-   tiles must be loaded beneath, or the map is empty outside Switzerland.
-3. **The opaque maps are blank in the rectangle's corners at high levels**
-   — with either rule, the blank cover tile hides the source.
+## Verification
 
-Ways out, for the owner to choose:
-
-- **A (smallest):** ship the pairs with the five opaque maps only (farb, grau,
-  dunkel, Winter, Luftbild); TLM and Relief stay catalog entries for
-  projects. Accept the blank corners from about level 14, or clip the cover
-  to Switzerland's outline later (a CSS `clip-path` on the cover layer).
-- **B (complete):** covers get `firstLevel` and `transparent`. A transparent
-  cover draws from its first level only, and the source loads every tile
-  beneath it (so CARTO's budget applies inside Switzerland for those two).
-  For the blank corners of the opaque maps a polygon clip is needed.
-
-Either way switch the source's rule to the **exact complement** of the
-cover's — a tile the cover draws hides the source's tile of the same square,
-so loading it is wasted. That was the rule the red tests were written for;
-it is wrong only for transparent covers.
-
-## To finish
-
-1. **Decide A or B**, then align `tileInArea`, `tilesOfArea`,
-   `OfflineTileLayer`'s `outside` option, `partTilesUpTo` and `layersOf` with
-   it.
-2. **Red tests:** four estimate tests in `pairs.test.ts` (they expect the
-   complement rule); `tests/swisstopoBackgrounds.test.ts` and
-   `tests/esriBackground.test.ts` pin the old ids, labels, counts (6, 7) and
-   `availableBackgroundId` — rewrite them for the pairs (aliases not listed,
-   eight listed, Luftbild always).
-3. **i18n** (`src/i18n/{en,fr,it}.json`; German is the default message): new
-   labels `mapBackgroundLayerSwisstopoWinter`, `…TlmColour`, `…TlmGrey`,
-   `…Relief`; new texts for `mapBackgroundLayerOsm` (Landeskarte farb),
-   `…Positron` (grau), `…DarkMatter` (dunkel), `…EsriImagery` (Luftbild);
-   messages `mapBackgroundOutsideSource`, `offlineMapsInsideSwitzerland`,
-   `offlineMapsOutsideSwitzerland`, `offlineMapsNotDownloadable`,
-   `offlineMapsOutsideNotReadable`, `offlineMapsOutsideNotDownloadable`,
-   `offlineMapsCoverNotReadable`, `offlineMapsOutsideLayer`; catalog labels
-   `offlineMapsCatalogSwisstopoWinter`, `…TlmFarbe`, `…TlmGrau`, `…Relief`.
-4. **E2E:** `e2e/background-layers.spec.ts` and the first spec of
-   `e2e/offline-maps.spec.ts` assert the old labels and OpenStreetMap tiles
-   in Bern. Inside Switzerland the tiles are swisstopo's now
-   (`data-tile-url*="wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe"`),
-   none of `tile.openstreetmap.org`. `offline-maps.spec.ts` line ~139 must
-   route `wmts.geo.admin.ch` too. Run: `npx playwright test
-   e2e/background-layers.spec.ts e2e/offline-maps.spec.ts` (dev stack up).
-5. **Look at it in a browser:** the cover over OSM at the rectangle's edge,
-   the inverted dark map, the pairs in the download view and offline.
-6. **Docs:** this file's status; dev-documentation.md §20; CLAUDE.md (the
-   Esri bullet "With no key, the picker omits Esri" is outdated); the four
-   `offline-maps_*.md` ("OpenStreetMap can never be downloaded" now holds
-   outside Switzerland only); then `npm run docs:build` if the docs changed.
+The unit tests in `tests/offlineMaps/` cover inland, foreign, border and
+enclave tiles, as well as native zoom limits, budgets and queue membership.
+`e2e/background-layers.spec.ts` exercises the eight pairs and the painted
+border; `e2e/offline-maps.spec.ts` exercises the download and offline display
+in Chromium. Run both against the dev stack. The operational notes and
+outline source are in [dev-documentation.md §20](dev-documentation.md).
 
 ## Worth knowing
 
 - An area downloaded before with Positron or Dark Matter alone reads "Ebene
   geändert – aktualisieren": the plan's `configHash` changed. Refreshing
-  downloads it with the split; the CARTO tiles inside Switzerland are freed.
+  downloads it with the split; opaque covers no longer need CARTO tiles
+  wholly inside Switzerland.
 - The dark map is the grey map's own tiles with a CSS filter: one download
   serves both, the tile key stays the same.
 - The TLM and Relief tiles weigh 54–170 KB against 22 KB for the national

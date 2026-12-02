@@ -25,7 +25,6 @@ import {
   resolveServicePolicy,
 } from '../../../../modules/offlineMaps/sourcePolicies.ts'
 import { hashString } from '../../../../modules/offlineMaps/tileKeys.ts'
-import { SWITZERLAND_BOUNDS } from '../../../../modules/offlineMaps/tileMath.ts'
 import {
   wfsConfigHash,
   wfsConfigOf,
@@ -158,11 +157,10 @@ export const useLayerPlans = (projectId: string | undefined) => {
             background.url,
             Object.values(appTileKeys()),
           ),
-          // a pair's configuration: its source, its cover and the rectangle
-          // between them
+          // Changing the outline or underlay rules changes the offline queue.
           configHash: hashString(
             cover ?
-              `${background.url}|${cover.template}|${JSON.stringify(SWITZERLAND_BOUNDS)}`
+              `${background.url}|${cover.template}|CH-outline-v1|${cover.firstLevel ?? 0}|${!!cover.transparent}`
             : background.url,
           ),
           ...(cover ?
@@ -170,6 +168,8 @@ export const useLayerPlans = (projectId: string | undefined) => {
               // swisstopo's map over Switzerland, under the same name
               cover: {
                 template: cover.template,
+                firstLevel: cover.firstLevel,
+                transparent: cover.transparent,
                 maxNativeZoom: cover.maxNativeZoom,
                 resolved: resolvePolicy(
                   cover.template,

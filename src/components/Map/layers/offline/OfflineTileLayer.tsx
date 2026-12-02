@@ -2,6 +2,7 @@
 // app renders through this (offline-maps-proposal.md, rule 1).
 import { createElementObject, createTileLayerComponent, updateGridLayer, withPane, type LayerProps, type LeafletContextInterface, type LeafletElement } from '@react-leaflet/core'
 import type { LatLngBoundsExpression } from 'leaflet'
+import type { TileArea } from '../../../../modules/offlineMaps/types.ts'
 
 import { tileHostFor } from '../../../../modules/offlineMaps/tileHost.ts'
 import { OfflineTileLayer as LeafletOfflineTileLayer } from './OfflineTileLayer.ts'
@@ -19,8 +20,7 @@ export type OfflineTileLayerProps = LayerProps & {
   opacity?: number
   // Leaflet's own: the layer loads the tiles overlapping the rectangle only
   bounds?: LatLngBoundsExpression
-  // the source under a cover: it leaves the tiles inside the rectangle to it
-  outside?: LatLngBoundsExpression
+  area?: TileArea
 }
 
 const createOfflineTileLayer = (
