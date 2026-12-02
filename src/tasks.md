@@ -55,8 +55,6 @@ If you want soft deletes for product reasons, such as a recycle bin or longer un
 
 ---
 
-user menu in appbar versus user form in data (/data/users/01a22557-6907-7d95-96e4-269fb9f3b128). It could become hard to understand differences. For instance: I searched for 'Delete account' in the abbpar menu first. Maybe we should put all the settings, data and data protection stuff in the form. And auth related stuff in the menu? Plus a 'settings' menu in the user menu that links to the form? What do you think would make sense?
-
 ---
 
 ---
@@ -89,8 +87,6 @@ A first visit still downloads all 1,237 files. Merging the many tiny scripts int
 
 ---
 
-We are now downloading more stuff in first load of the app, due to map offline capabilities. I forgot what it was but the agent menioned a few dozen megabytes. Can we wait with downloading that until a map areea is choosen for offline use for the first time?
-
 ---
 
 docs: I edited /home/alex/Documents/GitHub/ps/docs/docsMd/technologies_de.md. Please translate, then build .html using docs:build script. then commit and push
@@ -100,8 +96,6 @@ docs: I edited /home/alex/Documents/GitHub/ps/docs/docsMd/technologies_de.md. Pl
 docs: active document needs highlighting in the left list
 
 ---
-
-apflora, field checks and volunteer checks: lets name the consistently to ensure the distinction is clear if a similar view exists on places level 1: always prepend the place level's name. example: field checks > Sub-Populations: field checks
 
 ---
 
