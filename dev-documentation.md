@@ -177,9 +177,7 @@ listed): a designer's "don't cluster" reached no device but their own.
 `place_levels.place_files`, `action_files` and `action_files_in_action`,
 `units.list_id`, and `gps_accuracy_m` of `checks` and `actions`: left out
 since the lists exist (31 October), next to listed siblings such as
-`check_files` and `place_files_in_place`. The first four are delivered since
-— `layer_presentations` and `place_levels` have no children. The other three
-wait, by the last rule below.
+`check_files` and `place_files_in_place`. All seven are delivered since.
 
 - A column a synced table gains goes into its shape's list in the same
   change, then `npm run sync-sql`.
@@ -195,15 +193,33 @@ wait, by the last rule below.
   (`npm run deploy-backend`; the dev stack: `cd backend-dev && docker compose
   up -d --build auth`), the frontend after. A browser with the old list keeps
   working throughout.
-- **A changed list is not free.** On the server's `must-refetch` the sync
-  library clears the table and applies the new snapshot in one transaction
-  (`startSyncing.ts`). Under a cascading foreign key the children are gone
-  after it: the deferred cascade fires at commit although the parent rows are
-  back (shown with temporary tables on 2026-12-02; `NO ACTION` keys keep
-  them). `layer_presentations` and `place_levels` have no children. Until
-  that clear is made safe, change no list of a cascading parent — `checks`,
-  `actions`, `units`, `wms_services`, `wfs_services`, `places` — without
-  having measured what an existing browser keeps.
+- **A changed list re-reads the table.** The service answers a changed shape
+  with `must-refetch`, and pglite-sync clears the table and applies the new
+  snapshot in one transaction. Its clear is a plain `DELETE`, and the browser
+  database's keys are deferred: at the commit they act on every row that was
+  deleted, whether or not the snapshot put it back. Until 2026-12-02 that
+  took the children of a cascading key along and blanked the references of a
+  set-null key, in every browser that met the changed shape, and nothing
+  brought them back — only their own shapes deliver them. Measured on the
+  dev stack: a re-read of `checks`, `actions` and `units` emptied 4'726
+  `check_taxa`, 2 `check_quantities` and 2 `chart_subjects`. So on 1 December,
+  when the lists of `wms_services` and `wfs_services` gained the offline
+  columns, browsers that had synced before lost their `wms_layers` and
+  `vector_layers` when they next loaded the app — locally; the server kept
+  them, and signing out and in rebuilds the browser database.
+- Since then `clearForRefetch` (`src/modules/syncRefetch.ts`) does the clear
+  for every shape, with the referential triggers suspended for that one
+  statement: the table's rows go, the snapshot puts them back, and what
+  refers to them stays. The app's own triggers do nothing while a sync
+  applies, so none is missed. A child of a row the server has deleted
+  meanwhile stays until its own shape catches up — that deletion is in the
+  child's own log, or that log is gone too and its table is read anew as
+  well.
+- `tests/syncRefetch.test.ts` pins the schema's keys (deferred; cascading or
+  set-null where children hang) and the clear.
+  `e2e/sync-shape-change.spec.ts` drives the real path with a browser of its
+  own: it syncs with a narrower list for `checks`, loads the real one, and
+  the column arrives while the check's files stay.
 
 ## Pre-Commit Hook
 

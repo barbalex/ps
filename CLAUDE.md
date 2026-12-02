@@ -51,6 +51,10 @@ npm run test:e2e     # Playwright e2e — requires the dev stack running and Cad
   reload. Run it alone: `npx playwright test e2e/offline-sync.spec.ts` (dev stack must be up; the
   web server starts itself if missing). Don't write your own sync check from scratch — if this spec
   is green, Electric → PGlite sync works.
+- `e2e/sync-shape-change.spec.ts` is THE test for a changed shape: a browser of its own syncs
+  with a narrower column list for `checks`, loads the real one, and the column arrives while the
+  check's files stay. Change a column list, `clearForRefetch` or the sync's apply → run it alone:
+  `npx playwright test e2e/sync-shape-change.spec.ts`.
 - `e2e/offline-maps.spec.ts` is THE test for offline maps, and the only one that runs the
   IndexedDB store (Node has none; the unit tests use the in-memory double). Change the store,
   the download engine or the tile layer → run it alone:
@@ -313,6 +317,13 @@ Conceptually: reader (`read-*`) < writer (`write-*`) < designer (`design`) < own
   parked, written once its parent is there, dropped after a while). Without
   the last one a deleted parent — a layer, a place — kept every new client
   of that user from syncing, reload after reload.
+- The service answers a changed shape — another column list, a log that no longer reaches
+  back — with `must-refetch`: pglite-sync clears the table and applies the new snapshot in one
+  transaction. The clear is `clearForRefetch` (`src/modules/syncRefetch.ts`), which suspends the
+  referential triggers for that one statement. The browser database's keys are deferred, and a
+  plain `DELETE` took the children of a cascading key along and blanked the references of a
+  set-null key at the commit — in every browser that met the changed shape (dev-documentation.md,
+  "A shape's column list").
 - `src/modules/observeOperations.ts` — Operation queue & conflict handling
 
 **Offline maps** (dev-documentation.md §20): raster layers — backgrounds, tile layers, WMS

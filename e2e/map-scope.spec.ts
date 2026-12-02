@@ -305,7 +305,11 @@ test('overview renders both accessible subprojects and stays wide when opening a
   await page
     .getByRole('button', { name: 'Cluster point markers' })
     .click({ timeout: 120_000 })
-  await page.getByRole('menuitemradio', { name: 'Show individually' }).click()
+  // the project's default (off) reaches the browser, so the menu's first
+  // entry reads "Project default: Show individually" as well
+  await page
+    .getByRole('menuitemradio', { name: 'Show individually', exact: true })
+    .click()
   const markers = page.locator('.clickable-hitbox')
   await expect(markers).toHaveCount(2, { timeout: 120_000 })
   await markers.first().click()

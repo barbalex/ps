@@ -313,24 +313,22 @@ describe('sync scopes keep referenced parents in reach', () => {
     // What a shape leaves out besides sys_period, the history's bookkeeping
     // (users carries it). The column lists were written by hand, and a column
     // the list does not name never syncs: the browsers keep their default.
-    // cluster_markers and the three files switches of place_levels were
-    // missing too, and a setting reached no device but the one that made it.
+    // Seven columns a browser reads were missing — cluster_markers, the three
+    // files switches of place_levels, units.list_id, gps_accuracy_m of checks
+    // and actions — and a setting reached no device but the one that made it.
     // A column a synced table gains goes into its list, or here with its
-    // reason.
+    // reason; and a changed list is a re-read of the table, so a cascading
+    // parent needs the sync's clear to keep its children
+    // (tests/syncRefetch.test.ts, e2e/sync-shape-change.spec.ts).
     const leftOutOnPurpose: Record<string, string[]> = {
       // better-auth's own; nothing in the client reads them
       users: ['id', 'two_factor_enabled'],
       // the browser's search column (src/sql/searchText.sql); the server
       // has none
+      actions: ['search_text'],
+      checks: ['search_text'],
       check_reports: ['search_text'],
       action_reports: ['search_text'],
-      // known, not delivered yet: gps_accuracy_m is the accuracy recorded
-      // with a geometry, list_id a unit's list. These tables are cascading
-      // parents, and the sync's clear on a changed list deletes the children
-      // of such a table (dev-documentation.md, "A shape's column list")
-      actions: ['gps_accuracy_m', 'search_text'],
-      checks: ['gps_accuracy_m', 'search_text'],
-      units: ['list_id'],
     }
     const listed = Object.entries(shapeDefinitions).filter(
       ([, shape]) => shape.columns,

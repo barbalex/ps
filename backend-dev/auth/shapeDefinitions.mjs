@@ -273,13 +273,11 @@ export const shapeDefinitions = {
     where: `list_id IN (SELECT list_id FROM lists WHERE project_id IN (${projectIdsOfUser}))`,
     primaryKey: ['list_value_id'],
   },
-  // list_id is not delivered yet. units is a cascading parent (of
-  // chart_subjects), and the sync's clear on a changed list deletes the
-  // children of such a table — dev-documentation.md, "A shape's column list"
   units: {
     columns: [
       'unit_id',
       'project_id',
+      'list_id',
       'name',
       'summable',
       'sort',
@@ -293,8 +291,6 @@ export const shapeDefinitions = {
     where: `place_id IN (${placeIdsOfUser})`,
     primaryKey: ['place_id'],
   },
-  // gps_accuracy_m is not delivered yet, here and for checks: both are
-  // cascading parents (quantities, taxa, files), see units above
   actions: {
     columns: [
       'action_id',
@@ -303,6 +299,7 @@ export const shapeDefinitions = {
       'data',
       'geometry',
       'bbox',
+      'gps_accuracy_m',
       'relevant_for_reports',
       ...auditColumns,
     ],
@@ -321,6 +318,7 @@ export const shapeDefinitions = {
       'data',
       'geometry',
       'bbox',
+      'gps_accuracy_m',
       'relevant_for_reports',
       ...auditColumns,
     ],
