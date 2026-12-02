@@ -2080,15 +2080,26 @@ localStorage) and hidden when running standalone or in desktop view.
 **What the service worker keeps** ([src/sw.ts](src/sw.ts)):
 
 - **The precache:** the app shell, down to the PGlite wasm and its two
-  small extension bundles (`unaccent`, `pg_trgm`) and the icon chunk
-  (`react-icons/md`, 1.9 MB — the marker symbol picker imports the whole
-  set, and the login layout, header, filters and forms all need a piece of
-  it) and the document viewer's chunk (`Viewer-*.js`, 500 KB — shared
+  small extension bundles (`unaccent`, `pg_trgm`), the icons statically
+  imported by the UI and the document viewer's chunk (`Viewer-*.js`, 500 KB — shared
   helpers landed in it, see `precacheIgnores` in
   [vite.config.ts](vite.config.ts)). It is downloaded on every install and
   update, so large things stay out of it.
 - **Cold chunks, on first use** (`assets-on-first-use`): the lazily
   loaded features, cached the first time each is requested.
+- **Map marker symbols** (`marker-symbols`): the browser never imports the
+  Material icon namespace. The build converts it to 64 content-hashed JSON
+  files plus a name index. `MarkerSymbolsManager` watches the distinct symbol
+  names in the locally synced layer styles, including hidden layers, and
+  saves just their files directly in Cache Storage. This also works before
+  the first service worker controls the page. A map renders synchronously
+  from memory, redrawing the affected layer when its symbols arrive. Only
+  opening the designer's symbol picker fetches the index and the full set;
+  after that the picker also works offline. To check a production build
+  against the dev backend, run `PS_E2E_BUILT_APP=1 npx playwright test
+  e2e/marker-symbols.spec.ts` after `npm run build`. The test monitors actual
+  install requests, empties Chromium's HTTP cache, restarts the browser
+  offline, and checks the SVGs of previously hidden own and uploaded layers.
 - **The PostGIS bundle, on first use** (`pglite-postgis`): the browser
   database's 20 MB extension bundle. Too large for the precache and
   needed at every database start, it is cached the first time the

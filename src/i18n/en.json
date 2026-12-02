@@ -1,4 +1,7 @@
 {
+  "markerCatalogUnavailable": "The symbol picker could not load. Open it once with an internet connection to use it offline.",
+  "markerCatalogRetry": "Try again",
+  "markerSymbolsNotReady": "Some map symbols are not available offline.",
   "fieldInstructions": "Instructions for this field",
   "followSource": "Show as a follow-up to",
   "followWhen": "Show this field when",

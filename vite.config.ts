@@ -7,11 +7,15 @@ import svgr from 'vite-plugin-svgr'
 import formatjs from '@formatjs/vite-plugin'
 import { tanstackRouter } from '@tanstack/router-plugin/vite'
 import babel from '@rolldown/plugin-babel'
+import {
+  markerAssetDir,
+  markerSymbolAssets,
+} from './scripts/marker-symbol-assets.mjs'
 
 const pkg = JSON.parse(readFileSync('./package.json', 'utf8'))
 
 // Files kept out of the precache on purpose (globIgnores of the workbox
-// options below). Apart from version.json they are chunks of lazily loaded
+// options below). Apart from version.json they are assets of lazily loaded
 // features. Such a chunk must only ever be reached lazily — through a
 // dynamic import or a URL fetched at run time. A precached chunk that
 // STATICALLY imports one cannot run until the network delivers it, which is
@@ -26,6 +30,7 @@ const pkg = JSON.parse(readFileSync('./package.json', 'utf8'))
 // where the chunk is named after filePreview/Viewer.tsx.
 const precacheIgnores = [
   'version.json',
+  `${markerAssetDir}/**`,
   'assets/xlsx-*.js',
   'assets/cpexcel.full-*.js',
   // CodeMirror, see src/components/shared/SqlEditorField.tsx
@@ -39,6 +44,7 @@ const precacheIgnores = [
 // once the service worker is written (check-precache-closure below)
 const staticImports = new Map<string, readonly string[]>()
 const entryChunks = new Set<string>()
+const oversizedMdChunks = new Set<string>()
 let outDir = ''
 
 // https://vitejs.dev/config/
@@ -59,6 +65,7 @@ export default defineConfig({
     tsconfigPaths: true,
   },
   plugins: [
+    markerSymbolAssets(),
     // Please make sure that '@tanstack/router-plugin' is passed before '@vitejs/plugin-react'
     tanstackRouter({
       target: 'react',
@@ -115,6 +122,17 @@ export default defineConfig({
           if (file.type === 'chunk') {
             staticImports.set(file.fileName, file.imports)
             if (file.isEntry) entryChunks.add(file.fileName)
+            // Named imports of UI icons are fine. A namespace lookup retained
+            // the entire ~1.9 MB module; guard its contribution, not the
+            // chunk's filename (or unrelated modules that share the chunk).
+            for (const [id, module] of Object.entries(file.modules)) {
+              if (
+                /\/react-icons\/md\/index\.[mc]?js$/.test(id) &&
+                module.renderedLength > 512_000
+              ) {
+                oversizedMdChunks.add(file.fileName)
+              }
+            }
           }
         }
       },
@@ -126,6 +144,16 @@ export default defineConfig({
           const precached = new Set(
             [...worker.matchAll(/"url":"([^"]+)"/g)].map((match) => match[1]),
           )
+          for (const url of precached) {
+            if (
+              url.startsWith(`${markerAssetDir}/`) ||
+              oversizedMdChunks.has(url)
+            ) {
+              throw new Error(
+                `Marker symbol catalog, shards and full icon namespace must not be precached: ${url}`,
+              )
+            }
+          }
           // A misread manifest would leave nothing precached, and this check
           // passes silently: the app's entry chunk is always precached, so
           // its absence means the check itself is broken.
@@ -201,13 +229,8 @@ export default defineConfig({
         // works after they have been loaded once. That only holds for chunks
         // that nothing precached imports statically — the build verifies it
         // (check-precache-closure).
-        // The icon chunk (react-icons/md, 1.9 MB) used to be excluded as a
-        // marker symbol picker chunk. But the picker and the map's marker
-        // rendering import the whole icon set, which puts every md icon of
-        // the app into that one chunk — so the login layout, the header,
-        // filters and forms all need it, on every start. The first page load
-        // downloads it either way; precached, it is the worker's copy and an
-        // offline start no longer depends on the browser's HTTP cache.
+        // Marker symbols are on-demand JSON; ordinary named UI icon imports
+        // remain part of the precached app.
         globIgnores: precacheIgnores,
         // wasm IS precached although the app fetches it at boot anyway:
         // the precache is the only copy the service worker controls — the

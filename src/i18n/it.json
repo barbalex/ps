@@ -1,4 +1,7 @@
 {
+  "markerCatalogUnavailable": "Impossibile caricare il selettore dei simboli. Aprilo una volta con una connessione Internet per usarlo offline.",
+  "markerCatalogRetry": "Riprova",
+  "markerSymbolsNotReady": "Alcuni simboli della carta non sono disponibili offline.",
   "fieldInstructions": "Istruzioni per il campo",
   "followSource": "Mostra come seguito del campo",
   "followWhen": "Mostra questo campo quando",

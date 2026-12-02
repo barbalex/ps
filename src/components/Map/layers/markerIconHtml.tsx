@@ -1,6 +1,26 @@
 import * as ReactDOMServer from 'react-dom/server'
-import * as icons from 'react-icons/md'
-import type { CSSProperties } from 'react'
+import { useSyncExternalStore, type CSSProperties } from 'react'
+import {
+  markerSymbol,
+  subscribeMarkerSymbols,
+} from '../../../modules/markerSymbols.ts'
+
+// Only rebuild layers whose own symbols became available. A missing or
+// unknown symbol uses the existing Leaflet fallback.
+export const useMarkerSymbolsReady = (
+  displays?:
+    { marker_symbol: string | null; marker_type: string | null }[] | null,
+) =>
+  useSyncExternalStore(
+    subscribeMarkerSymbols,
+    () =>
+      displays?.filter(
+        (d) =>
+          d.marker_type !== 'circle' &&
+          d.marker_symbol &&
+          markerSymbol(d.marker_symbol),
+      ).length ?? 0,
+  )
 
 /**
  * Cached renderToString for map marker icons. pointToLayer runs once per
@@ -26,7 +46,7 @@ export const cachedMarkerIconHtml = ({
   const cacheKey = `${symbol}|${className}|${JSON.stringify(style)}`
   let html = htmlCache.get(cacheKey)
   if (html === undefined) {
-    const IconComponent = icons[symbol as keyof typeof icons]
+    const IconComponent = markerSymbol(symbol)
     if (!IconComponent) return undefined
     html = ReactDOMServer.renderToString(
       <IconComponent

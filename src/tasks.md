@@ -52,10 +52,6 @@ If you want soft deletes for product reasons, such as a recycle bin or longer un
 
 ---
 
-an agent once said: "every visitor downloads 415 KB gzipped of icons for the handful the UI uses. Separating them would need the map's marker rendering to load the full set lazily". Is this something that we can improve?
-
----
-
 A first visit still downloads all 1,237 files. Merging the many tiny scripts into a few would speed that up, but it is a build change with its own risk, so I would treat it as a separate task
 
 ---

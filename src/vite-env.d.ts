@@ -3,6 +3,13 @@
 // injected at build time (vite.config.ts define) from package.json version
 declare const __APP_VERSION__: string
 
+declare module 'virtual:marker-symbol-assets' {
+  /** IconTree JSON dictionaries indexed by unsigned FNV-1a(name) % 64. */
+  export const markerShardUrls: string[]
+  /** A JSON array of all react-icons/md export names, sorted by name. */
+  export const catalogUrl: string
+}
+
 interface ImportMetaEnv {
   readonly VITE_APP_ADMIN_EMAILS?: string
   readonly VITE_ERROR_TELEMETRY?: string
