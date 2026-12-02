@@ -468,6 +468,49 @@ test.describe('desktop list delete', () => {
       timeout: 120_000,
     })
   })
+
+  test.describe('in the dark theme', () => {
+    test.use({ colorScheme: 'dark' })
+
+    test('a row selected for the bulk delete is tinted, and only that row', async ({
+      page,
+    }) => {
+      await login(page, E2E_EMAIL, E2E_PASSWORD)
+      // warm-up: see above
+      await page.goto(`${listUrl}/${REPORT_2020_ID}/quantities`)
+      await expect(page.locator('.list-container .row').first()).toBeVisible({
+        timeout: 120_000,
+      })
+      await page.goto(listUrl)
+
+      const row2021 = page.locator('.list-container .row', { hasText: '2021' })
+      const row2022 = page.locator('.list-container .row', { hasText: '2022' })
+      await expect(row2021).toBeVisible({ timeout: 120_000 })
+      await expect(row2022).toBeVisible()
+      await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+      const contentOf = (row: ReturnType<Page['locator']>) =>
+        row.locator('[class*="rowContent"]').first()
+      const DARK_PAGE = 'rgb(41, 41, 41)'
+      await expect(contentOf(row2021)).toHaveCSS(
+        'background-color',
+        DARK_PAGE,
+      )
+
+      await row2021.hover()
+      await checkboxOf(row2021).click()
+
+      // a tint of the light green the dark theme uses; the light theme's
+      // green on the dark page was no tint at all
+      await expect(contentOf(row2021)).toHaveCSS(
+        'background-color',
+        'rgba(103, 216, 101, 0.16)',
+      )
+      await expect(contentOf(row2022)).toHaveCSS(
+        'background-color',
+        DARK_PAGE,
+      )
+    })
+  })
 })
 
 test.describe('undo a population with children', () => {

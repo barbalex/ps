@@ -146,6 +146,10 @@ const stronglyConnectedComponents = (
  * rejection: a child level started under a hung parent level produces FK
  * violations that abort the whole sync (syncErrorRecovery would then reload
  * in a loop).
+ *
+ * Polled every 20 ms: with seven stages, six hand-overs each waited for a
+ * half-second tick — up to 3 s of every boot, reloads included, for stages
+ * that resume without applying anything.
  */
 export const untilApplied = (
   isApplied: () => boolean,
@@ -163,5 +167,5 @@ export const untilApplied = (
         clearInterval(timer)
         reject(new Error(`syncStages: stage ${label} not committed after ${timeoutMs / 1000}s`))
       }
-    }, 500)
+    }, 20)
   })

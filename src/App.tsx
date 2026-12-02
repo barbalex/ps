@@ -73,9 +73,15 @@ export const App = () => {
 
   // mirror the resolved mode onto <html> so plain CSS (style.css, component
   // modules, the boot shell) can define dark variants via [data-theme='dark'];
-  // index.html sets the same attribute before first paint
+  // index.html sets the same attribute before first paint. The colour scheme
+  // goes with it, as an inline style like the one index.html sets: that one
+  // outlives the boot and outweighs the stylesheet, so the browser's own
+  // defaults — scroll bars, form controls, the canvas behind the page —
+  // stayed at the scheme the page loaded with when the theme was switched
+  // during the session
   useEffect(() => {
     document.documentElement.dataset.theme = isDark ? 'dark' : 'light'
+    document.documentElement.style.colorScheme = isDark ? 'dark' : 'light'
   }, [isDark])
 
   useEffect(() => {

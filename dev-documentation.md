@@ -221,6 +221,29 @@ since the lists exist (31 October), next to listed siblings such as
   own: it syncs with a narrower list for `checks`, loads the real one, and
   the column arrives while the check's files stay.
 
+## What A Reload Costs (measured 2026-12-02)
+
+Dev build, headless Chromium, on a fast machine: production loads sooner
+(bundled), a phone later. Measured with a small account and with the dev
+preview account (34 MB on its first sync), by one-off probe scripts.
+
+- **A reload with synced data fetches nothing again.** All 69 shapes resume
+  from their persisted offsets: 5 KB of answers. Of the ~3.8 s until the
+  project list shows, the page load takes 1.5 s, opening the local database
+  plus the init stamp and the session 1.1 s more, the sync's seven stages
+  1 s, and the first render the rest.
+- **The stages' hand-over was the fixed cost.** Seven FK-safe levels
+  ([syncStages.ts](src/modules/syncStages.ts)) start one after the other,
+  and the next one used to start only on a 500 ms poll: 3–4 s per boot for
+  stages that resume without applying anything. Polled every 20 ms since:
+  the reload shows the project at 3.8 s instead of 6.8 s, a first sync is
+  2 s sooner.
+- **A slow reload is a re-fetch.** When Electric no longer holds a shape —
+  its cache expired, it was restarted, a role change dropped it (section
+  22) — the resume gets `409` and the shape is delivered whole again: as
+  long as a first sync, 10 s for the 34 MB account. The console's
+  `Initial sync done (N stages, Xs)` says how long the stages took.
+
 ## Pre-Commit Hook
 
 A git pre-commit hook is configured to run:
@@ -735,11 +758,13 @@ All guarded with `WHEN (pg_trigger_depth() < 1)` and skipped when `electric.sync
 
 ### Access resolution (login -> roles)
 
-1. On login (or app start), match the authenticated email against `project_users.email` (normalized). Recommended: stamp `auth_user_id` onto matched directory rows (claim), making the identity link a stored fact instead of a repeated string match. Claiming also survives later email mismatches until re-claimed.
+1. On login (or app start), match the authenticated email against `project_users.email` (normalized) — for an invitation, an entry nobody has claimed. An entry that carries `auth_user_id` belongs to that user alone, whatever address it carries: the address may be an old one, and a later owner of it must not inherit the entry's roles. A changed login address moves the entries the user claimed (`users_email_update_trigger`, 07_triggers.sql).
 2. Sync shapes use the same resolution, e.g.:
    - `project_users`: `WHERE project_id IN (SELECT ... matched for this auth user)` — the auth user's visible projects
-   - `*_roles` / project data: via `project_user_id IN (SELECT project_user_id FROM project_users WHERE auth_user_id = $1)` (or email match pre-claim)
-3. Server-side permission triggers (`12_writePermissionTriggers.sql`) and the client-side `checkWritePermission.ts` resolve `email -> project_user_id -> role` and check the role at the target scope or an ancestor. `projects` INSERT stays account-owner-only.
+   - `*_roles` / project data: via `project_user_id IN (SELECT project_user_id FROM project_users WHERE auth_user_id = $1 OR (auth_user_id IS NULL AND email IN (SELECT email FROM users WHERE user_id = $1)))` — claimed by the user, or an invitation to their address
+3. Server-side permission triggers (`12_writePermissionTriggers.sql`) and the client-side `checkWritePermission.ts` resolve `email -> project_user_id -> role` and check the role at the target scope or an ancestor. `projects` INSERT stays account-owner-only. One rule everywhere: `user_project_user_ids` (11e_writeAccessHelpers.sql, read by the row policies too), the shapes (shapeDefinitions.mjs) and the browser's queries. tests/directoryEntryAccess.test.ts and e2e/directory-entry-access.spec.ts hold it.
+
+**Deploying to an existing database:** re-apply `11e_writeAccessHelpers.sql` (`CREATE OR REPLACE` only, idempotent; a backup first, as before any apply) — the row policies follow it through `jwt_project_user_ids` — then deploy the auth server, which holds the shapes, then the frontend: an older frontend asks for the old shapes and is refused until it has reloaded.
 
 The map uses the server's `user_can_write_subproject` and `user_can_write_place` predicates locally to choose writable parents, including offline. Their source is `backend/db/init/11e_writeAccessHelpers.sql`, mirrored to PGlite by `npm run sync-sql`. Live queries calling these functions should include the `roleDependencies` CTE from `src/modules/writeAccess.ts` to react to role changes.
 
@@ -764,7 +789,7 @@ The map uses the server's `user_can_write_subproject` and `user_can_write_place`
 
 ### Open decisions
 
-1. Claim-on-login: stamp `auth_user_id` (recommended) vs pure email matching on every resolution. Decide handling of auth-email changes (re-claim flow).
+1. Claim-on-login: decided on 2.12.2026 — the e-mail matters for an entry nobody has claimed only, a claimed entry is its user's alone (see "Access resolution"). A changed login address moves the claimed entries, so there is no re-claim flow.
 2. `accounts.email`: explicit billing-contact column (may differ from the owner's login email) vs derived. Recommended: explicit, defaulting to the owner's email.
 3. Pending-invite state: do directory rows need a state column (invited/active) before the person first logs in?
 
@@ -3512,3 +3537,86 @@ Left out:
 - On the dev database, in a rolled-back transaction: a project created
   through `apply_operations` as `app_user` gets its services, the owner reads
   them through the row policies, a synced insert stays silent.
+
+# 22 Upstream Bugs We Work Around
+
+## PGliteWorker: the page can miss its worker's "leader-now" (fixed here)
+
+**Symptom:** after signing in, the boot card ticks off "Initializing
+database" and then sits on "Syncing with server" for the whole 90 s of
+`InitialSyncManager`'s inactivity fallback — and opens on an **empty**
+database, because this tab never started its shape streams. A reload cures
+it. Intermittent — a page is only rarely busy at exactly that moment: twice
+in the e2e runs of 2026-12-02, both under load. For a user it reads as an
+app without projects, until they reload.
+
+**Cause:** only the tab whose database worker won the tab election syncs
+([syncLeader.ts](src/modules/syncLeader.ts)), and the page reads that from
+`PGliteWorker.isLeader`. The client starts with `isLeader = false` and sets
+it on the worker's `leader-now` message — but installs the listener for that
+message only after `await acquireLock("pglite-tab-close:<tab>")`, while the
+worker posts `ready` and `leader-now` back to back. A page that is busy at
+that moment (a first run is still evaluating its modules) handles both
+messages in a row and the second one has no listener. Nothing else changes
+afterwards: queries work (this worker is the leader and answers them), so
+the boot proceeds, and `isLeader` stays false until the tab closes.
+
+**Fix:** the worker announces the election itself.
+[pglite-worker.ts](src/pglite-worker.ts) posts `LEADER_ANNOUNCEMENT` at the
+top of `init()` — PGliteWorker calls `init` on the winner only, right after
+it took the election lock. `createDb` in
+[ensurePgliteDb.ts](src/modules/ensurePgliteDb.ts) listens for it on the raw
+worker from the moment it creates it, so it cannot be missed, and gives the
+database an `isLeader` that is true on the announcement or on the library's
+own flag. `Syncer` learns of it through `watchSyncLeader`'s poll, within a
+second. A tab that is not the leader gets no announcement and stays a
+follower, as before.
+
+**Reproduce and verify:** a busy page is the same as a page that gets the
+tab-close lock late, so [e2e/sync-leader.spec.ts](e2e/sync-leader.spec.ts)
+delays every `pglite-tab-close:` grant by 300 ms from an init script and
+signs in. Without the fix it fails exactly like the stalls (the project
+never appears); with it, the project shows as fast as in a plain sign-in.
+
+**Upstream:** the same order is in the installed 0.6.0 and in `main` on
+2026-12-02 (`packages/pglite/src/worker/index.ts`: the lock await at line
+154, the `leader-now` listener at line 184); 0.6.1 is the newest release.
+Worth a report. The workaround can stay once it is fixed: it only ever adds
+a leadership that the library's flag missed.
+
+## Electric 1.8.1: a shape is dropped when a value moves out of a dependency
+
+**What happens:** when a user loses access to a project (a role revoked, a
+directory entry removed) while shapes are live, a parameter value moves out
+of one of the subqueries a shape's `where` depends on. The materializer
+(`Materializer.process_move_event/6`, materializer.ex:839) then hands a
+binary uuid to `Casting.uuid_to_string/1` (casting.ex:51), which matches on
+text and crashes with `{:badmatch, :error}`. Electric logs `Removing shape
+"…" due to abnormal shutdown`, `Materializer down for a dependency`, 80–90 ×
+`Materializer shape invalidated`, and removes the shapes concerned. Nothing
+is lost and nothing wrong is delivered: the shapes are gone, not wrong.
+
+**Effect on clients:** the next request for a removed shape gets `409` with
+a new `electric-handle` and a `must-refetch` message (verified against the
+dev service on 2026-12-02 with a handle removed in a crash);
+`@electric-sql/client` 1.5.28 resets the stream and fetches the snapshot
+again, and Electric builds the shape anew on demand. Users see a short
+background sync, `startSyncing` deliberately keeps the boot closed
+meanwhile (its `is409` branch).
+
+**What we do:** nothing in this repo — there is no version to move to. The
+installed image is `electricsql/electric:latest` (1.8.1, September 2026),
+the same in dev and production, no newer release exists and
+`materializer.ex` has not changed upstream since September. Worth a report
+too. In dev, the e2e specs that revoke access while shapes are live
+(map-scope, sync-shape-change, directory-entry-access) cause such bursts:
+the ones in Electric's dev log are expected, not a regression.
+
+**Not the same thing:** a `404` from `/v1/shape`. The client treats only a
+409 as a refetch; on a 404 the stream errors, `startSyncing` logs it, and
+the requests come again with the handle they have — right as long as the
+shape still exists. Seen once, in dev only, on 2026-12-02
+16:41:42–16:43:22: Electric 1.8.1 answered `404 Not found` to a rolling set
+of shape requests, fresh ones included, while other shapes got `200` at the
+same instant, and logged nothing. The same requests returned `200`
+afterwards; not reproduced since.

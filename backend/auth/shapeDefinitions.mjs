@@ -14,9 +14,12 @@
 // Electric's subquery parser only accepts plain column references (no table
 // aliases) and only IN-subqueries (no scalar subqueries).
 
-// Resolves the auth user ($1) to their project directory rows:
-// claimed rows (auth_user_id) plus rows matching the auth user's email.
-const projectUserIdsOfUser = `(SELECT project_user_id FROM project_users WHERE auth_user_id = $1 OR email IN (SELECT email FROM users WHERE user_id = $1))`
+// Resolves the auth user ($1) to their project directory rows: the rows they
+// claimed (auth_user_id), plus the invites nobody has claimed that carry
+// their e-mail. An entry somebody else claimed is that user's alone, whatever
+// address it carries: the address may be an old one, and a later owner of it
+// must not inherit the entry's roles.
+const projectUserIdsOfUser = `(SELECT project_user_id FROM project_users WHERE auth_user_id = $1 OR (auth_user_id IS NULL AND email IN (SELECT email FROM users WHERE user_id = $1)))`
 const projectIdsOfUser = `SELECT project_id FROM project_roles WHERE project_user_id IN ${projectUserIdsOfUser}`
 // The scope sets nest: a subproject only syncs when its project does, a
 // place only when its subproject does. General roles cascade down by

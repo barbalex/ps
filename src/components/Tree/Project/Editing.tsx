@@ -33,7 +33,9 @@ export const Editing = ({ projectId }: Props) => {
       FROM project_roles pr
       JOIN project_users pu ON pu.project_user_id = pr.project_user_id
       WHERE pr.project_id = $1
-        AND (pu.auth_user_id = $2 OR pu.email = (SELECT email FROM users WHERE user_id = $2))
+        AND (pu.auth_user_id = $2
+             OR (pu.auth_user_id IS NULL
+                 AND pu.email = (SELECT email FROM users WHERE user_id = $2)))
     `,
     [projectId, userId],
   )

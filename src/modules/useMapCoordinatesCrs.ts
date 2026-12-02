@@ -23,7 +23,9 @@ export const useMapCoordinatesCrs = () => {
     `SELECT p.map_presentation_crs, c.code, c.name, c.proj4,
        EXISTS (SELECT 1 FROM project_roles pr JOIN project_users pu USING (project_user_id)
                WHERE pr.project_id = p.project_id AND pr.role IN ('design', 'own')
-                 AND (pu.auth_user_id = $2 OR pu.email = (SELECT email FROM users WHERE user_id = $2))) AS may_design
+                 AND (pu.auth_user_id = $2
+                      OR (pu.auth_user_id IS NULL
+                          AND pu.email = (SELECT email FROM users WHERE user_id = $2)))) AS may_design
      FROM projects p LEFT JOIN project_crs c ON c.project_id = p.project_id
      WHERE p.project_id = $1 ORDER BY c.code, c.project_crs_id`,
     [projectId ?? null, userId],
