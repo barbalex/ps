@@ -163,6 +163,64 @@ triggers.
 - Exit code `0`: everything is in sync.
 - Exit code `1`: one or more mirrored files are out of sync.
 
+### A shape's column list
+
+`backend/auth/shapeDefinitions.mjs` names, per shape, the rows a user gets
+(`where`) and — for a table with bookkeeping or browser-only columns — the
+columns (`columns`). A listed column reaches the browsers. One the list does
+not name never does: every browser keeps its own default, whatever was set
+on the server.
+
+The lists were written by hand, and by 2026-12-02 seven columns were missing
+from them. `layer_presentations.cluster_markers` (added on 26 November, never
+listed): a designer's "don't cluster" reached no device but their own.
+`place_levels.place_files`, `action_files` and `action_files_in_action`,
+`units.list_id`, and `gps_accuracy_m` of `checks` and `actions`: left out
+since the lists exist (31 October), next to listed siblings such as
+`check_files` and `place_files_in_place`. All seven are delivered since.
+
+- A column a synced table gains goes into its shape's list in the same
+  change, then `npm run sync-sql`.
+- What stays out is on purpose: `sys_period`, the history's bookkeeping
+  (`users` carries it); `search_text` on actions, checks and their reports,
+  the browser's own column (`src/sql/searchText.sql`, the server has none);
+  `users.id` and `users.two_factor_enabled`, better-auth's own.
+- `tests/shapeScopeIntegrity.test.ts` ("delivers every column but those left
+  out on purpose") holds the schema against the lists: a column that is
+  neither delivered nor on the test's short list fails it, by name.
+- Rollout: the auth server bakes the shapes and lets a request's columns
+  through only as a subset of its own list. Deploy the backend first
+  (`npm run deploy-backend`; the dev stack: `cd backend-dev && docker compose
+  up -d --build auth`), the frontend after. A browser with the old list keeps
+  working throughout.
+- **A changed list re-reads the table.** The service answers a changed shape
+  with `must-refetch`, and pglite-sync clears the table and applies the new
+  snapshot in one transaction. Its clear is a plain `DELETE`, and the browser
+  database's keys are deferred: at the commit they act on every row that was
+  deleted, whether or not the snapshot put it back. Until 2026-12-02 that
+  took the children of a cascading key along and blanked the references of a
+  set-null key, in every browser that met the changed shape, and nothing
+  brought them back — only their own shapes deliver them. Measured on the
+  dev stack: a re-read of `checks`, `actions` and `units` emptied 4'726
+  `check_taxa`, 2 `check_quantities` and 2 `chart_subjects`. So on 1 December,
+  when the lists of `wms_services` and `wfs_services` gained the offline
+  columns, browsers that had synced before lost their `wms_layers` and
+  `vector_layers` when they next loaded the app — locally; the server kept
+  them, and signing out and in rebuilds the browser database.
+- Since then `clearForRefetch` (`src/modules/syncRefetch.ts`) does the clear
+  for every shape, with the referential triggers suspended for that one
+  statement: the table's rows go, the snapshot puts them back, and what
+  refers to them stays. The app's own triggers do nothing while a sync
+  applies, so none is missed. A child of a row the server has deleted
+  meanwhile stays until its own shape catches up — that deletion is in the
+  child's own log, or that log is gone too and its table is read anew as
+  well.
+- `tests/syncRefetch.test.ts` pins the schema's keys (deferred; cascading or
+  set-null where children hang) and the clear.
+  `e2e/sync-shape-change.spec.ts` drives the real path with a browser of its
+  own: it syncs with a narrower list for `checks`, loads the real one, and
+  the column arrives while the check's files stay.
+
 ## Pre-Commit Hook
 
 A git pre-commit hook is configured to run:
@@ -1712,6 +1770,13 @@ shows individual markers on the drag and target layers.
 For an existing backend, add `cluster_markers boolean NOT NULL DEFAULT TRUE`
 to `layer_presentations` and apply `12_writePermissionTriggers.sql` before
 releasing the frontend. Existing browser databases add the column on startup.
+
+The default reaches the browsers through the `layer_presentations` shape:
+`cluster_markers` is in its column list since 2026-12-02. Until then the list
+did not name it, and every browser but the one that made the setting
+clustered anyway ("A shape's column list", above). Now
+`e2e/offline-maps-wfs.spec.ts` draws a layer whose presentation is seeded
+with clustering off and counts its markers.
 
 ### Uploaded vector layers
 
