@@ -99,8 +99,6 @@ docs: active document needs highlighting in the left list
 
 ---
 
-publication default names: lets remove the account part - it is not needed as we are using the uuid internally
-
 ---
 
 error_reports
