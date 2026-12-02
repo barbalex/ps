@@ -115,6 +115,9 @@ test('a theme switch during the session keeps the current row and the labels rea
   await appearance.click()
   await appearance.click()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  // the browser's own colour scheme follows without a reload: the inline
+  // style of the boot would otherwise keep the one the page loaded with
+  await expect(page.locator('html')).toHaveCSS('color-scheme', 'dark')
 
   await expectCurrentRow(page, 'Konfiguration', DARK)
   await expectFilterLabelsFollowTheList(page)
@@ -122,6 +125,7 @@ test('a theme switch during the session keeps the current row and the labels rea
   // dark > like system: back to light, without a reload
   await appearance.click()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+  await expect(page.locator('html')).toHaveCSS('color-scheme', 'light')
 
   await expectCurrentRow(page, 'Konfiguration', LIGHT)
   await expectFilterLabelsFollowTheList(page)
