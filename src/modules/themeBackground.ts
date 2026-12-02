@@ -1,7 +1,7 @@
 import { createContext } from 'react'
 
-export const POSITRON_LAYER_PRESENTATION_ID =
-  'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'
+import { POSITRON_LAYER_PRESENTATION_ID } from './backgroundIds.ts'
+export { POSITRON_LAYER_PRESENTATION_ID }
 export const DARK_MATTER_LAYER_PRESENTATION_ID =
   'cccccccc-cccc-cccc-cccc-cccccccccccc'
 

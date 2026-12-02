@@ -141,17 +141,44 @@ export const useLayerPlans = (projectId: string | undefined) => {
     () =>
       backgroundLayerIds.map((id) => {
         const background = backgroundLayers[id]
+        const label = formatMessage(backgroundLabels[id])
+        const { cover } = background
         return {
           kind: 'tiles',
           id,
-          label: formatMessage(backgroundLabels[id]),
+          label,
           template: background.url,
           subdomains: background.subdomains ?? null,
           maxNativeZoom: background.maxNativeZoom ?? null,
           maxLayerZoom: background.maxZoom ?? null,
-          imagery: matchProvider(background.url).imagery,
-          resolved: resolvePolicy(background.url, Object.values(appTileKeys())),
-          configHash: hashString(background.url),
+          imagery:
+            background.imagery ?? matchProvider(background.url).imagery,
+          resolved: resolvePolicy(
+            background.url,
+            Object.values(appTileKeys()),
+          ),
+          // Changing the outline or underlay rules changes the offline queue.
+          configHash: hashString(
+            cover ?
+              `${background.url}|${cover.template}|CH-outline-v1|${cover.firstLevel ?? 0}|${!!cover.transparent}`
+            : background.url,
+          ),
+          ...(cover ?
+            {
+              // swisstopo's map over Switzerland, under the same name
+              cover: {
+                template: cover.template,
+                firstLevel: cover.firstLevel,
+                transparent: cover.transparent,
+                maxNativeZoom: cover.maxNativeZoom,
+                resolved: resolvePolicy(
+                  cover.template,
+                  Object.values(appTileKeys()),
+                ),
+                label,
+              },
+            }
+          : {}),
         }
       }),
     [formatMessage],

@@ -18,6 +18,15 @@ export type OfflineBounds = {
   neLng: number
 }
 
+// Persist the same rule used by the visible tile grid. The rectangle
+// variants describe downloads made by the earlier prototype.
+export type TileArea =
+  | { swiss: 'cover' | 'under'; firstLevel: number }
+  // the tiles overlapping the rectangle: those the covering layer shows
+  | { within: OfflineBounds }
+  // the tiles not inside the rectangle: those the source under it shows
+  | { outside: OfflineBounds }
+
 // how a layer's tiles are requested: from a url template — entries stored
 // before there were kinds have none and are tiles — or from a WMS
 export type TileSource =
@@ -26,6 +35,8 @@ export type TileSource =
       // the url template as it was at download time, with the key in use
       template: string
       subdomains: string | null
+      // absent: the layer takes every tile of the area
+      area?: TileArea
     }
   | { kind: 'wms'; wms: WmsConfig }
 

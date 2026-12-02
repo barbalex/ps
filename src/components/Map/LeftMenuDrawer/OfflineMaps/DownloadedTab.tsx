@@ -31,13 +31,8 @@ import {
 } from '../../../../modules/offlineMaps/actions.ts'
 import type { LayerPlan } from '../../../../modules/offlineMaps/estimate.ts'
 import { changedLayersOf } from '../../../../modules/offlineMaps/plan.ts'
-import { sourceKeyOfTemplate } from '../../../../modules/offlineMaps/tileKeys.ts'
 import type { OfflineMapRegion } from '../../../../modules/offlineMaps/types.ts'
-import {
-  backgroundLayerIds,
-  backgroundLayers,
-  isBackgroundLayerId,
-} from '../../layers/backgroundLayers.ts'
+import { downloadedBackgroundId } from '../../layers/backgroundLayers.ts'
 import { usePickBackground } from '../Layers/Background/usePickBackground.ts'
 import { formatAge, formatBytes, formatCount } from './format.ts'
 import styles from './OfflineMaps.module.css'
@@ -50,12 +45,6 @@ type Props = {
 }
 
 type Storage = { usage: number; quota: number }
-
-// the built-in background a region layer came from, if any
-const builtInIdOf = (sourceKey: string) =>
-  backgroundLayerIds.find(
-    (id) => sourceKeyOfTemplate(backgroundLayers[id].url) === sourceKey,
-  )
 
 const percentOf = (region: OfflineMapRegion) =>
   region.total ?
@@ -100,17 +89,9 @@ export const DownloadedTab = ({ projectId, plans }: Props) => {
       [region.bounds.swLat, region.bounds.swLng],
       [region.bounds.neLat, region.bounds.neLng],
     ])
-    const currentSourceKey =
-      currentId && isBackgroundLayerId(currentId) ?
-        sourceKeyOfTemplate(backgroundLayers[currentId].url)
-      : null
-    const hasCurrent =
-      currentSourceKey &&
-      region.layers.some((layer) => layer.sourceKey === currentSourceKey)
-    if (hasCurrent) return
-    const other = region.layers
-      .map((layer) => builtInIdOf(layer.sourceKey))
-      .find((id) => id !== undefined)
+    const backgroundIds = region.layers.map(downloadedBackgroundId)
+    if (backgroundIds.includes(currentId)) return
+    const other = backgroundIds.find((id) => id !== undefined)
     if (other) setPendingShow({ region, backgroundId: other })
   }
 
@@ -392,7 +373,7 @@ export const DownloadedTab = ({ projectId, plans }: Props) => {
                   layer:
                     pendingShow?.region.layers.find(
                       (layer) =>
-                        builtInIdOf(layer.sourceKey) ===
+                        downloadedBackgroundId(layer) ===
                         pendingShow?.backgroundId,
                     )?.label ?? '',
                 },

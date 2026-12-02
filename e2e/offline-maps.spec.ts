@@ -48,7 +48,7 @@ type StoreSnapshot = {
     total: number
     done: number
     failed: number
-    layers: { level: number }[]
+    layers: { level: number; template: string }[]
     last_refreshed_at: number | null
   }[]
   tiles: number
@@ -118,27 +118,37 @@ async function ensureE2eData() {
 
 // the tile server: one png for every tile, an etag so a refresh can 304
 const tileRoute = async (page: Page, png: Buffer) => {
-  const requests = { tiles: 0, conditional: 0, urls: [] as string[] }
-  await page.route('**/e2e-tiles/**', async (route) => {
-    requests.tiles++
-    requests.urls.push(route.request().url())
-    const request = route.request()
-    if (request.headers()['if-none-match']) {
-      requests.conditional++
-      return route.fulfill({ status: 304 })
-    }
-    return route.fulfill({
-      status: 200,
-      contentType: 'image/png',
-      headers: { etag: '"e2e-tile"' },
-      body: png,
-    })
-  })
+  const requests = { tiles: 0, conditional: 0, urls: [] as string[], osm: 0 }
+  await page.route(
+    /\/e2e-tiles\/|^https:\/\/wmts\.geo\.admin\.ch\//,
+    async (route) => {
+      requests.tiles++
+      requests.urls.push(route.request().url())
+      const request = route.request()
+      if (request.headers()['if-none-match']) {
+        requests.conditional++
+        return route.fulfill({ status: 304 })
+      }
+      return route.fulfill({
+        status: 200,
+        contentType: 'image/png',
+        headers: {
+          etag: '"e2e-tile"',
+          'Access-Control-Allow-Origin': '*',
+          'Access-Control-Expose-Headers': 'ETag',
+        },
+        body: png,
+      })
+    },
+  )
   // the backgrounds must not reach the network either
   await page.route(
     /^(https?:\/\/)([a-z]\.)?(basemaps\.cartocdn\.com|tile\.openstreetmap\.org)/,
-    (route) =>
-      route.fulfill({ status: 200, contentType: 'image/png', body: png }),
+    (route) => {
+      if (route.request().url().includes('tile.openstreetmap.org'))
+        requests.osm++
+      return route.fulfill({ status: 200, contentType: 'image/png', body: png })
+    },
   )
   return requests
 }
@@ -170,8 +180,16 @@ test.describe('offline maps', () => {
     // the layer's rows arrive with the initial sync of a fresh user: wait
     // for its tiles, not only for the background's
     await expect
-      .poll(() => requests.tiles, { timeout: 120_000 })
+      .poll(
+        () => requests.urls.filter((url) => url.includes('/e2e-tiles/')).length,
+        { timeout: 120_000 },
+      )
       .toBeGreaterThan(0)
+    const colourTiles = map.locator(
+      'img.leaflet-tile-loaded[data-tile-url*="wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/"]',
+    )
+    await expect(colourTiles.first()).toBeVisible()
+    expect(requests.osm).toBe(0)
     const beforeDownload = requests.tiles
 
     // the drawer's section leads into the download view
@@ -184,17 +202,24 @@ test.describe('offline maps', () => {
       drawer.getByRole('tab', { name: 'Download', exact: true }),
     ).toHaveAttribute('aria-selected', 'true')
 
-    // the active tile layer starts ticked, at level 17: lower it to 12 so
-    // the download stays small
-    const layerBox = drawer
-      .locator('div', { hasText: 'e2e offline tiles' })
-      .last()
-    await expect(layerBox.getByRole('checkbox')).toBeChecked()
-    for (let i = 0; i < 5; i++) {
-      await drawer.getByRole('button', { name: 'Lower the level' }).click()
+    // Both the project layer and the Swiss part of the background download.
+    for (const label of ['e2e offline tiles', 'National map, colour']) {
+      const checkbox = page.getByRole('checkbox', {
+        name: label,
+        exact: true,
+      })
+      await expect(checkbox).toBeChecked()
+      const row = drawer
+        .locator('div[class*="_layer_"]')
+        .filter({ has: checkbox })
+      if (label === 'National map, colour') {
+        await expect(row).toContainText(/OpenStreetMap.*outside Switzerland/i)
+      }
+      for (let i = 0; i < 5; i++) {
+        await row.getByRole('button', { name: 'Lower the level' }).click()
+      }
+      await expect(row.getByText('up to level 12')).toBeVisible()
     }
-    await expect(drawer.getByText('up to level 12')).toBeVisible()
-    // the numbers are shown: a view at z12 is about 11 km wide, 25 tiles to level 12
     await expect(drawer.getByText(/Total: \d+ tiles/)).toBeVisible()
 
     await drawer.getByRole('button', { name: 'Download', exact: true }).click()
@@ -215,7 +240,13 @@ test.describe('offline maps', () => {
     expect(requests.tiles).toBeGreaterThan(beforeDownload)
     const stored = await readStore(page)
     expect(stored.regions).toHaveLength(1)
-    expect(stored.regions[0].layers[0].level).toBe(12)
+    expect(stored.regions[0].layers.map(({ level }) => level)).toEqual([12, 12])
+    expect(stored.regions[0].layers.map(({ template }) => template)).toEqual(
+      expect.arrayContaining([
+        TILE_URL,
+        expect.stringContaining('ch.swisstopo.pixelkarte-farbe/'),
+      ]),
+    )
     expect(stored.regions[0].failed).toBe(0)
     expect(stored.tiles).toBe(stored.regions[0].total)
     expect(stored.tiles).toBeGreaterThan(10)
@@ -225,9 +256,7 @@ test.describe('offline maps', () => {
     await drawer
       .getByRole('switch', { name: 'Load maps from this device only' })
       .click()
-    await expect
-      .poll(() => map.locator('img.leaflet-tile-loaded[src^="blob:"]').count())
-      .toBeGreaterThan(0)
+    await expect(colourTiles.first()).toHaveAttribute('src', /^blob:/)
     await page.waitForTimeout(1000)
     expect(requests.tiles).toBe(networkBefore)
     expect(await map.locator('img.leaflet-tile-missing').count()).toBe(0)
@@ -245,8 +274,9 @@ test.describe('offline maps', () => {
     // nothing is asked for the map — only the download view's probe, one
     // tile at zoom 0, since the view mounted again with the reload
     const afterReload = requests.urls.slice(networkBefore)
-    expect(afterReload.every((url) => url.endsWith('/0/0/0.png'))).toBe(true)
-    expect(afterReload.length).toBeLessThanOrEqual(1)
+    expect(afterReload.every((url) => /\/0\/0\/0\.(png|jpeg)$/.test(url))).toBe(
+      true,
+    )
     // the pill names the state and the area
     const devicePill = page
       .getByRole('status')

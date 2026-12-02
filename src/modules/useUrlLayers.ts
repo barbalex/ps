@@ -13,7 +13,7 @@ import { mapLayerSortingAtom } from '../store.ts'
 // materializes the current view); the db flags remain the default and are
 // never touched by it, so view changes need no write permission.
 
-export const OSM_LAYER_PRESENTATION_ID = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'
+export { OSM_LAYER_PRESENTATION_ID } from './backgroundIds.ts'
 
 const parseLayers = (value: unknown): string[] | null => {
   if (typeof value !== 'string') return null

@@ -406,11 +406,13 @@ the download, never as a side effect of viewing.
   one. The layer dropdown of the WMS/WFS forms is
   `components/shared/ServiceLayerPicker.tsx`, the service dropdowns are
   `filterable` on `DropdownField` — both the `FilterableCombobox`
-- **Backgrounds are built-in, without rows** (`layers/backgroundLayers.ts`):
-  OpenStreetMap, CARTO, Esri, and swisstopo's national map in colour and in
-  grey and its aerial imagery — free, no key, covering Switzerland alone,
-  last level 19, 19 and 20. Their facts are the provider's catalog entry in
-  `src/modules/offlineMaps/sourcePolicies.ts`
+- **Backgrounds are built-in pairs, without rows** (`layers/backgroundLayers.ts`):
+  eight swisstopo maps clipped to the Swiss outline, with OpenStreetMap, CARTO
+  or Esri outside. Opaque covers need the outside source only abroad and on
+  border tiles; the transparent TLM maps and relief start at level 9 and keep
+  the outside source underneath. Below 9 those three use the outside source
+  alone. Rendering and downloads follow the same split (dev-documentation.md
+  §20); source policies are in `src/modules/offlineMaps/sourcePolicies.ts`.
 
 ---
 
@@ -495,7 +497,7 @@ No env file is needed for `npm run dev`, `npm run build`, or the unit tests. Vit
 | App admins on the server                    | `APP_ADMIN_EMAILS`                                                          | The same comma-separated emails as `VITE_APP_ADMIN_EMAILS`; `backend-dev/.env` and the production `.env`. Without it nobody is an admin for the database's policies, and users, accounts and messages stay own-row only |
 | Dev backend stack                           | `backend-dev/.env`                                                          | Copy from `backend-dev/.env.example`                                                                                                                                              |
 | CARTO basemap tiles (background maps)       | `VITE_CARTO_BASEMAPS_KEY` (prod), `VITE_CARTO_BASEMAPS_KEY_LOCALHOST` (dev) | Keys are issued per allowed referer (promote-species.app / localhost). Prod: Netlify env; dev: root `.env`. Without a key CARTO tiles render with an "API key required" watermark |
-| Esri World Imagery (optional background)    | `VITE_ESRI_BASEMAPS_KEY` (prod), `VITE_ESRI_BASEMAPS_KEY_LOCALHOST` (dev) | Use ArcGIS Location Platform browser API keys with the basemap tiles privilege and restrict allowed referrers to the app origin or localhost respectively. Set the production key in Netlify before building; set the dev key in root `.env` and restart Vite. With no key, the picker omits Esri and Esri map links use OpenStreetMap. Tiles load only when selected; they may be downloaded for offline maps within the app's budget (dev-documentation.md §20). |
+| Esri World Imagery (outside Switzerland)    | `VITE_ESRI_BASEMAPS_KEY` (prod), `VITE_ESRI_BASEMAPS_KEY_LOCALHOST` (dev) | Use ArcGIS Location Platform browser API keys with the basemap tiles privilege and restrict allowed referrers to the app origin or localhost respectively. Set the production key in Netlify before building; set the dev key in root `.env` and restart Vite. Aerial imagery stays selectable without a key: SWISSIMAGE in Switzerland, OpenStreetMap outside instead of Esri. Only Esri tiles count against the Esri download budget (dev-documentation.md §20). |
 | Email verification in dev                   | `REQUIRE_EMAIL_VERIFICATION` (default: false)                               | `backend-dev/.env`; set `true` to test the verification flow                                                                                                                      |
 | Client error telemetry                      | `VITE_ERROR_TELEMETRY`                                                      | Set `true` in the Netlify env; client errors land in `public.error_report` (see dev-documentation.md §11)                                                                         |
 

@@ -259,6 +259,48 @@ export const catalog: CatalogEntry[] = [
     imagery: true,
     policy: { allowed: true, maxDays: null, maxZoom: null, budget: null },
   },
+  // four more of swisstopo's maps, all free and keyless like the three above
+  // (the WMTS capabilities of 2026-12-02; each ends at level 19)
+  {
+    id: 'swisstopo-pixelkarte-winter',
+    labelId: 'offlineMapsCatalogSwisstopoWinter',
+    label: 'swisstopo Landeskarte Winter',
+    template: `${SWISSTOPO}/ch.swisstopo.pixelkarte-farbe-winter/default/current/3857/{z}/{x}/{y}.jpeg`,
+    attribution: SWISSTOPO_ATTRIBUTION,
+    maxNativeZoom: 19,
+    imagery: false,
+    policy: { allowed: true, maxDays: null, maxZoom: null, budget: null },
+  },
+  {
+    id: 'swisstopo-tlm-karte-farbe',
+    labelId: 'offlineMapsCatalogSwisstopoTlmFarbe',
+    label: 'swisstopo TLM-Karte farb',
+    template: `${SWISSTOPO}/ch.swisstopo.swisstlm3d-karte-farbe/default/current/3857/{z}/{x}/{y}.png`,
+    attribution: SWISSTOPO_ATTRIBUTION,
+    maxNativeZoom: 19,
+    imagery: false,
+    policy: { allowed: true, maxDays: null, maxZoom: null, budget: null },
+  },
+  {
+    id: 'swisstopo-tlm-karte-grau',
+    labelId: 'offlineMapsCatalogSwisstopoTlmGrau',
+    label: 'swisstopo TLM-Karte grau',
+    template: `${SWISSTOPO}/ch.swisstopo.swisstlm3d-karte-grau/default/current/3857/{z}/{x}/{y}.png`,
+    attribution: SWISSTOPO_ATTRIBUTION,
+    maxNativeZoom: 19,
+    imagery: false,
+    policy: { allowed: true, maxDays: null, maxZoom: null, budget: null },
+  },
+  {
+    id: 'swisstopo-leichte-basiskarte-relief',
+    labelId: 'offlineMapsCatalogSwisstopoRelief',
+    label: 'swisstopo Leichte Basiskarte Relief',
+    template: `${SWISSTOPO}/ch.swisstopo.leichte-basiskarte_reliefschattierung/default/current/3857/{z}/{x}/{y}.png`,
+    attribution: SWISSTOPO_ATTRIBUTION,
+    maxNativeZoom: 19,
+    imagery: false,
+    policy: { allowed: true, maxDays: null, maxZoom: null, budget: null },
+  },
   ...(['light_all', 'dark_all', 'rastertiles/voyager'] as const).map(
     (style, index): CatalogEntry => ({
       id: `carto-${style.replace('/', '-')}`,

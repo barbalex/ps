@@ -32,6 +32,14 @@ Le niveau décide du niveau de détail que tu vois hors ligne – et de la taill
 
 Pour une zone de 10 km × 10 km, une couche compte environ 880 tuiles jusqu'au niveau 16 (environ 22 Mo), environ 3'300 jusqu'au niveau 17 (82 Mo) et environ 12'700 jusqu'au niveau 18 (317 Mo). C'est pourquoi une couche commence au niveau 17 et une image aérienne au niveau 18. Au-delà du niveau téléchargé, tu peux quand même zoomer : la carte agrandit alors les tuiles du dernier niveau téléchargé, jusqu'à trois niveaux.
 
+## Fonds de carte en Suisse et à l’étranger
+
+Chacun des huit fonds associe une carte suisse à une carte des pays voisins. En Suisse, tu as le choix entre la carte nationale en couleur, en gris, sombre ou d’hiver, la carte TLM en couleur ou en gris, le relief et l’image aérienne. La carte suisse s’arrête à la frontière, même si une tuile la traverse. Au-delà, tu vois OpenStreetMap, CARTO ou, pour l’image aérienne, Esri. Même sans clé Esri, tu peux choisir l’image aérienne : tu vois celle de swisstopo en Suisse et OpenStreetMap ailleurs.
+
+Les cartes TLM et le relief apparaissent à partir du niveau 9. Comme ces cartes sont transparentes, la carte du fournisseur utilisé à l’étranger s’affiche aussi en dessous. Avant le niveau 9, seule la carte de ce fournisseur s’affiche. Les autres cartes suisses sont opaques : seules les tuiles à cheval sur la frontière nécessitent les deux sources. Le téléchargement compte les tuiles par fournisseur ; seules celles de CARTO ou d’Esri sont imputées à leur budget respectif.
+
+Même pour une zone au cœur de la Suisse, une tuile à faible niveau de zoom peut traverser la frontière et nécessiter les deux sources. Chaque source garde son niveau maximal : hors de Suisse, CARTO va jusqu’au niveau 20, même si la carte suisse s’arrête à 19.
+
 ## Budgets
 
 Certains fournisseurs comptent chaque tuile comme une requête, et le contingent de l'appli appartient à tous les utilisateurs ensemble. C'est pourquoi un téléchargement limite ces fournisseurs (aujourd'hui CARTO et Esri) à 20'000 tuiles par zone. La ligne sous les couches montre combien la zone en utilise, et **Pourquoi ?** l'explique. Si le budget est dépassé, **Télécharger** reste désactivé jusqu'à ce que tu baisses d'un niveau ou réduises la zone. Les fournisseurs gratuits comme swisstopo n'ont pas de budget : là, seule la limite est l'espace libre de l'appareil.
@@ -57,7 +65,7 @@ L'onglet **Téléchargées** liste chaque zone avec sa taille, son âge et les c
 
 ## Fournisseurs propres
 
-Quand tu ajoutes une couche de tuiles, le **+** (Ajouter une couche de tuiles) propose sous **Fournisseurs** des entrées toutes prêtes : swisstopo Pixelkarte couleur et gris, swisstopo images aériennes, CARTO, Esri images aériennes et MapTiler. Elles remplissent le modèle d'URL, l'attribution et les réglages hors ligne. Pour ceux qui sont payants, mets ta propre clé API à la place de `{key}`. Avec ta propre clé, tu paies toi-même et tu décides du budget. La clé fait partie de l'URL et est visible pour tous les membres du projet : restreins-la à promote-species.app dans le tableau de bord du fournisseur. Si une couche contient une clé de l'appli, le budget de l'appli s'applique dans tous les cas.
+Quand tu ajoutes une couche de tuiles, le **+** (Ajouter une couche de tuiles) propose sous **Fournisseurs** des entrées toutes prêtes : les cartes nationales de swisstopo en couleur, en gris et d’hiver, ses cartes TLM en couleur et en gris, son relief et ses images aériennes, ainsi que CARTO, les images aériennes d’Esri et MapTiler. Elles remplissent le modèle d'URL, l'attribution et les réglages hors ligne. Pour ceux qui sont payants, mets ta propre clé API à la place de `{key}`. Avec ta propre clé, tu paies toi-même et tu décides du budget. La clé fait partie de l'URL et est visible pour tous les membres du projet : restreins-la à promote-species.app dans le tableau de bord du fournisseur. Si une couche contient une clé de l'appli, le budget de l'appli s'applique dans tous les cas.
 
 Ce qui est autorisé hors ligne se règle dans l'onglet Configuration d'une couche de tuiles et dans le formulaire d'un service WMS ou WFS, sous **Cartes hors ligne** :
 
@@ -66,7 +74,7 @@ Ce qui est autorisé hors ligne se règle dans l'onglet Configuration d'une couc
 - **Zoom max. pour les téléchargements hors ligne** : ne définir que si le fournisseur limite le niveau.
 - **Budget (tuiles par zone)** : le fournisseur facture-t-il à la tuile ? Alors limite-le ici.
 
-Tu es responsable de ce que le fournisseur autorise le téléchargement. OpenStreetMap ne peut jamais être téléchargé : son serveur interdit l'utilisation hors ligne, quiconque l'ajoute.
+Vérifie que ton fournisseur autorise le téléchargement. Le serveur de tuiles d’OpenStreetMap interdit l’utilisation hors ligne. Si un fond utilise OpenStreetMap à l’étranger ou sous une carte suisse, ces tuiles ne sont pas téléchargeables, mais tu peux quand même télécharger la carte suisse de swisstopo.
 
 Si un fournisseur ne laisse pas l'appli lire ses tuiles, sa couche ne peut pas être téléchargée – elle reste visible sur la carte, et la vue le signale.
 
