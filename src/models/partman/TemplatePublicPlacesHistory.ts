@@ -18,6 +18,8 @@ export default interface TemplatePublicPlacesHistory {
 
   geometry: unknown | null;
 
+  gps_accuracy_m: number | null;
+
   bbox: unknown | null;
 
   relevant_for_reports: boolean | null;
@@ -31,8 +33,6 @@ export default interface TemplatePublicPlacesHistory {
   updated_at: Date;
 
   updated_by: string | null;
-
-  gps_accuracy_m: number | null;
 }
 
 /** Represents the initializer for the table partman.template_public_places_history */
@@ -55,6 +55,8 @@ export interface TemplatePublicPlacesHistoryInitializer {
 
   geometry?: unknown | null;
 
+  gps_accuracy_m?: number | null;
+
   bbox?: unknown | null;
 
   relevant_for_reports?: boolean | null;
@@ -68,8 +70,6 @@ export interface TemplatePublicPlacesHistoryInitializer {
   updated_at: Date;
 
   updated_by?: string | null;
-
-  gps_accuracy_m?: number | null;
 }
 
 /** Represents the mutator for the table partman.template_public_places_history */
@@ -92,6 +92,8 @@ export interface TemplatePublicPlacesHistoryMutator {
 
   geometry?: unknown | null;
 
+  gps_accuracy_m?: number | null;
+
   bbox?: unknown | null;
 
   relevant_for_reports?: boolean | null;
@@ -105,6 +107,4 @@ export interface TemplatePublicPlacesHistoryMutator {
   updated_at?: Date;
 
   updated_by?: string | null;
-
-  gps_accuracy_m?: number | null;
 }

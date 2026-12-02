@@ -13,6 +13,8 @@ export default interface ActionsHistory {
 
   geometry: unknown | null;
 
+  gps_accuracy_m: number | null;
+
   bbox: unknown | null;
 
   relevant_for_reports: boolean | null;
@@ -27,8 +29,6 @@ export default interface ActionsHistory {
   updated_at: Date;
 
   updated_by: string | null;
-
-  gps_accuracy_m: number | null;
 }
 
 /**
@@ -49,6 +49,8 @@ export interface ActionsHistoryInitializer {
   /** Default value: NULL::geometry */
   geometry?: unknown | null;
 
+  gps_accuracy_m?: number | null;
+
   bbox?: unknown | null;
 
   /** Default value: true */
@@ -66,8 +68,6 @@ export interface ActionsHistoryInitializer {
   updated_at?: Date;
 
   updated_by?: string | null;
-
-  gps_accuracy_m?: number | null;
 }
 
 /**
@@ -85,6 +85,8 @@ export interface ActionsHistoryMutator {
 
   geometry?: unknown | null;
 
+  gps_accuracy_m?: number | null;
+
   bbox?: unknown | null;
 
   relevant_for_reports?: boolean | null;
@@ -99,6 +101,4 @@ export interface ActionsHistoryMutator {
   updated_at?: Date;
 
   updated_by?: string | null;
-
-  gps_accuracy_m?: number | null;
 }

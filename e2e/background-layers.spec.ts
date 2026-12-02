@@ -16,6 +16,9 @@ const OSM_LAYER_ID = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'
 const POSITRON_LAYER_ID = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'
 const DARK_MATTER_LAYER_ID = 'cccccccc-cccc-cccc-cccc-cccccccccccc'
 const ESRI_LAYER_ID = 'dddddddd-dddd-dddd-dddd-dddddddddddd'
+const SWISSTOPO_MAP_LAYER_ID = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee'
+const SWISSTOPO_GREY_LAYER_ID = 'ffffffff-ffff-ffff-ffff-ffffffffffff'
+const SWISSTOPO_SWISSIMAGE_LAYER_ID = '77777777-7777-7777-7777-777777777777'
 
 test.use({ locale: 'de-CH' })
 
@@ -131,4 +134,35 @@ test('picking a background under a ?layers= override writes the param', async ({
     new RegExp(`layers=${OSM_LAYER_ID}(&|$)`),
     { timeout: 10_000 },
   )
+})
+
+test('the swisstopo backgrounds render the national map in colour and in grey, and the aerial imagery', async ({
+  page,
+}) => {
+  // swisstopo's tiles need no key and cover Switzerland, where the places are
+  const swisstopoTile = (layer: string) =>
+    page.locator(
+      `img.leaflet-tile[data-tile-url*="wmts.geo.admin.ch/1.0.0/${layer}/"]`,
+    )
+  await login(page, 'test@test.ch', 'test-test-2026')
+  await page.goto(`${PLACES_URL}?layers=${OSM_LAYER_ID}&panes=map`)
+  const drawer = page.locator('.map-layers-drawer')
+  await expect(drawer).toBeVisible({ timeout: 60_000 })
+
+  await drawer.getByRole('button', { name: 'Landeskarte farb (swisstopo)' }).click()
+  await expect(page).toHaveURL(new RegExp(`layers=${SWISSTOPO_MAP_LAYER_ID}(&|$)`))
+  await expect(swisstopoTile('ch.swisstopo.pixelkarte-farbe').first()).toBeVisible({ timeout: 30_000 })
+  await expect(page.locator('.leaflet-control-attribution')).toContainText('swisstopo')
+
+  await drawer.getByRole('button', { name: 'Landeskarte grau (swisstopo)' }).click()
+  await expect(page).toHaveURL(new RegExp(`layers=${SWISSTOPO_GREY_LAYER_ID}(&|$)`))
+  await expect(swisstopoTile('ch.swisstopo.pixelkarte-grau').first()).toBeVisible({ timeout: 30_000 })
+
+  await drawer.getByRole('button', { name: 'Luftbild (swisstopo)' }).click()
+  await expect(page).toHaveURL(new RegExp(`layers=${SWISSTOPO_SWISSIMAGE_LAYER_ID}(&|$)`))
+  await expect(swisstopoTile('ch.swisstopo.swissimage').first()).toBeVisible({ timeout: 30_000 })
+
+  // one background at a time: the national map is gone
+  await expect(swisstopoTile('ch.swisstopo.pixelkarte-grau')).toHaveCount(0)
+  await expect(page.locator('img.leaflet-tile[data-tile-url*="tile.openstreetmap.org"]')).toHaveCount(0)
 })

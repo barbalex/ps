@@ -14,7 +14,11 @@ export default interface FieldSorts {
 
   table_name: string | null;
 
+  /** The sorted data fields (fields.field_id) of the table, in order. Kept in step with sorted_items, which also holds them */
   sorted_field_ids: string[] | null;
+
+  /** The order of the auto-generated form of the table: its real columns next to its data fields. Values name the items like the components of form_designs.design do: "field_<fields.field_id>" and "column_<column name>". Null = no order was saved, the form shows its fixed layout. Example: {"column_name","field_018f...","column_relevant_for_reports"} */
+  sorted_items: string[] | null;
 
   sys_period: string | null;
 
@@ -23,8 +27,6 @@ export default interface FieldSorts {
   updated_at: Date;
 
   updated_by: string | null;
-
-  sorted_items: string[] | null;
 }
 
 /**
@@ -39,7 +41,11 @@ export interface FieldSortsInitializer {
 
   table_name?: string | null;
 
+  /** The sorted data fields (fields.field_id) of the table, in order. Kept in step with sorted_items, which also holds them */
   sorted_field_ids?: string[] | null;
+
+  /** The order of the auto-generated form of the table: its real columns next to its data fields. Values name the items like the components of form_designs.design do: "field_<fields.field_id>" and "column_<column name>". Null = no order was saved, the form shows its fixed layout. Example: {"column_name","field_018f...","column_relevant_for_reports"} */
+  sorted_items?: string[] | null;
 
   sys_period?: string | null;
 
@@ -50,8 +56,6 @@ export interface FieldSortsInitializer {
   updated_at?: Date;
 
   updated_by?: string | null;
-
-  sorted_items?: string[] | null;
 }
 
 /**
@@ -65,7 +69,11 @@ export interface FieldSortsMutator {
 
   table_name?: string | null;
 
+  /** The sorted data fields (fields.field_id) of the table, in order. Kept in step with sorted_items, which also holds them */
   sorted_field_ids?: string[] | null;
+
+  /** The order of the auto-generated form of the table: its real columns next to its data fields. Values name the items like the components of form_designs.design do: "field_<fields.field_id>" and "column_<column name>". Null = no order was saved, the form shows its fixed layout. Example: {"column_name","field_018f...","column_relevant_for_reports"} */
+  sorted_items?: string[] | null;
 
   sys_period?: string | null;
 
@@ -74,6 +82,4 @@ export interface FieldSortsMutator {
   updated_at?: Date;
 
   updated_by?: string | null;
-
-  sorted_items?: string[] | null;
 }

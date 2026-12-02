@@ -1,12 +1,12 @@
 # Usare le mappe offline
 
-_Ultimo aggiornamento: 1 dic 2026_
+_Ultimo aggiornamento: 2 dic 2026_
 
 ---
 
 ## A cosa serve
 
-Offline, la mappa perde tutto ciò che carica dalla rete tile per tile: la mappa di sfondo e i tuoi livelli di tile. I tuoi livelli e i livelli vettoriali caricati funzionano senza connessione – sono già sul tuo dispositivo. Con le mappe offline scarichi un'area di mappa insieme ai livelli di cui hai bisogno.
+Offline, la mappa perde tutto ciò che carica dalla rete tile per tile: la mappa di sfondo, i tuoi livelli di tile, i tuoi livelli WMS e WFS. I tuoi livelli e i livelli vettoriali caricati funzionano senza connessione – sono già sul tuo dispositivo. Con le mappe offline scarichi un'area di mappa insieme ai livelli di cui hai bisogno.
 
 ## Scaricare un'area
 
@@ -14,7 +14,7 @@ Offline, la mappa perde tutto ciò che carica dalla rete tile per tile: la mappa
 2. Nel menu dei livelli, apri la sezione **Mappe offline** e scegli **Scaricare un'area di mappa**. Il menu passa alla vista **Mappe offline** con le schede **Scaricare** e **Scaricate**. La mappa resta visibile: spostarla e zoomarla cambia l'area, e i numeri nel menu si ricalcolano di volta in volta.
 3. Nella scheda **Scaricare**:
    - **Nome**: la data di oggi per impostazione predefinita. Cambialo se ti servono più aree.
-   - **Livelli**: ogni livello che può essere scaricato, con una casella di controllo e un livello di zoom tutto suo. I livelli attivi sulla mappa sono già selezionati, la mappa di sfondo compresa.
+   - **Livelli**: ogni livello che può essere scaricato, con una casella di controllo e un livello di zoom tutto suo. I livelli attivi sulla mappa sono già selezionati, la mappa di sfondo compresa. I livelli WMS ne fanno parte quando il loro servizio consente il download; la loro dimensione e durata vengono misurate su cinque tile dell'area. Anche i livelli WFS: i loro oggetti vengono contati per l'area, e dimensione e durata ne sono stimati.
    - **Fino al livello**: fino a dove viene caricato il livello. Accanto c'è quanto costa l'area a quel livello: tile, dimensione e durata stimata. **Mostrare i livelli** elenca ogni livello con i metri per pixel, le tile e il totale fino a lì.
    - Sotto: il budget dei fornitori che ne hanno uno, lo spazio libero del dispositivo e il totale.
 4. Scegli **Scaricare**. L'avanzamento appare come notifica e la vista passa a **Scaricate**.
@@ -39,6 +39,8 @@ Alcuni fornitori contano ogni tile come richiesta, e la quota dell'app è condiv
 ## Sul terreno
 
 - Le tile scaricate vengono sempre dal dispositivo, online o no. Sono subito lì e non costano dati.
+- Un livello WMS viene richiesto prima al server quando sei online – le sue immagini cambiano (parcelle, zone di protezione). Offline, con una connessione instabile o quando il server non risponde, la mappa lo mostra dal dispositivo.
+- Un livello WFS mostra offline i suoi oggetti scaricati, con le loro informazioni: un clic apre le proprietà come online. Fuori dalle aree scaricate un livello WFS non mostra nulla offline.
 - Senza connessione, una nota in alto sulla mappa indica **Offline** e nomina l'area in cui ti trovi. I contorni delle aree scaricate vengono mostrati. Fuori da esse la mappa resta vuota.
 - Con una connessione instabile succede lo stesso da sé: la mappa mostra **Connessione instabile**, prende ciò che può dal dispositivo e non carica la linea con tile.
 - L'interruttore **Caricare le mappe solo da questo dispositivo** (in alto nella vista Mappe offline) tiene la mappa completamente fuori dalla rete, qualunque sia la connessione. Sul terreno risparmia dati e batteria.
@@ -51,6 +53,7 @@ La scheda **Scaricate** elenca ogni area con la sua dimensione, la sua età e i 
 - **Aggiornare** recupera le tile cambiate presso il fornitore. Richiede una connessione.
 - **Rimuovere** elimina l'area dal dispositivo e libera lo spazio.
 - Un download interrotto può essere ripreso con **Continua**.
+- **Livello modificato – aggiornare** indica che la configurazione di un livello è cambiata dal download (ad esempio la trasparenza di un livello WMS). **Aggiornare** scarica di nuovo il livello così com'è configurato oggi.
 
 ## Fornitori propri
 
@@ -67,7 +70,7 @@ Sei responsabile che il fornitore consenta il download. OpenStreetMap non può m
 
 Se un fornitore non consente all'app di leggere le sue tile, il suo livello non può essere scaricato – resta visibile sulla mappa e la vista lo segnala.
 
-I livelli WMS e WFS non possono ancora essere scaricati. I campi ci sono; il download segue in un passo successivo.
+I livelli WMS si scaricano come i livelli di tile: con **Download consentito** nel modulo del servizio WMS compaiono nella scheda **Scaricare**. Un WMS calcola ogni tile su richiesta, per questo un download prende solo due tile alla volta per servizio – un'area grande richiede tempo, la durata stimata è indicata accanto. I livelli WFS compaiono nella scheda **Scaricare** non appena nel modulo del servizio WFS è attivato **Download consentito**. L'app chiede al servizio quanti oggetti contiene l'area e ne stima dimensione e durata; scarica gli oggetti in più richieste, così anche un'area grande non diventa mai un'unica risposta enorme. Più di 50'000 oggetti in un'area non vengono scaricati – riduci l'area o escludi il livello.
 
 ## Bene a sapersi
 
@@ -76,3 +79,4 @@ I livelli WMS e WFS non possono ancora essere scaricati. I campi ci sono; il dow
 - **Disconnettersi elimina** tutte le mappe scaricate insieme agli altri dati locali.
 - **Tieni l'app aperta durante il download.** Un download interrotto può essere ripreso più avanti.
 - Le informazioni che ottieni facendo clic su un livello WMS richiedono sempre una connessione.
+- **I livelli WFS vengono contati per area.** Il numero accanto al livello è quello che il servizio dichiara per l'area; quando l'area cambia, viene ricontato.

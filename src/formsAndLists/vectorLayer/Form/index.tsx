@@ -78,6 +78,7 @@ export const VectorLayerForm = ({
             name="wfs_service_id"
             labelField="url"
             table="wfs_services"
+            filterable={true}
             value={row.wfs_service_id ?? ''}
             orderBy="url"
             onChange={onChange}

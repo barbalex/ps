@@ -2,7 +2,7 @@
 // every layer gets a level of its own, the numbers are shown per layer and
 // per level and recounted while the map moves, and a budget bites where the
 // provider charges (offline-maps-proposal.md, D5 and D6).
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useIntl } from 'react-intl'
 import {
   Button,
@@ -17,6 +17,7 @@ import { useAtomValue, useSetAtom } from 'jotai'
 
 import {
   mapViewportBoundsAtom,
+  mapZoomAtom,
   offlineMapsTabAtom,
   onlineAtom,
 } from '../../../../store.ts'
@@ -25,21 +26,31 @@ import { probeCors } from '../../../../modules/offlineMaps/cors.ts'
 import {
   budgetLines,
   budgetsExceeded,
-  estimateBytes,
-  estimateSeconds,
+  costBytes,
+  costSeconds,
   highestLevelOf,
   LOWEST_CHOOSABLE_LEVEL,
   selectionTiles,
   startingLevelOf,
+  tileCostOf,
   tilesUpTo,
   type BudgetLine as BudgetLineData,
   type LayerPlan,
   type SelectionItem,
+  type TileCost,
 } from '../../../../modules/offlineMaps/estimate.ts'
 import { metresPerPixel } from '../../../../modules/offlineMaps/tileMath.ts'
 import type { OfflineBounds } from '../../../../modules/offlineMaps/types.ts'
+import {
+  sampleWms,
+  wmsSampleCoords,
+  type WmsSample,
+} from '../../../../modules/offlineMaps/wms.ts'
+import { WFS_MAX_FEATURES, wfsCostOf } from '../../../../modules/offlineMaps/wfs.ts'
 import { formatBytes, formatCount, formatDuration } from './format.ts'
 import { LevelTable } from './LevelTable.tsx'
+import { WfsLayerRow } from './WfsLayerRow.tsx'
+import type { WfsMeasureState } from './useWfsMeasure.ts'
 import styles from './OfflineMaps.module.css'
 
 type Props = {
@@ -67,7 +78,9 @@ const without = (record: Record<string, number>, key: string) => {
   return rest
 }
 
-const Cost = ({ tiles }: { tiles: number }) => {
+// what tiles of a layer cost at that layer's pace: assumed for a tile
+// server, measured on a sample for a WMS
+const Cost = ({ tiles, cost }: { tiles: number; cost: TileCost }) => {
   const intl = useIntl()
   return (
     <>
@@ -78,8 +91,8 @@ const Cost = ({ tiles }: { tiles: number }) => {
         },
         {
           tiles: formatCount(intl, tiles),
-          size: formatBytes(intl, estimateBytes(tiles)),
-          time: formatDuration(intl, estimateSeconds(tiles)),
+          size: formatBytes(intl, costBytes(cost, tiles)),
+          time: formatDuration(intl, costSeconds(cost, tiles)),
         },
       )}
     </>
@@ -158,6 +171,8 @@ const BudgetLine = ({ line }: { line: BudgetLineData }) => {
 export const DownloadTab = ({ projectId, plans, activeIds }: Props) => {
   const intl = useIntl()
   const bounds = useAtomValue(mapViewportBoundsAtom)
+  // the WMS samples are taken at the view's zoom
+  const zoom = useAtomValue(mapZoomAtom)
   const isOnline = useAtomValue(onlineAtom)
   const setTab = useSetAtom(offlineMapsTabAtom)
   const today = () =>
@@ -211,26 +226,107 @@ export const DownloadTab = ({ projectId, plans, activeIds }: Props) => {
   // CORS renders on the map but cannot be downloaded — it is left out with a
   // hint instead of a download that can only fail
   const [readable, setReadable] = useState<Record<string, boolean>>({})
+  // what a WMS layer's tiles were measured at (sampleWms), by layer
+  const [samples, setSamples] = useState<Record<string, WmsSample>>({})
   useEffect(() => {
     if (!isOnline) return
     for (const plan of plans) {
       if (levels[plan.id] === undefined || readable[plan.id] !== undefined)
         continue
-      void probeCors(plan.template, plan.subdomains).then((ok) =>
-        setReadable((prev) => ({ ...prev, [plan.id]: ok })),
-      )
+      // a WFS layer is counted, not probed
+      if (plan.kind === 'wfs') continue
+      if (plan.kind === 'wms') {
+        // one sample answers both: whether the service lets the page read
+        // it, and what its tiles weigh and take
+        // once the view is known: its bounds and its zoom
+        if (!bounds || zoom === null) continue
+        void sampleWms(plan.wms, wmsSampleCoords(bounds, zoom)).then(
+          (sample) => {
+            setReadable((prev) => ({ ...prev, [plan.id]: sample.readable }))
+            setSamples((prev) => ({ ...prev, [plan.id]: sample }))
+          },
+        )
+      } else {
+        void probeCors(plan.template, plan.subdomains).then((ok) =>
+          setReadable((prev) => ({ ...prev, [plan.id]: ok })),
+        )
+      }
     }
-  }, [levels, plans, readable, isOnline])
+  }, [levels, plans, readable, isOnline, bounds, zoom])
 
+  // what the selected WFS layers hold in the area (WfsLayerRow measures)
+  const [measures, setMeasures] = useState<
+    Record<string, WfsMeasureState | null>
+  >({})
+  const onMeasure = useCallback(
+    (id: string, measure: WfsMeasureState | null) =>
+      setMeasures((prev) =>
+        prev[id] === measure ? prev : { ...prev, [id]: measure },
+      ),
+    [],
+  )
+  const isWfs = (plan: LayerPlan) => plan.kind === 'wfs'
+  // a WFS layer with more features than a download takes, or with none,
+  // stays out: its row says why
+  const wfsDownloadable = (plan: LayerPlan) => {
+    const measure = measures[plan.id]
+    if (!measure || measure.failed) return true
+    return (
+      measure.count !== null &&
+      measure.count > 0 &&
+      measure.count <= WFS_MAX_FEATURES
+    )
+  }
   const items: SelectionItem[] =
     bounds ?
       Object.entries(levels)
         .map(([id, level]) => ({ plan: byId.get(id)!, level }))
-        .filter((item) => item.plan && readable[item.plan.id] !== false)
+        .filter(
+          (item) =>
+            item.plan &&
+            readable[item.plan.id] !== false &&
+            (!isWfs(item.plan) || wfsDownloadable(item.plan)),
+        )
     : []
   const lines = bounds ? budgetLines(bounds, items) : []
   const exceeded = budgetsExceeded(lines)
-  const total = bounds ? selectionTiles(bounds, items) : 0
+  const tileItems = items.filter(({ plan }) => !isWfs(plan))
+  const features = items.filter(({ plan }) => isWfs(plan))
+  const total = bounds ? selectionTiles(bounds, tileItems) : 0
+  const costOf = (plan: LayerPlan) => tileCostOf(plan, samples[plan.id])
+  // the whole selection: bytes and time over its layers, each at its own pace
+  const totalCost =
+    bounds ?
+      tileItems.reduce(
+        (sum, { plan, level }) => {
+          const count = tilesUpTo(bounds, Math.min(level, highestLevelOf(plan)))
+          const cost = costOf(plan)
+          return {
+            bytes: sum.bytes + costBytes(cost, count),
+            seconds: sum.seconds + costSeconds(cost, count),
+          }
+        },
+        { bytes: 0, seconds: 0 },
+      )
+    : { bytes: 0, seconds: 0 }
+  // the features: counted, and what they weigh and take measured
+  const wfsCost = features.reduce(
+    (sum, { plan }) => {
+      const measure = measures[plan.id]
+      if (!measure || measure.failed || measure.count === null) return sum
+      const cost = wfsCostOf(measure)
+      return {
+        bytes: sum.bytes + cost.bytes,
+        seconds: sum.seconds + cost.seconds,
+        count: sum.count + measure.count,
+      }
+    },
+    { bytes: 0, seconds: 0, count: 0 },
+  )
+  // a selected layer nobody counted: the total shows what is known, and more
+  const featuresUnknown =
+    features.some(({ plan }) => measures[plan.id]?.count == null) &&
+    features.some(({ plan }) => measures[plan.id]?.count != null)
   const canStart = !!bounds && isOnline && items.length > 0 && !exceeded
 
   const toggle = (plan: LayerPlan) => {
@@ -254,6 +350,23 @@ export const DownloadTab = ({ projectId, plans, activeIds }: Props) => {
         Math.min(level, highestLevelOf(plan)),
       ),
     }))
+
+  // who serves a layer and on whose key: a WMS or WFS layer names its
+  // service — a tile layer its provider, and whether that is the app's key
+  const metaOf = (plan: LayerPlan) =>
+    plan.kind === 'wms' ? `WMS · ${plan.resolved.provider.label}`
+    : plan.kind === 'wfs' ? `WFS · ${plan.resolved.provider.label}`
+    : `${plan.resolved.provider.label} · ${
+        plan.resolved.keyKind === 'app' ?
+          intl.formatMessage({
+            id: 'offlineMapsAppKey',
+            defaultMessage: 'App-Schlüssel',
+          })
+        : intl.formatMessage({
+            id: 'offlineMapsOwnKey',
+            defaultMessage: 'eigener Schlüssel',
+          })
+      }`
 
   const start = async () => {
     if (!bounds || !canStart) return
@@ -326,6 +439,27 @@ export const DownloadTab = ({ projectId, plans, activeIds }: Props) => {
       {plans.map((plan) => {
         const level = levels[plan.id]
         const selected = level !== undefined
+        if (plan.kind === 'wfs') {
+          const noBudget =
+            plan.resolved.policy.budget === null ?
+              ` · ${intl.formatMessage({ id: 'offlineMapsNoBudget', defaultMessage: 'kein Budget' })}`
+            : ''
+          return (
+            <div
+              key={plan.id}
+              className={styles.layer}
+            >
+              <WfsLayerRow
+                plan={plan}
+                bounds={bounds}
+                selected={selected}
+                meta={`${metaOf(plan)}${noBudget}`}
+                onToggle={() => toggle(plan)}
+                onMeasure={onMeasure}
+              />
+            </div>
+          )
+        }
         const highest = highestLevelOf(plan)
         const tiles =
           bounds && selected ? tilesUpTo(bounds, Math.min(level, highest)) : 0
@@ -340,18 +474,7 @@ export const DownloadTab = ({ projectId, plans, activeIds }: Props) => {
               label={plan.label}
             />
             <div className={styles.layerMeta}>
-              {plan.resolved.provider.label}
-              {' · '}
-              {plan.resolved.keyKind === 'app' ?
-                intl.formatMessage({
-                  id: 'offlineMapsAppKey',
-                  defaultMessage: 'App-Schlüssel',
-                })
-              : intl.formatMessage({
-                  id: 'offlineMapsOwnKey',
-                  defaultMessage: 'eigener Schlüssel',
-                })
-              }
+              {metaOf(plan)}
               {plan.resolved.policy.budget === null &&
                 ` · ${intl.formatMessage({ id: 'offlineMapsNoBudget', defaultMessage: 'kein Budget' })}`}
             </div>
@@ -406,7 +529,10 @@ export const DownloadTab = ({ projectId, plans, activeIds }: Props) => {
                   />
                 </div>
                 <div className={styles.counts}>
-                  <Cost tiles={tiles} />
+                  <Cost
+                    tiles={tiles}
+                    cost={costOf(plan)}
+                  />
                 </div>
                 <Button
                   appearance="transparent"
@@ -430,6 +556,7 @@ export const DownloadTab = ({ projectId, plans, activeIds }: Props) => {
                     plan={plan}
                     level={Math.min(level, highest)}
                     centerLat={centreLat(bounds)}
+                    avgBytes={costOf(plan).avgBytes}
                     onPick={(picked) => setLevel(plan, picked)}
                   />
                 )}
@@ -446,17 +573,32 @@ export const DownloadTab = ({ projectId, plans, activeIds }: Props) => {
       ))}
       {items.length > 0 && bounds && (
         <p className={styles.summary}>
-          {intl.formatMessage(
-            {
-              id: 'offlineMapsTotal',
-              defaultMessage: 'Total: {tiles} Kacheln · {size} · ca. {time}',
-            },
-            {
-              tiles: formatCount(intl, total),
-              size: formatBytes(intl, estimateBytes(total)),
-              time: formatDuration(intl, estimateSeconds(total)),
-            },
-          )}
+          {features.length === 0 ?
+            intl.formatMessage(
+              {
+                id: 'offlineMapsTotal',
+                defaultMessage: 'Total: {tiles} Kacheln · {size} · ca. {time}',
+              },
+              {
+                tiles: formatCount(intl, total),
+                size: formatBytes(intl, totalCost.bytes),
+                time: formatDuration(intl, totalCost.seconds),
+              },
+            )
+          : intl.formatMessage(
+              {
+                id: 'offlineMapsTotalWithFeatures',
+                defaultMessage:
+                  'Total: {tiles} Kacheln, {features} Objekte · {size} · ca. {time}',
+              },
+              {
+                tiles: formatCount(intl, total),
+                features: `${formatCount(intl, wfsCost.count)}${featuresUnknown ? '+' : ''}`,
+                size: formatBytes(intl, totalCost.bytes + wfsCost.bytes),
+                time: formatDuration(intl, totalCost.seconds + wfsCost.seconds),
+              },
+            )
+          }
         </p>
       )}
       {storage && (

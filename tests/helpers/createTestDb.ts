@@ -23,6 +23,7 @@ const SQL_FILES = [
   'ownVectorLayers.sql',
   'triggers.sql',
   'projectAreaLayer.sql',
+  'mapProviders.sql',
   'writeAccessHelpers.sql',
   'triggersUpdatedAt.sql',
   'searchText.sql',

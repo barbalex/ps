@@ -26,7 +26,12 @@ import {
 } from '../src/modules/autoFetchCapabilities.ts'
 import { backgroundTasks } from '../src/modules/backgroundTasks.ts'
 import { NetworkError } from '../src/modules/httpGet.ts'
-import { operationsQueueAtom, pgliteDbAtom, store } from '../src/store.ts'
+import {
+  addNotificationAtom,
+  operationsQueueAtom,
+  pgliteDbAtom,
+  store,
+} from '../src/store.ts'
 import type WmsServices from '../src/models/public/WmsServices.ts'
 import type WfsServices from '../src/models/public/WfsServices.ts'
 import type VectorLayers from '../src/models/public/VectorLayers.ts'
@@ -37,6 +42,8 @@ const WMS_SERVICE_AUTO = '70000000-0000-7000-8000-00000000000c'
 const WMS_SERVICE_AUTO_SEEN = '70000000-0000-7000-8000-000000000010'
 const WMS_SERVICE_AUTO_LAYERS = '70000000-0000-7000-8000-00000000000d'
 const WMS_SERVICE_AUTO_NETWORK = '70000000-0000-7000-8000-00000000000e'
+const WMS_SERVICE_ANSWERS_111 = '70000000-0000-7000-8000-00000000000f'
+const WMS_SERVICE_ONLY_111 = '70000000-0000-7000-8000-000000000011'
 const WFS_SERVICE = '80000000-0000-7000-8000-00000000000a'
 const WFS_SERVICE_AGAIN = '80000000-0000-7000-8000-00000000000b'
 
@@ -231,6 +238,92 @@ describe('getWmsCapabilitiesData', () => {
         WMS_SERVICE_AGAIN,
       ),
     ).toEqual(['test.wms.one', 'test.wms.two'])
+  })
+
+  it('asks again for 1.3.0 when the server answers in 1.1.1', async () => {
+    // the parser gives the layers of a 1.1.1 document no CRS — none would
+    // be listed. Basel-Landschaft's service speaks 1.3.0 when asked
+    const service = await insertWmsService(WMS_SERVICE_ANSWERS_111)
+    const defaultImplementation = vi.mocked(getCapabilities)
+      .getMockImplementation()!
+    vi.mocked(getCapabilities).mockImplementation(async (args) => {
+      if (args?.service !== 'WMS') return wfsCapabilities
+      const { version } = args as { version?: string }
+      return version === '1.3.0' ?
+          wmsCapabilities
+        : { version: '1.1.1', Capability: { Layer: { Layer: [] } } }
+    })
+    try {
+      await getWmsCapabilitiesData({ wmsLayer: null, service })
+    } finally {
+      vi.mocked(getCapabilities).mockImplementation(defaultImplementation)
+    }
+
+    expect(
+      vi.mocked(getCapabilities).mock.calls
+        .filter(([{ url }]) => url === service.url)
+        .map(([args]) => args),
+    ).toEqual([
+      { url: service.url, service: 'WMS' },
+      { url: service.url, service: 'WMS', version: '1.3.0', quiet: true },
+    ])
+    // the layers and the version are those of the 1.3.0 document
+    expect(
+      await layerNames(
+        'wms_service_layers',
+        'wms_service_id',
+        WMS_SERVICE_ANSWERS_111,
+      ),
+    ).toEqual(['test.wms.one', 'test.wms.two'])
+    expect(
+      (
+        await db.query<{ version: string | null }>(
+          'SELECT version FROM wms_services WHERE wms_service_id = $1',
+          [WMS_SERVICE_ANSWERS_111],
+        )
+      ).rows[0],
+    ).toEqual({ version: '1.3.0' })
+  })
+
+  it('keeps a 1.1.1 answer where the server has no 1.3.0, and reports nothing', async () => {
+    const service = await insertWmsService(WMS_SERVICE_ONLY_111)
+    const defaultImplementation = vi.mocked(getCapabilities)
+      .getMockImplementation()!
+    vi.mocked(getCapabilities).mockImplementation(async (args) => {
+      if (args?.service !== 'WMS') return wfsCapabilities
+      const { version } = args as { version?: string }
+      if (version === '1.3.0') throw new Error('400 Bad Request')
+      return {
+        version: '1.1.1',
+        Capability: {
+          Layer: {
+            Layer: [{ Name: 'test.wms.old', Title: 'Old', CRS: ['EPSG:4326'] }],
+          },
+        },
+      }
+    })
+    const setSpy = vi.spyOn(store, 'set')
+    let notifications: unknown[][]
+    try {
+      expect(
+        await getWmsCapabilitiesData({ wmsLayer: null, service }),
+      ).toBe(false)
+      // the refused second request is no error of the user's
+      notifications = setSpy.mock.calls.filter(
+        ([atom]) => atom === addNotificationAtom,
+      )
+    } finally {
+      vi.mocked(getCapabilities).mockImplementation(defaultImplementation)
+      setSpy.mockRestore()
+    }
+    expect(notifications).toEqual([])
+    expect(
+      await layerNames(
+        'wms_service_layers',
+        'wms_service_id',
+        WMS_SERVICE_ONLY_111,
+      ),
+    ).toEqual(['test.wms.old'])
   })
 })
 

@@ -54,7 +54,10 @@ npm run test:e2e     # Playwright e2e — requires the dev stack running and Cad
 - `e2e/offline-maps.spec.ts` is THE test for offline maps, and the only one that runs the
   IndexedDB store (Node has none; the unit tests use the in-memory double). Change the store,
   the download engine or the tile layer → run it alone:
-  `npx playwright test e2e/offline-maps.spec.ts`. The specs find tiles by `data-tile-url`, never
+  `npx playwright test e2e/offline-maps.spec.ts`. `e2e/offline-maps-wms.spec.ts` is the WMS
+  layer's and `e2e/offline-maps-wfs.spec.ts` the WFS layer's, each with its server routed in
+  the page (the WFS one answers in LV95 and is read back through `window.__pglite_db__`).
+  The specs find tiles by `data-tile-url`, never
   by `src` — tiles are shown from object URLs (dev-documentation.md §20).
 - The dev server's file watcher has missed an edit once: a spec kept testing a stale module. If a
   change you know you made does not show in e2e, check what the server serves
@@ -119,6 +122,11 @@ Depending on what the pull changed:
   Abies alba, as on production; add the private project you test in with `npm run
   apflora:import:migrated` (requires the local apf2 dump; `--remove` deletes it again, `APF2_JSON`
   seeds another extract).
+- **`backend-dev/db/Dockerfile` bumps `PARTMAN_VERSION` (pg_partman)**: `docker compose up -d
+  --build` brings the new worker, but the init scripts do not run on an existing volume, so update
+  the extension once: `docker exec ps_db psql -U postgres -d ps -c "ALTER EXTENSION pg_partman
+  UPDATE"`. Until then the partition-maintenance worker logs a version warning per partition set
+  and run.
 - **After a dev-database rebuild**: reset the local browser client too — log out (logout wipes the
   local synced data) and back in (`test@test.ch` / `test-test-2026`). Smaller schema changes heal
   themselves on the next load (`src/components/SqlInitializer.tsx`).
@@ -156,7 +164,7 @@ The private production `11b` seed stays on the server, excluded from rsync. To p
 For agent-driven releases, use the [release skill](.github/skills/release/SKILL.md) to scope the commit, select the deployment target, and verify what went live.
 
 - **Frontend:** `npm run deploy` (from main, see Common Commands) — bumps the version, pushes main, updates the `production` branch; Netlify builds and deploys it. Nothing else to do.
-- **Backend:** `npm run deploy-backend` — triggers the _Deploy backend_ GitHub Actions workflow, which runs the committed `deploy-backend.sh` over SSH (VM address and keys live in repo secrets, or the gitignored `.deploy-backend.env` for local runs; the address never enters this public repo). Deploys committed `main` only — run `./deploy-backend.sh` locally to ship uncommitted `backend/` changes. The production DB is experimental and is rebuilt from scratch rather than migrated (see dev-documentation.md §15 for when this changes). `--from-scratch` (wipes the DB, no backups exist) is owner-only, interactive, over SSH — agents must never run it.
+- **Backend:** `npm run deploy-backend` — triggers the _Deploy backend_ GitHub Actions workflow, which runs the committed `deploy-backend.sh` over SSH (VM address and keys live in repo secrets, or the gitignored `.deploy-backend.env` for local runs; the address never enters this public repo). Deploys committed `main` only — run `./deploy-backend.sh` locally to ship uncommitted `backend/` changes. The production DB is experimental and is rebuilt from scratch rather than migrated (see dev-documentation.md §15 for when this changes). `--from-scratch` (wipes the DB, no backups exist) is owner-only, interactive, over SSH — agents must never run it. When that deploy bumps `PARTMAN_VERSION` in `backend/db/Dockerfile`, run `docker exec ps_db psql -U postgres -d ps -c "ALTER EXTENSION pg_partman UPDATE"` on the server once, right after it: the init scripts do not run on an existing volume, and until the database catches up the partition-maintenance worker logs a version warning per partition set and run (dev-documentation.md, "Deploying to an existing database").
 
 ---
 
@@ -307,11 +315,15 @@ Conceptually: reader (`read-*`) < writer (`write-*`) < designer (`design`) < own
   of that user from syncing, reload after reload.
 - `src/modules/observeOperations.ts` — Operation queue & conflict handling
 
-**Offline maps** (dev-documentation.md §20): raster layers are downloaded per area into an
+**Offline maps** (dev-documentation.md §20): raster layers — backgrounds, tile layers, WMS
+layers — are downloaded per area into an
 IndexedDB database of the app's own, `ps-offline-maps`, and served from the device first, online
-or not. Sign-out and the emergency rebuild delete it with everything else — its name matches
-the wipe filter on purpose, a test pins it. Tiles enter the store only through the download
-engine, never as a side effect of viewing.
+or not (a WMS layer: only when the connection is not `online`, otherwise the server comes
+first). The features of WFS layers go into a client-only PGlite table,
+`_ps_offline_wfs_features`, and are shown whenever the connection is not `online`. Sign-out
+and the emergency rebuild delete both with everything else — the store's name matches the wipe
+filter on purpose, a test pins it. Tiles enter the store, and features the table, only through
+the download, never as a side effect of viewing.
 ---
 
 ## Geospatial Features
@@ -322,10 +334,24 @@ engine, never as a side effect of viewing.
 - Geospatial calculations (distances, extents) run in PostGIS inside PGlite — see `src/modules/geoQueries.ts`; Turf is only used for data that never touches the database (WFS responses, drawn geometries)
 - Map table layers are viewport-culled: their live queries filter with `geometry && ST_MakeEnvelope(...)` (GiST-indexed) against a padded, debounced envelope of the current viewport — see `src/components/Map/layers/viewportEnvelope.ts`. Each query returns `edit_version = max(updated_at)` over its unfiltered scope; TableLayer's `resetKey` uses it so pans reconcile features without rebuilding while edits rebuild
 - WMS capabilities parsing via `wms-capabilities`
-- **Every raster layer renders through `OfflineTileLayer`**
-  (`src/components/Map/layers/offline/`): a stored tile from the device, offline a scaled parent
-  beyond the downloaded level, otherwise the network through a capped scheduler whose outcomes
-  feed the connection state. A react-leaflet `<TileLayer>` for map data is a bug.
+- **Every raster layer renders through `OfflineTileLayer` or `OfflineWMSTileLayer`**
+  (`src/components/Map/layers/offline/`, one loader for both): a stored tile from the device,
+  offline a scaled parent beyond the downloaded level, otherwise the network through a capped
+  scheduler whose outcomes feed the connection state. A react-leaflet `<TileLayer>` or
+  `<WMSTileLayer>` for map data is a bug.
+- **A WMS layer asks the server first while online** — its pictures change — and the device
+  answers where the server does not. Its tiles are keyed by its GetMap configuration, and the
+  download asks for them through Leaflet's own `WMSTileLayer.getTileUrl`
+  (`src/modules/offlineMaps/wms.ts`): never build a WMS url by hand.
+- **A WFS layer asks its service only while `online`**; otherwise it renders the downloaded
+  features of the browser's table through the viewport query, and a click's per-feature
+  request is skipped. The download counts with `resultType=hits`, fetches in boxes bounded by
+  count and measured bytes, and splits again where a service delivers fewer than it counted
+  (`src/modules/offlineMaps/wfs.ts`, `wfsDownload.ts`). MapServer sends no feature ids: rows
+  are keyed by a hash of geometry and properties.
+- **`_ps_offline_wfs_features` is created by `SqlInitializer` at each of its exits** — after
+  the schema, because PostGIS exists only then. It is not part of the stamp; keep it out of
+  every shape and role policy.
 - **What may be downloaded is decided in one module**,
   `src/modules/offlineMaps/sourcePolicies.ts`: OpenStreetMap never (its tile usage policy
   forbids offline use), the app's CARTO and Esri keys within a budget, and for a provider the
@@ -350,6 +376,24 @@ engine, never as a side effect of viewing.
 - **OGC API – Features:** designers publish vector layers as collections the auth
   server serves at `/ogc` (dev-documentation.md §18). The row-filter compiler
   and the property naming are shared modules between server and client
+- **A new project starts with map services** (dev-documentation.md §21):
+  `provision_project_map_providers` in `backend/db/init/08_mapProviders.sql`
+  seeds the WMS and WFS of its one `VALUES` list through an `AFTER INSERT ON
+  projects` trigger, on the offline creator and on the server alike, under
+  ids derived from service and project — as the project area layer does. Add
+  a provider there, mirror, and run `23_backfillMapProviders.sql` on existing
+  databases. Every seeded url must answer a cross-origin GetCapabilities
+  from the browser (a WMS in 1.3.0, a WFS with GeoJSON); whose terms were
+  read, and what is left out and why, is in §21 — the owner decided on
+  2026-12-01 to seed the cantons' services whose terms were not read one by
+  one. The layer dropdown of the WMS/WFS forms is
+  `components/shared/ServiceLayerPicker.tsx`, the service dropdowns are
+  `filterable` on `DropdownField` — both the `FilterableCombobox`
+- **Backgrounds are built-in, without rows** (`layers/backgroundLayers.ts`):
+  OpenStreetMap, CARTO, Esri, and swisstopo's national map in colour and in
+  grey and its aerial imagery — free, no key, covering Switzerland alone,
+  last level 19, 19 and 20. Their facts are the provider's catalog entry in
+  `src/modules/offlineMaps/sourcePolicies.ts`
 
 ---
 

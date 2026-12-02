@@ -83,47 +83,21 @@ A first visit still downloads all 1,237 files. Merging the many tiny scripts int
 
 ---
 
-Offline files have no user docs yet
-
 ---
-
-the partition-maintenance worker on production logs an error each time it runs (22 times since last night's deploy), and the same appears on dev
 
 ---
 
 ---
 
-Here comes a big feature
-
-Goal: enable offline mapping
-
-Users should be able to go offline and still work on/with their maps.
-
-Main feature: use background layers.
-
-Already working: Own layers and vector layers of type upload.
-
-Secondary feature: use WMS and WFS layers.
-
-I imagine the feature to work like this:
-
-- user configures the map to render all the layers he wants to be able to work with offline
-- user zooms the map to the maximal extent he wants to work in
-- user chooses a menu to download all needed resources
-- user goes outside and works in the pre-downloaded area. when offline, the map layers load from the pre-downloaded resources. hardest part: lie-fi (instable/slow internet connection). We need a way to ensure that the maps work well under such circumstances. Not sure what is best. Try to detect it and propose to the user to switch to the pre-downloaded maps?
-- user can open a menu where he sees a list of the pre-downloaded extents and the downloaded layers. He can choose to refresh (if online) or remove them (to free up space) one by one
-
-Is this a good way for users to be able to work offline? Or do you see an alternative way that might work better/easier for users?
-
-Please create a proposal.
-
-Part of the work: create docs where users can see how this works. And docs that document offline mapping for agents.
+We are now downloading more stuff in first load of the app, due to map offline capabilities. I forgot what it was but the agent menioned a few dozen megabytes. Can we wait with downloading that until a map areea is choosen for offline use for the first time?
 
 ---
 
-map providers: lets seed a bunch. also more background maps (swisstopo lk color/grey and arial)
+docs: I edited /home/alex/Documents/GitHub/ps/docs/docsMd/technologies_de.md. Please translate, then build .html using docs:build script. then commit and push
 
 ---
+
+docs: active document needs highlighting in the left list
 
 ---
 

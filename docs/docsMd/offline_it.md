@@ -28,6 +28,10 @@ Non appena ci sono operazioni in coda, puoi vederlo come un piccolo numero in al
 
 La mappa di sfondo e i tuoi livelli di tile vengono caricati dalla rete tile per tile – offline mancano finché non scarichi un'area. Come fare è descritto sotto [Usare le mappe offline](/docs/offline-maps).
 
+## File offline
+
+Le immagini, i PDF e i documenti vengono caricati solo quando li apri – offline mancano finché non li contrassegni come disponibili offline. Come fare è descritto sotto [Usare i file offline](/docs/offline-files).
+
 ## Conflitti
 
 Se due collaboratori lavorano offline sullo stesso record contemporaneamente, potrebbero essere state registrate più versioni. Se queste versioni differiscono, lo chiamiamo un conflitto. La versione sincronizzata per ultima con il server "vince" e verrà visualizzata in futuro.

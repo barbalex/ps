@@ -1,0 +1,2 @@
+export interface enforce_vector_layer_child_write_params {
+}

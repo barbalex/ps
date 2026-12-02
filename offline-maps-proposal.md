@@ -1,8 +1,9 @@
 # Proposal: offline maps
 
 Status: **implemented** (2026-12-01), the main feature: backgrounds and tile
-layers download, serve from the device, refresh and expire; WMS and WFS have
-their policy fields only. How it works, where things live and what it was
+layers download, serve from the device, refresh and expire; WMS and WFS
+layers since 2026-12-02 ([offline-maps-wms-wfs-proposal.md](offline-maps-wms-wfs-proposal.md)).
+How it works, where things live and what it was
 verified with: dev-documentation.md §20. What differs from this proposal:
 
 - **D4 takes two failed probes for offline**, not one: a single dropped
@@ -18,6 +19,10 @@ verified with: dev-documentation.md §20. What differs from this proposal:
   since a tile's `src` is an object URL.
 - The completion notification is shown briefly, the way the sync
   notification is, not for ten seconds.
+- **WMS and WFS services a new project starts with are seeded rows**
+  (dev-documentation.md §21), decided by the terms and CORS of each service;
+  tile layers stay without rows, as this proposal decided: built-in, or a
+  catalog entry.
 
 The owner confirmed the readings of CARTO's and swisstopo's terms (D6)
 on 2026-12-01.

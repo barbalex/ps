@@ -979,6 +979,23 @@ a filter presets nothing.
   compose up -d --build`; on production `--from-scratch`). The init chain
   does not create `apflora_migrated`: generate its seed and apply it by hand
   (CLAUDE.md, "Seeding `apflora_migrated`").
+- pg_partman (`PARTMAN_VERSION` in both Dockerfiles; 5.4.3 → 5.5.1 on
+  2026-12-01): the extension's SQL objects in an existing database stay at the
+  old version until they are updated by hand, once per stack, after the new
+  image is up: `docker exec ps_db psql -U postgres -d ps -c "ALTER EXTENSION
+  pg_partman UPDATE"` — no target version, it takes the image's. Until then the
+  new worker runs on the old SQL: maintenance completes, with one version
+  warning per partition set per run. 5.5.1 fixes the worker for PostgreSQL
+  18.7, whose `PortalDrop` refuses a portal that is still being set up — the
+  5.4.3 worker logged `cannot drop portal "<unnamed portal 1>" while it is
+  being set up` and exit code 1 after every run, with every partition set
+  already maintained and committed. Rehearsed on a throwaway volume for both
+  paths (existing volume, from scratch): the init chain,
+  `15_historyPartitionOwners.sql` and the `run_maintenance(_proc)` signatures
+  are the same on 5.5.1. A from-scratch init logs one `FATAL: role
+  "partman_user" does not exist` before its scripts: the worker starts on the
+  entrypoint's temporary server, and `03_extensions.sql` creates its role; the
+  first real run follows with the final server.
 
 ## Apflora example
 
@@ -1162,7 +1179,11 @@ or to restore a deleted project — with its original ids.
   (`importProjectDump.ts`): the project row first (attached to the chosen
   account; the owner trigger grants the importer the `own` role), then
   chunks of 250 rows; access rows are skipped, the cascade triggers recreate
-  them. Nothing is written locally — Electric streams the project down. A
+  them. Rows the project insert's triggers make on their own — the own
+  layers and their presentations, the seeded map providers (§21) — are
+  removed right before the dump's version of their table goes in, so the
+  dump's rows replace them (`TRIGGER_DERIVED_TABLES`). Nothing is written
+  locally — Electric streams the project down. A
   project with the same id must not exist; on any server failure the
   partially imported project is deleted again.
 - **Scripts (dev backend, pg_dump format):** `npm run project:dump <projectId> <file>`
@@ -1968,7 +1989,15 @@ localStorage) and hidden when running standalone or in desktop view.
   browser's HTTP cache still holding it. The cache keeps one copy: when
   a dependency upgrade changes the bundle, the previous one is dropped.
 - **Files marked offline** (`offline-files`, see
-  [offline-files-proposal.md](offline-files-proposal.md)).
+  [offline-files-proposal.md](offline-files-proposal.md); user docs:
+  `docs/docsMd/offline-files_*.md`). Its route serves what a controlled page
+  fetches: the list thumbnail, the preview image, what the document viewer and
+  the download button fetch. A navigation of another origin is outside the
+  worker — an `iframe`, or `<object data={url}>` as the browser loads a PDF —
+  so a marked PDF used to stay empty offline. `FilePreview` fetches a PDF
+  that is on the device and shows it as an object url when offline
+  ([useOfflineObjectUrl.ts](src/modules/useOfflineObjectUrl.ts)).
+  `e2e/service-worker.spec.ts` pins both.
 
 **Only lazily loaded chunks may stay out of the precache.** A precached
 chunk that *statically* imports an excluded one cannot run until the network
@@ -2738,14 +2767,18 @@ the map stops asking the network outside the downloaded areas. Every raster
 layer of the app renders through one tile layer that does this. A project
 declares for the providers it adds what may be downloaded; the built-in
 backgrounds are decided in code — OpenStreetMap never, the app's CARTO and
-Esri keys within a budget.
+Esri keys within a budget, swisstopo's national map and aerial imagery free
+(§21 has the backgrounds).
 
 Design and decisions: [offline-maps-proposal.md](offline-maps-proposal.md).
 User docs: `docs/docsMd/offline-maps_*.md`.
 
 Own layers and uploaded vector layers rendered offline before this: they
-live in PGlite. WMS and WFS layers are not downloadable yet — their policy
-fields exist, their download is the next step.
+live in PGlite. WMS and WFS layers download too since 2026-12-02
+([offline-maps-wms-wfs-proposal.md](offline-maps-wms-wfs-proposal.md)): a
+WMS layer's pictures come from the device offline, and online the WMS is
+asked first; a WFS layer's features are rows of a client-only PGlite table,
+shown whenever the connection is not `online`.
 
 ## Where things live
 
@@ -2753,7 +2786,12 @@ fields exist, their download is the next step.
 | --- | --- |
 | Web mercator arithmetic, Leaflet's projection | `src/modules/offlineMaps/tileMath.ts` |
 | Tile keys, source keys, template filling | `src/modules/offlineMaps/tileKeys.ts` |
-| Built-in policies, the catalog, whose key whose budget | `src/modules/offlineMaps/sourcePolicies.ts` |
+| Built-in policies, the catalog, whose key whose budget; a WMS service's policy | `src/modules/offlineMaps/sourcePolicies.ts` |
+| What identifies a WMS layer's pictures, the urls of its tiles, the sample the view measures | `src/modules/offlineMaps/wms.ts` |
+| Is what a server answered a picture | `src/modules/offlineMaps/tileImage.ts` |
+| A WFS layer's request, the count of a hits answer, the boxes an area is fetched in, the view's measuring | `src/modules/offlineMaps/wfs.ts` |
+| The browser's table of downloaded WFS features: DDL, the writes, the viewport query | `src/modules/offlineMaps/offlineWfsStore.ts` |
+| The WFS job: count, fetch in boxes, reproject, store | `src/modules/offlineMaps/wfsDownload.ts` |
 | Counts per level, budgets, starting levels | `src/modules/offlineMaps/estimate.ts` |
 | The connection state machine; its browser glue; what feeds it | `connectivity.ts`, `connectivityTracker.ts` (same folder); `src/components/MapConnectivityTracker.tsx`, `ApiDetector.tsx` (probe timing) |
 | Capped, timed fetches | `src/modules/offlineMaps/requestScheduler.ts` |
@@ -2761,10 +2799,12 @@ fields exist, their download is the next step.
 | The download queue, the engine, what the UI and the manager call | `plan.ts`, `downloadEngine.ts`, `actions.ts` |
 | Which tiles are downloaded; what a layer shows for one tile; object URLs | `coverage.ts`, `offlineTile.ts`, `objectUrls.ts` |
 | What a tile layer needs from the app | `src/modules/offlineMaps/tileHost.ts` |
-| The tile layer every raster layer renders through | `src/components/Map/layers/offline/` |
-| The renderers using it | `Background.tsx`, `TilesLayer.tsx` |
+| The tile layers every raster layer renders through, and the loader both share | `src/components/Map/layers/offline/`: `OfflineTileLayer.ts`, `OfflineWMSTileLayer.ts`, `offlineTileLoader.ts`, `offlineGrid.ts` |
+| The renderers using them | `Background.tsx`, `TilesLayer.tsx`, `WmsLayer/WMS.tsx` |
+| The WFS layer, from the server or from the table | `VectorLayer/WFS.tsx` |
 | Outlines on the map, the pill | `OfflineMapCoverage.tsx`, `OfflineMapStatus.tsx` |
 | Lifecycle between sessions | `src/components/OfflineMapsManager.tsx` |
+| Where the WFS table is created | `src/components/SqlInitializer.tsx`, at each of its three exits |
 | The view in the layer drawer | `src/components/Map/LeftMenuDrawer/OfflineMaps/`, the tab in `Content.tsx`, the section `Layers/OfflineMapsSection.tsx` |
 | The provider picker | `Layers/Tile/AddTileLayerButton.tsx` |
 | The policy fields in the forms | `src/components/shared/OfflinePolicyFields.tsx` |
@@ -2795,6 +2835,15 @@ fields exist, their download is the next step.
   `token`, `apikey`, `api_key`, `access_token` removed: the same tile through
   another subdomain or after a key rotation is one entry. `{r}` is Leaflet's
   retina suffix: a tile is keyed for the device that downloaded it.
+- A WMS layer's source key is a hash of what selects its picture — the
+  service URL (normalized the same way), `layers`, `styles`, `version`,
+  `format`, `transparent` (`wmsSourceKey` in `wms.ts`). Two layers with the
+  same request share their tiles; the same layer with another format or
+  transparency is another source. A layer entry (`OfflineMapLayer`) and a
+  queue item carry how they are requested: `{ template, subdomains }` for
+  tiles, `{ kind: 'wms', wms: WmsConfig }` for WMS. Entries without a kind
+  were stored before WMS came and are tiles — the store needs no new version.
+  An entry also stores `layerId`, to find its configuration of today.
 - A tile is an `ArrayBuffer` (content type, bytes, fetch time, `ETag`,
   `Last-Modified`), shown through an object URL; a small cache keeps the last
   400 so a pan does not reread the store per tile.
@@ -2866,9 +2915,20 @@ offline_max_tiles integer DEFAULT NULL -- tiles one area may take; NULL: no budg
 - The engine works through the persisted queue: at most six tiles in flight
   and four per host, 15 s per request, a pause once on `Retry-After`, a stop
   after ten failures in a row (the area is `incomplete`, its queue stays). A
-  response counts as a tile only with an `image/*` content type and 0 to 5
-  MB. It waits while `onlineAtom` is false and resumes by itself. Every
+  response counts as a tile only when it is a picture of 0 to 5 MB
+  (`readImage` in `tileImage.ts`): an `image/*` content type, or — some WMS
+  label a picture `application/octet-stream` — an image's first bytes. A WMS
+  exception report comes with status 200 and is no picture: a failed tile.
+  It waits while `onlineAtom` is false and resumes by itself. Every
   processed tile leaves the queue as it is processed — a reload resumes.
+- WMS items go through a second scheduler: four in flight, **two per
+  service** — a WMS renders each tile on request. The url of a WMS item is
+  built by Leaflet itself (`wmsTileUrl`): a detached `WMSTileLayer` whose
+  `_map` is an object with `Map.prototype`'s methods and the CRS. That is
+  what `getTileUrl` needs of a map — `unproject` and `getPixelWorldBounds` —
+  so the queue asks for the very tiles the layer on the map requests,
+  whatever Leaflet's parameter order and encoding. `tests/offlineMaps/wms.test.ts`
+  pins the parity against a real map mounted under happy-dom, and one url.
 - A refresh queues the stored tiles with their validators: an unchanged tile
   costs a 304 and only its fetch time is renewed. After a refresh the layers
   redraw (`offlineMapsRevisionAtom`).
@@ -2880,8 +2940,11 @@ offline_max_tiles integer DEFAULT NULL -- tiles one area may take; NULL: no budg
 ## Serving
 
 `OfflineTileLayer` (a Leaflet `TileLayer` subclass behind a react-leaflet
-wrapper) answers every raster layer of the app — `Background.tsx`,
-`TilesLayer.tsx`; the WMS wrapper is untouched until WMS downloads come.
+wrapper) answers the backgrounds and the tile layers — `Background.tsx`,
+`TilesLayer.tsx`. `OfflineWMSTileLayer` (Leaflet's `WMSTileLayer` behind its
+own wrapper) answers the WMS layers — `WmsLayer/WMS.tsx`. Both show a tile
+through one loader, `offlineTileLoader.ts`; `offlineGrid.ts` binds either to
+its host and to Leaflet's tile lifecycle.
 
 1. A stored tile is shown from the device, online or not.
 2. Offline — the state, or "Karten nur vom Gerät laden" — a tile beyond the
@@ -2904,6 +2967,103 @@ a hint when the probe fails.
 downloaded areas while offline. Every tile carries its URL in
 `data-tile-url` — the e2e specs find tiles by it, since `src` is an object
 URL. A tile past its cache duration is not served.
+
+Leaflet drops the tiles a zoom change leaves unfinished without
+`_removeTile` (`TileLayer._abortLoading`): the layers listen for its
+`tileabort` event and release those tiles — an earlier version leaked their
+abort controllers and object urls.
+
+**WMS layers take the server first while online** (`networkFirst` in the
+loader): a WMS layer's pictures change (parcels, protection zones), a
+downloaded tile shown from the device would freeze at download time and form
+a seam against everything outside the area. Where the server does not answer
+— a timeout, no connection, a status, an exception report — the device does:
+a stored tile, else a scaled parent, else the placeholder. Not `online` —
+offline, unstable, "Karten nur vom Gerät laden" — the device comes first, as
+for every tile layer. When the server's answer was an exception, the failure
+reaches the `tileerror` handler with the answer's text (`TileFailure`), so
+`onTileError.ts` parses it and fetches nothing a second time; the handler
+retries a tile once in place (`retry`) before it reports it. Only a tile
+shown as an image (a server without CORS) is fetched again for its body.
+
+## WFS layers
+
+**The table.** `_ps_offline_wfs_features` (DDL in `offlineWfsStore.ts`):
+`offline_map_id`, `vector_layer_id`, `feature_id` (primary key together),
+`properties jsonb`, `geometry geometry(Geometry, 4326)`, `bytes`,
+`fetched_at`; a GiST index on the geometry and one on area and layer.
+Client-only — never in a shape, never in a role policy; sign-out wipes
+PGlite with it. `SqlInitializer` creates it at each of its three exits
+(stamped, healed, fresh): it needs PostGIS, which exists only once the
+schema does — an earlier placement next to `_ps_local_meta` failed on every
+fresh database with `type "geometry" does not exist`, and the e2e's red
+banner caught it. Rows enter only through the job, one transaction per box.
+
+**The job** (`wfsDownloader` in `actions.ts`, `WfsDownloader`): per WFS layer
+of an area, after the tiles.
+
+1. The area's bounds in the service's CRS, as the renderer sends them
+   (`wfsBoxOf`: the `crs` table's proj4, easting first, no CRS named — the
+   services read a bare box in their own CRS and ignore one in EPSG:4326).
+2. A sample of 20 features: what one weighs. A request carries at most
+   2'000 features and 16 MB, never fewer than 20 — 13.6 KB a polygon makes
+   1'176 a request.
+3. `resultType=hits` for the area (`parseWfsHits`: `numberMatched` in 2.0.0,
+   `numberOfFeatures` in 1.1.0, attribute or element; `unknown` is null).
+   More than `WFS_MAX_FEATURES` (50'000): nothing is fetched, the area is
+   incomplete. 1.0.0 does not count.
+4. `planWfsBoxes`: a box holding fewer than the limit is fetched as it is,
+   one holding more is split in four, to a depth of six; the root's count is
+   reused.
+5. Each box: a GetFeature for what it was counted at, reprojection to
+   WGS84 (by the CRS the answer names, else the service's, through the `crs`
+   table — `projectGeometry`), stored in one transaction. Fewer features
+   than counted: the service caps below the count, and the quarters are
+   counted and fetched anew — a silent cap costs no features. The most a
+   request carries of an uncounted box: its quarters follow.
+6. Five boxes failed in a row: the rest counts as missing.
+
+A feature's id is the service's own (`s…`) or a hash of its geometry and
+properties (`h…`): MapServer sends none, so the hash is the rule. It stays
+the same as long as the feature does — a refresh renews row by row and
+deletes what the service no longer has only once it is through
+(`fetched_at` before the refresh's start); a stopped refresh leaves the old
+rows. A download (first, resumed, after a changed layer) starts afresh for a
+layer that is not complete; a layer whose `features` count the area holds
+already is left as it is. Results: `total` (null where nobody counted),
+`done`, `failed`, `bytes`, `tooMany`, `truncated`, `error`.
+
+**The renderer** (`VectorLayer/WFS.tsx`): while `online`, the fetch per
+viewport as before; where it fails and the table holds features of the
+viewport, they stand in. Not `online` — offline, unstable, "Karten nur vom
+Gerät laden" — the server is not asked at all: the layer runs the uploaded
+layers' viewport query (`offlineWfsFeaturesSql`) over the areas that hold
+it, not expired, and shows the result; `display_by_property` reads the same
+values (`rememberWfsFeatureValues`). Where no area holds the layer, nothing
+is queried.
+
+**The click** (`ClickListener`): the rendered features are hit-tested with
+their properties, so a feature's info works offline. The per-click GetFeature
+of a WFS layer is skipped while offline; a click on an active WFS layer
+outside every area that holds it says so once (`wfsInfoNeedsConnection`).
+
+**The view:** a WFS layer has no level. `useWfsMeasure` counts the area
+(`measureWfsArea`: one hits and one sample of 20) and shows *n Objekte ·
+size · time*, recounted when the view comes to rest; the total line counts
+tiles and features (`offlineMapsTotalWithFeatures`). More than 50'000
+features, or none: the row says why and the layer stays out of the download;
+an uncounted or unreachable service shows the count as unknown and lets the
+download try.
+
+**The spike** (2026-12-02, the federal wild quiet zones and Zürich's
+OGD-Daten, both UMN MapServer): `hits` in 1.1.0 and 2.0.0; `count` and
+`startIndex` page; no cap below what was asked (1165 of 1165 unpaged);
+GeoJSON `application/json; subtype=geojson`; no feature ids; the answer in
+EPSG:2056, easting first, in both versions alike; CORS `*` / the reflected
+origin. Bytes: 13.6 KB a polygon (15.8 MB for 1165), 3.4 KB a groundwater
+protection polygon — the proposal's 600 bytes hold for points only. That is
+why requests are bounded by measured bytes and the view measures instead of
+assuming.
 
 ## Connection states
 
@@ -2944,6 +3104,18 @@ between sessions:
   at a time — otherwise CARTO areas would expire in the field;
 - tiles past their duration are deleted; an area that lost every layer to it
   stays as `expired`, and **Aktualisieren** downloads it again;
+- **a changed layer**: an area whose stored layer carries a `layerId` whose
+  plan of today has another `configHash` (a WMS layer's transparency, a tile
+  layer's template) shows *Ebene geändert – aktualisieren*. The status is
+  derived in the view (`changedLayersOf` in `plan.ts`), never stored.
+  **Aktualisieren** then re-plans the area with the configuration of today:
+  the tiles of the old one that nothing needs go, every tile is queued —
+  the stored ones are linked, not fetched — and the changed layer downloads
+  anew.
+- the features of a WFS layer past the service's `offline_max_days` go row
+  by row (`fetched_at`); a layer without rows is stale like a tile layer
+  past its duration, and an area that lost every layer stays `expired`;
+  removal deletes the area's rows with it;
 - an area whose project the account no longer has goes — **only once the
   sync is up to date**. A project whose rows have not arrived yet is not
   gone; an earlier version removed areas on an empty `projects` table at
@@ -2952,8 +3124,9 @@ between sessions:
 
 ## Rules for changes
 
-1. Every raster layer renders through `OfflineTileLayer`. A react-leaflet
-   `<TileLayer>` for map data is a bug.
+1. Every raster layer renders through `OfflineTileLayer` or
+   `OfflineWMSTileLayer`, and through the one loader. A react-leaflet
+   `<TileLayer>` or `WMSTileLayer` for map data is a bug.
 2. Tiles enter the store only through the download engine.
 3. A new built-in source goes into `sourcePolicies.ts` first, with its terms
    read and dated. OpenStreetMap stays `never`.
@@ -2962,6 +3135,9 @@ between sessions:
 6. Query the store's indexes by their own keys and read rows, never keys.
 7. The policy columns are the project's to set; an app key in a template
    overrides them with the app's budget.
+8. The WFS table is the browser's alone: never in a shape, never in a role
+   policy, and rows enter it only through the job. A WFS layer asks its
+   service only while `online`.
 
 ## Verified with
 
@@ -2973,12 +3149,40 @@ between sessions:
   `downloadEngine.test.ts` (10): the engine against the in-memory store with
   a fetch double — download, linking, failures, pause while offline, cancel,
   `Retry-After`, the 304 of a refresh, a tile freed with its last area.
+- `tests/offlineMaps/wfs.test.ts` (22): the request per version, the count
+  of a hits answer, the box of an area in LV95, the splitting by count and by
+  depth, the id of a feature, the measuring of an area.
+  `tests/offlineMaps/wfsDownload.test.ts` (12) runs the job against a real
+  PGlite and a fetch double of a server in LV95: one box, 2'100 features in
+  four, a cap below the count, a 1.0.0 service that does not count, too
+  many, no GeoJSON, failing requests, a refresh, a cancel, the offline
+  pause, and the viewport query reading the features back in WGS84.
+- `e2e/offline-maps-wfs.spec.ts`: the WFS server routed in the page, in
+  LV95 — the view counts 6 features, the download stores them in WGS84 keyed
+  by content (read through `window.__pglite_db__`), a zoom asks the service
+  online (the control) and nothing "device only" or offline, a click shows a
+  feature's properties with no request and no hint, removal empties the
+  table.
 - `e2e/offline-maps.spec.ts`: on the dev stack, with the tile server routed
   in the page — the download view downloads the view at level 12, the store
   holds exactly the planned tiles, "device only" serves every tile with no
   request, a level beyond the download is scaled from a stored parent after a
   reload, offline (two failed probes) the map asks for nothing, **Refresh**
   renews every tile with a conditional request, **Remove** empties the store.
+- `tests/offlineMaps/wms.test.ts` (22, happy-dom): the WMS source key, the
+  parity of the queue's urls with a mounted Leaflet layer, the engine at two
+  per service, an exception report with status 200 as failed, an
+  `application/octet-stream` picture stored, the sample, the cost, the
+  changed layers.
+- `e2e/offline-maps-wms.spec.ts`: the WMS server routed in the page — the
+  view lists the layer with its service and downloads it (every request a
+  GetMap the map would make), "device only" serves it with no request,
+  online again the WMS is asked first, offline the map asks for nothing, an
+  exception report is reported from the answer (two requests per tile, not
+  three) with the device standing in, a changed transparency shows *Layer
+  changed* and **Refresh** downloads the layer anew, **Remove** empties the
+  store. `e2e/wms-info-offline.spec.ts` and `e2e/layer-activation.spec.ts`
+  read `data-tile-url` now too.
 - `e2e/tile-layers.spec.ts`, `e2e/background-layers.spec.ts` read
   `data-tile-url` now; `e2e/offline-sync.spec.ts` is unaffected.
 - The serving paths were also driven by hand in a browser against a seeded
@@ -2987,10 +3191,11 @@ between sessions:
 
 ## Not in v1
 
-- WMS and WFS layers: the policy fields are in their forms, the download and
-  the serving are not built. WMS will answer from the device only when the
-  state is not `online` — its layers change, and a downloaded one shown from
-  the device would form a seam against everything outside the area.
+- A WFS that answers GML only: the job reports it and the layer is missing
+  from the area. The seed list leaves such services out.
+- The info of a WFS layer outside every downloaded area, offline: the hint
+  says so. Within an area the downloaded features answer.
+- Geometry is not simplified: features are stored as delivered.
 - The info of a WMS layer is a GetFeatureInfo request the server answers per
   click; there is nothing to store for it. While the app is offline, or the
   map's state is `offline`, a click on the map skips those requests and shows
@@ -2999,3 +3204,201 @@ between sessions:
   its info offline once WFS downloads exist.
 - Areas prepared for a whole project, a shortcut per place, downloads while
   the app is closed.
+
+# 21 Map Providers Of A New Project
+
+## What it is
+
+A new project starts with the map services a Swiss nature-conservation user
+typically needs, without anyone adding them: the federal WMS, the services of
+twenty-one cantons — their general WMS, or the nature-conservation ones where
+the canton has no single service —, the WFS that answer GeoJSON, and four
+intercantonal data sets (wildlife rest zones, forest reserves, biodiversity
+promotion areas, river revitalisation).
+Backgrounds need no rows: swisstopo's national map in colour and in grey and
+its aerial imagery are built-in (`layers/backgroundLayers.ts`), like
+OpenStreetMap, CARTO and Esri — they cover Switzerland alone and end at level
+19, 19 and 20.
+
+## The seed
+
+One list, in `provision_project_map_providers` of
+`backend/db/init/08_mapProviders.sql`, by canton; to add a provider is a line
+there and a re-run of the backfill. Verified on 2026-12-01 and 02, each by a
+request from this machine with the app's origin: GetCapabilities answers 200
+with a real OGC document and `Access-Control-Allow-Origin`, a WFS answered a
+GetFeature in GeoJSON. The counts are what the app's listing offers
+(`listableWmsLayers`, below).
+
+| Canton | URL | What it offers |
+| --- | --- | --- |
+| Bund | `https://wms.geo.admin.ch/` (WMS) | 899 layers: the federal inventories (BLN, amphibians, raised bogs, fens, dry grasslands, floodplains, moor landscapes, forest reserves), wildlife zones, the national park, agriculture, hydrology, boundaries |
+| Zürich | `https://maps.zh.ch/wfs/OGDZHWFS` (WFS) | 532 feature types: nature reserves, protection zones, forest reserves, inventories of dragonflies, reptiles, butterflies, grasshoppers, bird records, waters, forest lines, zoning |
+| Zürich | `https://wms.zh.ch/BundInvZH`, `…/FnsInvZHWMS`, `…/FnsSchutzanordnungenZHWMS`, `…/FnsLRKZHWMS`, `…/FNSAmphZH`, `…/WaldWNBZHWMS`, `…/WaldVKWMS`, `…/OrthoZHWMS` (WMS) | 11, 2, 18, 23, 7, 3, 2 and 27 layers: the federal inventories in the canton's view, the nature reserve inventory of 1980/1995, legally binding protection zones, biotope and vegetation mapping, amphibian passage structures, forest sites of natural value, the forest vegetation map, orthophotos 2014–2025 |
+| Appenzell AR | `https://www.geoportal.ch/services/wms/ktar` (WMS) | 262: all open geodata |
+| Appenzell IR | `https://www.geoportal.ch/services/wms/ktai` (WMS) | 231: all open geodata |
+| Aargau | `https://wms.geo.ag.ch/public/` (WMS) | 387: all open geodata |
+| Basel-Landschaft | `https://geowms.bl.ch` (WMS) | 589 in EPSG:4326: all open geodata — asked for 1.3.0, see below |
+| Basel-Stadt | `https://wms.geo.bs.ch/` (WMS) | 1'899: all open geodata |
+| Bern | `www.geoservice.apps.be.ch/geoservice3/services/a42geo/of_biota01_de_ms_wms/MapServer/WMSServer` (WMS) | 43: hunting and regulation zones, predator reports |
+| Freiburg | `geo.fr.ch/arcgis/services/PortailCarto/{Theme_nature_paysage, Theme_faune_chasse_peche, Theme_foret}/MapServer/WMSServer` (WMS) | 39, 22 and 17: nature and landscape, fauna, hunting and fishing, forest |
+| Genf | `vector.sitg.ge.ch/arcgis/services/{DPS_INVENTAIRE, FFP_CORRIDORS_GRANDE_FAUNE, FFP_SITES_PRIORITAIRES_FAUNE}/MapServer/WMSServer` (WMS) | 1 each: the inventories, wildlife corridors, priority fauna sites |
+| Glarus | `https://wms.geo.gl.ch` (WMS), `https://wfs.geo.gl.ch` (WFS) | 261 layers, 185 feature types: all open geodata |
+| Graubünden | `https://wms.geo.gr.ch/naturschutz` (WMS) | 23: biotopes, fens, floodplains, amphibian spawning areas |
+| Neuenburg | `https://sitn.ne.ch/services/wms` (WMS) | 365: all open geodata |
+| Schaffhausen | `https://wms.geo.sh.ch/wms` (WMS), `https://wfs.geo.sh.ch/wfs` (WFS) | 216 layers, 196 feature types |
+| Schwyz | `https://wms.geo.sz.ch` (WMS) | 172: the layers in EPSG:4326 — the rest of the service is LV95 only |
+| Solothurn | `https://geo.so.ch/api/wms` (WMS), `https://geo.so.ch/api/wfs` (WFS) | 569 layers, 201 feature types |
+| Thurgau | `https://ows.geo.tg.ch/geofy_access_proxy/{oereb_amphibienlaichgebiete, oereb_waldreservate, fischereiverbote, jagdreviere, waldentwicklungsplan}` (WMS) | 8, 4, 6, 4 and 6 layers |
+| Thurgau | `https://ows.geo.tg.ch/geofy_access_proxy/oereb_amphibienlaichgebiete` (WFS) | amphibian spawning areas |
+| Tessin | `https://wms.geo.ti.ch/service` (WMS) | 1'215: all open geodata |
+| Uri | `https://geo.ur.ch/wms` (WMS), `https://geo.ur.ch/wfs` (WFS) | 343 layers, 466 feature types: all open geodata |
+| Waadt | `https://www.ogc.vd.ch/public/services/OGC/wmsVD/Mapserver/Wmsserver` (WMS) | 440: all open geodata |
+| Zug | `https://services.geo.zg.ch/ows/naturschutz` (WMS and WFS), `…/ows/naturobjekte` (WMS) | 11 layers and 9 feature types, 8 layers: nature reserves, contractual areas, natural objects |
+| Wallis | `https://sit.vs.ch/arcgis/services/{Nature, ENVIRONNEMENT}/MapServer/WMSServer` (WMS) | 14 and 35: nature, environment |
+| interkantonal | `https://geodienste.ch/db/{wildruhezonen_v2_1_1, waldreservate_v2_0_0, lwb_biodiversitaetsfoerderflaechen_v2_0_0, revitalisierung_fliessgewaesser_v1_2_0}/deu` (WMS and WFS each) | 6, 6, 6 and 12 layers; the data sets of the harmonised cantonal model, for the cantons that deliver them |
+
+What it costs: the first client that opens a project downloads about 23 MB of
+capabilities for these (the federal service, Tessin, Basel-Stadt,
+Basel-Landschaft, Aargau, Schwyz, Uri, Glarus, Waadt and the two Appenzell
+carry most of it; parsing takes 30–235 ms per service) and stores about
+8'200 WMS layer rows and 1'400 WFS rows, which sync once. The thematic
+services are a few KB each.
+
+Only the url is seeded. Version, formats and layers come from
+`AutoFetchCapabilities`; the offline fields keep their defaults — whether a
+provider may be downloaded is the project's answer to give.
+
+## How it works
+
+As the project area layer (§9), in the same file's manner:
+
+- `provision_project_map_providers(project_id)` inserts the services, each
+  under an id derived (md5, version and variant nibble set to 8) from its
+  kind, url and the project — so the client that creates a project offline
+  and the server that applies its queued insert make the same rows with the
+  same ids, and what Electric delivers of them reconciles by primary key.
+  Nothing is queued for them.
+- `projects_provision_map_providers_trigger` runs after
+  `projects_insert_owner_trigger` and is silent while `electric.syncing` is
+  set: a project that syncs in gets its providers as rows. The browser
+  database installs the file through `SqlInitializer.tsx` (it is part of the
+  sources hash), the unit databases through `tests/helpers/createTestDb.ts`.
+- A service is not seeded over one the project already has with that url,
+  with or without the trailing slash (your own `wms.geo.admin.ch` stayed
+  yours). Zug's WMS and WFS share a url; they are two rows in two tables.
+- A project may remove a seeded service; nothing brings it back but the
+  backfill, which gives every project the providers it lacks.
+- `23_backfillMapProviders.sql` runs it for all projects after the seed data
+  of a from-scratch init, and is safe to apply to an existing server — in a
+  transaction with `electric.syncing` set, as the file does: called plainly it
+  is a write like any other and needs a session with a role on the project.
+- An in-app dump import (`importProjectDump.ts`) removes the freshly seeded
+  services right before the dump's own rows go in (`TRIGGER_DERIVED_TABLES`,
+  §8), so a dump restores exactly what was dumped.
+
+On an existing server or the dev stack: apply `08_mapProviders.sql`, then
+`23_backfillMapProviders.sql`, each in its own transaction (as `postgres`
+into `ps_db`); then `npm run models:generate`, the two new functions get
+models. A rebuilt dev database gets both from its init chain.
+
+## The pickers and the listing
+
+- `components/shared/FilterableCombobox.tsx` is a dropdown with a filter, for
+  lists too long to scroll. The input shows the chosen option's label, typing
+  narrows the options by label and by value, closing without a choice brings
+  the label back. The choice stands while the list is narrowed — an editable
+  combobox reports its selection cleared as soon as the typed text leaves the
+  chosen label, and that report comes from the input, before the component
+  re-renders and whether or not the list is open yet, so it is told apart by
+  the event's target. The filter is `modules/filterOptions.ts`.
+- It is the layer dropdown of the WMS and the WFS form
+  (`ServiceLayerPicker.tsx`), and — `filterable` on `DropdownField` — the
+  service dropdown of both forms. Every other `DropdownField` of the app
+  stays a plain dropdown.
+- `listableWmsLayers` (`getWmsCapabilitiesData.ts`) offers every named layer
+  at any depth that renders in EPSG:4326, each once — with the coordinate
+  systems of its parent where it declares none of its own, as the WMS
+  standard says (Ticino's service declares them on its groups only). The
+  federal service keeps its orthophoto and the wildlife rest zones inside
+  groups of their own name. The listing used to stop at the top level (132
+  of Ticino's 1'215).
+- Asked without a version, a server may answer in WMS 1.1.1 — the parser
+  gives its layers no CRS, so none would be listed.
+  `getWmsCapabilitiesData` asks such a server once more for 1.3.0, quietly (a
+  refusal is no error of the user's, and does not count as the network being
+  down); Basel-Landschaft speaks it. A server that has only 1.1.1 keeps that
+  answer.
+
+## Terms
+
+- **Read, on 2026-12-01.** The [general terms of the
+  FSDI](https://www.geo.admin.ch/en/general-terms-of-use-fsdi) (swisstopo
+  COSIG / 01.01.2025): use "does not require registration and is
+  free-of-charge"; fair use — the WMS is rated at 20 requests a minute for a
+  360'000-pixel image, web applications with 20'000 users a day count as fair
+  use; a source reference is required, as the map viewer shows it. The app
+  requests 256-pixel tiles, one request each. There is no federal WFS any
+  more: `wfs.geo.admin.ch` and `ogc.geo.admin.ch` do not resolve, and the
+  WMS host rejects `service=WFS`. — [swisstopo's terms for the free geodata
+  and geoservices](https://www.swisstopo.admin.ch/de/nutzungsbedingungen-kostenlose-geodaten-und-geodienste)
+  (the backgrounds) §2 allow commercial use, "©swisstopo" is an accepted
+  source reference, the WMTS is rated at 1'200 requests a minute. — Kanton
+  Zürich: opendata.swiss "Freie Nutzung", commercial use allowed, a source
+  reference recommended; every service declares `Fees` and
+  `AccessConstraints` none. — Glarus (Open Data, commercial use allowed,
+  a source reference asked for), Appenzell AR (free for non-commercial and
+  commercial use; "Quelle: Geodaten des Kantons Appenzell Ausserrhoden" when
+  published), Uri (Lisag, Open Government Data, commercial use allowed),
+  Bern (Nutzungsbedingungen kantonaler Geodaten: free for private and
+  commercial use), Aargau (Nutzungsbedingungen AGIS), Basel-Stadt and
+  Solothurn (free of charge), Graubünden (free of charge), Valais
+  (CC BY-SA 4.0), Basel-Landschaft (embedding with the source "WMS data: ©
+  Amt für Geoinformation BL") — the smaller cantons read on 2026-12-02.
+- **Not read one by one:** the services of the remaining cantons. The owner
+  decided on 2026-12-01 to seed them too, on the ground that the cantons are
+  obliged by law to keep their geodata open (the owner's reading; it is the
+  owner who answers for a seeded provider's terms). The intercantonal
+  `geodienste.ch` services defer to the terms of the cantons that deliver
+  the data set.
+
+Left out:
+
+- **Not usable from a browser:** St. Gallen (403 as soon as an `Origin`
+  header is sent; confirmed again on 2026-12-02, no alternative host), Jura
+  (EPSG:4326 on 1 of 540 layers, 10 requests a minute).
+- **Commercial use needs a permit:** Obwalden and Nidwalden, whose operator
+  GIS Daten AG says so in its terms
+  ([gis-daten.ch](https://www.gis-daten.ch/geodaten/nutzungsbedingungen-fuer-geodaten-und-geodienste/),
+  read 2026-12-02). Their services (`https://www.gis-daten.ch/wms/ow/service`
+  and `…/wms/nw/service`) work from a browser and are two lines in the list
+  once the owner holds the permit or decides otherwise.
+- **WFS that answer GML only:** Basel-Stadt, Schwyz, Bern, Fribourg, Valais.
+- **The cadastre** (`AVfarbigZHWMS` and the like): commercial use needs a
+  licence.
+- **Lucerne** serves one product per service and has no general WMS to seed.
+- No public WMS/WFS exists from InfoSpecies, InfoFlora, info fauna/karch, the
+  Vogelwarte, Pro Natura or BirdLife; species records come through the
+  federal service and the cantonal inventories.
+
+## Verified with
+
+- `tests/mapProviders.test.ts` (6): two in-memory Postgres — the offline
+  creator and the server with the permission triggers and
+  `apply_operations` — get the same rows under the same ids, what Electric
+  re-delivers does not double, the trigger is silent for a synced project,
+  the backfill is idempotent and refused outside its transaction, an existing
+  service is not taken over, a removed one stays removed.
+- `tests/wmsServiceLayers.test.ts` (5), `tests/filterOptions.test.ts` (2),
+  `tests/swisstopoBackgrounds.test.ts` (2), `tests/projectDumpImport.test.ts`
+  (the seeded services of a dump), `tests/capabilitiesFetch.test.ts` (the
+  second request for 1.3.0, and a server that has only 1.1.1).
+- `e2e/service-layer-picker.spec.ts`: the pickers in a real browser — the
+  service field narrowed with the service standing, the layer picker's filter
+  by label and by name, nothing matches, Escape, a choice stored and synced,
+  kept over a reload, replaced, cleared with the icon.
+- `e2e/background-layers.spec.ts`: the three swisstopo backgrounds render
+  their tiles, one at a time, with their attribution.
+- On the dev database, in a rolled-back transaction: a project created
+  through `apply_operations` as `app_user` gets its services, the owner reads
+  them through the row policies, a synced insert stays silent.

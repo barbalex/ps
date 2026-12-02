@@ -1,16 +1,25 @@
-import { useEffect, useState, useCallback, useRef } from 'react'
+import { useEffect, useState, useCallback, useRef, useMemo } from 'react'
 import { useMap, useMapEvents } from 'react-leaflet'
 import type * as L from 'leaflet'
 import XMLViewer from 'react-xml-viewer'
 import { MdClose } from 'react-icons/md'
-import { useDebouncedCallback } from 'use-debounce'
+import { useDebounce, useDebouncedCallback } from 'use-debounce'
 import proj4 from 'proj4'
 import reproject from 'reproject'
-import { usePGlite } from '@electric-sql/pglite-react'
-import { useSetAtom } from 'jotai'
+import { useLiveQuery, usePGlite } from '@electric-sql/pglite-react'
+import { useAtomValue, useSetAtom } from 'jotai'
 
 import { VectorFeatures } from './VectorFeatures.tsx'
 import type { VectorProps } from './index.tsx'
+import {
+  viewportParams,
+  VIEWPORT_ENVELOPE_DEBOUNCE_MS,
+} from '../viewportEnvelope.ts'
+import {
+  offlineWfsFeature,
+  offlineWfsFeaturesSql,
+  type OfflineWfsRow,
+} from '../../../../modules/offlineMaps/offlineWfsStore.ts'
 
 import type Crs from '../../../../models/public/Crs.ts'
 
@@ -30,6 +39,9 @@ import { setShortTermOnlineFromFetchError } from '../../../../modules/setShortTe
 import { httpGet } from '../../../../modules/httpGet.ts'
 import {
   addNotificationAtom,
+  effectiveMapConnectivityAtom,
+  mapViewportBoundsAtom,
+  offlineMapRegionsAtom,
   removeNotificationAtom,
 } from '../../../../store.ts'
 import styles from './WFS.module.css'
@@ -107,6 +119,47 @@ export const WFS = ({ layer, layerPresentation }: VectorProps) => {
       [wfsDefaultCrsArray[0], wfsDefaultCrsArray[2]].join(':')
     : 'EPSG:4326'
 
+  // the offline maps: the features of the downloaded areas that hold this
+  // layer, read from the browser's table like an uploaded layer's. While the
+  // connection is not online they are what the layer shows; online, the
+  // server is asked and they stand in where it does not answer
+  const connectivity = useAtomValue(effectiveMapConnectivityAtom)
+  const regions = useAtomValue(offlineMapRegionsAtom)
+  const rawBounds = useAtomValue(mapViewportBoundsAtom)
+  const [bounds] = useDebounce(rawBounds, VIEWPORT_ENVELOPE_DEBOUNCE_MS)
+  const areaIds = useMemo(
+    () =>
+      regions
+        .filter(
+          (region) =>
+            region.status !== 'expired' &&
+            region.layers.some(
+              (other) =>
+                other.kind === 'wfs' && other.layerId === layer.vector_layer_id,
+            ),
+        )
+        .map((region) => region.offline_map_id),
+    [regions, layer.vector_layer_id],
+  )
+  // nothing is asked where no downloaded area holds the layer
+  const deviceRows = useLiveQuery<OfflineWfsRow>(
+    offlineWfsFeaturesSql,
+    areaIds.length ?
+      [layer.vector_layer_id, areaIds, ...viewportParams(bounds)]
+    : [],
+  )
+  const fromDevice = useMemo(
+    () => (deviceRows?.rows ?? []).map(offlineWfsFeature),
+    [deviceRows],
+  )
+  const deviceData = useMemo<GeoJSON.FeatureCollection | null>(
+    () => ({ type: 'FeatureCollection', features: fromDevice }),
+    [fromDevice],
+  )
+  // the latest, for a fetch that fails while online
+  const deviceRef = useRef({ features: fromDevice, data: deviceData })
+  deviceRef.current = { features: fromDevice, data: deviceData }
+
   // the padded bbox and zoom of the last successful fetch — used to skip
   // refetches when the viewport only moved within the fetched window
   const lastFetchRef = useRef<{ bbox: Bbox; zoom: number } | null>(null)
@@ -156,11 +209,15 @@ export const WFS = ({ layer, layerPresentation }: VectorProps) => {
           error,
         })
         setError(undefined)
-        return addNotification({
-          title: `Fehler beim Laden der Geometrien für ${layer.label}`,
-          body: (error as Error).message,
-          intent: 'error',
-        })
+        // what the device holds of the viewport stands in
+        if (!deviceRef.current.features.length) {
+          return addNotification({
+            title: `Fehler beim Laden der Geometrien für ${layer.label}`,
+            body: (error as Error).message,
+            intent: 'error',
+          })
+        }
+        return setData(deviceRef.current.data)
       }
       if (!res.ok) {
         // the server responded with a status code that falls out of the range of 2xx
@@ -171,6 +228,10 @@ export const WFS = ({ layer, layerPresentation }: VectorProps) => {
           statusText: res.statusText,
           data: res.data,
         })
+        // what the device holds of the viewport stands in
+        if (deviceRef.current.features.length) {
+          return setData(deviceRef.current.data)
+        }
         // only strings can be rendered in the error dialog
         setError(typeof res.data === 'string' ? res.data : null)
         return addNotification({
@@ -269,27 +330,41 @@ export const WFS = ({ layer, layerPresentation }: VectorProps) => {
     fetchData()
   }, 600)
 
-  // moveend covers pans, drags and zooms (leaflet fires it after zoomend)
+  // moveend covers pans, drags and zooms (leaflet fires it after zoomend).
+  // Not online the server is not asked: the device shows
+  const connectivityRef = useRef(connectivity)
+  connectivityRef.current = connectivity
   useMapEvents({
-    moveend: () => fetchIfViewportLeftWindow(),
+    moveend: () => {
+      if (connectivityRef.current === 'online') fetchIfViewportLeftWindow()
+    },
   })
 
   useEffect(() => {
-    fetchData()
-  }, [fetchData])
+    if (connectivity === 'online') fetchData()
+    // back from online: nothing asked anew — the device shows
+  }, [fetchData, connectivity])
+
+  // the shown data: the device's while the connection is not online, else
+  // what the server gave
+  const online = connectivity === 'online'
+  const shown = online ? data : deviceData
+  useEffect(() => {
+    if (!online) rememberWfsFeatureValues(layer.vector_layer_id, fromDevice)
+  }, [online, fromDevice, layer.vector_layer_id])
 
   // notif cleanup after commit — writing atoms during render is a side
   // effect (and re-ran on every render)
   useEffect(() => {
     removeNotifs()
-  }, [removeNotifs, data])
+  }, [removeNotifs, data, shown])
 
   return (
     <>
       <VectorFeatures
         layer={layer}
         layerPresentation={layerPresentation}
-        data={data}
+        data={shown}
       />
       <Dialog
         onOpenChange={() => setError(null)}

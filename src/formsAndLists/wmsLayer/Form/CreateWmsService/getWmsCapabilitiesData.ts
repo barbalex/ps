@@ -19,6 +19,8 @@ type CapabilitiesLayer = {
   CRS?: string[]
   Style?: { LegendURL?: { OnlineResource?: string }[] }[]
   BoundingBox?: { crs?: string; extent?: number[] }[] | { crs?: string; extent?: number[] }
+  // the layers of a group
+  Layer?: CapabilitiesLayer[]
 }
 
 type Capabilities = {
@@ -28,7 +30,8 @@ type Capabilities = {
       GetMap?: { Format?: string[] }
       GetFeatureInfo?: { Format?: string[] }
     }
-    Layer?: { Layer?: CapabilitiesLayer[] }
+    // the service's one top layer holds the offered ones
+    Layer?: CapabilitiesLayer
   }
 }
 
@@ -95,6 +98,52 @@ export const wgs84ExtentForLayer = (
   return undefined
 }
 
+// how deep a capabilities document is searched for layers
+const MAX_LAYER_DEPTH = 5
+
+/**
+ * The layers a service offers in the layer dropdown: every named layer of
+ * the document, at any depth, that renders in EPSG:4326 — a group by its
+ * name (a WMS draws its children for it) and the children of a group, each
+ * once. The federal service keeps its orthophoto and the wildlife rest zones
+ * inside groups, under names of their own. A layer without a name cannot be
+ * asked for and is left out.
+ *
+ * A layer that declares no coordinate systems of its own has those of its
+ * parent, as the WMS standard says: Ticino's service declares them on the
+ * groups only, on none of its 939 layers.
+ */
+export const listableWmsLayers = (
+  root: CapabilitiesLayer | undefined,
+): CapabilitiesLayer[] => {
+  const layers = new Map<string, CapabilitiesLayer>()
+  const crsOf = new Map<string, string[]>()
+  const visit = (
+    layer: CapabilitiesLayer | undefined,
+    depth: number,
+    inheritedCrs: string[] | undefined,
+  ) => {
+    if (!layer || depth > MAX_LAYER_DEPTH) return
+    const crs = layer.CRS?.length ? layer.CRS : inheritedCrs
+    // the first one wins: for a group and the child of its name that is the
+    // group, as the dropdown always listed it
+    if (layer.Name && !layers.has(layer.Name)) {
+      layers.set(layer.Name, layer)
+      crsOf.set(layer.Name, crs ?? [])
+    }
+    for (const child of ([] as CapabilitiesLayer[]).concat(layer.Layer ?? [])) {
+      visit(child, depth + 1, crs)
+    }
+  }
+  for (const layer of ([] as CapabilitiesLayer[]).concat(root?.Layer ?? [])) {
+    visit(layer, 1, root?.CRS)
+  }
+  return [...layers].filter(([, layer]) =>
+    // a layer named like an earlier one has that one's coordinate systems
+    crsOf.get(layer.Name ?? '')?.includes('EPSG:4326'),
+  ).map(([, layer]) => layer)
+}
+
 export const getWmsCapabilitiesData = async (
   args: GetWmsCapabilitiesDataArgs,
 ) => {
@@ -127,7 +176,7 @@ const getWmsCapabilitiesDataForService = async ({
   const db = store.get(pgliteDbAtom)!
   const serviceData: ServiceData = {}
 
-  const capabilities = (await getCapabilities({
+  let capabilities = (await getCapabilities({
     url: service.url,
     service: 'WMS',
   })) as Capabilities | undefined
@@ -135,6 +184,20 @@ const getWmsCapabilitiesDataForService = async ({
   // no Capability object: no capabilities at all, or the url served
   // something that is not a WMS capabilities document (e.g. a website)
   if (!capabilities?.Capability) return undefined
+
+  // Asked without a version, a server may answer in 1.1.1 — whose layers the
+  // parser gives no CRS, so none would be listed. Ask once more for 1.3.0:
+  // Basel-Landschaft's service, for one, speaks it. A server that has only
+  // 1.1.1 keeps that answer.
+  if (capabilities.version?.startsWith('1.1')) {
+    const newer = (await getCapabilities({
+      url: service.url,
+      service: 'WMS',
+      version: '1.3.0',
+      quiet: true,
+    }).catch(() => undefined)) as Capabilities | undefined
+    if (newer?.Capability) capabilities = newer
+  }
 
   const imageFormats = capabilities?.Capability?.Request?.GetMap?.Format!.filter(
     (v) => v.toLowerCase().includes('image'),
@@ -188,10 +251,7 @@ const getWmsCapabilitiesDataForService = async ({
     })
   }
   // let user choose from layers
-  // only layers with crs EPSG:4326
-  const layers = ((capabilities?.Capability?.Layer?.Layer ?? []) as CapabilitiesLayer[]).filter((v) =>
-    v?.CRS?.includes('EPSG:4326'),
-  )
+  const layers = listableWmsLayers(capabilities?.Capability?.Layer)
 
   const crsRes = await db.query<{ code: string; proj4: string }>(
     `SELECT code, proj4 FROM crs WHERE proj4 IS NOT NULL`,

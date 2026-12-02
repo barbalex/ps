@@ -5,7 +5,17 @@
 import { rangeSize, tileRange, tilesOfRange } from './tileMath.ts'
 import { budgetGroupId } from './sourcePolicies.ts'
 import type { ResolvedPolicy } from './sourcePolicies.ts'
+import { sourceKeyOfTemplate } from './tileKeys.ts'
 import type { OfflineBounds } from './types.ts'
+import {
+  ASSUMED_WMS_LATENCY_MS,
+  AVG_WMS_TILE_BYTES,
+  DOWNLOAD_PARALLEL_WMS,
+  wmsSourceKey,
+} from './wms.ts'
+import type { WfsConfig } from './wfs.ts'
+import { wfsConfigHash } from './wfs.ts'
+import type { WmsConfig, WmsSample } from './wms.ts'
 
 // until tiles of a source were measured
 export const AVG_TILE_BYTES = 25_000
@@ -23,14 +33,18 @@ export const SCALED_PARENT_LEVELS = 3
 export const DOWNLOAD_PARALLEL_PER_HOST = 4
 const ASSUMED_LATENCY_MS = 250
 
+// how a raster layer's tiles are requested, as the download view lists it
+export type LayerPlanSource =
+  | { kind: 'tiles'; template: string; subdomains?: string | null }
+  | { kind: 'wms'; wms: WmsConfig }
+  // a WFS layer has no level: its cost is counted, not estimated per tile
+  | { kind: 'wfs'; wfs: WfsConfig }
+
 // a raster layer as the download view lists it
-export type LayerPlan = {
-  // a background's reserved id, or a tile layer's id
+export type LayerPlan = LayerPlanSource & {
+  // a background's reserved id, or a tile layer's or a WMS layer's id
   id: string
   label: string
-  // the url template with the key in use
-  template: string
-  subdomains?: string | null
   // the provider's last level
   maxNativeZoom: number | null
   // the layer's own "Max. Zoom" (its presentation's), where it stops drawing
@@ -40,6 +54,12 @@ export type LayerPlan = {
   // the layer's configuration, to detect a change since the download
   configHash: string
 }
+
+// the source key of a layer in the offline store
+export const sourceKeyOf = (plan: LayerPlan) =>
+  plan.kind === 'wms' ? wmsSourceKey(plan.wms)
+  : plan.kind === 'wfs' ? `f${wfsConfigHash(plan.wfs)}`
+  : sourceKeyOfTemplate(plan.template)
 
 // the deepest level a layer can be downloaded to: the map's, the provider's
 // and the layer's own limit, and none of ours beyond the policy's. A tile
@@ -83,6 +103,47 @@ export const estimateBytes = (tiles: number, avgTileBytes = AVG_TILE_BYTES) =>
 
 export const estimateSeconds = (tiles: number) =>
   (tiles / DOWNLOAD_PARALLEL_PER_HOST) * (ASSUMED_LATENCY_MS / 1000)
+
+// what a tile of a layer costs: its bytes, and its time at the pace a
+// download takes from the source
+export type TileCost = {
+  avgBytes: number
+  parallel: number
+  latencyMs: number
+}
+
+// the cost of a layer's tiles: assumed, until a WMS layer was measured
+export const tileCostOf = (
+  plan: LayerPlan,
+  sample?: WmsSample | null,
+): TileCost => {
+  if (plan.kind !== 'wms') {
+    return {
+      avgBytes: AVG_TILE_BYTES,
+      parallel: DOWNLOAD_PARALLEL_PER_HOST,
+      latencyMs: ASSUMED_LATENCY_MS,
+    }
+  }
+  if (!sample || sample.measured === 0) {
+    return {
+      avgBytes: AVG_WMS_TILE_BYTES,
+      parallel: DOWNLOAD_PARALLEL_WMS,
+      latencyMs: ASSUMED_WMS_LATENCY_MS,
+    }
+  }
+  return {
+    avgBytes: sample.bytes / sample.measured,
+    parallel: DOWNLOAD_PARALLEL_WMS,
+    // the sample ran at the download's pace: its whole time, per tile
+    latencyMs: (sample.ms / sample.measured) * DOWNLOAD_PARALLEL_WMS,
+  }
+}
+
+export const costBytes = (cost: TileCost, tiles: number) =>
+  tiles * cost.avgBytes
+
+export const costSeconds = (cost: TileCost, tiles: number) =>
+  (tiles / cost.parallel) * (cost.latencyMs / 1000)
 
 // the deepest level of a layer that stays within a budget for a bounds
 export const deepestLevelWithinBudget = (

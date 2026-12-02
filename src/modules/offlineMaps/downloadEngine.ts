@@ -1,15 +1,17 @@
 // The download engine: works through a region's persisted queue, at most six
-// tiles in flight and four per host, each validated before it is stored. It
-// pauses while offline, honours Retry-After, and removes every processed tile
-// from the queue as it goes — so a reload resumes where it stopped. Tiles
-// enter the store only through here (offline-maps-proposal.md, rule 2).
+// tiles in flight and four per host, each validated before it is stored —
+// and for WMS layers four and two, since a WMS renders each tile on request.
+// It pauses while offline, honours Retry-After, and removes every processed
+// tile from the queue as it goes — so a reload resumes where it stopped.
+// Tiles enter the store only through here (offline-maps-proposal.md, rule 2).
 
 import { planRefresh, urlOfItem } from './plan.ts'
-import { classifyFetchError, RequestScheduler } from './requestScheduler.ts'
+import { RequestScheduler } from './requestScheduler.ts'
 import type { OfflineMapsStore } from './store/types.ts'
+import { readImage } from './tileImage.ts'
 import type { OfflineMapRegion, QueueItem, StoredTile } from './types.ts'
 
-export const MAX_TILE_BYTES = 5 * 1000 * 1000
+export { MAX_TILE_BYTES } from './tileImage.ts'
 export const FETCH_TIMEOUT_MS = 15_000
 export const MAX_RETRY_AFTER_MS = 120_000
 // after this many failed tiles in a row the run stops and the region is
@@ -17,6 +19,9 @@ export const MAX_RETRY_AFTER_MS = 120_000
 export const MAX_CONSECUTIVE_FAILURES = 10
 const WORKERS = 6
 const PER_HOST = 4
+// a WMS service is asked politely: two at a time
+const WMS_IN_FLIGHT = 4
+const WMS_PER_SERVICE = 2
 const OFFLINE_POLL_MS = 2_000
 // the region's counters reach the store and the UI every so many tiles
 const FLUSH_EVERY = 10
@@ -56,11 +61,8 @@ const readTile = async (
   contentType: string
   bytes: number
 } | null> => {
-  const contentType = response.headers.get('content-type') ?? ''
-  if (!contentType.toLowerCase().startsWith('image/')) return null
-  const data = await response.arrayBuffer()
-  if (data.byteLength <= 0 || data.byteLength > MAX_TILE_BYTES) return null
-  return { data, contentType, bytes: data.byteLength }
+  const image = await readImage(response)
+  return image?.kind === 'image' ? image : null
 }
 
 const retryAfterMs = (response: Response) => {
@@ -72,11 +74,16 @@ const retryAfterMs = (response: Response) => {
 
 export class DownloadEngine {
   private scheduler: RequestScheduler
+  private wmsScheduler: RequestScheduler
   private running = new Map<string, AbortController>()
 
   constructor(private env: DownloadEnv) {
     this.scheduler = new RequestScheduler(
       () => ({ total: WORKERS, perHost: PER_HOST }),
+      env.fetchImpl,
+    )
+    this.wmsScheduler = new RequestScheduler(
+      () => ({ total: WMS_IN_FLIGHT, perHost: WMS_PER_SERVICE }),
       env.fetchImpl,
     )
   }
@@ -162,19 +169,36 @@ export class DownloadEngine {
       }
     }
 
+    // tiles at the tile servers' pace, WMS at a service's
+    // never from the browser's cache: a download that revalidated a tile the
+    // map layer showed would get a 304 for a tile that is not stored
     const fetchTile = (item: QueueItem, headers: Record<string, string>) =>
-      this.scheduler.fetch(urlOfItem(item), {
-        timeoutMs: FETCH_TIMEOUT_MS,
-        signal: controller.signal,
-        priority: 'low',
-        headers,
-      })
+      (item.kind === 'wms' ? this.wmsScheduler : this.scheduler).fetch(
+        urlOfItem(item),
+        {
+          timeoutMs: FETCH_TIMEOUT_MS,
+          signal: controller.signal,
+          priority: 'low',
+          headers,
+          cache: 'no-store',
+        },
+      )
 
-    // validates and stores the response; its bytes, or null
+    // validates and stores the response; its bytes, or null — a WMS answers
+    // an exception report with status 200: not a tile, a failed one
     const storeResponse = async (response: Response, item: QueueItem) => {
       if (!response.ok) return null
       const tile = await readTile(response)
-      if (!tile) return null
+      // a WMS answers an exception report with status 200: say what came
+      // instead of a tile, the area only counts it as missing
+      if (!tile) {
+        console.warn('offline maps: a response was no tile', {
+          url: urlOfItem(item),
+          status: response.status,
+          type: response.headers.get('content-type'),
+        })
+        return null
+      }
       const storedTile: StoredTile = {
         tileKey: item.tileKey,
         data: tile.data,
@@ -237,8 +261,14 @@ export class DownloadEngine {
           }
         } catch (error) {
           if (signal.aborted) throw error
-          // offline, dns, cors, timeout: a failed tile, not a crash
-          void classifyFetchError(error)
+          // offline, dns, cors, timeout: a failed tile, not a crash. Anything
+          // else is a bug in the engine — say so, the tile is failed either way
+          if (
+            !(error instanceof TypeError) &&
+            !(error instanceof DOMException)
+          ) {
+            console.error('offline maps: a tile could not be stored', error)
+          }
         }
         if (ok) {
           state.done++
