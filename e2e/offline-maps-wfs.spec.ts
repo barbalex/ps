@@ -40,7 +40,6 @@ const WFS_URL = 'http://localhost:5176/e2e-wfs-offline'
 const TYPE_NAME = 'ms:e2e_points'
 const LAYER_LABEL = 'e2e wfs points'
 const LAYER_NAME = 'e2e_wfs_points'
-const OSM_LAYER_ID = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'
 const CENTER = '46.948,7.447'
 const MAP_URL = `/data/projects/${E2E_PROJECT_ID}`
 
@@ -243,7 +242,7 @@ test.describe('offline maps for WFS layers', () => {
     // shape: every feature is drawn alone, no personal setting involved
     await login(page, E2E_EMAIL, E2E_PASSWORD)
     await page.goto(
-      `${MAP_URL}?panes=map&layers=${OSM_LAYER_ID},${E2E_PRESENTATION_ID}&c=${CENTER}&z=12`,
+      `${MAP_URL}?panes=map&layers=${E2E_PRESENTATION_ID}&c=${CENTER}&z=12`,
     )
 
     // online the layer draws what the service gives for the viewport

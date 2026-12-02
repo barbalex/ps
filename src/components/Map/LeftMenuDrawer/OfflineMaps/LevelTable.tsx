@@ -5,7 +5,7 @@ import { Radio } from '@fluentui/react-components'
 
 import {
   highestLevelOf,
-  levelCounts,
+  levelCountsOf,
   LOWEST_CHOOSABLE_LEVEL,
   type LayerPlan,
   type LevelCount,
@@ -35,7 +35,7 @@ export const LevelTable = ({
   onPick,
 }: Props) => {
   const intl = useIntl()
-  const counts: LevelCount[] = levelCounts(bounds, highestLevelOf(plan))
+  const counts: LevelCount[] = levelCountsOf(bounds, plan, highestLevelOf(plan))
     .filter(({ level }) => level >= LOWEST_CHOOSABLE_LEVEL)
     // deepest on top
     .reverse()

@@ -9,7 +9,7 @@ import { useUrlLayers } from '../../../../../modules/useUrlLayers.ts'
 import { ThemeBackground } from '../../../../../modules/themeBackground.ts'
 import { mapLayerSortingAtom } from '../../../../../store.ts'
 import {
-  availableBackgroundId,
+  canonicalBackgroundId,
   isBackgroundLayerId,
 } from '../../../layers/backgroundLayers.ts'
 
@@ -49,7 +49,7 @@ export const usePickBackground = () => {
   // the chosen background is whichever background id (pseudo or tile layer)
   // the effective render list contains; if none (e.g. a hand-crafted
   // ?layers= link), the default counts as chosen
-  const currentId = availableBackgroundId(
+  const currentId = canonicalBackgroundId(
     effectiveLayers.find(isBackgroundId) ?? defaultBackgroundLayerId,
   )
 

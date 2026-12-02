@@ -32,6 +32,14 @@ Il livello decide quanti dettagli vedi offline – e quanto grande diventa il do
 
 Per un'area di 10 km × 10 km, un livello conta circa 880 tile fino al livello 16 (circa 22 MB), circa 3'300 fino al livello 17 (82 MB) e circa 12'700 fino al livello 18 (317 MB). Ecco perché un livello inizia al livello 17 e un'immagine aerea al livello 18. Oltre il livello scaricato puoi comunque ingrandire: la mappa ingrandisce le tile dell'ultimo livello scaricato, fino a tre livelli.
 
+## Mappe di base in Svizzera e all’estero
+
+Ognuna delle otto mappe di base abbina una carta svizzera a una carta dei paesi vicini. In Svizzera puoi scegliere la carta nazionale a colori, in grigio, scura o invernale, la carta TLM a colori o in grigio, il rilievo o l’immagine aerea. La carta svizzera si ferma al confine nazionale, anche quando una tile attraversa il confine. Al di là del confine vedi OpenStreetMap, CARTO oppure, per le immagini aeree, Esri. Puoi scegliere le immagini aeree anche senza chiave Esri: in Svizzera vedi quelle di swisstopo, altrove OpenStreetMap.
+
+Le carte TLM e il rilievo compaiono dal livello 9. Poiché sono trasparenti, sotto di esse viene mostrata anche la carta del fornitore usato all’estero. Sotto il livello 9 vedi solo la carta di quel fornitore. Le altre carte svizzere sono opache: servono entrambe le fonti solo per le tile a cavallo del confine. Il download conta le tile per fornitore; solo quelle di CARTO o di Esri incidono sui rispettivi budget.
+
+Anche per un’area nel cuore della Svizzera, una tile a un livello di zoom basso può attraversare il confine e richiedere entrambe le fonti. Ogni fonte mantiene il proprio livello massimo: fuori dalla Svizzera CARTO arriva al livello 20, anche se la carta svizzera si ferma al 19.
+
 ## Budget
 
 Alcuni fornitori contano ogni tile come richiesta, e la quota dell'app è condivisa da tutti gli utenti. Per questo un download limita questi fornitori (oggi CARTO ed Esri) a 20'000 tile per area. La riga sotto i livelli mostra quanto ne usa l'area, e **Perché?** lo spiega. Se il budget è superato, **Scaricare** resta disattivato finché non abbassi un livello o riduci l'area. I fornitori gratuiti come swisstopo non hanno budget: lì il limite è solo lo spazio libero del dispositivo.
@@ -57,7 +65,7 @@ La scheda **Scaricate** elenca ogni area con la sua dimensione, la sua età e i 
 
 ## Fornitori propri
 
-Quando aggiungi un livello di tile, il **+** (Aggiungere un livello di tile) propone sotto **Fornitori** voci già pronte: swisstopo Pixelkarte colore e grigio, swisstopo immagini aeree, CARTO, Esri immagini aeree e MapTiler. Compilano il modello di URL, l'attribuzione e le impostazioni offline. Per quelli a pagamento, metti la tua chiave API al posto di `{key}`. Con una chiave tua paghi tu stesso e decidi tu il budget. La chiave fa parte dell'URL ed è visibile a tutti i membri del progetto: limitala a promote-species.app nella dashboard del fornitore. Se un livello contiene una chiave dell'app, il budget dell'app vale in ogni caso.
+Quando aggiungi un livello di tile, il **+** (Aggiungere un livello di tile) propone sotto **Fornitori** voci già pronte: le carte nazionali di swisstopo a colori, in grigio e invernali, le carte TLM a colori e in grigio, il rilievo e le immagini aeree, oltre a CARTO, alle immagini aeree di Esri e a MapTiler. Compilano il modello di URL, l'attribuzione e le impostazioni offline. Per quelli a pagamento, metti la tua chiave API al posto di `{key}`. Con una chiave tua paghi tu stesso e decidi tu il budget. La chiave fa parte dell'URL ed è visibile a tutti i membri del progetto: limitala a promote-species.app nella dashboard del fornitore. Se un livello contiene una chiave dell'app, il budget dell'app vale in ogni caso.
 
 Cosa è permesso offline si imposta nella scheda Configurazione di un livello di tile e nel modulo di un servizio WMS o WFS, sotto **Mappe offline**:
 
@@ -66,7 +74,7 @@ Cosa è permesso offline si imposta nella scheda Configurazione di un livello di
 - **Zoom max. per i download offline**: impostalo solo se il fornitore limita il livello.
 - **Budget (tile per area)**: il fornitore addebita per tile? Allora limita qui.
 
-Sei responsabile che il fornitore consenta il download. OpenStreetMap non può mai essere scaricato: il suo server vieta l'uso offline, chiunque lo aggiunga.
+Verifica che il tuo fornitore consenta il download. Il server di tile di OpenStreetMap vieta l’uso offline. Se una mappa usa OpenStreetMap all’estero o sotto una carta svizzera, non puoi scaricare quelle tile, ma puoi comunque scaricare la carta svizzera di swisstopo.
 
 Se un fornitore non consente all'app di leggere le sue tile, il suo livello non può essere scaricato – resta visibile sulla mappa e la vista lo segnala.
 

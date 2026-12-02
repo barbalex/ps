@@ -42,7 +42,6 @@ const E2E_PRESENTATION_ID = '64000000-0000-7000-8000-000000000013'
 const WMS_URL = 'http://localhost:5176/e2e-wms-offline'
 const LAYER_NAME = 'e2e:parzellen'
 const LAYER_LABEL = 'e2e wms parzellen'
-const OSM_LAYER_ID = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'
 // Bern: a view at z12 is about 11 km wide
 const CENTER = '46.948,7.447'
 const MAP_URL = `/data/projects/${E2E_PROJECT_ID}`
@@ -208,7 +207,7 @@ test.describe('offline maps for WMS layers', () => {
 
     // a fresh browser context: nothing downloaded from an earlier run
     await page.goto(
-      `${MAP_URL}?panes=map&layers=${OSM_LAYER_ID},${E2E_PRESENTATION_ID}&c=${CENTER}&z=12`,
+      `${MAP_URL}?panes=map&layers=${E2E_PRESENTATION_ID}&c=${CENTER}&z=12`,
     )
 
     // the layer draws from the network, through the offline layer
