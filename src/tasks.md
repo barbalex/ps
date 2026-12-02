@@ -122,8 +122,6 @@ The e2e suite has stale specs (charts, two layer-activation, three url-layers, o
 
 ---
 
-lets commit and push. then: Lets enable changing a user's email. Also, an agent once said: "The e-mail field works exactly as before: it writes the login address with no check of the new address. The auth server has no working verified change (better-auth's /change-email needs a verification-mail setup this server doesn't have). I moved it unchanged and documented the gap."
-
 ---
 
 ---
