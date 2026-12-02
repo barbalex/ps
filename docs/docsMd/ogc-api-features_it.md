@@ -1,6 +1,6 @@
 # Pubblicare livelli per un GIS
 
-_Ultimo aggiornamento: 30 novembre 2026_
+_Ultimo aggiornamento: 2 dicembre 2026_
 
 ---
 
@@ -12,7 +12,7 @@ Puoi pubblicare i tuoi livelli di luoghi, azioni, controlli e dell'area del prog
 
 1. Apri il modulo del livello. Sotto le visualizzazioni trovi **Pubblicazioni**.
 2. Fai clic su **+**. La nuova pubblicazione si apre.
-3. Dalle un nome. Il nome è precompilato con il proprietario, il progetto e il livello, così le tue raccolte si distinguono nel SIG.
+3. Dalle un nome. Il nome è precompilato con il progetto e il livello, così le tue raccolte sono riconoscibili nel SIG.
 4. Sotto **Accesso**, crea una credenziale. Ricevi un nome utente e una password. **La password viene mostrata solo questa volta**: copiala ora.
 5. Aggiungi l'indirizzo del servizio nel tuo SIG come connessione OGC API – Features, con nome utente e password.
 
