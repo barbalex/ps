@@ -221,6 +221,29 @@ since the lists exist (31 October), next to listed siblings such as
   own: it syncs with a narrower list for `checks`, loads the real one, and
   the column arrives while the check's files stay.
 
+## What A Reload Costs (measured 2026-12-02)
+
+Dev build, headless Chromium, on a fast machine: production loads sooner
+(bundled), a phone later. Measured with a small account and with the dev
+preview account (34 MB on its first sync), by one-off probe scripts.
+
+- **A reload with synced data fetches nothing again.** All 69 shapes resume
+  from their persisted offsets: 5 KB of answers. Of the ~3.8 s until the
+  project list shows, the page load takes 1.5 s, opening the local database
+  plus the init stamp and the session 1.1 s more, the sync's seven stages
+  1 s, and the first render the rest.
+- **The stages' hand-over was the fixed cost.** Seven FK-safe levels
+  ([syncStages.ts](src/modules/syncStages.ts)) start one after the other,
+  and the next one used to start only on a 500 ms poll: 3–4 s per boot for
+  stages that resume without applying anything. Polled every 20 ms since:
+  the reload shows the project at 3.8 s instead of 6.8 s, a first sync is
+  2 s sooner.
+- **A slow reload is a re-fetch.** When Electric no longer holds a shape —
+  its cache expired, it was restarted, a role change dropped it (section
+  22) — the resume gets `409` and the shape is delivered whole again: as
+  long as a first sync, 10 s for the 34 MB account. The console's
+  `Initial sync done (N stages, Xs)` says how long the stages took.
+
 ## Pre-Commit Hook
 
 A git pre-commit hook is configured to run:

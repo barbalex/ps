@@ -49,6 +49,19 @@ it.each([false, true])('waits for checks to commit before subscribing to check_t
   sync!.unsubscribe()
 })
 
+it('starts the next stage right after the previous one committed, not on a slow poll', async () => {
+  vi.useFakeTimers()
+  const sync = await startSyncing('user')
+  await vi.advanceTimersByTimeAsync(2000)
+  expect(subscribe).toHaveBeenCalledTimes(1)
+  subscribe.mock.calls[0][0].onInitialSync()
+  // far less than the half second each hand-over used to wait for
+  await vi.advanceTimersByTimeAsync(60)
+  expect(subscribe).toHaveBeenCalledTimes(2)
+  expect(subscribe.mock.calls[1][0]).toMatchObject({ shapes: { check_taxa: {} } })
+  sync!.unsubscribe()
+})
+
 it('reports the initial sync as applied only once the last stage committed', async () => {
   vi.useFakeTimers()
   const sync = await startSyncing('user')
