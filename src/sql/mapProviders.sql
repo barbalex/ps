@@ -10,10 +10,11 @@
 -- downloaded is the project's answer to give.
 --
 -- What qualifies for this list, and was verified for every entry (on
--- 2026-12-01 and 02): the browser can use the service — GetCapabilities
--- answers 200 with a real OGC document and Access-Control-Allow-Origin —, a
--- WMS is 1.3.0 and renders in EPSG:4326, a WFS answers GetFeature in GeoJSON.
--- The terms:
+-- 2026-12-01 and 02; from the 2nd on the way a browser fetches: an Origin
+-- header, no redirect followed — one without CORS is what the browser blocks):
+-- GetCapabilities answers 200 with a real OGC document and
+-- Access-Control-Allow-Origin, a WMS is 1.3.0 and renders in EPSG:4326, a WFS
+-- answers GetFeature in GeoJSON. The terms:
 -- - read: Bund (the general terms of the federal spatial data infrastructure,
 --   geo.admin.ch/en/general-terms-of-use-fsdi: free, no registration, fair
 --   use — the WMS is rated at 20 requests a minute for a 360'000-pixel image;
@@ -30,13 +31,52 @@
 -- permit only; WFS that answer GML only; the cadastre (Amtliche Vermessung:
 -- commercial use needs a licence). A WMS that answers 1.1.1 when asked
 -- without a version is asked once more for 1.3.0 (getWmsCapabilitiesData).
+--
+-- A provider moves now and then (the day after it was seeded, Schwyz's WMS
+-- answered with a redirect no browser may follow): its new url goes in the
+-- list, the old one in the moved ones of the function, which re-points the
+-- rows a backfill finds under it.
 
 CREATE OR REPLACE FUNCTION provision_project_map_providers(p_project_id uuid)
 RETURNS void LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 DECLARE
   seed record;
+  move record;
   service_id uuid;
 BEGIN
+  -- A provider that moved: a project provisioned before the move has its row
+  -- under the old url, which no browser reaches any more. Re-point that row —
+  -- it is the same service, so the layers built on it stay valid — unless the
+  -- project has the new url already (then the old row is its own to keep or
+  -- remove). Before the loop below, which would otherwise add a second row.
+  FOR move IN
+    SELECT * FROM (VALUES
+      -- Schwyz: since 2026-12-02 wms.geo.sz.ch answers every request with a
+      -- redirect to map.geo.sz.ch that carries no CORS header
+      ('wms', 'https://wms.geo.sz.ch', 'https://map.geo.sz.ch/mapserv_proxy')
+    ) AS moves(kind, old_url, url)
+  LOOP
+    IF move.kind = 'wms' THEN
+      UPDATE wms_services SET url = move.url
+      WHERE wms_service_id IN (
+        SELECT wms_service_id FROM wms_services
+        WHERE project_id = p_project_id AND rtrim(url, '/') = rtrim(move.old_url, '/')
+        LIMIT 1)
+        AND NOT EXISTS (
+          SELECT FROM wms_services
+          WHERE project_id = p_project_id AND rtrim(url, '/') = rtrim(move.url, '/'));
+    ELSE
+      UPDATE wfs_services SET url = move.url
+      WHERE wfs_service_id IN (
+        SELECT wfs_service_id FROM wfs_services
+        WHERE project_id = p_project_id AND rtrim(url, '/') = rtrim(move.old_url, '/')
+        LIMIT 1)
+        AND NOT EXISTS (
+          SELECT FROM wfs_services
+          WHERE project_id = p_project_id AND rtrim(url, '/') = rtrim(move.url, '/'));
+    END IF;
+  END LOOP;
+
   FOR seed IN
     SELECT * FROM (VALUES
       -- Bund
@@ -81,8 +121,8 @@ BEGIN
       -- Schaffhausen
       ('wfs', 'https://wfs.geo.sh.ch/wfs'),
       ('wms', 'https://wms.geo.sh.ch/wms'),
-      -- Schwyz
-      ('wms', 'https://wms.geo.sz.ch'),
+      -- Schwyz (moved here on 2026-12-02, see the moved ones above)
+      ('wms', 'https://map.geo.sz.ch/mapserv_proxy'),
       -- Solothurn
       ('wms', 'https://geo.so.ch/api/wms'),
       ('wfs', 'https://geo.so.ch/api/wfs'),
