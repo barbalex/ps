@@ -699,6 +699,35 @@ BEGIN
 END;
 $$;
 
+-- ─── users.email: changed by the auth server alone ───────────────────────────
+-- The e-mail a user signs in with is the login identity. It changes in two
+-- verified steps on the auth server — a code to the current address, then one
+-- to the new one (backend/auth/auth.mjs, emailOtpOptions.changeEmail). A
+-- request of the app may write the other columns of a user's row, not this
+-- one: an address nobody verified must not become the login identity. The
+-- auth server and the seeds connect without a session's claims.
+
+CREATE OR REPLACE FUNCTION enforce_users_email_auth_only()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = public, pg_temp AS $$
+BEGIN
+  IF NEW.email IS DISTINCT FROM OLD.email AND get_jwt_user_id() IS NOT NULL THEN
+    RAISE EXCEPTION 'The e-mail address of a user is changed by the auth server, in two verified steps'
+      USING ERRCODE = '42501',
+            DETAIL = format('table=users operation=%s user_id=%s', TG_OP, NEW.user_id),
+            HINT   = 'Change it on the settings page, with the codes sent to the current and to the new address';
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+CREATE OR REPLACE TRIGGER enforce_users_email_auth_only_trigger
+BEFORE UPDATE OF email ON users
+FOR EACH ROW
+WHEN (pg_trigger_depth() < 1)
+EXECUTE FUNCTION enforce_users_email_auth_only();
+
 -- project_users directory (designer+ required)
 CREATE OR REPLACE TRIGGER enforce_project_users_write_trigger
 BEFORE INSERT OR UPDATE OR DELETE ON project_users
