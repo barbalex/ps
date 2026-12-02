@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import type { FieldProps } from '@fluentui/react-components'
 import { usePGlite, useLiveQuery } from '@electric-sql/pglite-react'
 import { useSetAtom } from 'jotai'
@@ -5,6 +6,8 @@ import { useIntl } from 'react-intl'
 
 import { addOperationAtom } from '../../../store.ts'
 import { ServiceLayerPicker } from '../../../components/shared/ServiceLayerPicker.tsx'
+import { ServiceLayersNotLoaded } from '../../../components/shared/ServiceLayersNotLoaded.tsx'
+import { FetchWfsCapabilities } from './FetchWfsCapabilities.tsx'
 import { clearVectorLayerDisplaysByValue } from './upsertVectorLayerDisplaysForVectorLayer.ts'
 import type VectorLayers from '../../../models/public/VectorLayers.ts'
 
@@ -37,6 +40,15 @@ export const LayersDropdown = ({
     }),
   )
 
+  // capabilities are fetched when the user asks for them: a service without
+  // layers on this device offers the button (ServiceLayersNotLoaded)
+  const serviceRes = useLiveQuery<{ url: string | null }>(
+    `SELECT url FROM wfs_services WHERE wfs_service_id = $1`,
+    [vectorLayer.wfs_service_id],
+  )
+  const serviceUrl = serviceRes?.rows?.[0]?.url ?? null
+  const [fetching, setFetching] = useState(false)
+
   const onSelect = async (
     optionValue: string | null,
     optionText: string | null,
@@ -67,18 +79,30 @@ export const LayersDropdown = ({
   }
 
   const layerLabel = formatMessage({ id: 'JY1Jke', defaultMessage: 'Ebene' })
-  const labelWithCount = options?.length
-    ? `${layerLabel} (${options.length})`
-    : layerLabel
+  const labelWithCount =
+    options?.length ? `${layerLabel} (${options.length})` : layerLabel
 
   return (
-    <ServiceLayerPicker
-      name="wfs_service_layer_name"
-      label={labelWithCount}
-      options={options}
-      value={vectorLayer.wfs_service_layer_name ?? null}
-      onChange={onSelect}
-      validationMessage={validationMessage}
-    />
+    <>
+      <ServiceLayerPicker
+        name="wfs_service_layer_name"
+        label={labelWithCount}
+        options={options}
+        value={vectorLayer.wfs_service_layer_name ?? null}
+        onChange={onSelect}
+        // nothing to choose from yet is no missing choice
+        validationMessage={options.length ? validationMessage : undefined}
+      />
+      {!options.length && serviceUrl && (
+        <ServiceLayersNotLoaded>
+          <FetchWfsCapabilities
+            vectorLayer={vectorLayer}
+            url={serviceUrl}
+            fetching={fetching}
+            setFetching={setFetching}
+          />
+        </ServiceLayersNotLoaded>
+      )}
+    </>
   )
 }

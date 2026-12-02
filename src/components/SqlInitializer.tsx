@@ -56,10 +56,9 @@ const dedupLayerPresentationsSql = `
 
 // remove duplicate service layers per (service, name), keeping the newest
 // row (uuidv7 orders by creation time): created by racing capabilities
-// fetches (the manual fetch button vs AutoFetchCapabilities on this or
-// another online client); the unique index in createTables.sql prevents
-// new ones, but existing local databases need the duplicates gone before
-// the index can be created
+// fetches (the fetch button in two tabs, or on two devices); the unique
+// index in createTables.sql prevents new ones, but existing local databases
+// need the duplicates gone before the index can be created
 const dedupServiceLayersSql = `
             DO $$
             BEGIN
@@ -719,6 +718,7 @@ export const SqlInitializer = () => {
             projectAreaSql,
             ownVectorLayersSql,
             projectAreaLayerSql,
+            mapProvidersSql,
             triggersSql,
             writeAccessHelpersSql,
             repairNestedGeometriesRaw,

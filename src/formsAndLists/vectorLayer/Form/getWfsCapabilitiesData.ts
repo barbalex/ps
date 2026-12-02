@@ -82,11 +82,11 @@ const getWfsCapabilitiesDataForService = async ({
       (o?.['@attributes']?.name as unknown as string | undefined) ===
       'GetFeature',
   )
-  const infoFormats = ((getFeatureOperation?.['OWS:PARAMETER']?.[
-    'OWS:ALLOWEDVALUES'
-  ]?.['OWS:VALUE'] ?? []) as CapabilitiesNode[]).map(
-    (v) => v?.['#text'] as unknown as string | undefined,
-  )
+  const infoFormats = (
+    (getFeatureOperation?.['OWS:PARAMETER']?.['OWS:ALLOWEDVALUES']?.[
+      'OWS:VALUE'
+    ] ?? []) as CapabilitiesNode[]
+  ).map((v) => v?.['#text'] as unknown as string | undefined)
 
   // also accept gml
   // example: https://maps.zh.ch/wfs/VeloparkieranlagenZHWFS
@@ -159,9 +159,9 @@ const getWfsCapabilitiesDataForService = async ({
     )
 
   // replace semantics: another fetch for this service may have populated the
-  // layers moments ago (AutoFetchCapabilities racing the fetch button runs
-  // sequentially, not concurrently — the in-flight guard cannot catch that).
-  // Delete what is there so repeated fetches converge to one batch.
+  // layers moments ago (two fetches racing run sequentially, not
+  // concurrently — the in-flight guard cannot catch that). Delete what is
+  // there so repeated fetches converge to one batch.
   await db.query(`DELETE FROM wfs_service_layers WHERE wfs_service_id = $1`, [
     service.wfs_service_id,
   ])

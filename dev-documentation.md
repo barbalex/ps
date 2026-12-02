@@ -1384,10 +1384,6 @@ Three paths, all idempotent:
        opens on a database still syncing (inactivity fallback, sync error, a
        tab that does not sync). On such a database the provider rebuilt
        layers the server has, under new ids — see the next point.
-       `AutoFetchCapabilities` waits for the same atom: it asks the local
-       database whether a service has layers, and until they arrive every
-       service looks layer-less — each was fetched from its map server and
-       had its layers deleted and rebuilt.
      - **The server's layers are the measure**
        (`fetchServerVectorLayers`: one read of `vector_layers` per run, its
        displays along). A layer the server has is not built again, here or
@@ -3225,8 +3221,10 @@ OpenStreetMap, CARTO and Esri — they cover Switzerland alone and end at level
 One list, in `provision_project_map_providers` of
 `backend/db/init/08_mapProviders.sql`, by canton; to add a provider is a line
 there and a re-run of the backfill. Verified on 2026-12-01 and 02, each by a
-request from this machine with the app's origin: GetCapabilities answers 200
-with a real OGC document and `Access-Control-Allow-Origin`, a WFS answered a
+request from this machine with the app's origin — from the 2nd on the way a
+browser fetches, following no redirect: a redirect answer has to carry
+`Access-Control-Allow-Origin` too, or the browser blocks it. GetCapabilities
+answers 200 with a real OGC document and that header, a WFS answered a
 GetFeature in GeoJSON. The counts are what the app's listing offers
 (`listableWmsLayers`, below).
 
@@ -3247,7 +3245,7 @@ GetFeature in GeoJSON. The counts are what the app's listing offers
 | Graubünden | `https://wms.geo.gr.ch/naturschutz` (WMS) | 23: biotopes, fens, floodplains, amphibian spawning areas |
 | Neuenburg | `https://sitn.ne.ch/services/wms` (WMS) | 365: all open geodata |
 | Schaffhausen | `https://wms.geo.sh.ch/wms` (WMS), `https://wfs.geo.sh.ch/wfs` (WFS) | 216 layers, 196 feature types |
-| Schwyz | `https://wms.geo.sz.ch` (WMS) | 172: the layers in EPSG:4326 — the rest of the service is LV95 only |
+| Schwyz | `https://map.geo.sz.ch/mapserv_proxy` (WMS) | 172: the layers in EPSG:4326 — the rest of the service is LV95 only. Until 2026-12-02 `https://wms.geo.sz.ch`, which since answers with a redirect no browser may follow |
 | Solothurn | `https://geo.so.ch/api/wms` (WMS), `https://geo.so.ch/api/wfs` (WFS) | 569 layers, 201 feature types |
 | Thurgau | `https://ows.geo.tg.ch/geofy_access_proxy/{oereb_amphibienlaichgebiete, oereb_waldreservate, fischereiverbote, jagdreviere, waldentwicklungsplan}` (WMS) | 8, 4, 6, 4 and 6 layers |
 | Thurgau | `https://ows.geo.tg.ch/geofy_access_proxy/oereb_amphibienlaichgebiete` (WFS) | amphibian spawning areas |
@@ -3258,16 +3256,19 @@ GetFeature in GeoJSON. The counts are what the app's listing offers
 | Wallis | `https://sit.vs.ch/arcgis/services/{Nature, ENVIRONNEMENT}/MapServer/WMSServer` (WMS) | 14 and 35: nature, environment |
 | interkantonal | `https://geodienste.ch/db/{wildruhezonen_v2_1_1, waldreservate_v2_0_0, lwb_biodiversitaetsfoerderflaechen_v2_0_0, revitalisierung_fliessgewaesser_v1_2_0}/deu` (WMS and WFS each) | 6, 6, 6 and 12 layers; the data sets of the harmonised cantonal model, for the cantons that deliver them |
 
-What it costs: the first client that opens a project downloads about 23 MB of
-capabilities for these (the federal service, Tessin, Basel-Stadt,
-Basel-Landschaft, Aargau, Schwyz, Uri, Glarus, Waadt and the two Appenzell
-carry most of it; parsing takes 30–235 ms per service) and stores about
-8'200 WMS layer rows and 1'400 WFS rows, which sync once. The thematic
-services are a few KB each.
+What it costs: nothing is downloaded until someone asks for a service's
+layers (the pickers below). Fetching all of them is about 23 MB of
+capabilities (the federal service, Tessin, Basel-Stadt, Basel-Landschaft,
+Aargau, Schwyz, Uri, Glarus, Waadt and the two Appenzell carry most of it;
+parsing takes 30–235 ms per service) and stores about 8'200 WMS layer rows
+and 1'400 WFS rows, which sync once — from the device that pressed the
+button, to everyone. The thematic services are a few KB each.
 
-Only the url is seeded. Version, formats and layers come from
-`AutoFetchCapabilities`; the offline fields keep their defaults — whether a
-provider may be downloaded is the project's answer to give.
+Only the url is seeded. Version, formats and layers come from the
+capabilities fetch, and that is the user's: the "Fähigkeiten laden" button
+of the service form, or the one the layer form offers for a service without
+layers. The offline fields keep their defaults — whether a provider may be
+downloaded is the project's answer to give.
 
 ## How it works
 
@@ -3289,6 +3290,14 @@ As the project area layer (§9), in the same file's manner:
   yours). Zug's WMS and WFS share a url; they are two rows in two tables.
 - A project may remove a seeded service; nothing brings it back but the
   backfill, which gives every project the providers it lacks.
+- A provider that moves to a new address: the new url replaces the old one in
+  the list, the old one goes into the moved ones at the top of the function
+  (Schwyz's WMS is the first). A re-run of the backfill re-points the row a
+  project has under the old url — the same row under its id, so the layers
+  built on it stay valid — unless the project has the new url already. Electric
+  delivers that update to the browsers that have the row. Layers fetched
+  under the old address stay what they are — the same service is behind it —
+  until the next fetch of the service, on the button, replaces them.
 - `23_backfillMapProviders.sql` runs it for all projects after the seed data
   of a from-scratch init, and is safe to apply to an existing server — in a
   transaction with `electric.syncing` set, as the file does: called plainly it
@@ -3304,6 +3313,20 @@ models. A rebuilt dev database gets both from its init chain.
 
 ## The pickers and the listing
 
+- **Capabilities are fetched when the user asks for them, never by the app.**
+  A fetch starts at the "Fähigkeiten laden" button: the service form's
+  (`FetchWmsCapabilities` / `FetchWfsCapabilities`), or the one the layer form
+  offers for a service that has no layers on the device
+  (`components/shared/ServiceLayersNotLoaded.tsx`) — the picker does not ask
+  for a choice until there is one to make. What one device fetched is the
+  server's by the next sync, so everyone else gets the layers. Until
+  2026-12-02 the app fetched every service without layers at every load
+  (`AutoFetchCapabilities`): about 23 MB and a stall on the first open of a
+  project, and a service that had moved or was down showed an error on every
+  load and paused the sync. The fetch takes the service by its id, or — a url
+  typed in the layer form — among the services of the layer's project: the
+  seeded ones share their urls across projects. `e2e/service-layer-picker.spec.ts`
+  counts the requests.
 - `components/shared/FilterableCombobox.tsx` is a dropdown with a filter, for
   lists too long to scroll. The input shows the chosen option's label, typing
   narrows the options by label and by value, closing without a choice brings

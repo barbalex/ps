@@ -168,10 +168,9 @@ describe('provision_project_map_providers', () => {
 
   it('seeds the url alone: no layers, and no offline allowance to answer for', async () => {
     const project = '74000000-0000-7000-8000-000000000001'
-    await client.query(
-      `INSERT INTO projects (project_id) VALUES ($1)`,
-      [project],
-    )
+    await client.query(`INSERT INTO projects (project_id) VALUES ($1)`, [
+      project,
+    ])
     const services = await client.query<{ n: number }>(
       `SELECT count(*)::int AS n FROM wms_services s
          WHERE s.project_id = $1 AND s.version IS NULL AND s.image_formats IS NULL
@@ -286,14 +285,78 @@ describe('provision_project_map_providers', () => {
       removed.id,
     ])
     // nothing else that happens to the project brings it back
-    await client.query(`UPDATE projects SET name = 'Renamed' WHERE project_id = $1`, [
-      project,
-    ])
+    await client.query(
+      `UPDATE projects SET name = 'Renamed' WHERE project_id = $1`,
+      [project],
+    )
     expect(await servicesOf(client, project)).toEqual(
       before.filter((row) => row.id !== removed.id),
     )
     // a re-run of the backfill does, under the same id
     await client.query('SELECT provision_project_map_providers($1)', [project])
     expect(await servicesOf(client, project)).toEqual(before)
+  })
+
+  it('re-points a service that moved when it runs again, as a backfill does', async () => {
+    const project = '74000000-0000-7000-8000-000000000006'
+    await insertSyncedProject(project)
+    // provisioned under the address Schwyz's WMS has left since
+    const oldUrl = 'https://wms.geo.sz.ch'
+    const newUrl = 'https://map.geo.sz.ch/mapserv_proxy'
+    const movedId = derivedId('wms', oldUrl, project)
+    await client.query(
+      `INSERT INTO wms_services(wms_service_id, project_id, url, version) VALUES ($1, $2, $3, '1.3.0')`,
+      [movedId, project, oldUrl],
+    )
+    await client.query('SELECT provision_project_map_providers($1)', [project])
+
+    // the same row, under its id — the layers built on it stay valid — and
+    // no second one for the new address
+    const rows = await servicesOf(client, project)
+    expect(rows.find((row) => row.id === movedId)).toEqual({
+      kind: 'wms',
+      url: newUrl,
+      id: movedId,
+    })
+    expect(rows.filter((row) => row.url === newUrl)).toHaveLength(1)
+    expect(
+      (
+        await client.query(
+          'SELECT version FROM wms_services WHERE wms_service_id = $1',
+          [movedId],
+        )
+      ).rows,
+    ).toEqual([{ version: '1.3.0' }])
+
+    // exactly what a project created now gets (the ids are the project's own)
+    const fresh = '74000000-0000-7000-8000-000000000007'
+    await client.query(`INSERT INTO projects (project_id) VALUES ($1)`, [fresh])
+    const addresses = (list: SeededService[]) =>
+      list.map(({ kind, url }) => ({ kind, url }))
+    expect(addresses(rows)).toEqual(addresses(await servicesOf(client, fresh)))
+  })
+
+  it('leaves the old row of a project that has the new address already', async () => {
+    const project = '74000000-0000-7000-8000-000000000008'
+    await insertSyncedProject(project)
+    // the user added Schwyz's WMS under its new address before the seed
+    // knew it: the old row is theirs to keep or remove
+    const ownId = '75000000-0000-7000-8000-000000000002'
+    const seededId = derivedId('wms', 'https://wms.geo.sz.ch', project)
+    await client.query(
+      `INSERT INTO wms_services(wms_service_id, project_id, url) VALUES
+         ($1, $2, 'https://map.geo.sz.ch/mapserv_proxy'),
+         ($3, $2, 'https://wms.geo.sz.ch')`,
+      [ownId, project, seededId],
+    )
+    await client.query('SELECT provision_project_map_providers($1)', [project])
+    expect(
+      (await servicesOf(client, project)).filter((row) =>
+        row.url.includes('geo.sz.ch'),
+      ),
+    ).toEqual([
+      { kind: 'wms', url: 'https://map.geo.sz.ch/mapserv_proxy', id: ownId },
+      { kind: 'wms', url: 'https://wms.geo.sz.ch', id: seededId },
+    ])
   })
 })

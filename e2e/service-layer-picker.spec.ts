@@ -13,6 +13,9 @@ import {
  * lists several hundred layers; in the plain dropdown they were a list to
  * scroll. The picker shows the chosen layer's label, narrows the options by
  * label and by name, and closing it without a choice changes nothing.
+ *
+ * Capabilities are fetched when the user presses the button, never by the
+ * app on its own: a service without layers on the device offers it.
  */
 
 const E2E_EMAIL =
@@ -25,14 +28,58 @@ const SUBPROJECT_ID = '76000000-0000-7000-8000-000000000003'
 const PLACE_ID = '76000000-0000-7000-8000-000000000004'
 const SERVICE_ID = '76000000-0000-7000-8000-000000000011'
 const LAYER_ID = '76000000-0000-7000-8000-000000000012'
+// a service whose capabilities were never fetched
+const NOT_LOADED_SERVICE_ID = '76000000-0000-7000-8000-000000000021'
+const NOT_LOADED_LAYER_ID = '76000000-0000-7000-8000-000000000022'
+const NOT_LOADED_LABEL = 'e2e layer not loaded'
 
 const WMS_URL = 'http://localhost:5176/e2e-wms'
+const NOT_LOADED_WMS_URL = 'http://localhost:5176/e2e-wms-not-loaded'
 const LAYER_LABEL = 'e2e layer picker'
 const MAP_URL = `/data/projects/${PROJECT_ID}?panes=map`
 const OSM_LAYER_ID = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'
 
 // 300 layers of a name scheme, and three that stand out
 const LAYER_COUNT = 303
+
+// what the pressed button gets for the service that has no layers: a small
+// WMS 1.3.0 document with two layers in EPSG:4326
+const NOT_LOADED_CAPABILITIES = `<?xml version="1.0" encoding="UTF-8"?>
+<WMS_Capabilities version="1.3.0" xmlns="http://www.opengis.net/wms" xmlns:xlink="http://www.w3.org/1999/xlink">
+  <Service>
+    <Name>WMS</Name>
+    <Title>E2e WMS without layers</Title>
+  </Service>
+  <Capability>
+    <Request>
+      <GetMap>
+        <Format>image/png</Format>
+        <Format>image/jpeg</Format>
+        <DCPType>
+          <HTTP>
+            <Get>
+              <OnlineResource xlink:href="${NOT_LOADED_WMS_URL}"/>
+            </Get>
+          </HTTP>
+        </DCPType>
+      </GetMap>
+    </Request>
+    <Layer>
+      <Title>E2e WMS without layers</Title>
+      <CRS>EPSG:4326</CRS>
+      <Layer queryable="1">
+        <Name>e2e:fetched-1</Name>
+        <Title>Fetched Layer One</Title>
+        <CRS>EPSG:4326</CRS>
+      </Layer>
+      <Layer>
+        <Name>e2e:fetched-2</Name>
+        <Title>Fetched Layer Two</Title>
+        <CRS>EPSG:4326</CRS>
+      </Layer>
+    </Layer>
+  </Capability>
+</WMS_Capabilities>`
 
 async function ensureE2eData() {
   const userId = await ensureUser({
@@ -92,14 +139,31 @@ async function ensureE2eData() {
     SET wms_service_id = '${SERVICE_ID}', wms_service_layer_name = NULL,
       label = '${LAYER_LABEL}', updated_at = now()
     WHERE wms_layer_id = '${LAYER_ID}';
+
+    -- the service without layers. A run leaves what its button fetched
+    -- behind: begin without it again, on the server
+    INSERT INTO wms_services (wms_service_id, project_id, url)
+    VALUES ('${NOT_LOADED_SERVICE_ID}', '${PROJECT_ID}', '${NOT_LOADED_WMS_URL}')
+    ON CONFLICT (wms_service_id) DO UPDATE SET url = EXCLUDED.url;
+
+    DELETE FROM wms_service_layers WHERE wms_service_id = '${NOT_LOADED_SERVICE_ID}';
+
+    INSERT INTO wms_layers (wms_layer_id, project_id, wms_service_id, label)
+    VALUES ('${NOT_LOADED_LAYER_ID}', '${PROJECT_ID}', '${NOT_LOADED_SERVICE_ID}', '${NOT_LOADED_LABEL}')
+    ON CONFLICT (wms_layer_id) DO NOTHING;
+
+    UPDATE wms_layers
+    SET wms_service_id = '${NOT_LOADED_SERVICE_ID}', wms_service_layer_name = NULL,
+      label = '${NOT_LOADED_LABEL}', updated_at = now()
+    WHERE wms_layer_id = '${NOT_LOADED_LAYER_ID}';
   `)
 }
 
 test.use({ locale: 'de-CH' })
 
-const chosenLayer = () =>
+const chosenLayer = (layerId: string = LAYER_ID) =>
   psql(
-    `SELECT coalesce(wms_service_layer_name, 'none') FROM wms_layers WHERE wms_layer_id = '${LAYER_ID}'`,
+    `SELECT coalesce(wms_service_layer_name, 'none') FROM wms_layers WHERE wms_layer_id = '${layerId}'`,
   )
 
 test.describe('service layer picker', () => {
@@ -213,5 +277,67 @@ test.describe('service layer picker', () => {
     await picker.locator('xpath=following-sibling::span[1]').click()
     await expect(picker).toHaveValue('')
     await expect.poll(() => chosenLayer(), { timeout: 30_000 }).toBe('none')
+  })
+
+  test('fetches the capabilities of a service only once the user presses the button', async ({
+    page,
+  }) => {
+    test.setTimeout(240_000)
+    // what the app asks of the service that has no layers — counted, to
+    // prove that it asks for nothing on its own
+    let capabilitiesRequests = 0
+    await page.route(/\/e2e-wms-not-loaded\?/, async (route) => {
+      capabilitiesRequests += 1
+      await route.fulfill({
+        contentType: 'text/xml',
+        body: NOT_LOADED_CAPABILITIES,
+      })
+    })
+    await login(page, E2E_EMAIL, E2E_PASSWORD)
+    await page.goto(`${MAP_URL}&layers=${OSM_LAYER_ID}`)
+
+    const drawer = page.locator('.map-layers-drawer')
+    await expect(drawer).toBeVisible({ timeout: 60_000 })
+
+    await drawer.getByText(NOT_LOADED_LABEL, { exact: true }).click()
+    const picker = drawer.getByRole('combobox', { name: 'Ebene', exact: true })
+    await expect(picker).toBeVisible({ timeout: 20_000 })
+
+    // nothing to pick — and the app has not tried on its own: long after a
+    // load's sync, not one request. The form says what to do and offers it
+    await page.waitForTimeout(5000)
+    expect(capabilitiesRequests).toBe(0)
+    await expect(
+      drawer.getByText(
+        'Die Ebenen dieses Dienstes sind noch nicht geladen. Fähigkeiten laden, um eine Ebene zu wählen.',
+      ),
+    ).toBeVisible()
+    const fetchButton = drawer.getByRole('button', { name: 'Fähigkeiten laden' })
+    await expect(fetchButton).toBeEnabled()
+
+    // pressed: one request, and the layers it listed are there to choose
+    await fetchButton.click()
+    const loadedPicker = drawer.getByRole('combobox', { name: 'Ebene (2)' })
+    await expect(loadedPicker).toBeVisible({ timeout: 20_000 })
+    expect(capabilitiesRequests).toBe(1)
+    await expect(fetchButton).toHaveCount(0)
+
+    await loadedPicker.click()
+    await page.getByRole('option', { name: 'Fetched Layer One' }).click()
+    await expect(loadedPicker).toHaveValue('Fetched Layer One')
+    await expect
+      .poll(() => chosenLayer(NOT_LOADED_LAYER_ID), { timeout: 30_000 })
+      .toBe('e2e:fetched-1')
+
+    // what one device fetched is the server's, for every device
+    await expect
+      .poll(
+        () =>
+          psql(
+            `SELECT count(*) FROM wms_service_layers WHERE wms_service_id = '${NOT_LOADED_SERVICE_ID}'`,
+          ),
+        { timeout: 30_000 },
+      )
+      .toBe('2')
   })
 })

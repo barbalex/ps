@@ -28,7 +28,6 @@ import { ApiDetector } from '../ApiDetector.tsx'
 import { AppAdminDetector } from '../AppAdminDetector.tsx'
 import { TreeOpenNodesSetter } from '../TreeOpenNodesSetter.tsx'
 import { OperationsObserver } from '../OperationsObserver.tsx'
-import { AutoFetchCapabilities } from '../AutoFetchCapabilities.tsx'
 import { OfflineFilesManager } from '../OfflineFilesManager.tsx'
 import { MapConnectivityTracker } from '../MapConnectivityTracker.tsx'
 import { OfflineMapsManager } from '../OfflineMapsManager.tsx'
@@ -139,7 +138,6 @@ export const LayoutProtected = () => {
           <MapConnectivityTracker />
           <OfflineMapsManager />
           <AppAdminDetector />
-          <AutoFetchCapabilities />
           <OperationsObserver />
           <OfflineFilesManager />
           <Main />
