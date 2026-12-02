@@ -89,19 +89,15 @@ A first visit still downloads all 1,237 files. Merging the many tiny scripts int
 
 ---
 
----
-
-docs: I edited /home/alex/Documents/GitHub/ps/docs/docsMd/technologies_de.md. Please translate, then build .html using docs:build script. then commit and push
-
----
-
-docs: active document needs highlighting in the left list
+Sync service crashes: I read Electric's source. When a user loses access to a project while someone is synced, Electric 1.8.1 converts a binary UUID as if it were text and drops that shape; clients then re-fetch. The newest release has the same code and nothing has changed upstream since September, so there is no fixed version to move to. Nothing to change in this repo; **I can draft an upstream bug report**.
 
 ---
 
 ---
 
-vector layer publication default names: lets remove the account part (prepended) - it is not needed as we are internally using the uuid so the name needs not be unique over all accounts/projects
+---
+
+---
 
 ---
 
