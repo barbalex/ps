@@ -46,8 +46,10 @@ const SKIP_TABLES = new Set([
   'user_messages',
 ])
 
-// Resolves an auth user to their project directory rows: claimed rows
-// (auth_user_id) plus rows whose email matches the auth user's email
+// Resolves an auth user to their project directory rows: the rows they
+// claimed (auth_user_id), plus the invites nobody has claimed that carry
+// their e-mail. An entry somebody else claimed is that user's alone, whatever
+// address it carries (the same rule as user_project_user_ids on the server)
 async function projectUserIds(
   db: PGlite,
   userId: string,
@@ -56,7 +58,8 @@ async function projectUserIds(
     `SELECT pu.project_user_id
      FROM project_users pu
      WHERE pu.auth_user_id = $1
-        OR pu.email = (SELECT email FROM users WHERE user_id = $1)`,
+        OR (pu.auth_user_id IS NULL
+            AND pu.email = (SELECT email FROM users WHERE user_id = $1))`,
     [userId],
   )
   const ids = res.rows.map((r) => r.project_user_id)

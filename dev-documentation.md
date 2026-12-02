@@ -735,11 +735,13 @@ All guarded with `WHEN (pg_trigger_depth() < 1)` and skipped when `electric.sync
 
 ### Access resolution (login -> roles)
 
-1. On login (or app start), match the authenticated email against `project_users.email` (normalized). Recommended: stamp `auth_user_id` onto matched directory rows (claim), making the identity link a stored fact instead of a repeated string match. Claiming also survives later email mismatches until re-claimed.
+1. On login (or app start), match the authenticated email against `project_users.email` (normalized) — for an invitation, an entry nobody has claimed. An entry that carries `auth_user_id` belongs to that user alone, whatever address it carries: the address may be an old one, and a later owner of it must not inherit the entry's roles. A changed login address moves the entries the user claimed (`users_email_update_trigger`, 07_triggers.sql).
 2. Sync shapes use the same resolution, e.g.:
    - `project_users`: `WHERE project_id IN (SELECT ... matched for this auth user)` — the auth user's visible projects
-   - `*_roles` / project data: via `project_user_id IN (SELECT project_user_id FROM project_users WHERE auth_user_id = $1)` (or email match pre-claim)
-3. Server-side permission triggers (`12_writePermissionTriggers.sql`) and the client-side `checkWritePermission.ts` resolve `email -> project_user_id -> role` and check the role at the target scope or an ancestor. `projects` INSERT stays account-owner-only.
+   - `*_roles` / project data: via `project_user_id IN (SELECT project_user_id FROM project_users WHERE auth_user_id = $1 OR (auth_user_id IS NULL AND email IN (SELECT email FROM users WHERE user_id = $1)))` — claimed by the user, or an invitation to their address
+3. Server-side permission triggers (`12_writePermissionTriggers.sql`) and the client-side `checkWritePermission.ts` resolve `email -> project_user_id -> role` and check the role at the target scope or an ancestor. `projects` INSERT stays account-owner-only. One rule everywhere: `user_project_user_ids` (11e_writeAccessHelpers.sql, read by the row policies too), the shapes (shapeDefinitions.mjs) and the browser's queries. tests/directoryEntryAccess.test.ts and e2e/directory-entry-access.spec.ts hold it.
+
+**Deploying to an existing database:** re-apply `11e_writeAccessHelpers.sql` (`CREATE OR REPLACE` only, idempotent; a backup first, as before any apply) — the row policies follow it through `jwt_project_user_ids` — then deploy the auth server, which holds the shapes, then the frontend: an older frontend asks for the old shapes and is refused until it has reloaded.
 
 The map uses the server's `user_can_write_subproject` and `user_can_write_place` predicates locally to choose writable parents, including offline. Their source is `backend/db/init/11e_writeAccessHelpers.sql`, mirrored to PGlite by `npm run sync-sql`. Live queries calling these functions should include the `roleDependencies` CTE from `src/modules/writeAccess.ts` to react to role changes.
 
@@ -764,7 +766,7 @@ The map uses the server's `user_can_write_subproject` and `user_can_write_place`
 
 ### Open decisions
 
-1. Claim-on-login: stamp `auth_user_id` (recommended) vs pure email matching on every resolution. Decide handling of auth-email changes (re-claim flow).
+1. Claim-on-login: decided on 2.12.2026 — the e-mail matters for an entry nobody has claimed only, a claimed entry is its user's alone (see "Access resolution"). A changed login address moves the claimed entries, so there is no re-claim flow.
 2. `accounts.email`: explicit billing-contact column (may differ from the owner's login email) vs derived. Recommended: explicit, defaulting to the owner's email.
 3. Pending-invite state: do directory rows need a state column (invited/active) before the person first logs in?
 

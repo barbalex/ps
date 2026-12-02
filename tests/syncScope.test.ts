@@ -60,7 +60,8 @@ describe('sync_scope', () => {
         `WITH pu AS (
            SELECT project_user_id FROM project_users
            WHERE auth_user_id = $1
-              OR email = (SELECT email FROM users WHERE user_id = $1)
+              OR (auth_user_id IS NULL
+                  AND email = (SELECT email FROM users WHERE user_id = $1))
          ),
          p AS (
            SELECT DISTINCT project_id FROM project_roles
