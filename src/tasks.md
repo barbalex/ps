@@ -55,6 +55,8 @@ If you want soft deletes for product reasons, such as a recycle bin or longer un
 
 ---
 
+user menu in appbar versus user form in data (/data/users/01a22557-6907-7d95-96e4-269fb9f3b128). It could become hard to understand differences. For instance: I searched for 'Delete account' in the abbpar menu first. Maybe we should put all the settings, data and data protection stuff in the form. And auth related stuff in the menu? Plus a 'settings' menu in the user menu that links to the form? What do you think would make sense?
+
 ---
 
 ---
@@ -99,9 +101,13 @@ docs: active document needs highlighting in the left list
 
 ---
 
+vector layer publication default names: lets remove the account part (prepended) - it is not needed as we are internally using the uuid so the name needs not be unique over all accounts/projects
+
 ---
 
 error_reports
+
+---
 
 ---
 
@@ -109,15 +115,11 @@ The e2e suite has stale specs (charts, two layer-activation, three url-layers, o
 
 ---
 
----
-
 10 e2e failures
 
 ---
 
-Enable changing email.
-
-"The e-mail field works exactly as before: it writes the login address with no check of the new address. The auth server has no working verified change (better-auth's /change-email needs a verification-mail setup this server doesn't have). I moved it unchanged and documented the gap."
+lets commit and push. then: Lets enable changing a user's email. Also, an agent once said: "The e-mail field works exactly as before: it writes the login address with no check of the new address. The auth server has no working verified change (better-auth's /change-email needs a verification-mail setup this server doesn't have). I moved it unchanged and documented the gap."
 
 ---
 
