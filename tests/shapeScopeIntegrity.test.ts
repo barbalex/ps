@@ -289,4 +289,67 @@ describe('sync scopes keep referenced parents in reach', () => {
       ).not.toContain(column_name)
     }
   })
+
+  it('delivers every column but those left out on purpose', async () => {
+    ctx = await createTestDb()
+    const { db } = ctx
+    const { rows } = await db.query<{
+      table_name: string
+      column_name: string
+    }>(
+      `SELECT c.relname AS table_name, a.attname AS column_name
+       FROM pg_attribute a
+       JOIN pg_class c ON c.oid = a.attrelid
+       JOIN pg_namespace n ON n.oid = c.relnamespace
+       WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p')
+         AND a.attnum > 0 AND NOT a.attisdropped AND a.attgenerated = ''`,
+    )
+    const columnsOf = new Map<string, Set<string>>()
+    for (const { table_name, column_name } of rows) {
+      const columns = columnsOf.get(table_name) ?? new Set<string>()
+      columns.add(column_name)
+      columnsOf.set(table_name, columns)
+    }
+    // What a shape leaves out besides sys_period, the history's bookkeeping
+    // (users carries it). The column lists were written by hand, and a column
+    // the list does not name never syncs: the browsers keep their default.
+    // cluster_markers and the three files switches of place_levels were
+    // missing too, and a setting reached no device but the one that made it.
+    // A column a synced table gains goes into its list, or here with its
+    // reason.
+    const leftOutOnPurpose: Record<string, string[]> = {
+      // better-auth's own; nothing in the client reads them
+      users: ['id', 'two_factor_enabled'],
+      // the browser's search column (src/sql/searchText.sql); the server
+      // has none
+      check_reports: ['search_text'],
+      action_reports: ['search_text'],
+      // known, not delivered yet: gps_accuracy_m is the accuracy recorded
+      // with a geometry, list_id a unit's list. These tables are cascading
+      // parents, and the sync's clear on a changed list deletes the children
+      // of such a table (dev-documentation.md, "A shape's column list")
+      actions: ['gps_accuracy_m', 'search_text'],
+      checks: ['gps_accuracy_m', 'search_text'],
+      units: ['list_id'],
+    }
+    const listed = Object.entries(shapeDefinitions).filter(
+      ([, shape]) => shape.columns,
+    )
+    expect(listed.length).toBeGreaterThan(20)
+    const leftOut: Record<string, string[]> = {}
+    const notInTheTable: Record<string, string[]> = {}
+    for (const [table, shape] of listed) {
+      const columns = columnsOf.get(table)
+      expect(columns, table).toBeDefined()
+      const delivered = new Set(shape.columns)
+      const forgotten = [...columns!]
+        .filter((column) => column !== 'sys_period' && !delivered.has(column))
+        .sort()
+      if (forgotten.length > 0) leftOut[table] = forgotten
+      const stale = shape.columns!.filter((column) => !columns!.has(column))
+      if (stale.length > 0) notInTheTable[table] = stale
+    }
+    expect(leftOut).toEqual(leftOutOnPurpose)
+    expect(notInTheTable).toEqual({})
+  })
 })

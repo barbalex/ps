@@ -159,14 +159,6 @@ const zoomIn = async (page: Page) => {
   await page.waitForTimeout(1500)
 }
 
-// the e2e user's id, for settings keyed by it
-const userId = async () => {
-  const id = psql(
-    `SELECT user_id FROM users WHERE email = '${E2E_EMAIL}' LIMIT 1`,
-  )
-  return id
-}
-
 // the WFS server: counts with hits, answers GeoJSON in LV95, no ids
 const wfsRoute = async (page: Page) => {
   const features = POINTS.map(([lng, lat], index) => ({
@@ -246,16 +238,9 @@ test.describe('offline maps for WFS layers', () => {
   }) => {
     test.setTimeout(360_000)
     const requests = await wfsRoute(page)
-    // the layer's clustering is a personal setting of the device (the
-    // column's value is not synced): off, so every feature is drawn alone
-    await context.addInitScript(
-      (key) =>
-        localStorage.setItem(
-          'personalLayerClustering',
-          JSON.stringify({ [key]: false }),
-        ),
-      `${await userId()}:${E2E_PRESENTATION_ID}`,
-    )
+    // the layer's presentation is seeded with clustering off (cluster_markers
+    // above), and the browser gets that default through the layer_presentations
+    // shape: every feature is drawn alone, no personal setting involved
     await login(page, E2E_EMAIL, E2E_PASSWORD)
     await page.goto(
       `${MAP_URL}?panes=map&layers=${OSM_LAYER_ID},${E2E_PRESENTATION_ID}&c=${CENTER}&z=12`,

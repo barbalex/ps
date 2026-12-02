@@ -237,7 +237,7 @@ Conceptually: reader (`read-*`) < writer (`write-*`) < designer (`design`) < own
 
 **Implementation:**
 
-- `backend/auth/shapeDefinitions.mjs` — the sync shapes: which rows Electric delivers to a user
+- `backend/auth/shapeDefinitions.mjs` — the sync shapes: which rows Electric delivers to a user, and which columns. A shape with a column list delivers exactly those — a column of a synced table reaches the browsers only when it is in the list, in the same change (`npm run sync-sql` mirrors it); `tests/shapeScopeIntegrity.test.ts` fails, by name, on a column that is neither delivered nor on its short list of those left out on purpose (dev-documentation.md, "A shape's column list")
 - `backend/db/init/12_writePermissionTriggers.sql` — Server-side write checks
 - `backend/db/init/31_rolePolicies.sql` — Row-level security for `app_user`, the role PostgREST assumes for every signed-in user: `select_in_scope`, `insert_in_scope`, `update_in_scope`, `delete_in_scope` on every scoped table and on its `*_history` table
   - What they say: SELECT the rows the sync shape delivers, nesting included; INSERT, and the new row of an UPDATE, inside the write scope; UPDATE and DELETE only rows in read scope, so the triggers still see the row and refuse it with their clear `42501`

@@ -5,6 +5,12 @@
 // where clause and columns match an entry here and $1 is the caller's own
 // user id, so the client cannot widen its own sync scope.
 //
+// A shape with a columns list delivers exactly those. A column the browser
+// database has that the list does not name never syncs: the browsers keep
+// their default, whatever was set on the server. A column a synced table
+// gains therefore goes into its list — tests/shapeScopeIntegrity.test.ts
+// holds every left-out column against the ones left out on purpose.
+//
 // Electric's subquery parser only accepts plain column references (no table
 // aliases) and only IN-subqueries (no scalar subqueries).
 
@@ -120,8 +126,11 @@ export const shapeDefinitions = {
       'table_views',
       'observations',
       'place_roles_in_place',
+      'place_files',
       'place_files_in_place',
       'place_files_offline',
+      'action_files',
+      'action_files_in_action',
       'action_files_offline',
       ...auditColumns,
     ],
@@ -264,6 +273,9 @@ export const shapeDefinitions = {
     where: `list_id IN (SELECT list_id FROM lists WHERE project_id IN (${projectIdsOfUser}))`,
     primaryKey: ['list_value_id'],
   },
+  // list_id is not delivered yet. units is a cascading parent (of
+  // chart_subjects), and the sync's clear on a changed list deletes the
+  // children of such a table — dev-documentation.md, "A shape's column list"
   units: {
     columns: [
       'unit_id',
@@ -281,6 +293,8 @@ export const shapeDefinitions = {
     where: `place_id IN (${placeIdsOfUser})`,
     primaryKey: ['place_id'],
   },
+  // gps_accuracy_m is not delivered yet, here and for checks: both are
+  // cascading parents (quantities, taxa, files), see units above
   actions: {
     columns: [
       'action_id',
@@ -666,6 +680,7 @@ export const shapeDefinitions = {
       'project_id',
       'active',
       'opacity_percent',
+      'cluster_markers',
       'transparent',
       'grayscale',
       'max_zoom',
