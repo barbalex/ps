@@ -1,9 +1,9 @@
 # Proposal: offline maps
 
 Status: **implemented** (2026-12-01), the main feature: backgrounds and tile
-layers download, serve from the device, refresh and expire; WMS layers since
-2026-12-02 ([offline-maps-wms-wfs-proposal.md](offline-maps-wms-wfs-proposal.md));
-WFS has its policy fields only. How it works, where things live and what it was
+layers download, serve from the device, refresh and expire; WMS and WFS
+layers since 2026-12-02 ([offline-maps-wms-wfs-proposal.md](offline-maps-wms-wfs-proposal.md)).
+How it works, where things live and what it was
 verified with: dev-documentation.md §20. What differs from this proposal:
 
 - **D4 takes two failed probes for offline**, not one: a single dropped

@@ -89,6 +89,8 @@ A first visit still downloads all 1,237 files. Merging the many tiny scripts int
 
 ---
 
+We are now downloading more stuff in first load of the app, due to map offline capabilities. I forgot what it was but the agent menioned a few dozen megabytes. Can we wait with downloading that until a map areea is choosen for offline use for the first time?
+
 ---
 
 docs: I edited /home/alex/Documents/GitHub/ps/docs/docsMd/technologies_de.md. Please translate, then build .html using docs:build script. then commit and push

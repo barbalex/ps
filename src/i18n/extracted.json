@@ -2582,6 +2582,9 @@
   "mapExportPngError": {
     "defaultMessage": "Karte konnte nicht gespeichert werden"
   },
+  "mapFilterableSearch": {
+    "defaultMessage": "Suchen…"
+  },
   "mapHideCenter": {
     "defaultMessage": "Kartenmitte ausblenden"
   },
@@ -2644,6 +2647,9 @@
   },
   "mapReplaceSpeciesRules": {
     "defaultMessage": "Die Filterregeln durch diese Auswahl ersetzen?"
+  },
+  "mapServiceLayerSearch": {
+    "defaultMessage": "Ebene suchen…"
   },
   "mapShowCenter": {
     "defaultMessage": "Kartenmitte anzeigen"
@@ -2870,6 +2876,9 @@
   "offlineMapsCost": {
     "defaultMessage": "{tiles} Kacheln · {size} · ca. {time}"
   },
+  "offlineMapsCostFeatures": {
+    "defaultMessage": "{features} Objekte · {size} · ca. {time}"
+  },
   "offlineMapsCumulative": {
     "defaultMessage": "alles bis hier"
   },
@@ -2879,11 +2888,23 @@
   "offlineMapsExpired": {
     "defaultMessage": "abgelaufen"
   },
+  "offlineMapsFeaturesCounting": {
+    "defaultMessage": "Objekte werden gezählt"
+  },
+  "offlineMapsFeaturesShort": {
+    "defaultMessage": "{count} Objekte"
+  },
+  "offlineMapsIncompleteShort": {
+    "defaultMessage": "unvollständig"
+  },
   "offlineMapsInterrupted": {
     "defaultMessage": "unterbrochen"
   },
   "offlineMapsLayerChanged": {
     "defaultMessage": "Ebene geändert – aktualisieren"
+  },
+  "offlineMapsLayerNotReadable": {
+    "defaultMessage": "Der Anbieter erlaubt der App nicht, seine Kacheln zu lesen. Herunterladen geht nicht, auf der Karte bleibt die Ebene sichtbar."
   },
   "offlineMapsLayers": {
     "defaultMessage": "Ebenen"
@@ -2902,9 +2923,6 @@
   },
   "offlineMapsMetres": {
     "defaultMessage": "{metres} m"
-  },
-  "offlineMapsMissingTiles": {
-    "defaultMessage": "{failed} Kacheln fehlen"
   },
   "offlineMapsName": {
     "defaultMessage": "Name"
@@ -3040,6 +3058,9 @@
   },
   "offlineMapsTotalSize": {
     "defaultMessage": "{count} Karten · {size}"
+  },
+  "offlineMapsTotalWithFeatures": {
+    "defaultMessage": "Total: {tiles} Kacheln, {features} Objekte · {size} · ca. {time}"
   },
   "offlineMapsUnstable": {
     "defaultMessage": "Verbindung instabil"
@@ -4306,6 +4327,12 @@
   },
   "walkTrack": {
     "defaultMessage": "GPS-Spur aufnehmen"
+  },
+  "wfsInfoNeedsConnection": {
+    "defaultMessage": "Ausserhalb der heruntergeladenen Ausschnitte zeigt eine WFS-Ebene offline keine Info"
+  },
+  "wmsInfoNeedsConnection": {
+    "defaultMessage": "Info von WMS-Ebenen braucht eine Verbindung"
   },
   "wmsLayerNoLayerChosen": {
     "defaultMessage": "Kein Layer gewählt"

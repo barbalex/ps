@@ -1,10 +1,14 @@
-// The raster layers a project can download for offline use, as the download
-// view lists them: the built-in backgrounds, the project's tile layers and
-// its WMS layers, each with its offline policy (offline-maps-proposal.md, D5
-// and D6).
+// The layers a project can download for offline use, as the download view
+// lists them: the built-in backgrounds, the project's tile layers, its WMS
+// layers and its WFS layers, each with its offline policy
+// (offline-maps-proposal.md, D5 and D6).
 import { useMemo } from 'react'
 import { useIntl } from 'react-intl'
 import { useLiveQuery } from '@electric-sql/pglite-react'
+import { useAtomValue } from 'jotai'
+
+import { languageAtom } from '../../../../store.ts'
+import { getVectorLayerLabel } from '../../../../modules/vectorLayerLabel.ts'
 
 import {
   appTileKeys,
@@ -13,6 +17,7 @@ import {
   backgroundLayerIds,
 } from '../../layers/backgroundLayers.ts'
 import type { LayerPlan } from '../../../../modules/offlineMaps/estimate.ts'
+import type VectorLayers from '../../../../models/public/VectorLayers.ts'
 import {
   matchCatalog,
   matchProvider,
@@ -20,6 +25,10 @@ import {
   resolveServicePolicy,
 } from '../../../../modules/offlineMaps/sourcePolicies.ts'
 import { hashString } from '../../../../modules/offlineMaps/tileKeys.ts'
+import {
+  wfsConfigHash,
+  wfsConfigOf,
+} from '../../../../modules/offlineMaps/wfs.ts'
 import {
   wmsConfigHash,
   wmsConfigOf,
@@ -84,13 +93,37 @@ const wmsLayersSql = `
   WHERE wl.project_id = $1
   ORDER BY coalesce(wl.label, wl.wms_layer_id::text)`
 
+type WfsLayerRow = VectorLayers & {
+  url: string | null
+  version: string | null
+  info_format: string | null
+  default_crs: string | null
+  offline_allowed: boolean | null
+  offline_max_days: number | null
+  layer_presentation_id: string | null
+  active: boolean | null
+}
+
+// the offline fields are the service's here too
+const wfsLayersSql = `
+  SELECT vl.*, ws.url, ws.version, ws.info_format, ws.default_crs,
+    ws.offline_allowed, ws.offline_max_days,
+    lp.layer_presentation_id, lp.active
+  FROM vector_layers vl
+    INNER JOIN wfs_services ws ON ws.wfs_service_id = vl.wfs_service_id
+    LEFT JOIN layer_presentations lp ON lp.vector_layer_id = vl.vector_layer_id
+  WHERE vl.project_id = $1 AND vl.type = 'wfs'
+  ORDER BY coalesce(vl.label_de, vl.name)`
+
 const subdomainsOf = (subdomains: string[] | string | null) =>
   Array.isArray(subdomains) ? subdomains.join('') : (subdomains ?? null)
 
 export const useLayerPlans = (projectId: string | undefined) => {
   const { formatMessage } = useIntl()
+  const language = useAtomValue(languageAtom)
   const res = useLiveQuery(tileLayersSql, projectId ? [projectId] : [])
   const resWms = useLiveQuery(wmsLayersSql, projectId ? [projectId] : [])
+  const resWfs = useLiveQuery(wfsLayersSql, projectId ? [projectId] : [])
   const rows = useMemo(
     () => (res?.rows ?? []) as unknown as TileLayerRow[],
     [res],
@@ -98,6 +131,10 @@ export const useLayerPlans = (projectId: string | undefined) => {
   const wmsRows = useMemo(
     () => (resWms?.rows ?? []) as unknown as WmsLayerRow[],
     [resWms],
+  )
+  const wfsRows = useMemo(
+    () => (resWfs?.rows ?? []) as unknown as WfsLayerRow[],
+    [resWfs],
   )
 
   const builtIn: LayerPlan[] = useMemo(
@@ -193,9 +230,45 @@ export const useLayerPlans = (projectId: string | undefined) => {
     [wmsRows],
   )
 
+  const wfsLayers: ProjectLayerPlan[] = useMemo(
+    () =>
+      wfsRows
+        .filter((row) => row.url && row.wfs_service_layer_name)
+        .map((row) => {
+          const wfs = wfsConfigOf({
+            url: row.url as string,
+            typeName: row.wfs_service_layer_name as string,
+            version: row.version,
+            infoFormat: row.info_format,
+            defaultCrs: row.default_crs,
+          })
+          return {
+            kind: 'wfs',
+            id: row.vector_layer_id,
+            label: getVectorLayerLabel(row, language, undefined),
+            wfs,
+            // no level: a WFS layer is counted, not estimated per tile
+            maxNativeZoom: null,
+            maxLayerZoom: null,
+            imagery: false,
+            resolved: resolveServicePolicy(row.url!, {
+              offline_allowed: row.offline_allowed,
+              offline_max_days: row.offline_max_days,
+              offline_max_zoom: null,
+              offline_max_tiles: null,
+            }),
+            configHash: wfsConfigHash(wfs),
+            presentationId: row.layer_presentation_id,
+            active: row.active === true,
+          }
+        }),
+    [wfsRows, language],
+  )
+
   return {
     builtIn,
     project: [...tileLayers, ...wmsLayers],
-    loaded: res !== undefined && resWms !== undefined,
+    wfs: wfsLayers,
+    loaded: res !== undefined && resWms !== undefined && resWfs !== undefined,
   }
 }

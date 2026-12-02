@@ -1,6 +1,7 @@
 // Shared types of the offline maps (offline-maps-proposal.md and
 // offline-maps-wms-wfs-proposal.md).
 
+import type { WfsConfig } from './wfs.ts'
 import type { WmsConfig } from './wms.ts'
 
 export type MapConnectivity = 'online' | 'unstable' | 'offline'
@@ -17,16 +18,20 @@ export type OfflineBounds = {
   neLng: number
 }
 
-// how a layer's pictures are requested
-export type OfflineMapLayerSource =
+// how a layer's tiles are requested: from a url template — entries stored
+// before there were kinds have none and are tiles — or from a WMS
+export type TileSource =
   | {
-      // entries stored before there were kinds have none: they are tiles
       kind?: 'tiles'
       // the url template as it was at download time, with the key in use
       template: string
       subdomains: string | null
     }
   | { kind: 'wms'; wms: WmsConfig }
+
+// how a layer's pictures are requested. A WFS layer has no tiles: its
+// features are rows of the browser's table
+export type OfflineMapLayerSource = TileSource | { kind: 'wfs'; wfs: WfsConfig }
 
 // a layer of an offline map, as planned in the download view and as stored
 export type OfflineMapLayer = OfflineMapLayerSource & {
@@ -40,8 +45,11 @@ export type OfflineMapLayer = OfflineMapLayerSource & {
   provider: string
   // whose key the layer runs on
   keyKind: 'app' | 'own'
-  // deepest zoom level downloaded
+  // deepest zoom level downloaded; a WFS layer has none and says MAP_MAX_LEVEL
   level: number
+  // a WFS layer: the features it has in the area, as the service counted
+  // them. Null where it does not count; absent before it was counted
+  features?: number | null
   // cache duration in days at download time; null: no limit
   maxDays: number | null
   // tiles one offline map may take from this provider; null: no budget
@@ -80,7 +88,7 @@ export type StoredTile = {
 }
 
 // a tile still to fetch for a downloading or refreshing offline map
-export type QueueItem = OfflineMapLayerSource & {
+export type QueueItem = TileSource & {
   offline_map_id: string
   tileKey: string
   // its place in the download order (zoom levels ascending, centre out)

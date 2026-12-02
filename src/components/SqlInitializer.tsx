@@ -3,6 +3,7 @@ import { usePGlite } from '@electric-sql/pglite-react'
 import { useSetAtom } from 'jotai'
 
 import { firstRunDbInitAtom, sqlInitializingAtom } from '../store.ts'
+import { offlineWfsTableSql } from '../modules/offlineMaps/offlineWfsStore.ts'
 
 /**
  * The whole routine this component runs — the heal/alter/trigger script, the
@@ -728,6 +729,18 @@ export const SqlInitializer = () => {
         await db.exec(
           `CREATE TABLE IF NOT EXISTS _ps_local_meta(key text PRIMARY KEY, value text)`,
         )
+        // the browser's own table of the WFS features of offline maps —
+        // never in a shape either, so it is no part of the stamp. It needs
+        // PostGIS, which exists only once the schema does: created at each
+        // way out of here. A failure must not keep the app from starting: a
+        // WFS download reports it
+        const ensureOfflineWfs = async () => {
+          try {
+            await db.exec(offlineWfsTableSql)
+          } catch (error) {
+            console.error('offline maps: the WFS features table failed', error)
+          }
+        }
         // Earlier existing-db upgrades stored the current stamp without
         // installing these helpers. Check their signatures before skipping.
         const stampRes = await db.query<{ value: string | null }>(
@@ -737,6 +750,7 @@ export const SqlInitializer = () => {
           [SQL_INIT_STAMP_KEY],
         )
         if (stampRes?.rows?.[0]?.value === sourcesHash) {
+          await ensureOfflineWfs()
           setSqlInitializing(false)
           return
         }
@@ -852,6 +866,7 @@ export const SqlInitializer = () => {
           }
 
           await stamp()
+          await ensureOfflineWfs()
           setSqlInitializing(false)
           return
         }
@@ -893,6 +908,7 @@ export const SqlInitializer = () => {
         )
 
         await stamp()
+        await ensureOfflineWfs()
         setSqlInitializing(false)
       } catch (error) {
         // A rejected query or a failed sql-file import must never leave the

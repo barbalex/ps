@@ -1823,5 +1823,18 @@
   "offlineMapsIncompleteTitle": "Téléchargement incomplet",
   "offlineMapsIncompleteBody": "{failed} tuiles de « {name} » manquent. Vérifiez la connexion et actualisez la carte.",
   "wmsInfoNeedsConnection": "Les infos des couches WMS nécessitent une connexion",
-  "offlineMapsLayerNotReadable": "Ce fournisseur ne laisse pas l'appli lire ses tuiles. Le téléchargement ne fonctionne pas ; sur la carte, la couche reste visible."
+  "offlineMapsLayerNotReadable": "Ce fournisseur ne laisse pas l'appli lire ses tuiles. Le téléchargement ne fonctionne pas ; sur la carte, la couche reste visible.",
+  "offlineMapsIncompleteBodyFeatures": "{failed} tuiles ou objets de « {name} » manquent. Vérifiez la connexion et actualisez la carte.",
+  "offlineMapsCounting": "compte…",
+  "offlineMapsCountFailed": "Le service n'a pas répondu. Le nombre d'objets est inconnu.",
+  "offlineMapsCountUnknown": "Le service ne compte pas ses objets. Le nombre est inconnu.",
+  "offlineMapsNoFeatures": "Aucun objet dans cette zone.",
+  "offlineMapsTooManyFeatures": "Plus de {max} objets dans cette zone: réduisez la zone ou omettez la couche.",
+  "offlineMapsCostFeatures": "{features} objets · {size} · env. {time}",
+  "offlineMapsTotalWithFeatures": "Total: {tiles} tuiles, {features} objets · {size} · env. {time}",
+  "offlineMapsIncompleteShort": "incomplet",
+  "offlineMapsMissingParts": "{failed} tuiles ou objets manquent",
+  "offlineMapsFeaturesCounting": "les objets sont comptés",
+  "offlineMapsFeaturesShort": "{count} objets",
+  "wfsInfoNeedsConnection": "Hors des zones téléchargées, une couche WFS n'affiche aucune information hors ligne"
 }
