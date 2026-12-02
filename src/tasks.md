@@ -75,7 +75,9 @@ A first visit still downloads all 1,237 files. Merging the many tiny scripts int
 
 ---
 
----
+GitGuardian cries Secret detected:
+e2e/sync-leader.spec.ts: line 29: const password = 'e2e-sync-leader-123'
+Can we make GitGuardian happy?
 
 ---
 
@@ -89,9 +91,16 @@ A first visit still downloads all 1,237 files. Merging the many tiny scripts int
 
 ---
 
-Sync service crashes: I read Electric's source. When a user loses access to a project while someone is synced, Electric 1.8.1 converts a binary UUID as if it were text and drops that shape; clients then re-fetch. The newest release has the same code and nothing has changed upstream since September, so there is no fixed version to move to. Nothing to change in this repo; **I can draft an upstream bug report**.
+---
 
 ---
+
+Upstream reports
+I have not filed anything; these are drafts if you want to.
+
+PGlite — "PGliteWorker can miss the worker's leader-now: isLeader stays false in a single tab" In packages/pglite/src/worker/index.ts, init() awaits acquireLock(tabCloseLockId) at line 154 before adding the leader-now listener at line 184. The worker posts ready and leader-now back to back (lines 541–571). If the main thread is busy across both, the second message is dropped and isLeader never flips, while queries work. Seen on 0.6.0; the same order is on main. Fix: register the listener before the first await, or have the worker re-announce on tab-here. Workaround on our side: post a custom message from init().
+
+Electric — "1.8.1: Materializer crashes in Casting.uuid_to_string on move-out of a binary uuid parameter" When a parameter value moves out of a subquery dependency, Materializer.process_move_event/6 (materializer.ex:839) calls Casting.uuid_to_string/1 (casting.ex:51) with a binary uuid and fails with {:badmatch, :error}. Electric removes the shape and about 80 dependents ("Materializer shape invalidated"). Clients recover via 409. materializer.ex is unchanged since September.
 
 ---
 
