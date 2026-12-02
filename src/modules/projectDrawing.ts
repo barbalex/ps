@@ -4,7 +4,9 @@ export const projectDesignSql = `
   SELECT EXISTS (
     SELECT 1 FROM project_roles pr JOIN project_users pu USING (project_user_id)
     WHERE pr.project_id = $1 AND pr.role IN ('design', 'own')
-      AND (pu.auth_user_id = $2 OR pu.email = (SELECT email FROM users WHERE user_id = $2))
+      AND (pu.auth_user_id = $2
+           OR (pu.auth_user_id IS NULL
+               AND pu.email = (SELECT email FROM users WHERE user_id = $2)))
   ) AS allowed`
 
 // Each polygon is its own editable/removable Leaflet layer; interior rings

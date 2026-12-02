@@ -71,7 +71,8 @@ SET search_path = public, pg_temp AS $$
     false)
 $$;
 
--- the caller's directory rows, by auth user id or by e-mail like the shapes.
+-- the caller's directory rows: the ones they claimed, and the invites nobody
+-- has claimed that carry their e-mail — the same rule as the shapes.
 -- No parameter, unlike user_project_user_ids: the API role may call it
 CREATE OR REPLACE FUNCTION jwt_project_user_ids()
 RETURNS TABLE (project_user_id uuid)
