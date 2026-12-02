@@ -454,6 +454,27 @@ historization.
 
 ### Change password
 
+### Change e-mail
+
+The e-mail is the login identity, so it changes on the auth server only, in two verified steps — the e-mail code plugin's own change (`emailOtpOptions.changeEmail` in `backend/auth/auth.mjs`, the same in `backend-dev/auth/auth.mjs`):
+
+1. `POST /auth/email-otp/send-verification-otp` `{ email: <current>, type: 'email-verification' }` sends a code to the current address. With `verifyCurrentEmail` the next step insists on it: a stolen session alone cannot move the account.
+2. `POST /auth/email-otp/request-email-change` `{ newEmail, otp }` checks that code and sends the new address its own. An address that has an account of its own is answered like any other but gets no code, so nobody learns the address is taken.
+3. `POST /auth/email-otp/change-email` `{ newEmail, otp }` checks the second code and writes the address, verified.
+
+The dialog is `ChangeEmailDialog` (one of `UserDialogs`, opened by the e-mail row of the settings page); `src/modules/changeEmail.ts` holds the validation and the error mapping. A code is six digits, lives five minutes and takes three tries; the plugin limits each of the endpoints to three calls a minute.
+
+better-auth's link-based `/change-email` stays off: it needs `emailVerification.sendVerificationEmail`, which the code plugin replaces (`overrideDefaultEmailVerification`).
+
+The database keeps the two in step:
+
+- `enforce_users_email_auth_only_trigger` (`12_writePermissionTriggers.sql`): a request of the app — one with a session's claims — cannot change `users.email`; `apply_operations` reports it as `permission`. The auth server and the seeds connect without claims. An address nobody verified must not become a login identity.
+- `users_email_update_trigger` (`07_triggers.sql`) moves the directory with a changed address: a `project_users` row the user claimed (it carries `auth_user_id`) gets the new address, as do the labels of its role rows. A row of the same project that already carries the new address is left alone — `(project_id, email)` is unique, and that row is the invite of whoever owns the address. Rows nobody claimed keep theirs: they belong to the address, not to a person.
+
+**Deploying to an existing database:** re-apply `07_triggers.sql` and `12_writePermissionTriggers.sql` (both idempotent; a backup first, as before any apply), then deploy the auth server, then the frontend.
+
+**Tests:** `tests/authEmailChange.test.ts` runs the plugin's options in a process, with the codes read from the line the server logs when Mailgun is not configured; `tests/userEmailChange.test.ts` runs the two triggers on the real schema; `tests/changeEmail.test.ts` the validation and the error mapping; `e2e/settings-email-change.spec.ts` the dialog through the real stack, with the codes read from `auth_verifications` (the plugin stores them in plain text).
+
 ### Forgot Password
 
 ## OAuth, Social sign-on (SSO)
@@ -570,18 +591,18 @@ To enable verification in dev, set `REQUIRE_EMAIL_VERIFICATION=true` in the dev 
 
 Everything about the signed-in user is on `/data/settings` (`src/formsAndLists/settings/index.tsx`). The header's avatar button (`src/components/LayoutProtected/Header/User/UserButton.tsx`) opens the page. Pressed again on the page, it goes back to where the page was opened from; opened directly (bookmark, new tab) it goes to the start page.
 
-| Section                | Content                                                            | Stored in                                                             |
-| ---------------------- | ------------------------------------------------------------------ | --------------------------------------------------------------------- |
-| Anmeldung & Sicherheit | e-mail address, sign-in methods, password, 2FA, passkeys           | auth server; the e-mail is the `users` row                            |
-| App-Einstellungen      | form layout, language, appearance, navigation                      | `users` row, or this browser only (`atomWithStorage`)                 |
-| Deine Daten            | export, delete account                                             | —                                                                     |
-| Abmelden               | sign out                                                           | —                                                                     |
+| Section                | Content                                                                                   | Stored in                                             |
+| ---------------------- | ----------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| Anmeldung & Sicherheit | e-mail address (changed in a dialog of its own), sign-in methods, password, 2FA, passkeys | auth server; the e-mail is the `users` row            |
+| App-Einstellungen      | form layout, language, appearance, navigation                                             | `users` row, or this browser only (`atomWithStorage`) |
+| Deine Daten            | export, delete account                                                                    | —                                                     |
+| Abmelden               | sign out                                                                                  | —                                                     |
 
 The sign-in entries and "Abmelden" open the dialogs the header owns (`UserDialogs` next to the button, through `userDialogAtom` in `userDialog.ts`). The passkey prompt opens the passkey dialog the same way.
 
-The user record (`src/formsAndLists/user/index.tsx`) is a record like any other. On the signed-in user's own row the e-mail is read-only, and the row has no generic delete button: "Konto löschen" on the settings page is the way to delete it, as it clears the local data too.
+The user record (`src/formsAndLists/user/index.tsx`) is a record like any other. Its e-mail is read-only on every row, and the row has no generic delete button: "Konto löschen" on the settings page is the way to delete it, as it clears the local data too.
 
-The e-mail field writes `users.email` — the column better-auth uses as the login identity — through the synced update like any other column. The new address is not verified: better-auth's `/change-email` needs `emailVerification.sendVerificationEmail`, which this server does not configure (it sends OTPs instead).
+The e-mail is a sign-in row too, with "ändern": it opens `ChangeEmailDialog` (see "Change e-mail" above), which changes the address in two verified steps on the auth server — a code to the current address, then one to the new one. Nothing in the app writes `users.email`, and the database refuses it to a request of the app (`enforce_users_email_auth_only_trigger`). The row shows the session's address, so it is right at once; the user's row in the browser's database follows with the sync.
 
 ## Removing a User
 

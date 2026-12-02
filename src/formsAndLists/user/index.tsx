@@ -1,13 +1,13 @@
 import { useUrlFilter } from '../../modules/useUrlFilter.ts'
-import { useRef, useState } from 'react'
+import { useRef } from 'react'
 import {
   Outlet,
   useLocation,
   useNavigate,
   useParams,
 } from '@tanstack/react-router'
-import { usePGlite, useLiveQuery } from '@electric-sql/pglite-react'
-import { useAtom, useSetAtom } from 'jotai'
+import { useLiveQuery } from '@electric-sql/pglite-react'
+import { useAtom } from 'jotai'
 import * as fluentUiReactComponents from '@fluentui/react-components'
 const { Button } = fluentUiReactComponents
 import { useIntl } from 'react-intl'
@@ -19,32 +19,25 @@ import { FilterButton } from '../../components/shared/FilterButton.tsx'
 import { Accounts } from '../accounts.tsx'
 import { createAccount } from '../../modules/createRows.ts'
 import { filterStringFromFilter } from '../../modules/filterStringFromFilter.ts'
-import { getValueFromChange } from '../../modules/getValueFromChange.ts'
 import { Header } from './Header.tsx'
 import { Loading } from '../../components/shared/Loading.tsx'
 import { NotFound } from '../../components/NotFound.tsx'
-import { addOperationAtom, userIdAtom } from '../../store.ts'
+import { userIdAtom } from '../../store.ts'
 import type Users from '../../models/public/Users.ts'
 
 import styles from './index.module.css'
 import '../../form.css'
-import type { FieldChangeData } from '../../components/shared/fieldChange.ts'
 
 /**
- * A user's record. On the signed-in user's own record the e-mail is only
- * shown: it is the login address, changed on the settings page
- * (/data/settings), which also holds the app settings and the data export
- * and deletion.
+ * A user's record. The e-mail is only shown: it is the login address, which
+ * everyone changes on their own settings page (/data/settings), in two
+ * verified steps.
  */
 export const User = () => {
   const intl = useIntl()
   const { userId } = useParams({ strict: false })
   const location = useLocation()
   const navigate = useNavigate()
-  const addOperation = useSetAtom(addOperationAtom)
-  const [validations, setValidations] = useState<
-    Record<string, { state: 'error'; message: string }>
-  >({})
   const [accountsFilter] = useUrlFilter('accounts')
 
   const [currentUserId] = useAtom(userIdAtom)
@@ -52,7 +45,6 @@ export const User = () => {
 
   const autoFocusRef = useRef<HTMLInputElement>(null)
 
-  const db = usePGlite()
   const res = useLiveQuery(`SELECT * FROM users WHERE user_id = $1`, [userId])
   const row: Users | undefined = res?.rows?.[0] as Users | undefined
 
@@ -90,40 +82,6 @@ export const User = () => {
       </>
     : undefined
 
-  const onChange = async (
-    e: React.ChangeEvent<HTMLElement>,
-    data?: FieldChangeData,
-  ) => {
-    const { name, value } = getValueFromChange(e, data)
-    // only change if value has changed: maybe only focus entered and left
-    if ((row as unknown as Record<string, unknown>)[name] === value) return
-    const sql = `UPDATE users SET ${name} = $1 WHERE user_id = $2`
-    try {
-      await db.query(sql, [value, userId])
-    } catch (error) {
-      setValidations((prev) => ({
-        ...prev,
-        [name]: {
-          state: 'error',
-          message: error instanceof Error ? error.message : String(error),
-        },
-      }))
-      return
-    }
-    setValidations((prev) => {
-      const { [name]: _, ...rest } = prev
-      return rest
-    })
-    addOperation({
-      table: 'users',
-      rowIdName: 'user_id',
-      rowId: userId,
-      operation: 'update',
-      draft: { [name]: value },
-      prev: { ...row },
-    })
-  }
-
   if (!res) return <Loading />
   if (!row)
     return (
@@ -144,25 +102,28 @@ export const User = () => {
       <Header autoFocusRef={autoFocusRef} />
       <div className="form-container">
         <>
+          {/* the login address: everyone changes their own, in two verified
+              steps on the settings page (ChangeEmailDialog) */}
           <TextField
             label="Email"
             name="email"
             type="email"
             value={row.email ?? ''}
-            onChange={onChange}
+            readOnly
             autoFocus
             ref={autoFocusRef}
-            readOnly={isOwnUser}
             hint={
               isOwnUser ?
                 intl.formatMessage({
                   id: 'user.email.readOnly.hint',
                   defaultMessage: 'Ändern kannst du sie unter Einstellungen.',
                 })
-              : undefined
+              : intl.formatMessage({
+                  id: 'user.email.readOnly.othersHint',
+                  defaultMessage:
+                    'Die E-Mail-Adresse ändert jede Person selbst, unter Einstellungen.',
+                })
             }
-            validationState={validations?.email?.state}
-            validationMessage={validations?.email?.message}
           />
 
           {row.accounts_in_user && (

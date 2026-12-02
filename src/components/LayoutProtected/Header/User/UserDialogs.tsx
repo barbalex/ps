@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useAtom } from 'jotai'
 
 import { getAuthBaseUrl } from '../../../../modules/authClient.ts'
+import { ChangeEmailDialog } from './ChangeEmailDialog.tsx'
 import { ChangePasswordDialog } from './ChangePasswordDialog.tsx'
 import { LogoutDialogs } from './LogoutDialogs.tsx'
 import { PasskeyDialog } from './PasskeyDialog.tsx'
@@ -29,9 +30,10 @@ type Props = {
 
 /**
  * The dialogs of the signed-in user, opened through userDialog.ts: the
- * sign-in ones (sign-in methods, password, two-factor, passkeys), which the
- * settings page asks for, and sign-out. Rendered by the header itself, once.
- * It also loads the account status the settings page's rows are shown from.
+ * sign-in ones (e-mail, sign-in methods, password, two-factor, passkeys),
+ * which the settings page asks for, and sign-out. Rendered by the header
+ * itself, once. It also loads the account status the settings page's rows
+ * are shown from.
  */
 export const UserDialogs = ({ session, onConfirmLogout }: Props) => {
   const [request, setRequest] = useAtom(userDialogAtom)
@@ -107,6 +109,13 @@ export const UserDialogs = ({ session, onConfirmLogout }: Props) => {
 
   return (
     <>
+      <ChangeEmailDialog
+        // without an address there is nothing to change: the row stays closed
+        open={request?.dialog === 'email' && !!session?.user?.email}
+        onClose={close}
+        currentEmail={session?.user?.email ?? ''}
+      />
+
       <ChangePasswordDialog
         open={request?.dialog === 'password'}
         onClose={close}

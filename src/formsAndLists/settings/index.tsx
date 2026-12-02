@@ -4,6 +4,7 @@ import { useAtom, useAtomValue, useSetAtom } from 'jotai'
 import { useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import {
+  MdEmail,
   MdFingerprint,
   MdLock,
   MdManageAccounts,
@@ -15,7 +16,6 @@ import { Loading } from '../../components/shared/Loading.tsx'
 import { NotFound } from '../../components/NotFound.tsx'
 import { Section } from '../../components/shared/Section.tsx'
 import { SwitchField } from '../../components/shared/SwitchField.tsx'
-import { TextField } from '../../components/shared/TextField.tsx'
 import type { FieldChangeData } from '../../components/shared/fieldChange.ts'
 import {
   authStatusAtom,
@@ -106,9 +106,6 @@ export const Settings = () => {
   const [authStatus] = useAtom(authStatusAtom)
   const [, setUserDialog] = useAtom(userDialogAtom)
   const [deleteAccountOpen, setDeleteAccountOpen] = useState(false)
-  const [validations, setValidations] = useState<
-    Record<string, { state: 'error'; message: string }>
-  >({})
 
   const [enforceMobileNavigation, setEnforceMobileNavigation] = useAtom(
     enforceMobileNavigationAtom,
@@ -162,19 +159,10 @@ export const Settings = () => {
     try {
       await db.query(sql, [value, currentUserId])
     } catch (error) {
-      setValidations((prev) => ({
-        ...prev,
-        [name]: {
-          state: 'error',
-          message: error instanceof Error ? error.message : String(error),
-        },
-      }))
+      // the field stays on the value in the database; nothing shows it
+      console.error('Error writing the setting:', error)
       return
     }
-    setValidations((prev) => {
-      const { [name]: _, ...rest } = prev
-      return rest
-    })
     addOperation({
       table: 'users',
       rowIdName: 'user_id',
@@ -211,23 +199,35 @@ export const Settings = () => {
             />
           }
         >
-          <TextField
-            label={intl.formatMessage({
-              id: 'settings.email.label',
-              defaultMessage: 'E-Mail-Adresse',
-            })}
-            hint={intl.formatMessage({
-              id: 'settings.email.hint',
-              defaultMessage: 'Mit dieser Adresse meldest du dich an.',
-            })}
-            name="email"
-            type="email"
-            value={row.email ?? ''}
-            onChange={onChange}
-            validationState={validations?.email?.state}
-            validationMessage={validations?.email?.message}
-          />
+          {/* the session's address, which the dialog changes; the user's row
+              in the browser's database follows with the sync */}
           <ul className={styles.list}>
+            <SignInRow
+              icon={<MdEmail />}
+              title={
+                <FormattedMessage
+                  id="settings.email.label"
+                  defaultMessage="E-Mail-Adresse"
+                />
+              }
+              description={
+                <>
+                  {session?.user?.email ?? row.email}
+                  {' — '}
+                  <FormattedMessage
+                    id="settings.email.hint"
+                    defaultMessage="Mit dieser Adresse meldest du dich an."
+                  />
+                </>
+              }
+              actionLabel={
+                <FormattedMessage
+                  id="changeEmailAction"
+                  defaultMessage="ändern"
+                />
+              }
+              onClick={() => setUserDialog({ dialog: 'email' })}
+            />
             <SignInRow
               icon={<MdManageAccounts />}
               title={
