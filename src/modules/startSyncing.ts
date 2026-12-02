@@ -1,4 +1,4 @@
-import type { PGlite } from '@electric-sql/pglite'
+import type { PGlite, Transaction } from '@electric-sql/pglite'
 import type {
   SyncShapesToTablesOptions,
   SyncShapesToTablesResult,
@@ -22,6 +22,7 @@ import { dependencyLevels, untilApplied } from './syncStages.ts'
 import { armSyncErrorRecovery, syncRecovered } from './syncErrorRecovery.ts'
 import { shapeDefinitions } from './shapeDefinitions.mjs'
 import { mapColumnsByTable } from './mapColumns.ts'
+import { clearForRefetch } from './syncRefetch.ts'
 
 /** the aggregate sync object stored in syncObjectAtom */
 export type PsSyncObject = SyncShapesToTablesResult & {
@@ -95,6 +96,9 @@ export const startSyncing = async (userId: string) => {
             },
             table,
             primaryKey,
+            // the service's must-refetch reads the table anew: cleared through
+            // clearForRefetch, which keeps what refers to it
+            onMustRefetch: (tx: Transaction) => clearForRefetch(tx, table),
             ...(mapColumnsByTable[table] ?
               { mapColumns: mapColumnsByTable[table] }
             : {}),
@@ -188,8 +192,12 @@ export const startSyncing = async (userId: string) => {
         })
       }
     }
-    // must-refetch control messages need no handler here: pglite-sync clears
-    // the shape's table and re-applies the new snapshot in one transaction
+    // must-refetch control messages need no error handling here: pglite-sync
+    // clears the shape's table and re-applies the new snapshot in one
+    // transaction. The clear is clearForRefetch (syncRefetch.ts): a plain
+    // DELETE took the children of a cascading key along and blanked the
+    // references of a set-null key, at the commit, for every browser that met
+    // the changed shape
 
     const syncs: SyncShapesToTablesResult[] = []
     let allStagesStarted = false

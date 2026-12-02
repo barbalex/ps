@@ -5,6 +5,12 @@
 // where clause and columns match an entry here and $1 is the caller's own
 // user id, so the client cannot widen its own sync scope.
 //
+// A shape with a columns list delivers exactly those. A column the browser
+// database has that the list does not name never syncs: the browsers keep
+// their default, whatever was set on the server. A column a synced table
+// gains therefore goes into its list — tests/shapeScopeIntegrity.test.ts
+// holds every left-out column against the ones left out on purpose.
+//
 // Electric's subquery parser only accepts plain column references (no table
 // aliases) and only IN-subqueries (no scalar subqueries).
 
@@ -120,8 +126,11 @@ export const shapeDefinitions = {
       'table_views',
       'observations',
       'place_roles_in_place',
+      'place_files',
       'place_files_in_place',
       'place_files_offline',
+      'action_files',
+      'action_files_in_action',
       'action_files_offline',
       ...auditColumns,
     ],
@@ -268,6 +277,7 @@ export const shapeDefinitions = {
     columns: [
       'unit_id',
       'project_id',
+      'list_id',
       'name',
       'summable',
       'sort',
@@ -289,6 +299,7 @@ export const shapeDefinitions = {
       'data',
       'geometry',
       'bbox',
+      'gps_accuracy_m',
       'relevant_for_reports',
       ...auditColumns,
     ],
@@ -307,6 +318,7 @@ export const shapeDefinitions = {
       'data',
       'geometry',
       'bbox',
+      'gps_accuracy_m',
       'relevant_for_reports',
       ...auditColumns,
     ],
@@ -666,6 +678,7 @@ export const shapeDefinitions = {
       'project_id',
       'active',
       'opacity_percent',
+      'cluster_markers',
       'transparent',
       'grayscale',
       'max_zoom',
