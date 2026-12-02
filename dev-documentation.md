@@ -2084,7 +2084,9 @@ localStorage) and hidden when running standalone or in desktop view.
   imported by the UI and the document viewer's chunk (`Viewer-*.js`, 500 KB — shared
   helpers landed in it, see `precacheIgnores` in
   [vite.config.ts](vite.config.ts)). It is downloaded on every install and
-  update, so large things stay out of it.
+  update, so large things stay out of it. TanStack Router bundles each lazy
+  route screen with its not-found component instead of precaching a separate
+  wrapper per route. Error components remain split separately.
 - **Cold chunks, on first use** (`assets-on-first-use`): the lazily
   loaded features, cached the first time each is requested.
 - **Map marker symbols** (`marker-symbols`): the browser never imports the

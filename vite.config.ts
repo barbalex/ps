@@ -70,6 +70,13 @@ export default defineConfig({
     tanstackRouter({
       target: 'react',
       autoCodeSplitting: true,
+      codeSplittingOptions: {
+        // Keep screens lazy without precaching a separate fallback wrapper per route.
+        defaultBehavior: [
+          ['component', 'notFoundComponent'],
+          ['errorComponent'],
+        ],
+      },
       routeFileIgnorePrefix: '-',
     }),
     react(),
