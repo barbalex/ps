@@ -44,11 +44,9 @@ test.beforeAll(async () => {
     VALUES ('${PROJECT_ID}', 'e2e layer activation')
     ON CONFLICT DO NOTHING;
 
-    -- the url must be a same-origin path: the served index.html (200,
-    -- unparseable capabilities) makes AutoFetchCapabilities mark the
-    -- service seen, while an external url failing CORS counts as a
-    -- network error and is retried on every reload, forever.
-    -- Upsert heals dev dbs seeded with the former example.com url.
+    -- a same-origin path, served by the page itself: nothing is fetched of
+    -- it (capabilities come on the button only). Upsert heals dev dbs seeded
+    -- with the former example.com url.
     INSERT INTO wms_services (wms_service_id, project_id, url)
     VALUES ('${WMS_SERVICE_ID}', '${PROJECT_ID}', '/e2e-wms')
     ON CONFLICT (wms_service_id) DO UPDATE SET url = EXCLUDED.url;

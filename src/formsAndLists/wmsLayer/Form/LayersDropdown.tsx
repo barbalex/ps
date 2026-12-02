@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { usePGlite, useLiveQuery } from '@electric-sql/pglite-react'
 import { useIntl } from 'react-intl'
 
@@ -6,6 +7,8 @@ import { useSetAtom } from 'jotai'
 import { setShortTermOnlineFromFetchError } from '../../../modules/setShortTermOnlineFromFetchError.ts'
 import { addOperationAtom } from '../../../store.ts'
 import { ServiceLayerPicker } from '../../../components/shared/ServiceLayerPicker.tsx'
+import { ServiceLayersNotLoaded } from '../../../components/shared/ServiceLayersNotLoaded.tsx'
+import { FetchWmsCapabilities } from './CreateWmsService/FetchWmsCapabilities.tsx'
 
 import type WmsServiceLayers from '../../../models/public/WmsServiceLayers.ts'
 import type WmsLayers from '../../../models/public/WmsLayers.ts'
@@ -25,6 +28,15 @@ export const LayersDropdown = ({ wmsLayer, validationMessage }: Props) => {
   const addOperation = useSetAtom(addOperationAtom)
   const { formatMessage } = useIntl()
   const layerLabel = formatMessage({ id: 'Fe4GhI', defaultMessage: 'Ebene' })
+
+  // capabilities are fetched when the user asks for them: a service without
+  // layers on this device offers the button (ServiceLayersNotLoaded)
+  const serviceRes = useLiveQuery<{ url: string | null }>(
+    `SELECT url FROM wms_services WHERE wms_service_id = $1`,
+    [wmsLayer.wms_service_id],
+  )
+  const serviceUrl = serviceRes?.rows?.[0]?.url ?? null
+  const [fetching, setFetching] = useState(false)
 
   const res = useLiveQuery(
     `
@@ -57,10 +69,7 @@ export const LayersDropdown = ({ wmsLayer, validationMessage }: Props) => {
         [optionValue ?? null, optionText ?? null, wmsLayer.wms_layer_id],
       )
     } catch (error) {
-      console.log(
-        'LayersDropdown.onSelect, error updating wms layer:',
-        error,
-      )
+      console.log('LayersDropdown.onSelect, error updating wms layer:', error)
     }
     addOperation({
       table: 'wms_layers',
@@ -137,18 +146,30 @@ export const LayersDropdown = ({ wmsLayer, validationMessage }: Props) => {
     }
   }
 
-  const labelWithCount = options?.length
-    ? `${layerLabel} (${options.length})`
-    : layerLabel
+  const labelWithCount =
+    options?.length ? `${layerLabel} (${options.length})` : layerLabel
 
   return (
-    <ServiceLayerPicker
-      name="wms_service_layer_name"
-      label={labelWithCount}
-      options={options}
-      value={wmsLayer.wms_service_layer_name ?? null}
-      onChange={onSelect}
-      validationMessage={validationMessage}
-    />
+    <>
+      <ServiceLayerPicker
+        name="wms_service_layer_name"
+        label={labelWithCount}
+        options={options}
+        value={wmsLayer.wms_service_layer_name ?? null}
+        onChange={onSelect}
+        // nothing to choose from yet is no missing choice
+        validationMessage={options.length ? validationMessage : undefined}
+      />
+      {!options.length && serviceUrl && (
+        <ServiceLayersNotLoaded>
+          <FetchWmsCapabilities
+            wmsLayer={wmsLayer}
+            url={serviceUrl}
+            fetching={fetching}
+            setFetching={setFetching}
+          />
+        </ServiceLayersNotLoaded>
+      )}
+    </>
   )
 }

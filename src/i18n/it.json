@@ -1591,6 +1591,7 @@
   "mapBackgroundLayerSwisstopoGrey": "Carta nazionale grigio (swisstopo)",
   "mapBackgroundLayerSwisstopoSwissimage": "Foto aerea (swisstopo)",
   "mapServiceLayerSearch": "Cerca livelli…",
+  "mapServiceLayersNotLoaded": "I livelli di questo servizio non sono ancora caricati. Carica le capacità per scegliere un livello.",
   "mapFilterableSearch": "Cerca…",
   "tileLayerNoName": "Livello di tile senza nome",
   "tileLayerLabel": "Denominazione",

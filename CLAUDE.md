@@ -302,9 +302,9 @@ Conceptually: reader (`read-*`) < writer (`write-*`) < designer (`design`) < own
 - `initialSyncingAtom` only gates the boot UI: `InitialSyncManager` also
   releases it while the sync is still running (90 s without progress,
   15 min, sync error, a tab that does not sync). Work that reads the local
-  data to decide what to write — `TableLayersProvider` (own vector layers),
-  `AutoFetchCapabilities` (WMS/WFS service layers) — waits for
-  `initialSyncAppliedAtom` (the last stage's `onInitialSync`) instead.
+  data to decide what to write — `TableLayersProvider` (own vector layers) —
+  waits for `initialSyncAppliedAtom` (the last stage's `onInitialSync`)
+  instead.
 - Electric keeps a shape's whole log, and a new client replays it: a row
   deleted since then comes as an old insert. The client-only SQL in `src/sql/`
   keeps those from failing the apply — `syncIgnoreDuplicateInsertTriggers`
@@ -334,6 +334,12 @@ the download, never as a side effect of viewing.
 - Geospatial calculations (distances, extents) run in PostGIS inside PGlite — see `src/modules/geoQueries.ts`; Turf is only used for data that never touches the database (WFS responses, drawn geometries)
 - Map table layers are viewport-culled: their live queries filter with `geometry && ST_MakeEnvelope(...)` (GiST-indexed) against a padded, debounced envelope of the current viewport — see `src/components/Map/layers/viewportEnvelope.ts`. Each query returns `edit_version = max(updated_at)` over its unfiltered scope; TableLayer's `resetKey` uses it so pans reconcile features without rebuilding while edits rebuild
 - WMS capabilities parsing via `wms-capabilities`
+- **Capabilities are fetched only when the user presses "Fähigkeiten laden"**, never by the
+  app at load (no fetching on mount): the service form's button, or the one the layer form
+  offers for a service without layers (`components/shared/ServiceLayersNotLoaded.tsx`). The
+  seeded services alone are about 23 MB. What one device fetched syncs to everyone; a fetch
+  takes a service by its id, or among those of the layer's project (seeded urls repeat
+  across projects) — dev-documentation.md §21
 - **Every raster layer renders through `OfflineTileLayer` or `OfflineWMSTileLayer`**
   (`src/components/Map/layers/offline/`, one loader for both): a stored tile from the device,
   offline a scaled parent beyond the downloaded level, otherwise the network through a capped

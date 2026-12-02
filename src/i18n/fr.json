@@ -1587,6 +1587,7 @@
   "mapBackgroundLayerSwisstopoGrey": "Carte nationale gris (swisstopo)",
   "mapBackgroundLayerSwisstopoSwissimage": "Photo aérienne (swisstopo)",
   "mapServiceLayerSearch": "Rechercher des couches…",
+  "mapServiceLayersNotLoaded": "Les couches de ce service ne sont pas encore chargées. Charger les capacités pour choisir une couche.",
   "mapFilterableSearch": "Rechercher…",
   "tileLayerNoName": "Calque de tuiles sans nom",
   "tileLayerLabel": "Désignation",

@@ -1587,6 +1587,7 @@
   "mapBackgroundLayerSwisstopoGrey": "National map, grey (swisstopo)",
   "mapBackgroundLayerSwisstopoSwissimage": "Aerial imagery (swisstopo)",
   "mapServiceLayerSearch": "Search layers…",
+  "mapServiceLayersNotLoaded": "The layers of this service are not loaded yet. Fetch Capabilities to choose a layer.",
   "mapFilterableSearch": "Search…",
   "tileLayerNoName": "Tile layer without a name",
   "tileLayerLabel": "Label",
