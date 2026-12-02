@@ -52,8 +52,6 @@ If you want soft deletes for product reasons, such as a recycle bin or longer un
 
 ---
 
-A first visit still downloads all 1,237 files. Merging the many tiny scripts into a few would speed that up, but it is a build change with its own risk, so I would treat it as a separate task
-
 ---
 
 ---
