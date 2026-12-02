@@ -507,9 +507,13 @@ for (const shape of ['point', 'line', 'polygon'] as const) {
 }
 
 test('draw snaps to visible polygon vertices and edges unless bypassed', async ({ page }) => {
+  // the snap tooltip names the place by its label, which an earlier app
+  // write (a moved marker) recomputes to the id (places_label_trigger): under
+  // the sync setting the label can be put back for this test
   psql(`SET electric.syncing TO 'true';
     UPDATE places SET geometry = ST_GeomFromText('GEOMETRYCOLLECTION(POLYGON((8.539 47.3695,8.541 47.3695,8.541 47.3705,8.539 47.3705,8.539 47.3695)))',4326),
       bbox = '[8.539,47.3695,8.541,47.3705]' WHERE place_id = '${PLACE_ID}';
+    UPDATE places SET label = '${PLACE_LABEL}' WHERE place_id = '${PLACE_ID}';
     UPDATE places SET geometry = NULL, bbox = NULL WHERE place_id = '${PRECISE_PLACE_ID}';
     UPDATE layer_presentations SET active = TRUE WHERE layer_presentation_id = '${PRESENTATION_ID}';`)
   await page.addInitScript(() => localStorage.setItem('language', '"en"'))
@@ -595,15 +599,12 @@ test('a hand-drawn track previews and splits a polygon only on save', async ({ p
   await expect.poll(stored, { timeout: 30_000 }).toBe(original)
 })
 
-test('walk tracks preview, resume with a choice, simplify and append as one edit', async ({
-  page,
-}) => {
-  const id = PRECISE_PLACE_ID
-  psql(
-    `SET electric.syncing TO 'true'; UPDATE places SET geometry = ST_GeomFromText('GEOMETRYCOLLECTION(POINT(8 47))',4326), bbox = '[8,47,8,47]' WHERE place_id = '${id}'`,
-  )
-  await page.addInitScript(() => {
-    localStorage.setItem('language', '"en"')
+/**
+ * navigator.geolocation.watchPosition under the test's control: a fix
+ * arrives whenever the page gets the event 'test-walk-fix'
+ */
+const stubGpsWatch = (page: Page) =>
+  page.addInitScript(() => {
     let controller: AbortController
     Object.defineProperties(navigator.geolocation, {
       watchPosition: {
@@ -632,6 +633,16 @@ test('walk tracks preview, resume with a choice, simplify and append as one edit
       clearWatch: { value: () => controller.abort() },
     })
   })
+
+test('walk tracks preview, resume with a choice, simplify and append as one edit', async ({
+  page,
+}) => {
+  const id = PRECISE_PLACE_ID
+  psql(
+    `SET electric.syncing TO 'true'; UPDATE places SET geometry = ST_GeomFromText('GEOMETRYCOLLECTION(POINT(8 47))',4326), bbox = '[8,47,8,47]' WHERE place_id = '${id}'`,
+  )
+  await page.addInitScript(() => localStorage.setItem('language', '"en"'))
+  await stubGpsWatch(page)
   await login(page, E2E_EMAIL, E2E_PASSWORD)
   await page.goto(
     `/data/projects/${PROJECT_ID}/subprojects/${SUBPROJECT_ID}/places/${id}/place?panes=map`,
@@ -752,4 +763,108 @@ test('walk tracks preview, resume with a choice, simplify and append as one edit
     await button('Undo').click()
     await expect.poll(stored, { timeout: 30_000 }).toBe(original)
   }
+})
+
+// regression: the editor used to wait three seconds for the sync to replace
+// an echo of its own earlier write, then give up — "The geometry has changed.
+// Reopen the editor." — although nobody else had touched the row. A queued
+// write takes about five seconds to reach the server, so an edit that
+// followed an undo failed whenever that echo arrived late
+test('an edit after an undo holds while the sync still shows the undone version', async ({
+  page,
+}) => {
+  const id = PRECISE_PLACE_ID
+  psql(
+    `SET electric.syncing TO 'true'; UPDATE places SET geometry = ST_GeomFromText('GEOMETRYCOLLECTION(POINT(8 47))',4326), bbox = '[8,47,8,47]' WHERE place_id = '${id}'`,
+  )
+  await page.addInitScript(() => localStorage.setItem('language', '"en"'))
+  await stubGpsWatch(page)
+  await login(page, E2E_EMAIL, E2E_PASSWORD)
+  await page.goto(
+    `/data/projects/${PROJECT_ID}/subprojects/${SUBPROJECT_ID}/places/${id}/place?panes=map`,
+  )
+  await page.locator('button[name="edit_geometry"]').click()
+  const button = (name: string) =>
+    page.getByRole('button', { name, exact: true })
+  const fix = (lng: number, lat = 47) =>
+    page.evaluate(
+      (coords) => {
+        window.dispatchEvent(
+          new CustomEvent('test-walk-fix', { detail: coords }),
+        )
+      },
+      [lng, lat],
+    )
+  const stored = () =>
+    psql(`SELECT ST_AsText(geometry,6) FROM places WHERE place_id = '${id}'`)
+  // the browser's row, read like the editor reads it
+  const browserRow = () =>
+    page.evaluate(async (placeId) => {
+      const db = window.__pglite_db__
+      if (!db) return null
+      return (await db.query(
+        `SELECT ST_AsText(geometry,6) AS geometry, bbox, gps_accuracy_m FROM places WHERE place_id = $1`,
+        [placeId],
+      )).rows[0] as { geometry: string; bbox: string | null; gps_accuracy_m: number | null } | undefined
+    }, id)
+  const inBrowser = async () => (await browserRow())?.geometry ?? 'no row'
+  const initial = 'GEOMETRYCOLLECTION(POINT(8 47))'
+  const tracks =
+    'GEOMETRYCOLLECTION(POINT(8 47),LINESTRING(8.1 47,8.1001 47,8.1002 47))'
+  const polygon =
+    'GEOMETRYCOLLECTION(POINT(8 47),POLYGON((8 47,8.001 47,8.001 47.001,8 47)))'
+
+  // an edit, then its undo, both on the server
+  await button('Record GPS track').click({ timeout: 60_000 })
+  await button('Start GPS recording').click()
+  await fix(8.1)
+  await fix(8.1001)
+  await button('Pause recording').click()
+  await button('Resume recording').click()
+  await button('Connect to last point').click()
+  await fix(8.1002)
+  await button('Pause recording').click()
+  await button('Save track').click()
+  await expect.poll(stored, { timeout: 30_000 }).toBe(tracks)
+  // the browser's row as the editor wrote it, for the echo below
+  const undoneRow = await browserRow()
+  expect(undoneRow?.geometry).toBe(tracks)
+  await button('Undo').click()
+  await expect.poll(stored, { timeout: 30_000 }).toBe(initial)
+
+  // offline, nothing of the sync arrives any more. The echo of the undone
+  // edit, which Electric can deliver this late, is put into the browser's
+  // row by hand — the whole row, as a sync delivers it — and stays there
+  await page.context().setOffline(true)
+  await page.evaluate(
+    async ({ placeId, row }) => {
+      await window.__pglite_db__!.query(
+        `UPDATE places SET geometry = ST_GeomFromText($1,4326), bbox = $2, gps_accuracy_m = $3 WHERE place_id = $4`,
+        [row.geometry, row.bbox, row.gps_accuracy_m, placeId],
+      )
+    },
+    { placeId: id, row: undoneRow },
+  )
+  expect(await inBrowser()).toBe(tracks)
+
+  // the next edit goes through all the same — the row is one of this
+  // session's own versions, nobody else's change — and the browser shows it
+  await button('Record GPS track').click()
+  await button('Perimeter').click()
+  await button('Start GPS recording').click()
+  await fix(8)
+  await fix(8.001)
+  await button('Pause recording').click()
+  await button('Resume recording').click()
+  await button('Connect to last point').click()
+  await fix(8.001, 47.001)
+  await button('Pause recording').click()
+  await button('Add as polygon').click()
+  await button('Save track').click()
+  await expect.poll(inBrowser, { timeout: 10_000 }).toBe(polygon)
+  await expect(page.getByRole('alert')).toHaveCount(0)
+
+  // online again, the server gets it too
+  await page.context().setOffline(false)
+  await expect.poll(stored, { timeout: 60_000 }).toBe(polygon)
 })

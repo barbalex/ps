@@ -228,72 +228,70 @@ export const DrawControlComponent = ({
       )
 
     const write = async (draft: Snapshot, expected?: Snapshot) => {
-      const deadline = performance.now() + 3000
-      const attempt = () =>
-        db.transaction(async (tx) => {
-          const before = (
+      const step = await db.transaction(async (tx) => {
+        const before = (
+          await tx.query<Snapshot>(
+            `SELECT ${fields} FROM ${tableName} WHERE ${activeIdName} = $1`,
+            [activeId],
+          )
+        ).rows[0]
+        // Sync may have echoed the destination of a replay before its latest
+        // write arrives. Still enqueue the explicit undo/redo in that case.
+        const atDestination = isEqual(before, draft)
+        // A row that is one of this session's own versions was put there by
+        // the sync, echoing an older write of ours: nobody else changed it.
+        // That used to be waited out, for three seconds — less than a queued
+        // write takes to reach the server (about five), so an edit that
+        // followed an undo failed on a slow connection with the message below
+        const ownEcho =
+          !!before &&
+          (isSessionVersion(before, redo) || isSessionVersion(before, undo))
+        if (
+          !before ||
+          (expected &&
+            !atDestination &&
+            !isEqual(before, expected) &&
+            !ownEcho)
+        ) {
+          // never overwrite a change of someone else's
+          throw new Error(
+            formatMessage({
+              id: 'geometryHistoryChanged',
+              defaultMessage:
+                'Die Geometrie wurde inzwischen geändert. Bearbeitung erneut öffnen.',
+            }),
+          )
+        }
+        // The edit goes on from the version it was made on: the expected one,
+        // or — for a nudge — the displayed geometry, even if sync temporarily
+        // puts one of this session's older versions back into PGlite.
+        const displayed = undo.at(-1)?.after
+        const source =
+          expected ??
+          ((
+            displayed &&
+            !isEqual(before, displayed) &&
+            isSessionVersion(before, undo)
+          ) ?
+            displayed
+          : before)
+        if (!expected && isEqual(source, draft)) return
+        const after =
+          editingProject ?
+            await writeProjectGeometry(tx, editingProject, userId, draft.geometry)
+          : (
             await tx.query<Snapshot>(
-              `SELECT ${fields} FROM ${tableName} WHERE ${activeIdName} = $1`,
-              [activeId],
+              `UPDATE ${tableName} SET geometry = ST_GeomFromGeoJSON($1::text), bbox = $2, gps_accuracy_m = $3 WHERE ${activeIdName} = $4 RETURNING ${fields}`,
+              [
+                draft.geometry ? JSON.stringify(draft.geometry) : null,
+                draft.bbox,
+                draft.gps_accuracy_m,
+                activeId,
+              ],
             )
-          ).rows[0]
-          // Sync may have echoed the destination of a replay before its latest
-          // write arrives. Still enqueue the explicit undo/redo in that case.
-          const atDestination = isEqual(before, draft)
-          if (
-            !before ||
-            (expected && !atDestination && !isEqual(before, expected))
-          ) {
-            // Electric can echo the previous undo before the latest one. Let
-            // sync catch up outside this transaction; never overwrite a conflict.
-            if (
-              before &&
-              performance.now() < deadline &&
-              (isSessionVersion(before, redo) || isSessionVersion(before, undo))
-            )
-              return 'retry' as const
-            throw new Error(
-              formatMessage({
-                id: 'geometryHistoryChanged',
-                defaultMessage:
-                  'Die Geometrie wurde inzwischen geändert. Bearbeitung erneut öffnen.',
-              }),
-            )
-          }
-          // Rapid nudges edit the displayed geometry, even if sync temporarily
-          // puts one of this session's older versions back into PGlite.
-          const displayed = undo.at(-1)?.after
-          const source =
-            expected ??
-            ((
-              displayed &&
-              !isEqual(before, displayed) &&
-              isSessionVersion(before, undo)
-            ) ?
-              displayed
-            : before)
-          if (!expected && isEqual(source, draft)) return
-          const after =
-            editingProject ?
-              await writeProjectGeometry(tx, editingProject, userId, draft.geometry)
-            : (
-                await tx.query<Snapshot>(
-                  `UPDATE ${tableName} SET geometry = ST_GeomFromGeoJSON($1::text), bbox = $2, gps_accuracy_m = $3 WHERE ${activeIdName} = $4 RETURNING ${fields}`,
-                  [
-                    draft.geometry ? JSON.stringify(draft.geometry) : null,
-                    draft.bbox,
-                    draft.gps_accuracy_m,
-                    activeId,
-                  ],
-                )
-              ).rows[0]!
-          return { before: source, after }
-        })
-      let step = await attempt()
-      while (step === 'retry') {
-        await new Promise((resolve) => setTimeout(resolve, 100))
-        step = await attempt()
-      }
+          ).rows[0]!
+        return { before: source, after }
+      })
       if (!step) return
       await addOperation({
         table: tableName,
