@@ -135,6 +135,7 @@ const otpEmailMessages = {
     actions: {
       'sign-in': 'um dich anzumelden',
       'email-verification': 'um deine E-Mail-Adresse zu bestätigen',
+      'change-email': 'um deine E-Mail-Adresse zu ändern',
       'forget-password': 'um dein Passwort zurückzusetzen',
       'two-factor': 'um die Zwei-Faktor-Authentifizierung abzuschliessen',
       default: 'um fortzufahren',
@@ -147,6 +148,7 @@ const otpEmailMessages = {
     actions: {
       'sign-in': 'to sign in',
       'email-verification': 'to verify your email',
+      'change-email': 'to change your email address',
       'forget-password': 'to reset your password',
       'two-factor': 'for two-factor authentication',
       default: 'to continue',
@@ -159,6 +161,7 @@ const otpEmailMessages = {
     actions: {
       'sign-in': 'vous connecter',
       'email-verification': 'vérifier votre adresse e-mail',
+      'change-email': 'changer votre adresse e-mail',
       'forget-password': 'réinitialiser votre mot de passe',
       'two-factor': "terminer l'authentification à deux facteurs",
       default: 'continuer',
@@ -172,6 +175,7 @@ const otpEmailMessages = {
     actions: {
       'sign-in': 'accedere',
       'email-verification': 'verificare la tua e-mail',
+      'change-email': 'cambiare il tuo indirizzo e-mail',
       'forget-password': 'reimpostare la tua password',
       'two-factor': "completare l'autenticazione a due fattori",
       default: 'continuare',
@@ -247,7 +251,9 @@ if (MICROSOFT_CLIENT_ID && MICROSOFT_CLIENT_SECRET) {
   )
 }
 
-const buildOtpMessage = ({ otp, type, source }) => {
+// exported for the tests (tests/authEmailChange.test.ts): the mail of a
+// one-time code, in the language the request asked for
+export const buildOtpMessage = ({ otp, type, source }) => {
   const language = getEmailLanguage(source)
   logEmailLanguageDecision({
     source,
@@ -311,6 +317,27 @@ const sendOtpEmail = async ({ email, otp, type, source }) => {
   } catch (error) {
     throw new Error(`mailgun email otp send failed: ${String(error)}`)
   }
+}
+
+// The options of the e-mail code plugin, on their own so that the tests
+// (tests/authEmailChange.test.ts) can run the very same configuration on an
+// in-memory database.
+export const emailOtpOptions = {
+  disableSignUp: true,
+  overrideDefaultEmailVerification: true,
+  sendVerificationOnSignUp: true,
+  // a signed-in user changes the login address in two steps,
+  // /email-otp/request-email-change then /email-otp/change-email: with
+  // a code to the current address first, so that a stolen session alone
+  // cannot move the account to an address of the thief's choosing, and
+  // then one to the new address, which is only written once it was entered
+  changeEmail: {
+    enabled: true,
+    verifyCurrentEmail: true,
+  },
+  async sendVerificationOTP({ email, otp, type }, ctx) {
+    await sendOtpEmail({ email, otp, type, source: ctx })
+  },
 }
 
 export const pool = new Pool({ connectionString: DATABASE_URL })
@@ -499,14 +526,7 @@ export const auth = betterAuth({
         },
       },
     }),
-    emailOTP({
-      disableSignUp: true,
-      overrideDefaultEmailVerification: true,
-      sendVerificationOnSignUp: true,
-      async sendVerificationOTP({ email, otp, type }, ctx) {
-        await sendOtpEmail({ email, otp, type, source: ctx })
-      },
-    }),
+    emailOTP(emailOtpOptions),
     passkey({
       rpID: PASSKEY_RP_ID,
       rpName: PASSKEY_RP_NAME,

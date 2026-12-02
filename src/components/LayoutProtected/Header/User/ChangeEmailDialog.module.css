@@ -1,0 +1,67 @@
+/* The change-e-mail dialog: laid out like the password dialog's, with plain
+   text steps and code fields instead of password fields. Input and Field
+   are Fluent's and follow the theme; the texts use its tokens, the error
+   and the success look like the password dialog's */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 300px;
+}
+
+.text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--colorNeutralForeground1);
+}
+
+.hint {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--colorNeutralForeground2);
+}
+
+.address {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* Fluent sizes the dialog's action row from the content's width, which comes
+   out a hair short of the longest label: the label would wrap onto a second
+   line, as it did for "E-Mail-Adresse ändern" */
+.actions button {
+  white-space: nowrap;
+}
+
+/* the code: six digits, spaced to be read one by one */
+.codeInput input {
+  letter-spacing: 0.3em;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.resend {
+  align-self: flex-start;
+  font-size: 13px;
+}
+
+.error {
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid #e5aaa6;
+  background-color: #fff2f1;
+  color: #a3352d;
+  font-size: 13px;
+}
+
+.success {
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(55, 118, 28, 0.35);
+  background-color: rgba(225, 247, 224, 0.75);
+  color: #245324;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}

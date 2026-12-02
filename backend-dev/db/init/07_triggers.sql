@@ -128,7 +128,9 @@ AFTER INSERT OR UPDATE OF type, user_id, email ON accounts
 FOR EACH ROW
 EXECUTE PROCEDURE accounts_label_trigger();
 
--- if users.email is changed, need to update label of corresponding accounts
+-- if users.email is changed, need to update label of corresponding accounts,
+-- the project directory moves with it, and so does a billing contact that
+-- still is the old address
 create or replace function users_email_update_trigger()
 RETURNS TRIGGER AS $$
 DECLARE
@@ -141,6 +143,24 @@ BEGIN
     RETURN OLD;
   END IF;
 
+  -- the directory follows: a project's entry this user claimed (it carries
+  -- their id) shows the address they sign in with, as do the role labels
+  -- made from it. An entry of the same project that already carries the new
+  -- address is left alone: (project_id, email) is unique, and that entry is
+  -- the invite of whoever owns the address. Entries nobody claimed keep
+  -- theirs — they belong to the address, not to a person.
+  IF NEW.email IS NOT NULL AND NEW.email <> '' THEN
+    UPDATE project_users pu
+    SET email = NEW.email
+    WHERE pu.auth_user_id = NEW.user_id
+      AND pu.email <> NEW.email
+      AND NOT EXISTS (
+        SELECT 1 FROM project_users other
+        WHERE other.project_id = pu.project_id
+          AND other.email = NEW.email
+      );
+  END IF;
+
   -- Check if accounts table exists
   SELECT EXISTS (
     SELECT FROM information_schema.tables 
@@ -150,6 +170,17 @@ BEGIN
 
   IF NOT accounts_table_exists THEN
     RETURN OLD;
+  END IF;
+
+  -- the billing contact follows as long as it still is the address the
+  -- account was given with, the owner's login address: a contact set apart
+  -- stays. Nothing in the app edits the column; the seed writes it.
+  IF NEW.email IS NOT NULL AND NEW.email <> '' AND OLD.email IS NOT NULL THEN
+    UPDATE accounts
+    SET email = NEW.email
+    WHERE accounts.user_id = NEW.user_id
+      AND lower(accounts.email) = lower(OLD.email)
+      AND accounts.email <> NEW.email;
   END IF;
 
   UPDATE accounts SET label = CASE

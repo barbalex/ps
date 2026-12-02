@@ -1,6 +1,6 @@
 # Technologies Used
 
-*Last updated: 8 May 2026*
+*Last updated: 1 December 2026*
 
 ---
 
@@ -13,4 +13,4 @@
 - [Jotai](https://jotai.org) to manage the app state
 - [React](https://react.dev) for the user interface
 - [Vite](https://vite.dev) to build the app
-- With the kind assistance of [Claude](https://claude.com/product/claude-code)
+- With the kind assistance of artificial intelligence

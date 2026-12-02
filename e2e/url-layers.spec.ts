@@ -15,9 +15,10 @@ const PLACES_URL = `/data/projects/${PROJECT_ID}/subprojects/${SUBPROJECT_ID}/pl
 const OSM_LAYER_ID = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'
 const POSITRON_LAYER_ID = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'
 
-// Other demo layers may also be active. Target the two seeded rows.
+// Other demo layers may also be active. Target the two seeded rows. The
+// section's heading comes in the page's language: German in this spec.
 const fixtureRows = (drawer: import('@playwright/test').Locator) =>
-  drawer.locator('section').filter({ has: drawer.page().getByRole('heading', { name: 'Active', exact: true }) })
+  drawer.locator('section').filter({ has: drawer.page().getByRole('heading', { name: /^(Active|Aktiv)$/ }) })
     .getByRole('button', { name: /^(Populationen|Population: Kontrollen)$/ })
 
 // self-heal after a dev db rebuild: the demo project's vector layers are

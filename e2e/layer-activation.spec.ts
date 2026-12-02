@@ -451,14 +451,19 @@ test('own table layer: checkbox, Active section, pane — and back', async ({
   ).toHaveCount(1, { timeout: 20_000 })
   await expect.poll(() => listedUnderActive(page, OWN_LABEL)).toBe(true)
   const activeIcon = drawer.locator("a[aria-pressed='true'] svg")
-  const backgroundIcon = drawer.getByRole('button', { name: 'OpenStreetMap', exact: true }).locator('svg')
+  // the background section's chosen background, whichever the theme picks:
+  // the one row with the checked icon
+  const chosenBackgroundIcon = drawer.locator('section')
+    .filter({ has: page.getByRole('heading', { name: /^(Background map|Hintergrundkarte)$/ }) })
+    .locator('button').filter({ has: page.locator('svg[class*="checkedToggleIcon"]') })
+    .locator('svg')
   for (const [colorScheme, color] of [
     ['light', 'rgba(38, 82, 37, 0.9)'],
     ['dark', 'rgb(164, 164, 164)'],
   ] as const) {
     await page.emulateMedia({ colorScheme })
     await expect(activeIcon).toHaveCSS('color', color)
-    await expect(backgroundIcon).toHaveCSS('color', color)
+    await expect(chosenBackgroundIcon).toHaveCSS('color', color)
   }
   await expect(
     page.locator(`.leaflet-pane[class*="${OWN_NAME}-pane"]`),
@@ -542,16 +547,15 @@ test('wms layer added through the UI, activated immediately', async ({
   const drawer = page.locator('.map-layers-drawer')
 
   await page.getByRole('button', { name: 'Add WMS layer' }).click()
-  // the new row appears locally at once, has no label yet (its generated
-  // label is NULL) — the only text-less header carrying a toggle
-  const newRowHeader = page.locator(
-    `//button[.//a[@role='button']][not(normalize-space(.))]`,
-  )
-  await newRowHeader.waitFor({ timeout: 20_000 })
+  // the new row appears locally at once. Its generated label is still NULL:
+  // it shows the placeholder of a layer without a chosen service layer — the
+  // only row with it, as the setup removes the unlabeled rows of failed runs
+  const newRow = drawer.getByRole('button', { name: 'No layer chosen', exact: true })
+  await expect(newRow).toBeVisible({ timeout: 20_000 })
 
   // activate IMMEDIATELY, before the sync can deliver the server's
   // auto-created presentation
-  await newRowHeader.locator("a[role='button']").click()
+  await newRow.locator("a[role='button']").click()
   await expect(
     drawer.locator("a[role='button'][aria-pressed='true']"),
   ).toHaveCount(1, { timeout: 20_000 })

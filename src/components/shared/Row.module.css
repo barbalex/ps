@@ -23,6 +23,20 @@
   background-color: rgba(38, 82, 37, 0.1);
 }
 
+/* the row of what is open (Row's isActive: the docs list's current
+   document) — told apart at a glance, in either theme, by a tint of the
+   app's green, a bar on its left edge and a bolder label. The dark theme
+   re-colours .rowContent below, with more weight than this rule has, so it
+   carries a variant of its own there */
+.rowContentCurrent {
+  background-color: rgba(38, 82, 37, 0.16);
+  box-shadow: inset 3px 0 0 rgba(38, 82, 37, 0.85);
+
+  .label {
+    font-weight: 600;
+  }
+}
+
 .rowContentNoTransition {
   transition: none;
 }
@@ -95,6 +109,11 @@
 
 :global(html[data-theme='dark']) .rowContent {
   background-color: #292929;
+}
+
+:global(html[data-theme='dark']) .rowContent.rowContentCurrent {
+  background-color: rgba(103, 216, 101, 0.16);
+  box-shadow: inset 3px 0 0 rgba(103, 216, 101, 0.85);
 }
 
 :global(html[data-theme='dark']) .imgDiv {

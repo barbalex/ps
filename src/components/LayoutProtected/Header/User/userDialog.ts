@@ -8,6 +8,7 @@ import { atom } from 'jotai'
  */
 export type UserDialogRequest =
   | { dialog: 'password' }
+  | { dialog: 'email' }
   | { dialog: 'methods' }
   | { dialog: 'twoFactor' }
   | { dialog: 'passkey' }

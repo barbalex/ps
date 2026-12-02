@@ -1,6 +1,6 @@
 # Ebenen für ein GIS publizieren
 
-_Zuletzt aktualisiert am 30.11.2026_
+_Zuletzt aktualisiert am 02.12.2026_
 
 ---
 
@@ -12,7 +12,7 @@ Du kannst eigene Ebenen von Orten, Aktionen, Kontrollen und der Projektfläche p
 
 1. Öffne das Formular der Ebene. Unterhalb der Anzeigen findest du **Publikationen**.
 2. Klicke auf **+**. Die neue Publikation öffnet sich.
-3. Gib ihr einen Namen. Der Name ist mit dem Owner, dem Projekt und der Ebene vorbefüllt, damit man deine Sammlungen im GIS auseinanderhält.
+3. Gib ihr einen Namen. Der Name ist mit dem Projekt und der Ebene vorbefüllt, damit man deine Sammlungen im GIS erkennt.
 4. Unter **Zugriff** erstellst du Zugangsdaten. Du erhältst einen Benutzernamen und ein Passwort. **Das Passwort wird nur dieses eine Mal angezeigt**: Kopiere es jetzt.
 5. Füge die Dienstadresse in deinem GIS als OGC API – Features-Verbindung hinzu, mit Benutzernamen und Passwort.
 

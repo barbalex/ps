@@ -89,8 +89,6 @@ A first visit still downloads all 1,237 files. Merging the many tiny scripts int
 
 ---
 
-We are now downloading more stuff in first load of the app, due to map offline capabilities. I forgot what it was but the agent menioned a few dozen megabytes. Can we wait with downloading that until a map areea is choosen for offline use for the first time?
-
 ---
 
 docs: I edited /home/alex/Documents/GitHub/ps/docs/docsMd/technologies_de.md. Please translate, then build .html using docs:build script. then commit and push
@@ -101,11 +99,9 @@ docs: active document needs highlighting in the left list
 
 ---
 
-apflora, field checks and volunteer checks: lets name the consistently to ensure the distinction is clear if a similar view exists on places level 1: always prepend the place level's name. example: field checks > Sub-Populations: field checks
-
 ---
 
-publication default names: lets remove the account part - it is not needed as we are using the uuid internally
+vector layer publication default names: lets remove the account part (prepended) - it is not needed as we are internally using the uuid so the name needs not be unique over all accounts/projects
 
 ---
 
@@ -113,9 +109,9 @@ error_reports
 
 ---
 
-The e2e suite has stale specs (charts, two layer-activation, three url-layers, one form-design-columns, one choose-geometry); I left them as they are
-
 ---
+
+The e2e suite has stale specs (charts, two layer-activation, three url-layers, one form-design-columns, one choose-geometry); I left them as they are
 
 ---
 
@@ -123,9 +119,7 @@ The e2e suite has stale specs (charts, two layer-activation, three url-layers, o
 
 ---
 
-Enable changing email.
-
-"The e-mail field works exactly as before: it writes the login address with no check of the new address. The auth server has no working verified change (better-auth's /change-email needs a verification-mail setup this server doesn't have). I moved it unchanged and documented the gap."
+lets commit and push. then: Lets enable changing a user's email. Also, an agent once said: "The e-mail field works exactly as before: it writes the login address with no check of the new address. The auth server has no working verified change (better-auth's /change-email needs a verification-mail setup this server doesn't have). I moved it unchanged and documented the gap."
 
 ---
 

@@ -14,10 +14,10 @@ import type VectorLayers from '../models/public/VectorLayers.ts'
  * and queued for the server; the collection is addressable from here, and
  * the server serves it once the row has synced.
  *
- * The label is pre-filled with the owner, the project and the layer — "FNS
- * Kt. ZH: apflora – Kontrollen" — so cantons with the same project name are
- * told apart where GIS users read it. Every property the layer has is
- * published at first; the designer narrows that in the form.
+ * The label is pre-filled with the project and the layer — "apflora –
+ * Kontrollen". The owner of the project is not part of it: a collection is
+ * told apart by its id, and the name is what GIS users read. Every property
+ * the layer has is published at first; the designer narrows that in the form.
  * Returns null when there is no such layer.
  */
 export const createVectorLayerPublication = async ({
@@ -39,10 +39,8 @@ export const createVectorLayerPublication = async ({
   )
   const {
     rows: [project],
-  } = await db.query<{ name: string | null; owner: string | null }>(
-    `SELECT p.name, a.label AS owner
-     FROM projects p LEFT JOIN accounts a USING (account_id)
-     WHERE p.project_id = $1`,
+  } = await db.query<{ name: string | null }>(
+    `SELECT name FROM projects WHERE project_id = $1`,
     [layer.project_id],
   )
   const { rows: placeLevels } = await db.query<PlaceLevels>(
@@ -50,13 +48,17 @@ export const createVectorLayerPublication = async ({
     [layer.project_id],
   )
   const projectName = project?.name?.trim() || null
-  const owner = project?.owner?.trim() || null
   const labels = Object.fromEntries(
     LANGUAGES.map((language) => [
       `label_${language}`,
       [
-        [owner, projectName].filter(Boolean).join(': '),
-        getVectorLayerLabel(layer, language, placeLevels, projectName ?? undefined),
+        projectName,
+        getVectorLayerLabel(
+          layer,
+          language,
+          placeLevels,
+          projectName ?? undefined,
+        ),
       ]
         .filter(Boolean)
         .join(' – '),
