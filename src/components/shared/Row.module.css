@@ -19,6 +19,10 @@
   transition: transform 0.3s ease-out;
 }
 
+/* the tint of a row selected for the list's bulk delete (Row's isSelected).
+   The dark theme re-colours .rowContent below, with more weight than this
+   rule has, so the selection carries a variant of its own there — without
+   it, the dark green on the dark page was no tint at all */
 .rowContentActive {
   background-color: rgba(38, 82, 37, 0.1);
 }
@@ -109,6 +113,12 @@
 
 :global(html[data-theme='dark']) .rowContent {
   background-color: #292929;
+}
+
+/* comes before the current row's rule on purpose: a row that is both keeps
+   the current one's look */
+:global(html[data-theme='dark']) .rowContent.rowContentActive {
+  background-color: rgba(103, 216, 101, 0.16);
 }
 
 :global(html[data-theme='dark']) .rowContent.rowContentCurrent {
