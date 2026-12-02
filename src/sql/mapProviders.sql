@@ -4,8 +4,8 @@
 -- src/components/Map/layers/backgroundLayers.ts.
 --
 -- Only the service's url is seeded. Its capabilities (version, formats,
--- layers) are fetched by the first client that opens the project
--- (AutoFetchCapabilities), so a changed layer list never has to be migrated.
+-- layers) are fetched when a user presses the fetch button, so a changed
+-- layer list never has to be migrated.
 -- The offline fields keep their defaults: whether a provider may be
 -- downloaded is the project's answer to give.
 --

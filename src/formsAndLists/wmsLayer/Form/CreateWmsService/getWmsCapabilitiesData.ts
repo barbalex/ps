@@ -18,7 +18,8 @@ type CapabilitiesLayer = {
   queryable?: boolean
   CRS?: string[]
   Style?: { LegendURL?: { OnlineResource?: string }[] }[]
-  BoundingBox?: { crs?: string; extent?: number[] }[] | { crs?: string; extent?: number[] }
+  BoundingBox?:
+    { crs?: string; extent?: number[] }[] | { crs?: string; extent?: number[] }
   // the layers of a group
   Layer?: CapabilitiesLayer[]
 }
@@ -138,10 +139,12 @@ export const listableWmsLayers = (
   for (const layer of ([] as CapabilitiesLayer[]).concat(root?.Layer ?? [])) {
     visit(layer, 1, root?.CRS)
   }
-  return [...layers].filter(([, layer]) =>
-    // a layer named like an earlier one has that one's coordinate systems
-    crsOf.get(layer.Name ?? '')?.includes('EPSG:4326'),
-  ).map(([, layer]) => layer)
+  return [...layers]
+    .filter(([, layer]) =>
+      // a layer named like an earlier one has that one's coordinate systems
+      crsOf.get(layer.Name ?? '')?.includes('EPSG:4326'),
+    )
+    .map(([, layer]) => layer)
 }
 
 export const getWmsCapabilitiesData = async (
@@ -199,9 +202,10 @@ const getWmsCapabilitiesDataForService = async ({
     if (newer?.Capability) capabilities = newer
   }
 
-  const imageFormats = capabilities?.Capability?.Request?.GetMap?.Format!.filter(
-    (v) => v.toLowerCase().includes('image'),
-  )
+  const imageFormats =
+    capabilities?.Capability?.Request?.GetMap?.Format!.filter((v) =>
+      v.toLowerCase().includes('image'),
+    )
   serviceData.image_formats = imageFormats
 
   const preferedFormat =
@@ -271,13 +275,12 @@ const getWmsCapabilitiesDataForService = async ({
   }))
 
   // replace semantics: another fetch for this service may have populated the
-  // layers moments ago (AutoFetchCapabilities racing the fetch button runs
-  // sequentially, not concurrently — the in-flight guard cannot catch that).
-  // Delete what is there so repeated fetches converge to one batch.
-  await db.query(
-    `DELETE FROM wms_service_layers WHERE wms_service_id = $1`,
-    [service.wms_service_id],
-  )
+  // layers moments ago (two fetches racing run sequentially, not
+  // concurrently — the in-flight guard cannot catch that). Delete what is
+  // there so repeated fetches converge to one batch.
+  await db.query(`DELETE FROM wms_service_layers WHERE wms_service_id = $1`, [
+    service.wms_service_id,
+  ])
   store.set(addOperationAtom, {
     table: 'wms_service_layers',
     filter: {

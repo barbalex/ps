@@ -150,10 +150,11 @@ export const FetchWmsCapabilities = ({
         // Don't add delete operation to queue since we handled server delete directly
       }
     } else {
-      // 1. check if wms_service exists for this url
+      // 1. check if wms_service exists for this url — in this project: the
+      // services a project starts with have the same url in every project
       const resES = await db.query(
-        `SELECT * FROM wms_services WHERE url = $1`,
-        [urlTrimmed],
+        `SELECT * FROM wms_services WHERE url = $1 AND project_id = $2`,
+        [urlTrimmed, wmsLayer.project_id],
       )
       const existingService = resES.rows?.[0] as WmsServices | undefined
 
@@ -309,15 +310,15 @@ export const FetchWmsCapabilities = ({
       className={styles.button}
       disabled={!url}
     >
-      {fetching
-        ? formatMessage(
-            {
-              id: 'Eh4FiK',
-              defaultMessage: 'Fähigkeiten werden geladen ({count})',
-            },
-            { count: wmsServiceLayersCount },
-          )
-        : formatMessage({ id: 'Dg3EhJ', defaultMessage: 'Fähigkeiten laden' })}
+      {fetching ?
+        formatMessage(
+          {
+            id: 'Eh4FiK',
+            defaultMessage: 'Fähigkeiten werden geladen ({count})',
+          },
+          { count: wmsServiceLayersCount },
+        )
+      : formatMessage({ id: 'Dg3EhJ', defaultMessage: 'Fähigkeiten laden' })}
     </Button>
   )
 }
