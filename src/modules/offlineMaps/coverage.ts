@@ -26,12 +26,7 @@ export type Coverage = Map<string, CoverageEntry[]>
 
 // areas whose tiles are served. 'expired' ones are not: their tiles are past
 // the cache duration of their provider
-const SERVED: OfflineMapStatus[] = [
-  'downloading',
-  'ready',
-  'incomplete',
-  'layer changed',
-]
+const SERVED: OfflineMapStatus[] = ['downloading', 'ready', 'incomplete']
 
 const served = (region: OfflineMapRegion) => SERVED.includes(region.status)
 

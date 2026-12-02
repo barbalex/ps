@@ -7,15 +7,24 @@ import { fillTileTemplate, isRetina, tileKeyOf } from './tileKeys.ts'
 import type {
   OfflineMapLayer,
   OfflineMapRegion,
+  OfflineMapLayerSource,
   QueueItem,
   StoredTile,
 } from './types.ts'
 import type { OfflineMapsStore } from './store/types.ts'
+import { wmsTileUrl } from './wms.ts'
+
+// how a layer's tiles are requested, as a queue item carries it
+const sourceOf = (layer: OfflineMapLayer): OfflineMapLayerSource =>
+  layer.kind === 'wms' ?
+    { kind: 'wms', wms: layer.wms }
+  : { template: layer.template, subdomains: layer.subdomains }
 
 const layerItems = (region: OfflineMapRegion, layer: OfflineMapLayer) => {
   const retina = isRetina()
   const items: QueueItem[] = []
   let order = 0
+  const source = sourceOf(layer)
   for (let level = 0; level <= layer.level; level++) {
     for (const coords of orderedTiles(region.bounds, level)) {
       items.push({
@@ -24,8 +33,7 @@ const layerItems = (region: OfflineMapRegion, layer: OfflineMapLayer) => {
         order: order++,
         etag: null,
         lastModified: null,
-        template: layer.template,
-        subdomains: layer.subdomains,
+        ...source,
         z: coords.z,
         x: coords.x,
         y: coords.y,
@@ -72,4 +80,19 @@ export const planRefresh = async (
 
 // the queue item of a tile, with its url
 export const urlOfItem = (item: QueueItem) =>
-  fillTileTemplate(item.template, item, item.subdomains)
+  item.kind === 'wms' ?
+    wmsTileUrl(item.wms, item)
+  : fillTileTemplate(item.template, item, item.subdomains)
+
+// the layers of an area whose configuration changed since the download: what
+// they stored is the picture of another configuration. Layers stored without
+// an id, and layers that are gone, are not among them
+export const changedLayersOf = (
+  region: OfflineMapRegion,
+  current: { id: string; configHash: string }[],
+): OfflineMapLayer[] =>
+  region.layers.filter((layer) => {
+    if (layer.layerId === undefined) return false
+    const plan = current.find((candidate) => candidate.id === layer.layerId)
+    return plan !== undefined && plan.configHash !== layer.configHash
+  })

@@ -14,12 +14,17 @@ import {
   store,
   updateNotificationAtom,
 } from '../../store.ts'
-import { budgetLines, budgetsExceeded, type LayerPlan } from './estimate.ts'
+import {
+  budgetLines,
+  budgetsExceeded,
+  highestLevelOf,
+  sourceKeyOf,
+  type LayerPlan,
+} from './estimate.ts'
 import { DownloadEngine, type DownloadMode } from './downloadEngine.ts'
 import { forgetObjectUrls } from './objectUrls.ts'
-import { planDownload } from './plan.ts'
+import { changedLayersOf, planDownload } from './plan.ts'
 import { getOfflineMapsStore } from './store/idbStore.ts'
-import { sourceKeyOfTemplate } from './tileKeys.ts'
 import type {
   OfflineBounds,
   OfflineMapLayer,
@@ -76,9 +81,11 @@ const layerOf = ({
   plan,
   level,
 }: DownloadPlan['layers'][number]): OfflineMapLayer => ({
-  sourceKey: sourceKeyOfTemplate(plan.template),
-  template: plan.template,
-  subdomains: plan.subdomains ?? null,
+  ...(plan.kind === 'wms' ?
+    { kind: 'wms' as const, wms: plan.wms }
+  : { template: plan.template, subdomains: plan.subdomains ?? null }),
+  sourceKey: sourceKeyOf(plan),
+  layerId: plan.id,
   label: plan.label,
   provider: plan.resolved.provider.label,
   keyKind: plan.resolved.keyKind,
@@ -152,10 +159,46 @@ export const resumeRegion = async (offline_map_id: string) => {
   await run(offline_map_id, 'download')
 }
 
-// revalidates every stored tile of an area: an unchanged tile costs a 304
-export const refreshRegion = async (offline_map_id: string) => {
+// revalidates every stored tile of an area: an unchanged tile costs a 304.
+// With the layers as they are configured today (the download view's plans):
+// a layer that changed since the download has other pictures — the area
+// downloads again with the layer of today, and the tiles of the old
+// configuration that nothing needs any more go
+export const refreshRegion = async (
+  offline_map_id: string,
+  current: LayerPlan[] = [],
+) => {
   const region = await offlineMapsStore.getRegion(offline_map_id)
   if (!region || downloadEngine.isRunning(offline_map_id)) return
+  const changed = changedLayersOf(region, current)
+  if (changed.length) {
+    const plansById = new Map(current.map((plan) => [plan.id, plan]))
+    const layers = region.layers.map((layer) => {
+      const plan =
+        changed.includes(layer) ? plansById.get(layer.layerId!) : undefined
+      // the layer keeps its level, where the configuration of today has it
+      return plan ?
+          layerOf({ plan, level: Math.min(layer.level, highestLevelOf(plan)) })
+        : layer
+    })
+    const keysOf = (of: OfflineMapLayer[]) =>
+      new Set(
+        planDownload({ ...region, layers: of }).map((item) => item.tileKey),
+      )
+    const needed = keysOf(layers)
+    const doomed = [...keysOf(changed)].filter(
+      (tileKey) => !needed.has(tileKey),
+    )
+    await offlineMapsStore.unlinkTiles(offline_map_id, doomed)
+    // every tile is queued: the stored ones are linked, not fetched
+    await offlineMapsStore.enqueue(planDownload({ ...region, layers }))
+    const downloading = { ...region, layers, status: 'downloading' as const }
+    await offlineMapsStore.putRegion(downloading)
+    forgetObjectUrls()
+    patchRegion(downloading)
+    await run(offline_map_id, 'download')
+    return
+  }
   if (region.status === 'expired') {
     // nothing left to revalidate: download again
     await offlineMapsStore.enqueue(planDownload(region))

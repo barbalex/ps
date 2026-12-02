@@ -29,6 +29,8 @@ import {
   removeRegion,
   resumeRegion,
 } from '../../../../modules/offlineMaps/actions.ts'
+import type { LayerPlan } from '../../../../modules/offlineMaps/estimate.ts'
+import { changedLayersOf } from '../../../../modules/offlineMaps/plan.ts'
 import { sourceKeyOfTemplate } from '../../../../modules/offlineMaps/tileKeys.ts'
 import type { OfflineMapRegion } from '../../../../modules/offlineMaps/types.ts'
 import {
@@ -40,7 +42,12 @@ import { usePickBackground } from '../Layers/Background/usePickBackground.ts'
 import { formatAge, formatBytes, formatCount } from './format.ts'
 import styles from './OfflineMaps.module.css'
 
-type Props = { projectId: string }
+type Props = {
+  projectId: string
+  // the layers as they are configured today: an area whose layer changed
+  // since its download says so
+  plans: LayerPlan[]
+}
 
 type Storage = { usage: number; quota: number }
 
@@ -58,7 +65,7 @@ const percentOf = (region: OfflineMapRegion) =>
     )
   : 0
 
-export const DownloadedTab = ({ projectId }: Props) => {
+export const DownloadedTab = ({ projectId, plans }: Props) => {
   const intl = useIntl()
   const regions = useAtomValue(offlineMapRegionsAtom).filter(
     (region) => region.project_id === projectId,
@@ -109,6 +116,14 @@ export const DownloadedTab = ({ projectId }: Props) => {
 
   const statusOf = (region: OfflineMapRegion) => {
     const running = downloadEngine.isRunning(region.offline_map_id)
+    // a layer configured anew since the download: its stored tiles are the
+    // picture of another configuration. Refreshing downloads it anew
+    if (!running && changedLayersOf(region, plans).length) {
+      return intl.formatMessage({
+        id: 'offlineMapsLayerChanged',
+        defaultMessage: 'Ebene geändert – aktualisieren',
+      })
+    }
     switch (region.status) {
       case 'downloading':
         return running ?
@@ -135,11 +150,6 @@ export const DownloadedTab = ({ projectId }: Props) => {
         return intl.formatMessage({
           id: 'offlineMapsExpired',
           defaultMessage: 'abgelaufen',
-        })
-      case 'layer changed':
-        return intl.formatMessage({
-          id: 'offlineMapsLayerChanged',
-          defaultMessage: 'Ebene geändert – aktualisieren',
         })
     }
   }
@@ -233,7 +243,9 @@ export const DownloadedTab = ({ projectId }: Props) => {
                       })
                     : undefined
                   }
-                  onClick={() => void refreshRegion(region.offline_map_id)}
+                  onClick={() =>
+                    void refreshRegion(region.offline_map_id, plans)
+                  }
                 >
                   {intl.formatMessage({
                     id: 'offlineMapsRefresh',

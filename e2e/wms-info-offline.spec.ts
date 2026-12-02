@@ -117,7 +117,7 @@ test.describe('WMS info offline', () => {
     // the layer's rows arrive with the initial sync: wait for its tiles
     const map = page.locator('#map .leaflet-container')
     await expect(
-      map.locator('img.leaflet-tile-loaded[src*="e2e-wms"]').first(),
+      map.locator('img.leaflet-tile-loaded[data-tile-url*="e2e-wms"]').first(),
     ).toBeVisible({ timeout: 120_000 })
 
     // online, a click asks the server

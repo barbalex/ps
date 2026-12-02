@@ -1,9 +1,14 @@
-// Shared types of the offline maps (offline-maps-proposal.md).
+// Shared types of the offline maps (offline-maps-proposal.md and
+// offline-maps-wms-wfs-proposal.md).
+
+import type { WmsConfig } from './wms.ts'
 
 export type MapConnectivity = 'online' | 'unstable' | 'offline'
 
+// the stored status of an area. "Ebene geändert" is not among them: it is
+// derived, in the view, from the layers as they are configured today
 export type OfflineMapStatus =
-  'downloading' | 'ready' | 'incomplete' | 'expired' | 'layer changed'
+  'downloading' | 'ready' | 'incomplete' | 'expired'
 
 export type OfflineBounds = {
   swLat: number
@@ -12,13 +17,25 @@ export type OfflineBounds = {
   neLng: number
 }
 
+// how a layer's pictures are requested
+export type OfflineMapLayerSource =
+  | {
+      // entries stored before there were kinds have none: they are tiles
+      kind?: 'tiles'
+      // the url template as it was at download time, with the key in use
+      template: string
+      subdomains: string | null
+    }
+  | { kind: 'wms'; wms: WmsConfig }
+
 // a layer of an offline map, as planned in the download view and as stored
-export type OfflineMapLayer = {
-  // identifies the tile source: the hash of the normalized url template
+export type OfflineMapLayer = OfflineMapLayerSource & {
+  // identifies the pictures: the hash of the normalized url template, or of
+  // the GetMap configuration
   sourceKey: string
-  // the url template as it was at download time, with the key in use
-  template: string
-  subdomains: string | null
+  // the tile layer's, the WMS layer's or the background's id — to find its
+  // configuration of today (entries stored before there were ids have none)
+  layerId?: string
   label: string
   provider: string
   // whose key the layer runs on
@@ -63,7 +80,7 @@ export type StoredTile = {
 }
 
 // a tile still to fetch for a downloading or refreshing offline map
-export type QueueItem = {
+export type QueueItem = OfflineMapLayerSource & {
   offline_map_id: string
   tileKey: string
   // its place in the download order (zoom levels ascending, centre out)
@@ -71,9 +88,7 @@ export type QueueItem = {
   // a refresh sends the stored validators, so an unchanged tile costs a 304
   etag: string | null
   lastModified: string | null
-  // the layer's url template and the tile's coordinates, to build the url
-  template: string
-  subdomains: string | null
+  // the tile's coordinates, to build the url
   z: number
   x: number
   y: number

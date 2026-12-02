@@ -17,6 +17,7 @@ import { useAtomValue, useSetAtom } from 'jotai'
 
 import {
   mapViewportBoundsAtom,
+  mapZoomAtom,
   offlineMapsTabAtom,
   onlineAtom,
 } from '../../../../store.ts'
@@ -25,19 +26,26 @@ import { probeCors } from '../../../../modules/offlineMaps/cors.ts'
 import {
   budgetLines,
   budgetsExceeded,
-  estimateBytes,
-  estimateSeconds,
+  costBytes,
+  costSeconds,
   highestLevelOf,
   LOWEST_CHOOSABLE_LEVEL,
   selectionTiles,
   startingLevelOf,
+  tileCostOf,
   tilesUpTo,
   type BudgetLine as BudgetLineData,
   type LayerPlan,
   type SelectionItem,
+  type TileCost,
 } from '../../../../modules/offlineMaps/estimate.ts'
 import { metresPerPixel } from '../../../../modules/offlineMaps/tileMath.ts'
 import type { OfflineBounds } from '../../../../modules/offlineMaps/types.ts'
+import {
+  sampleWms,
+  wmsSampleCoords,
+  type WmsSample,
+} from '../../../../modules/offlineMaps/wms.ts'
 import { formatBytes, formatCount, formatDuration } from './format.ts'
 import { LevelTable } from './LevelTable.tsx'
 import styles from './OfflineMaps.module.css'
@@ -67,7 +75,9 @@ const without = (record: Record<string, number>, key: string) => {
   return rest
 }
 
-const Cost = ({ tiles }: { tiles: number }) => {
+// what tiles of a layer cost at that layer's pace: assumed for a tile
+// server, measured on a sample for a WMS
+const Cost = ({ tiles, cost }: { tiles: number; cost: TileCost }) => {
   const intl = useIntl()
   return (
     <>
@@ -78,8 +88,8 @@ const Cost = ({ tiles }: { tiles: number }) => {
         },
         {
           tiles: formatCount(intl, tiles),
-          size: formatBytes(intl, estimateBytes(tiles)),
-          time: formatDuration(intl, estimateSeconds(tiles)),
+          size: formatBytes(intl, costBytes(cost, tiles)),
+          time: formatDuration(intl, costSeconds(cost, tiles)),
         },
       )}
     </>
@@ -158,6 +168,8 @@ const BudgetLine = ({ line }: { line: BudgetLineData }) => {
 export const DownloadTab = ({ projectId, plans, activeIds }: Props) => {
   const intl = useIntl()
   const bounds = useAtomValue(mapViewportBoundsAtom)
+  // the WMS samples are taken at the view's zoom
+  const zoom = useAtomValue(mapZoomAtom)
   const isOnline = useAtomValue(onlineAtom)
   const setTab = useSetAtom(offlineMapsTabAtom)
   const today = () =>
@@ -211,16 +223,31 @@ export const DownloadTab = ({ projectId, plans, activeIds }: Props) => {
   // CORS renders on the map but cannot be downloaded — it is left out with a
   // hint instead of a download that can only fail
   const [readable, setReadable] = useState<Record<string, boolean>>({})
+  // what a WMS layer's tiles were measured at (sampleWms), by layer
+  const [samples, setSamples] = useState<Record<string, WmsSample>>({})
   useEffect(() => {
     if (!isOnline) return
     for (const plan of plans) {
       if (levels[plan.id] === undefined || readable[plan.id] !== undefined)
         continue
-      void probeCors(plan.template, plan.subdomains).then((ok) =>
-        setReadable((prev) => ({ ...prev, [plan.id]: ok })),
-      )
+      if (plan.kind === 'wms') {
+        // one sample answers both: whether the service lets the page read
+        // it, and what its tiles weigh and take
+        // once the view is known: its bounds and its zoom
+        if (!bounds || zoom === null) continue
+        void sampleWms(plan.wms, wmsSampleCoords(bounds, zoom)).then(
+          (sample) => {
+            setReadable((prev) => ({ ...prev, [plan.id]: sample.readable }))
+            setSamples((prev) => ({ ...prev, [plan.id]: sample }))
+          },
+        )
+      } else {
+        void probeCors(plan.template, plan.subdomains).then((ok) =>
+          setReadable((prev) => ({ ...prev, [plan.id]: ok })),
+        )
+      }
     }
-  }, [levels, plans, readable, isOnline])
+  }, [levels, plans, readable, isOnline, bounds, zoom])
 
   const items: SelectionItem[] =
     bounds ?
@@ -231,6 +258,22 @@ export const DownloadTab = ({ projectId, plans, activeIds }: Props) => {
   const lines = bounds ? budgetLines(bounds, items) : []
   const exceeded = budgetsExceeded(lines)
   const total = bounds ? selectionTiles(bounds, items) : 0
+  const costOf = (plan: LayerPlan) => tileCostOf(plan, samples[plan.id])
+  // the whole selection: bytes and time over its layers, each at its own pace
+  const totalCost =
+    bounds ?
+      items.reduce(
+        (sum, { plan, level }) => {
+          const tiles = tilesUpTo(bounds, Math.min(level, highestLevelOf(plan)))
+          const cost = costOf(plan)
+          return {
+            bytes: sum.bytes + costBytes(cost, tiles),
+            seconds: sum.seconds + costSeconds(cost, tiles),
+          }
+        },
+        { bytes: 0, seconds: 0 },
+      )
+    : { bytes: 0, seconds: 0 }
   const canStart = !!bounds && isOnline && items.length > 0 && !exceeded
 
   const toggle = (plan: LayerPlan) => {
@@ -254,6 +297,23 @@ export const DownloadTab = ({ projectId, plans, activeIds }: Props) => {
         Math.min(level, highestLevelOf(plan)),
       ),
     }))
+
+  // who serves a layer and on whose key: a WMS layer names its service —
+  // a tile layer its provider, and whether that is the app's key
+  const metaOf = (plan: LayerPlan) =>
+    plan.kind === 'wms' ?
+      `WMS · ${plan.resolved.provider.label}`
+    : `${plan.resolved.provider.label} · ${
+        plan.resolved.keyKind === 'app' ?
+          intl.formatMessage({
+            id: 'offlineMapsAppKey',
+            defaultMessage: 'App-Schlüssel',
+          })
+        : intl.formatMessage({
+            id: 'offlineMapsOwnKey',
+            defaultMessage: 'eigener Schlüssel',
+          })
+      }`
 
   const start = async () => {
     if (!bounds || !canStart) return
@@ -340,18 +400,7 @@ export const DownloadTab = ({ projectId, plans, activeIds }: Props) => {
               label={plan.label}
             />
             <div className={styles.layerMeta}>
-              {plan.resolved.provider.label}
-              {' · '}
-              {plan.resolved.keyKind === 'app' ?
-                intl.formatMessage({
-                  id: 'offlineMapsAppKey',
-                  defaultMessage: 'App-Schlüssel',
-                })
-              : intl.formatMessage({
-                  id: 'offlineMapsOwnKey',
-                  defaultMessage: 'eigener Schlüssel',
-                })
-              }
+              {metaOf(plan)}
               {plan.resolved.policy.budget === null &&
                 ` · ${intl.formatMessage({ id: 'offlineMapsNoBudget', defaultMessage: 'kein Budget' })}`}
             </div>
@@ -406,7 +455,10 @@ export const DownloadTab = ({ projectId, plans, activeIds }: Props) => {
                   />
                 </div>
                 <div className={styles.counts}>
-                  <Cost tiles={tiles} />
+                  <Cost
+                    tiles={tiles}
+                    cost={costOf(plan)}
+                  />
                 </div>
                 <Button
                   appearance="transparent"
@@ -430,6 +482,7 @@ export const DownloadTab = ({ projectId, plans, activeIds }: Props) => {
                     plan={plan}
                     level={Math.min(level, highest)}
                     centerLat={centreLat(bounds)}
+                    avgBytes={costOf(plan).avgBytes}
                     onPick={(picked) => setLevel(plan, picked)}
                   />
                 )}
@@ -453,8 +506,8 @@ export const DownloadTab = ({ projectId, plans, activeIds }: Props) => {
             },
             {
               tiles: formatCount(intl, total),
-              size: formatBytes(intl, estimateBytes(total)),
-              time: formatDuration(intl, estimateSeconds(total)),
+              size: formatBytes(intl, totalCost.bytes),
+              time: formatDuration(intl, totalCost.seconds),
             },
           )}
         </p>

@@ -42,6 +42,7 @@ const plan = (
   overrides: Partial<LayerPlan> = {},
   fields?: Parameters<typeof resolvePolicy>[2],
 ): LayerPlan => ({
+  kind: 'tiles',
   id: template,
   label: template.slice(8, 24),
   template,

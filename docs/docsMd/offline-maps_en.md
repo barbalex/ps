@@ -1,12 +1,12 @@
 # Using maps offline
 
-_Last updated: 1 Dec 2026_
+_Last updated: 2 Dec 2026_
 
 ---
 
 ## What it is
 
-Offline, the map lacks everything it loads from the network tile by tile: the background map and your own tile layers. Your own layers and uploaded vector layers work without a connection – they are already on your device. With offline maps you download a map area together with the layers you need.
+Offline, the map lacks everything it loads from the network tile by tile: the background map, your own tile layers and your WMS layers. Your own layers and uploaded vector layers work without a connection – they are already on your device. With offline maps you download a map area together with the layers you need.
 
 ## Downloading an area
 
@@ -14,7 +14,7 @@ Offline, the map lacks everything it loads from the network tile by tile: the ba
 2. In the layers menu, open the **Offline maps** section and choose **Download map area**. The menu switches to the **Offline maps** view with the tabs **Download** and **Downloaded**. The map stays visible: panning and zooming changes the area, and the numbers in the menu recount as you go.
 3. In the **Download** tab:
    - **Name**: today's date by default. Change it if you need several areas.
-   - **Layers**: every layer that may be downloaded, with a checkbox and a level of its own. The layers active on the map are ticked already, the background map among them.
+   - **Layers**: every layer that may be downloaded, with a checkbox and a level of its own. The layers active on the map are ticked already, the background map among them. WMS layers are among them when their service allows downloading; their size and time are measured on five tiles of the area.
    - **Level**: how far in the layer is loaded. Next to it stands what the area costs at that level: tiles, size and estimated time. **Show levels** lists every level with metres per pixel, tiles and the running total.
    - Below: the budget of the providers that have one, the free storage of the device and the total.
 4. Choose **Download**. The progress appears as a notification, and the view switches to **Downloaded**.
@@ -39,6 +39,7 @@ Some providers count every tile as a request, and the app's quota belongs to all
 ## In the field
 
 - Downloaded tiles always come from the device, online or not. They are there at once and cost no data.
+- A WMS layer is asked from the server first while online – its pictures change (parcels, protection zones). Offline, on an unstable connection, or when the server does not answer, the map shows it from the device.
 - Without a connection, a note at the top of the map says **Offline** and names the area you are in. The outlines of the downloaded areas are shown. Outside them the map stays empty.
 - On an unstable connection the same happens by itself: the map shows **Unstable connection**, takes what it can from the device and does not load the line with tiles.
 - The switch **Load maps from this device only** (at the top of the Offline maps view) keeps the map off the network entirely, whatever the connection is. In the field that saves data and battery.
@@ -51,6 +52,7 @@ The **Downloaded** tab lists every area with its size, its age and the layers wi
 - **Refresh** fetches the tiles that changed at the provider. This needs a connection.
 - **Remove** deletes the area from the device and frees the storage.
 - An interrupted download can be continued with **Continue**.
+- **Layer changed – refresh** says that a layer's configuration changed since the download (for instance the transparency of a WMS layer). **Refresh** downloads the layer anew, as it is configured today.
 
 ## Own providers
 
@@ -67,7 +69,7 @@ You are responsible that the provider allows downloading. OpenStreetMap can neve
 
 If a provider does not let the app read its tiles, its layer cannot be downloaded – it stays visible on the map, and the view says so.
 
-WMS and WFS layers cannot be downloaded yet. The fields are there; the download follows in a later step.
+WMS layers download like tile layers: with **Downloading allowed** set in the WMS service's form they appear in the **Download** tab. A WMS renders every tile on request, so a download takes only two tiles at a time from a service – a large area takes its time, the estimated time is shown next to it. WFS layers cannot be downloaded yet: the fields are there, the download follows in a later step.
 
 ## Good to know
 

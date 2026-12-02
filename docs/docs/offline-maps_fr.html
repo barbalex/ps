@@ -1,15 +1,15 @@
 <h1>Utiliser les cartes hors ligne</h1>
-<p><em>Dernière mise à jour : 1 déc. 2026</em></p>
+<p><em>Dernière mise à jour : 2 déc. 2026</em></p>
 <hr>
 <h2>À quoi ça sert ?</h2>
-<p>Hors ligne, la carte perd tout ce qu&#39;elle charge depuis le réseau tuile par tuile : le fond de carte et tes propres couches de tuiles. Tes propres couches et les couches vectorielles téléversées fonctionnent sans connexion – elles sont déjà sur ton appareil. Avec les cartes hors ligne, tu télécharges une zone de carte avec les couches dont tu as besoin.</p>
+<p>Hors ligne, la carte perd tout ce qu&#39;elle charge depuis le réseau tuile par tuile : le fond de carte, tes propres couches de tuiles et tes couches WMS. Tes propres couches et les couches vectorielles téléversées fonctionnent sans connexion – elles sont déjà sur ton appareil. Avec les cartes hors ligne, tu télécharges une zone de carte avec les couches dont tu as besoin.</p>
 <h2>Télécharger une zone</h2>
 <ol>
 <li>Ouvre la carte et déplace-la et zoome-la jusqu&#39;à ce qu&#39;elle montre la zone dont tu as besoin hors ligne. La zone est toujours ce que tu vois actuellement.</li>
 <li>Dans le menu des couches, ouvre la section <strong>Cartes hors ligne</strong> et choisis <strong>Télécharger une zone de carte</strong>. Le menu passe à la vue <strong>Cartes hors ligne</strong> avec les onglets <strong>Télécharger</strong> et <strong>Téléchargées</strong>. La carte reste visible : la déplacer et zoomer change la zone, et les chiffres du menu se recalculent au fur et à mesure.</li>
 <li>Dans l&#39;onglet <strong>Télécharger</strong> :<ul>
 <li><strong>Nom</strong> : la date du jour par défaut. Change-le si tu as besoin de plusieurs zones.</li>
-<li><strong>Couches</strong> : chaque couche qui peut être téléchargée, avec une case à cocher et son propre niveau. Les couches actives sur la carte sont déjà cochées, le fond de carte y compris.</li>
+<li><strong>Couches</strong> : chaque couche qui peut être téléchargée, avec une case à cocher et son propre niveau. Les couches actives sur la carte sont déjà cochées, le fond de carte y compris. Les couches WMS en font partie lorsque leur service autorise le téléchargement ; leur taille et leur durée sont mesurées sur cinq tuiles de la zone.</li>
 <li><strong>Niveau</strong> : jusqu&#39;où la couche est chargée. À côté se trouve ce que la zone coûte à ce niveau : tuiles, taille et durée estimée. <strong>Afficher les niveaux</strong> liste chaque niveau avec les mètres par pixel, les tuiles et le total jusqu&#39;ici.</li>
 <li>En dessous : le budget des fournisseurs qui en ont un, l&#39;espace libre de l&#39;appareil et le total.</li>
 </ul>
@@ -53,6 +53,7 @@
 <h2>Sur le terrain</h2>
 <ul>
 <li>Les tuiles téléchargées viennent toujours de l&#39;appareil, en ligne ou non. Elles sont là immédiatement et ne coûtent pas de données.</li>
+<li>Une couche WMS est d&#39;abord demandée au serveur en ligne – ses images changent (parcelles, zones de protection). Hors ligne, sur une connexion instable ou lorsque le serveur ne répond pas, la carte l&#39;affiche depuis l&#39;appareil.</li>
 <li>Sans connexion, une note en haut de la carte indique <strong>Hors ligne</strong> et nomme la zone où tu te trouves. Les contours des zones téléchargées sont affichés. En dehors, la carte reste vide.</li>
 <li>Sur une connexion instable, la même chose se fait d&#39;elle-même : la carte affiche <strong>Connexion instable</strong>, prend ce qu&#39;elle peut sur l&#39;appareil et ne charge pas la ligne avec des tuiles.</li>
 <li>L&#39;interrupteur <strong>Charger les cartes depuis cet appareil uniquement</strong> (en haut de la vue Cartes hors ligne) garde la carte entièrement hors du réseau, quelle que soit la connexion. Sur le terrain, cela économise des données et de la batterie.</li>
@@ -64,6 +65,7 @@
 <li><strong>Actualiser</strong> récupère les tuiles qui ont changé chez le fournisseur. Cela nécessite une connexion.</li>
 <li><strong>Supprimer</strong> efface la zone de l&#39;appareil et libère l&#39;espace.</li>
 <li>Un téléchargement interrompu peut être repris avec <strong>Continuer</strong>.</li>
+<li><strong>Couche modifiée – actualiser</strong> indique que la configuration d&#39;une couche a changé depuis le téléchargement (par exemple la transparence d&#39;une couche WMS). <strong>Actualiser</strong> télécharge à nouveau la couche telle qu&#39;elle est configurée aujourd&#39;hui.</li>
 </ul>
 <h2>Fournisseurs propres</h2>
 <p>Quand tu ajoutes une couche de tuiles, le <strong>+</strong> (Ajouter une couche de tuiles) propose sous <strong>Fournisseurs</strong> des entrées toutes prêtes : swisstopo Pixelkarte couleur et gris, swisstopo images aériennes, CARTO, Esri images aériennes et MapTiler. Elles remplissent le modèle d&#39;URL, l&#39;attribution et les réglages hors ligne. Pour ceux qui sont payants, mets ta propre clé API à la place de <code>{key}</code>. Avec ta propre clé, tu paies toi-même et tu décides du budget. La clé fait partie de l&#39;URL et est visible pour tous les membres du projet : restreins-la à promote-species.app dans le tableau de bord du fournisseur. Si une couche contient une clé de l&#39;appli, le budget de l&#39;appli s&#39;applique dans tous les cas.</p>
@@ -76,7 +78,7 @@
 </ul>
 <p>Tu es responsable de ce que le fournisseur autorise le téléchargement. OpenStreetMap ne peut jamais être téléchargé : son serveur interdit l&#39;utilisation hors ligne, quiconque l&#39;ajoute.</p>
 <p>Si un fournisseur ne laisse pas l&#39;appli lire ses tuiles, sa couche ne peut pas être téléchargée – elle reste visible sur la carte, et la vue le signale.</p>
-<p>Les couches WMS et WFS ne peuvent pas encore être téléchargées. Les champs sont là ; le téléchargement suit dans une étape ultérieure.</p>
+<p>Les couches WMS se téléchargent comme les couches de tuiles : avec <strong>Téléchargement autorisé</strong> dans le formulaire du service WMS, elles apparaissent dans l&#39;onglet <strong>Télécharger</strong>. Un WMS calcule chaque tuile à la demande, c&#39;est pourquoi un téléchargement ne prend que deux tuiles à la fois par service – une grande zone prend du temps, la durée estimée est indiquée à côté. Les couches WFS ne peuvent pas encore être téléchargées : les champs sont là, le téléchargement suit dans une étape ultérieure.</p>
 <h2>Bon à savoir</h2>
 <ul>
 <li><strong>Certaines cartes expirent.</strong> CARTO n&#39;autorise les tuiles sur l&#39;appareil que 30 jours. L&#39;appli actualise ces zones d&#39;elle-même quand elles arrivent à échéance et que tu es en ligne. Sinon, elles sont supprimées après 30 jours ; télécharge-les à nouveau avec <strong>Actualiser</strong>.</li>
