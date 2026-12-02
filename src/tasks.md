@@ -69,12 +69,6 @@ A first visit still downloads all 1,237 files. Merging the many tiny scripts int
 
 ---
 
-GitGuardian cries Secret detected:
-e2e/sync-leader.spec.ts: line 29: const password = 'e2e-sync-leader-123'
-Can we make GitGuardian happy?
-
----
-
 ---
 
 ---
