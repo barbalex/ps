@@ -719,6 +719,7 @@ export const SqlInitializer = () => {
             projectAreaSql,
             ownVectorLayersSql,
             projectAreaLayerSql,
+            mapProvidersSql,
             triggersSql,
             writeAccessHelpersSql,
             repairNestedGeometriesRaw,

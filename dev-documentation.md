@@ -3225,8 +3225,10 @@ OpenStreetMap, CARTO and Esri — they cover Switzerland alone and end at level
 One list, in `provision_project_map_providers` of
 `backend/db/init/08_mapProviders.sql`, by canton; to add a provider is a line
 there and a re-run of the backfill. Verified on 2026-12-01 and 02, each by a
-request from this machine with the app's origin: GetCapabilities answers 200
-with a real OGC document and `Access-Control-Allow-Origin`, a WFS answered a
+request from this machine with the app's origin — from the 2nd on the way a
+browser fetches, following no redirect: a redirect answer has to carry
+`Access-Control-Allow-Origin` too, or the browser blocks it. GetCapabilities
+answers 200 with a real OGC document and that header, a WFS answered a
 GetFeature in GeoJSON. The counts are what the app's listing offers
 (`listableWmsLayers`, below).
 
@@ -3247,7 +3249,7 @@ GetFeature in GeoJSON. The counts are what the app's listing offers
 | Graubünden | `https://wms.geo.gr.ch/naturschutz` (WMS) | 23: biotopes, fens, floodplains, amphibian spawning areas |
 | Neuenburg | `https://sitn.ne.ch/services/wms` (WMS) | 365: all open geodata |
 | Schaffhausen | `https://wms.geo.sh.ch/wms` (WMS), `https://wfs.geo.sh.ch/wfs` (WFS) | 216 layers, 196 feature types |
-| Schwyz | `https://wms.geo.sz.ch` (WMS) | 172: the layers in EPSG:4326 — the rest of the service is LV95 only |
+| Schwyz | `https://map.geo.sz.ch/mapserv_proxy` (WMS) | 172: the layers in EPSG:4326 — the rest of the service is LV95 only. Until 2026-12-02 `https://wms.geo.sz.ch`, which since answers with a redirect no browser may follow |
 | Solothurn | `https://geo.so.ch/api/wms` (WMS), `https://geo.so.ch/api/wfs` (WFS) | 569 layers, 201 feature types |
 | Thurgau | `https://ows.geo.tg.ch/geofy_access_proxy/{oereb_amphibienlaichgebiete, oereb_waldreservate, fischereiverbote, jagdreviere, waldentwicklungsplan}` (WMS) | 8, 4, 6, 4 and 6 layers |
 | Thurgau | `https://ows.geo.tg.ch/geofy_access_proxy/oereb_amphibienlaichgebiete` (WFS) | amphibian spawning areas |
@@ -3289,6 +3291,14 @@ As the project area layer (§9), in the same file's manner:
   yours). Zug's WMS and WFS share a url; they are two rows in two tables.
 - A project may remove a seeded service; nothing brings it back but the
   backfill, which gives every project the providers it lacks.
+- A provider that moves to a new address: the new url replaces the old one in
+  the list, the old one goes into the moved ones at the top of the function
+  (Schwyz's WMS is the first). A re-run of the backfill re-points the row a
+  project has under the old url — the same row under its id, so the layers
+  built on it stay valid — unless the project has the new url already. Electric
+  delivers that update to the browsers that have the row; its capabilities are
+  fetched again, as the seen marker of `AutoFetchCapabilities` includes the
+  url.
 - `23_backfillMapProviders.sql` runs it for all projects after the seed data
   of a from-scratch init, and is safe to apply to an existing server — in a
   transaction with `electric.syncing` set, as the file does: called plainly it
