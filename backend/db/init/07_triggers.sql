@@ -129,7 +129,8 @@ FOR EACH ROW
 EXECUTE PROCEDURE accounts_label_trigger();
 
 -- if users.email is changed, need to update label of corresponding accounts,
--- and the project directory moves with it
+-- the project directory moves with it, and so does a billing contact that
+-- still is the old address
 create or replace function users_email_update_trigger()
 RETURNS TRIGGER AS $$
 DECLARE
@@ -169,6 +170,17 @@ BEGIN
 
   IF NOT accounts_table_exists THEN
     RETURN OLD;
+  END IF;
+
+  -- the billing contact follows as long as it still is the address the
+  -- account was given with, the owner's login address: a contact set apart
+  -- stays. Nothing in the app edits the column; the seed writes it.
+  IF NEW.email IS NOT NULL AND NEW.email <> '' AND OLD.email IS NOT NULL THEN
+    UPDATE accounts
+    SET email = NEW.email
+    WHERE accounts.user_id = NEW.user_id
+      AND lower(accounts.email) = lower(OLD.email)
+      AND accounts.email <> NEW.email;
   END IF;
 
   UPDATE accounts SET label = CASE

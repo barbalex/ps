@@ -192,5 +192,27 @@ describe("a user's e-mail address", () => {
         'writer@example.com',
       )
     })
+
+    it('takes the billing contact along while it is the old address', async () => {
+      // the fixture's account of the writer carries the login address, as the
+      // seed writes it; a second one carries a contact of its own
+      await ctx.db.query(
+        `INSERT INTO accounts (account_id, user_id, email, type)
+         VALUES ('60000000-0000-7000-8000-000000000009', $1, 'billing@example.com', 'free')`,
+        [WRITER],
+      )
+
+      await changeEmailOf(WRITER, 'writer@new.example.com')
+
+      const contacts = await ctx.db.query<{ email: string; label: string }>(
+        `SELECT email, label FROM accounts WHERE user_id = $1 ORDER BY account_id`,
+        [WRITER],
+      )
+      expect(contacts.rows.map((row) => row.email)).toEqual([
+        'writer@new.example.com',
+        'billing@example.com',
+      ])
+      expect(contacts.rows[0]?.label).toBe('writer@new.example.com (free)')
+    })
   })
 })
