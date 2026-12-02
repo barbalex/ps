@@ -267,7 +267,7 @@ test.describe('offline files', () => {
     await login(page, E2E_EMAIL, E2E_PASSWORD)
 
     await page.goto(FILES_URL)
-    await page.getByText('e2e offline file').click()
+    await page.getByText('e2e offline file', { exact: true }).click()
 
     // the trash button in the file's header opens a confirm menu
     const fileHeader = page.locator('.form-header').filter({
@@ -278,9 +278,10 @@ test.describe('offline files', () => {
       .click()
     await page.getByRole('menuitem', { name: /^(ja|yes)$/i }).click()
 
-    // back up to the files list
+    // back up to the files list, without the file. Exact: the undo bar that
+    // offers the file back reads "<file> deleted", which contains its name
     await expect(page).toHaveURL(new RegExp(`${E2E_PLACE_ID}/files$`))
-    await expect(page.getByText('e2e offline file')).toBeHidden()
+    await expect(page.getByText('e2e offline file', { exact: true })).toBeHidden()
 
     // the operation must reach Postgres (flushes after the ~5s row debounce)
     await expect
