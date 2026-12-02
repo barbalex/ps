@@ -3514,3 +3514,86 @@ Left out:
 - On the dev database, in a rolled-back transaction: a project created
   through `apply_operations` as `app_user` gets its services, the owner reads
   them through the row policies, a synced insert stays silent.
+
+# 22 Upstream Bugs We Work Around
+
+## PGliteWorker: the page can miss its worker's "leader-now" (fixed here)
+
+**Symptom:** after signing in, the boot card ticks off "Initializing
+database" and then sits on "Syncing with server" for the whole 90 s of
+`InitialSyncManager`'s inactivity fallback — and opens on an **empty**
+database, because this tab never started its shape streams. A reload cures
+it. Intermittent — a page is only rarely busy at exactly that moment: twice
+in the e2e runs of 2026-12-02, both under load. For a user it reads as an
+app without projects, until they reload.
+
+**Cause:** only the tab whose database worker won the tab election syncs
+([syncLeader.ts](src/modules/syncLeader.ts)), and the page reads that from
+`PGliteWorker.isLeader`. The client starts with `isLeader = false` and sets
+it on the worker's `leader-now` message — but installs the listener for that
+message only after `await acquireLock("pglite-tab-close:<tab>")`, while the
+worker posts `ready` and `leader-now` back to back. A page that is busy at
+that moment (a first run is still evaluating its modules) handles both
+messages in a row and the second one has no listener. Nothing else changes
+afterwards: queries work (this worker is the leader and answers them), so
+the boot proceeds, and `isLeader` stays false until the tab closes.
+
+**Fix:** the worker announces the election itself.
+[pglite-worker.ts](src/pglite-worker.ts) posts `LEADER_ANNOUNCEMENT` at the
+top of `init()` — PGliteWorker calls `init` on the winner only, right after
+it took the election lock. `createDb` in
+[ensurePgliteDb.ts](src/modules/ensurePgliteDb.ts) listens for it on the raw
+worker from the moment it creates it, so it cannot be missed, and gives the
+database an `isLeader` that is true on the announcement or on the library's
+own flag. `Syncer` learns of it through `watchSyncLeader`'s poll, within a
+second. A tab that is not the leader gets no announcement and stays a
+follower, as before.
+
+**Reproduce and verify:** a busy page is the same as a page that gets the
+tab-close lock late, so [e2e/sync-leader.spec.ts](e2e/sync-leader.spec.ts)
+delays every `pglite-tab-close:` grant by 300 ms from an init script and
+signs in. Without the fix it fails exactly like the stalls (the project
+never appears); with it, the project shows as fast as in a plain sign-in.
+
+**Upstream:** the same order is in the installed 0.6.0 and in `main` on
+2026-12-02 (`packages/pglite/src/worker/index.ts`: the lock await at line
+154, the `leader-now` listener at line 184); 0.6.1 is the newest release.
+Worth a report. The workaround can stay once it is fixed: it only ever adds
+a leadership that the library's flag missed.
+
+## Electric 1.8.1: a shape is dropped when a value moves out of a dependency
+
+**What happens:** when a user loses access to a project (a role revoked, a
+directory entry removed) while shapes are live, a parameter value moves out
+of one of the subqueries a shape's `where` depends on. The materializer
+(`Materializer.process_move_event/6`, materializer.ex:839) then hands a
+binary uuid to `Casting.uuid_to_string/1` (casting.ex:51), which matches on
+text and crashes with `{:badmatch, :error}`. Electric logs `Removing shape
+"…" due to abnormal shutdown`, `Materializer down for a dependency`, 80–90 ×
+`Materializer shape invalidated`, and removes the shapes concerned. Nothing
+is lost and nothing wrong is delivered: the shapes are gone, not wrong.
+
+**Effect on clients:** the next request for a removed shape gets `409` with
+a new `electric-handle` and a `must-refetch` message (verified against the
+dev service on 2026-12-02 with a handle removed in a crash);
+`@electric-sql/client` 1.5.28 resets the stream and fetches the snapshot
+again, and Electric builds the shape anew on demand. Users see a short
+background sync, `startSyncing` deliberately keeps the boot closed
+meanwhile (its `is409` branch).
+
+**What we do:** nothing in this repo — there is no version to move to. The
+installed image is `electricsql/electric:latest` (1.8.1, September 2026),
+the same in dev and production, no newer release exists and
+`materializer.ex` has not changed upstream since September. Worth a report
+too. In dev, the e2e specs that revoke access while shapes are live
+(map-scope, sync-shape-change, directory-entry-access) cause such bursts:
+the ones in Electric's dev log are expected, not a regression.
+
+**Not the same thing:** a `404` from `/v1/shape`. The client treats only a
+409 as a refetch; on a 404 the stream errors, `startSyncing` logs it, and
+the requests come again with the handle they have — right as long as the
+shape still exists. Seen once, in dev only, on 2026-12-02
+16:41:42–16:43:22: Electric 1.8.1 answered `404 Not found` to a rolling set
+of shape requests, fresh ones included, while other shapes got `200` at the
+same instant, and logged nothing. The same requests returned `200`
+afterwards; not reproduced since.

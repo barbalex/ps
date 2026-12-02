@@ -11,7 +11,22 @@ import type { PGlite } from '@electric-sql/pglite'
  * `isLeader` flips to true when this tab's worker takes over after the
  * previous leader closed. PGliteWorker only emits `leader-change` for the
  * losing side, hence the polling.
+ *
+ * PGliteWorker (0.6.x) starts with `isLeader` false and sets it on the
+ * worker's `leader-now` message — but listens for that message only once an
+ * awaited lock grant lets it continue, while the worker posts `ready` and
+ * `leader-now` back to back. A page that is busy at that moment (a first run
+ * is still loading its modules) handles both in a row, without a listener,
+ * and the message is lost: the database works, `isLeader` stays false, and
+ * the tab never starts its streams — the boot waits out its inactivity
+ * fallback and shows an empty database. So the worker announces its election
+ * itself (LEADER_ANNOUNCEMENT, pglite-worker.ts) on a channel the page
+ * listens on from the start, and createDb folds that into `isLeader`
+ * (ensurePgliteDb.ts).
  */
+
+/** what pglite-worker.ts sends the page when PGliteWorker calls its init: the worker won the election */
+export const LEADER_ANNOUNCEMENT = 'ps-leader-now'
 
 type LeaderAwareDb = {
   isLeader?: boolean

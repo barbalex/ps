@@ -4,6 +4,7 @@ import { electricSync } from '@electric-sql/pglite-sync'
 import { live } from '@electric-sql/pglite/live'
 
 import { pgliteDbAtom, store } from '../store.ts'
+import { LEADER_ANNOUNCEMENT } from './syncLeader.ts'
 
 let creatingDbPromise: Promise<PGliteWorker> | null = null
 
@@ -23,16 +24,38 @@ const createDb = () => {
   const worker = new Worker(new URL('../pglite-worker.ts', import.meta.url), {
     type: 'module',
   })
+  // heard from the first moment on, unlike the library's listener for its
+  // own message, which can come too late (syncLeader.ts)
+  let announcedLeader = false
+  worker.addEventListener('message', (event: MessageEvent<unknown>) => {
+    if (
+      (event.data as { type?: string } | null)?.type === LEADER_ANNOUNCEMENT
+    ) {
+      announcedLeader = true
+    }
+  })
   return PGliteWorker.create(worker, {
     extensions: {
       live,
       electric: electricSync(),
     },
     relaxedDurability: true,
-  }).catch((err: unknown) => {
-    worker.terminate()
-    throw err
   })
+    .then((db) => {
+      // the library's flag, or the announcement where that was missed
+      const libraryFlag = Object.getOwnPropertyDescriptor(
+        PGliteWorker.prototype,
+        'isLeader',
+      )?.get
+      Object.defineProperty(db, 'isLeader', {
+        get: () => announcedLeader || libraryFlag?.call(db) === true,
+      })
+      return db
+    })
+    .catch((err: unknown) => {
+      worker.terminate()
+      throw err
+    })
 }
 
 // Recoverable open failures: a corrupted data dir aborts the WASM runtime,
