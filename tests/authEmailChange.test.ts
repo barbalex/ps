@@ -3,6 +3,11 @@ import { memoryAdapter } from 'better-auth/adapters/memory'
 import { emailOTP } from 'better-auth/plugins'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+// mailgun.js is installed for the auth server alone (backend/auth/node_modules),
+// not for the repository's own tests. Without a mail key the instance built
+// at import never calls it
+vi.mock('mailgun.js', () => ({ default: class Mailgun {} }))
+
 // the production instance is built at import: give it a secret and no mail
 // key, like the auth server has neither in a test
 vi.hoisted(() => {
