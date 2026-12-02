@@ -14,6 +14,10 @@
   flex: 1;
   padding: 4px 8px;
   font-size: 12px;
+  /* a button's text is not the page's but the browser's default for the
+     colour scheme the page loaded with: after a theme switch it kept the old
+     theme's colour and vanished on the new page */
+  color: inherit;
   background: transparent;
   border: 1px solid #d1d1d1;
   border-radius: 4px;
@@ -34,6 +38,12 @@
   &:hover {
     background-color: rgba(38, 82, 37, 0.85);
   }
+}
+
+/* the page's text is white here: the light hover grey would hide it. The
+   active button is left out: it keeps its green */
+:global(html[data-theme='dark']) .toggleButton:not(.toggleButtonActive):hover {
+  background: rgba(255, 255, 255, 0.09);
 }
 
 .inputWrapper {
