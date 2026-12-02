@@ -189,7 +189,8 @@ export const Row = ({
         </div>
       )}
       <div
-        className={`${styles.rowContent}${isSwiping ? ` ${styles.rowContentNoTransition}` : ''}${isActive || isSelected ? ` ${styles.rowContentActive}` : ''}`}
+        className={`${styles.rowContent}${isSwiping ? ` ${styles.rowContentNoTransition}` : ''}${isActive ? ` ${styles.rowContentCurrent}` : ''}${isSelected ? ` ${styles.rowContentActive}` : ''}`}
+        aria-current={isActive ? 'page' : undefined}
       >
         {imgSrc ? (
           <img
