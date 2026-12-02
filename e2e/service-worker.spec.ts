@@ -284,6 +284,14 @@ test.describe('the built service worker', () => {
       await context.setOffline(true)
       await page.goto(`${origin}/auth`, { waitUntil: 'load' })
       await expect(page.locator('#email')).toBeVisible()
+
+      // A lazy screen not visited online, then the router's root fallback.
+      await page.goto(`${origin}/docs/not-a-document`)
+      await expect(page.getByText('Sorry. Doc with ID')).toBeVisible()
+      await page.goto(`${origin}/missing-route-probe`)
+      await expect(
+        page.getByText('Sorry. This page does not exist'),
+      ).toBeVisible()
     } finally {
       await context.setOffline(false)
     }
