@@ -6,7 +6,7 @@ _Dernière mise à jour : 2 déc. 2026_
 
 ## À quoi ça sert ?
 
-Hors ligne, la carte perd tout ce qu'elle charge depuis le réseau tuile par tuile : le fond de carte, tes propres couches de tuiles et tes couches WMS. Tes propres couches et les couches vectorielles téléversées fonctionnent sans connexion – elles sont déjà sur ton appareil. Avec les cartes hors ligne, tu télécharges une zone de carte avec les couches dont tu as besoin.
+Hors ligne, la carte perd tout ce qu'elle charge depuis le réseau tuile par tuile : le fond de carte, tes propres couches de tuiles, tes couches WMS et WFS. Tes propres couches et les couches vectorielles téléversées fonctionnent sans connexion – elles sont déjà sur ton appareil. Avec les cartes hors ligne, tu télécharges une zone de carte avec les couches dont tu as besoin.
 
 ## Télécharger une zone
 
@@ -14,7 +14,7 @@ Hors ligne, la carte perd tout ce qu'elle charge depuis le réseau tuile par tui
 2. Dans le menu des couches, ouvre la section **Cartes hors ligne** et choisis **Télécharger une zone de carte**. Le menu passe à la vue **Cartes hors ligne** avec les onglets **Télécharger** et **Téléchargées**. La carte reste visible : la déplacer et zoomer change la zone, et les chiffres du menu se recalculent au fur et à mesure.
 3. Dans l'onglet **Télécharger** :
    - **Nom** : la date du jour par défaut. Change-le si tu as besoin de plusieurs zones.
-   - **Couches** : chaque couche qui peut être téléchargée, avec une case à cocher et son propre niveau. Les couches actives sur la carte sont déjà cochées, le fond de carte y compris. Les couches WMS en font partie lorsque leur service autorise le téléchargement ; leur taille et leur durée sont mesurées sur cinq tuiles de la zone.
+   - **Couches** : chaque couche qui peut être téléchargée, avec une case à cocher et son propre niveau. Les couches actives sur la carte sont déjà cochées, le fond de carte y compris. Les couches WMS en font partie lorsque leur service autorise le téléchargement ; leur taille et leur durée sont mesurées sur cinq tuiles de la zone. Les couches WFS aussi : leurs objets sont comptés pour la zone, et la taille et la durée en sont déduites.
    - **Niveau** : jusqu'où la couche est chargée. À côté se trouve ce que la zone coûte à ce niveau : tuiles, taille et durée estimée. **Afficher les niveaux** liste chaque niveau avec les mètres par pixel, les tuiles et le total jusqu'ici.
    - En dessous : le budget des fournisseurs qui en ont un, l'espace libre de l'appareil et le total.
 4. Choisis **Télécharger**. La progression apparaît comme notification, et la vue passe à **Téléchargées**.
@@ -40,6 +40,7 @@ Certains fournisseurs comptent chaque tuile comme une requête, et le contingent
 
 - Les tuiles téléchargées viennent toujours de l'appareil, en ligne ou non. Elles sont là immédiatement et ne coûtent pas de données.
 - Une couche WMS est d'abord demandée au serveur en ligne – ses images changent (parcelles, zones de protection). Hors ligne, sur une connexion instable ou lorsque le serveur ne répond pas, la carte l'affiche depuis l'appareil.
+- Une couche WFS affiche hors ligne ses objets téléchargés, avec leurs infos : un clic ouvre les propriétés comme en ligne. Hors des zones téléchargées, une couche WFS n'affiche rien hors ligne.
 - Sans connexion, une note en haut de la carte indique **Hors ligne** et nomme la zone où tu te trouves. Les contours des zones téléchargées sont affichés. En dehors, la carte reste vide.
 - Sur une connexion instable, la même chose se fait d'elle-même : la carte affiche **Connexion instable**, prend ce qu'elle peut sur l'appareil et ne charge pas la ligne avec des tuiles.
 - L'interrupteur **Charger les cartes depuis cet appareil uniquement** (en haut de la vue Cartes hors ligne) garde la carte entièrement hors du réseau, quelle que soit la connexion. Sur le terrain, cela économise des données et de la batterie.
@@ -69,7 +70,7 @@ Tu es responsable de ce que le fournisseur autorise le téléchargement. OpenStr
 
 Si un fournisseur ne laisse pas l'appli lire ses tuiles, sa couche ne peut pas être téléchargée – elle reste visible sur la carte, et la vue le signale.
 
-Les couches WMS se téléchargent comme les couches de tuiles : avec **Téléchargement autorisé** dans le formulaire du service WMS, elles apparaissent dans l'onglet **Télécharger**. Un WMS calcule chaque tuile à la demande, c'est pourquoi un téléchargement ne prend que deux tuiles à la fois par service – une grande zone prend du temps, la durée estimée est indiquée à côté. Les couches WFS ne peuvent pas encore être téléchargées : les champs sont là, le téléchargement suit dans une étape ultérieure.
+Les couches WMS se téléchargent comme les couches de tuiles : avec **Téléchargement autorisé** dans le formulaire du service WMS, elles apparaissent dans l'onglet **Télécharger**. Un WMS calcule chaque tuile à la demande, c'est pourquoi un téléchargement ne prend que deux tuiles à la fois par service – une grande zone prend du temps, la durée estimée est indiquée à côté. Les couches WFS apparaissent dans l'onglet **Télécharger** dès que **Téléchargement autorisé** est activé dans le formulaire du service WFS. L'appli demande au service combien d'objets contient la zone et en déduit la taille et la durée ; elle charge les objets en plusieurs requêtes, pour qu'une grande zone ne devienne jamais une seule réponse immense. Plus de 50'000 objets dans une zone ne sont pas téléchargés – réduis la zone ou omette la couche.
 
 ## Bon à savoir
 
@@ -78,3 +79,4 @@ Les couches WMS se téléchargent comme les couches de tuiles : avec **Télécha
 - **Se déconnecter supprime** toutes les cartes téléchargées avec les autres données locales.
 - **Garde l'appli ouverte pendant le téléchargement.** Un téléchargement interrompu peut être repris plus tard.
 - L'info obtenue en cliquant sur une couche WMS nécessite toujours une connexion.
+- **Les couches WFS sont comptées par zone.** Le nombre indiqué à côté de la couche est ce que le service déclare pour la zone ; quand la zone change, il est recompté.

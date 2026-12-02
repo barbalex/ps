@@ -2774,11 +2774,11 @@ Design and decisions: [offline-maps-proposal.md](offline-maps-proposal.md).
 User docs: `docs/docsMd/offline-maps_*.md`.
 
 Own layers and uploaded vector layers rendered offline before this: they
-live in PGlite. WMS layers download too since 2026-12-02
-([offline-maps-wms-wfs-proposal.md](offline-maps-wms-wfs-proposal.md), D1–D6):
-their pictures come from the device offline, and online the WMS is asked
-first. WFS layers are not downloadable yet — the policy fields exist, the
-download is the next step.
+live in PGlite. WMS and WFS layers download too since 2026-12-02
+([offline-maps-wms-wfs-proposal.md](offline-maps-wms-wfs-proposal.md)): a
+WMS layer's pictures come from the device offline, and online the WMS is
+asked first; a WFS layer's features are rows of a client-only PGlite table,
+shown whenever the connection is not `online`.
 
 ## Where things live
 
@@ -2789,6 +2789,9 @@ download is the next step.
 | Built-in policies, the catalog, whose key whose budget; a WMS service's policy | `src/modules/offlineMaps/sourcePolicies.ts` |
 | What identifies a WMS layer's pictures, the urls of its tiles, the sample the view measures | `src/modules/offlineMaps/wms.ts` |
 | Is what a server answered a picture | `src/modules/offlineMaps/tileImage.ts` |
+| A WFS layer's request, the count of a hits answer, the boxes an area is fetched in, the view's measuring | `src/modules/offlineMaps/wfs.ts` |
+| The browser's table of downloaded WFS features: DDL, the writes, the viewport query | `src/modules/offlineMaps/offlineWfsStore.ts` |
+| The WFS job: count, fetch in boxes, reproject, store | `src/modules/offlineMaps/wfsDownload.ts` |
 | Counts per level, budgets, starting levels | `src/modules/offlineMaps/estimate.ts` |
 | The connection state machine; its browser glue; what feeds it | `connectivity.ts`, `connectivityTracker.ts` (same folder); `src/components/MapConnectivityTracker.tsx`, `ApiDetector.tsx` (probe timing) |
 | Capped, timed fetches | `src/modules/offlineMaps/requestScheduler.ts` |
@@ -2798,8 +2801,10 @@ download is the next step.
 | What a tile layer needs from the app | `src/modules/offlineMaps/tileHost.ts` |
 | The tile layers every raster layer renders through, and the loader both share | `src/components/Map/layers/offline/`: `OfflineTileLayer.ts`, `OfflineWMSTileLayer.ts`, `offlineTileLoader.ts`, `offlineGrid.ts` |
 | The renderers using them | `Background.tsx`, `TilesLayer.tsx`, `WmsLayer/WMS.tsx` |
+| The WFS layer, from the server or from the table | `VectorLayer/WFS.tsx` |
 | Outlines on the map, the pill | `OfflineMapCoverage.tsx`, `OfflineMapStatus.tsx` |
 | Lifecycle between sessions | `src/components/OfflineMapsManager.tsx` |
+| Where the WFS table is created | `src/components/SqlInitializer.tsx`, at each of its three exits |
 | The view in the layer drawer | `src/components/Map/LeftMenuDrawer/OfflineMaps/`, the tab in `Content.tsx`, the section `Layers/OfflineMapsSection.tsx` |
 | The provider picker | `Layers/Tile/AddTileLayerButton.tsx` |
 | The policy fields in the forms | `src/components/shared/OfflinePolicyFields.tsx` |
@@ -2981,6 +2986,85 @@ reaches the `tileerror` handler with the answer's text (`TileFailure`), so
 retries a tile once in place (`retry`) before it reports it. Only a tile
 shown as an image (a server without CORS) is fetched again for its body.
 
+## WFS layers
+
+**The table.** `_ps_offline_wfs_features` (DDL in `offlineWfsStore.ts`):
+`offline_map_id`, `vector_layer_id`, `feature_id` (primary key together),
+`properties jsonb`, `geometry geometry(Geometry, 4326)`, `bytes`,
+`fetched_at`; a GiST index on the geometry and one on area and layer.
+Client-only — never in a shape, never in a role policy; sign-out wipes
+PGlite with it. `SqlInitializer` creates it at each of its three exits
+(stamped, healed, fresh): it needs PostGIS, which exists only once the
+schema does — an earlier placement next to `_ps_local_meta` failed on every
+fresh database with `type "geometry" does not exist`, and the e2e's red
+banner caught it. Rows enter only through the job, one transaction per box.
+
+**The job** (`wfsDownloader` in `actions.ts`, `WfsDownloader`): per WFS layer
+of an area, after the tiles.
+
+1. The area's bounds in the service's CRS, as the renderer sends them
+   (`wfsBoxOf`: the `crs` table's proj4, easting first, no CRS named — the
+   services read a bare box in their own CRS and ignore one in EPSG:4326).
+2. A sample of 20 features: what one weighs. A request carries at most
+   2'000 features and 16 MB, never fewer than 20 — 13.6 KB a polygon makes
+   1'176 a request.
+3. `resultType=hits` for the area (`parseWfsHits`: `numberMatched` in 2.0.0,
+   `numberOfFeatures` in 1.1.0, attribute or element; `unknown` is null).
+   More than `WFS_MAX_FEATURES` (50'000): nothing is fetched, the area is
+   incomplete. 1.0.0 does not count.
+4. `planWfsBoxes`: a box holding fewer than the limit is fetched as it is,
+   one holding more is split in four, to a depth of six; the root's count is
+   reused.
+5. Each box: a GetFeature for what it was counted at, reprojection to
+   WGS84 (by the CRS the answer names, else the service's, through the `crs`
+   table — `projectGeometry`), stored in one transaction. Fewer features
+   than counted: the service caps below the count, and the quarters are
+   counted and fetched anew — a silent cap costs no features. The most a
+   request carries of an uncounted box: its quarters follow.
+6. Five boxes failed in a row: the rest counts as missing.
+
+A feature's id is the service's own (`s…`) or a hash of its geometry and
+properties (`h…`): MapServer sends none, so the hash is the rule. It stays
+the same as long as the feature does — a refresh renews row by row and
+deletes what the service no longer has only once it is through
+(`fetched_at` before the refresh's start); a stopped refresh leaves the old
+rows. A download (first, resumed, after a changed layer) starts afresh for a
+layer that is not complete; a layer whose `features` count the area holds
+already is left as it is. Results: `total` (null where nobody counted),
+`done`, `failed`, `bytes`, `tooMany`, `truncated`, `error`.
+
+**The renderer** (`VectorLayer/WFS.tsx`): while `online`, the fetch per
+viewport as before; where it fails and the table holds features of the
+viewport, they stand in. Not `online` — offline, unstable, "Karten nur vom
+Gerät laden" — the server is not asked at all: the layer runs the uploaded
+layers' viewport query (`offlineWfsFeaturesSql`) over the areas that hold
+it, not expired, and shows the result; `display_by_property` reads the same
+values (`rememberWfsFeatureValues`). Where no area holds the layer, nothing
+is queried.
+
+**The click** (`ClickListener`): the rendered features are hit-tested with
+their properties, so a feature's info works offline. The per-click GetFeature
+of a WFS layer is skipped while offline; a click on an active WFS layer
+outside every area that holds it says so once (`wfsInfoNeedsConnection`).
+
+**The view:** a WFS layer has no level. `useWfsMeasure` counts the area
+(`measureWfsArea`: one hits and one sample of 20) and shows *n Objekte ·
+size · time*, recounted when the view comes to rest; the total line counts
+tiles and features (`offlineMapsTotalWithFeatures`). More than 50'000
+features, or none: the row says why and the layer stays out of the download;
+an uncounted or unreachable service shows the count as unknown and lets the
+download try.
+
+**The spike** (2026-12-02, the federal wild quiet zones and Zürich's
+OGD-Daten, both UMN MapServer): `hits` in 1.1.0 and 2.0.0; `count` and
+`startIndex` page; no cap below what was asked (1165 of 1165 unpaged);
+GeoJSON `application/json; subtype=geojson`; no feature ids; the answer in
+EPSG:2056, easting first, in both versions alike; CORS `*` / the reflected
+origin. Bytes: 13.6 KB a polygon (15.8 MB for 1165), 3.4 KB a groundwater
+protection polygon — the proposal's 600 bytes hold for points only. That is
+why requests are bounded by measured bytes and the view measures instead of
+assuming.
+
 ## Connection states
 
 One atom, `mapConnectivityAtom`, written by `connectivityTracker.ts` from
@@ -3028,6 +3112,10 @@ between sessions:
   the tiles of the old one that nothing needs go, every tile is queued —
   the stored ones are linked, not fetched — and the changed layer downloads
   anew.
+- the features of a WFS layer past the service's `offline_max_days` go row
+  by row (`fetched_at`); a layer without rows is stale like a tile layer
+  past its duration, and an area that lost every layer stays `expired`;
+  removal deletes the area's rows with it;
 - an area whose project the account no longer has goes — **only once the
   sync is up to date**. A project whose rows have not arrived yet is not
   gone; an earlier version removed areas on an empty `projects` table at
@@ -3047,6 +3135,9 @@ between sessions:
 6. Query the store's indexes by their own keys and read rows, never keys.
 7. The policy columns are the project's to set; an app key in a template
    overrides them with the app's budget.
+8. The WFS table is the browser's alone: never in a shape, never in a role
+   policy, and rows enter it only through the job. A WFS layer asks its
+   service only while `online`.
 
 ## Verified with
 
@@ -3058,6 +3149,20 @@ between sessions:
   `downloadEngine.test.ts` (10): the engine against the in-memory store with
   a fetch double — download, linking, failures, pause while offline, cancel,
   `Retry-After`, the 304 of a refresh, a tile freed with its last area.
+- `tests/offlineMaps/wfs.test.ts` (22): the request per version, the count
+  of a hits answer, the box of an area in LV95, the splitting by count and by
+  depth, the id of a feature, the measuring of an area.
+  `tests/offlineMaps/wfsDownload.test.ts` (12) runs the job against a real
+  PGlite and a fetch double of a server in LV95: one box, 2'100 features in
+  four, a cap below the count, a 1.0.0 service that does not count, too
+  many, no GeoJSON, failing requests, a refresh, a cancel, the offline
+  pause, and the viewport query reading the features back in WGS84.
+- `e2e/offline-maps-wfs.spec.ts`: the WFS server routed in the page, in
+  LV95 — the view counts 6 features, the download stores them in WGS84 keyed
+  by content (read through `window.__pglite_db__`), a zoom asks the service
+  online (the control) and nothing "device only" or offline, a click shows a
+  feature's properties with no request and no hint, removal empties the
+  table.
 - `e2e/offline-maps.spec.ts`: on the dev stack, with the tile server routed
   in the page — the download view downloads the view at level 12, the store
   holds exactly the planned tiles, "device only" serves every tile with no
@@ -3086,8 +3191,11 @@ between sessions:
 
 ## Not in v1
 
-- WFS layers: the policy fields are in their forms, the download and the
-  serving are not built (the proposal's D7–D11).
+- A WFS that answers GML only: the job reports it and the layer is missing
+  from the area. The seed list leaves such services out.
+- The info of a WFS layer outside every downloaded area, offline: the hint
+  says so. Within an area the downloaded features answer.
+- Geometry is not simplified: features are stored as delivered.
 - The info of a WMS layer is a GetFeatureInfo request the server answers per
   click; there is nothing to store for it. While the app is offline, or the
   map's state is `offline`, a click on the map skips those requests and shows

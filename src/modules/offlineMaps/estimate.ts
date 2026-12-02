@@ -13,6 +13,8 @@ import {
   DOWNLOAD_PARALLEL_WMS,
   wmsSourceKey,
 } from './wms.ts'
+import type { WfsConfig } from './wfs.ts'
+import { wfsConfigHash } from './wfs.ts'
 import type { WmsConfig, WmsSample } from './wms.ts'
 
 // until tiles of a source were measured
@@ -35,6 +37,8 @@ const ASSUMED_LATENCY_MS = 250
 export type LayerPlanSource =
   | { kind: 'tiles'; template: string; subdomains?: string | null }
   | { kind: 'wms'; wms: WmsConfig }
+  // a WFS layer has no level: its cost is counted, not estimated per tile
+  | { kind: 'wfs'; wfs: WfsConfig }
 
 // a raster layer as the download view lists it
 export type LayerPlan = LayerPlanSource & {
@@ -53,8 +57,8 @@ export type LayerPlan = LayerPlanSource & {
 
 // the source key of a layer in the offline store
 export const sourceKeyOf = (plan: LayerPlan) =>
-  plan.kind === 'wms' ?
-    wmsSourceKey(plan.wms)
+  plan.kind === 'wms' ? wmsSourceKey(plan.wms)
+  : plan.kind === 'wfs' ? `f${wfsConfigHash(plan.wfs)}`
   : sourceKeyOfTemplate(plan.template)
 
 // the deepest level a layer can be downloaded to: the map's, the provider's

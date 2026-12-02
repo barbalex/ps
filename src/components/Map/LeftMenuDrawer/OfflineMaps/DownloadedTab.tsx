@@ -24,7 +24,7 @@ import {
   store,
 } from '../../../../store.ts'
 import {
-  downloadEngine,
+  isRunning,
   refreshRegion,
   removeRegion,
   resumeRegion,
@@ -115,7 +115,7 @@ export const DownloadedTab = ({ projectId, plans }: Props) => {
   }
 
   const statusOf = (region: OfflineMapRegion) => {
-    const running = downloadEngine.isRunning(region.offline_map_id)
+    const running = isRunning(region.offline_map_id)
     // a layer configured anew since the download: its stored tiles are the
     // picture of another configuration. Refreshing downloads it anew
     if (!running && changedLayersOf(region, plans).length) {
@@ -139,13 +139,22 @@ export const DownloadedTab = ({ projectId, plans }: Props) => {
           now,
         )
       case 'incomplete':
-        return intl.formatMessage(
-          {
-            id: 'offlineMapsMissingTiles',
-            defaultMessage: '{failed} Kacheln fehlen',
-          },
-          { failed: formatCount(intl, region.failed) },
-        )
+        // what nobody counted is not among the missing: the word alone
+        return region.failed === 0 ?
+            intl.formatMessage({
+              id: 'offlineMapsIncompleteShort',
+              defaultMessage: 'unvollständig',
+            })
+          : intl.formatMessage(
+              {
+                id:
+                  region.layers.some((layer) => layer.kind === 'wfs') ?
+                    'offlineMapsMissingParts'
+                  : 'offlineMapsMissingTiles',
+                defaultMessage: '{failed} Kacheln fehlen',
+              },
+              { failed: formatCount(intl, region.failed) },
+            )
       case 'expired':
         return intl.formatMessage({
           id: 'offlineMapsExpired',
@@ -167,7 +176,7 @@ export const DownloadedTab = ({ projectId, plans }: Props) => {
         </p>
       )}
       {regions.map((region) => {
-        const running = downloadEngine.isRunning(region.offline_map_id)
+        const running = isRunning(region.offline_map_id)
         const interrupted = region.status === 'downloading' && !running
         const canContinue = region.status === 'incomplete' || interrupted
         return (
@@ -189,13 +198,28 @@ export const DownloadedTab = ({ projectId, plans }: Props) => {
                     className={styles.chip}
                   >
                     {layer.label} ·{' '}
-                    {intl.formatMessage(
-                      {
-                        id: 'offlineMapsLevelShort',
-                        defaultMessage: 'Stufe {level}',
-                      },
-                      { level: layer.level },
-                    )}
+                    {layer.kind === 'wfs' ?
+                      layer.features == null ?
+                        intl.formatMessage({
+                          id: 'offlineMapsFeaturesCounting',
+                          defaultMessage: 'Objekte werden gezählt',
+                        })
+                      : intl.formatMessage(
+                          {
+                            id: 'offlineMapsFeaturesShort',
+                            defaultMessage: '{count} Objekte',
+                          },
+                          { count: formatCount(intl, layer.features) },
+                        )
+
+                    : intl.formatMessage(
+                        {
+                          id: 'offlineMapsLevelShort',
+                          defaultMessage: 'Stufe {level}',
+                        },
+                        { level: layer.level },
+                      )
+                    }
                   </span>
                 ))}
               </div>

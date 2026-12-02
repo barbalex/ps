@@ -27,17 +27,17 @@ export const OfflineMaps = () => {
   const [tab, setTab] = useAtom(offlineMapsTabAtom)
   const [onlyDevice, setOnlyDevice] = useAtom(offlineMapsOnlyAtom)
   const connectivity = useAtomValue(effectiveMapConnectivityAtom)
-  const { builtIn, project } = useLayerPlans(projectId)
+  const { builtIn, project, wfs } = useLayerPlans(projectId)
   const { layers } = useUrlLayers()
 
-  const allowed = [...builtIn, ...project].filter(
+  const allowed = [...builtIn, ...project, ...wfs].filter(
     (plan) => plan.resolved.policy.allowed,
   )
   // the layers active on the map: the render list — the background's id and
-  // the presentations — and the project's tile and WMS layers behind them
+  // the presentations — and the project's tile, WMS and WFS layers behind them
   const activeIds = [
     ...layers,
-    ...project
+    ...[...project, ...wfs]
       .filter(
         (plan) =>
           plan.presentationId !== null && layers.includes(plan.presentationId),
@@ -119,7 +119,7 @@ export const OfflineMaps = () => {
           />
         : <DownloadedTab
             projectId={projectId}
-            plans={[...builtIn, ...project]}
+            plans={[...builtIn, ...project, ...wfs]}
           />
         }
       </div>

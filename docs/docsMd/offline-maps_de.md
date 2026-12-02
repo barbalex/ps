@@ -6,7 +6,7 @@ _Zuletzt aktualisiert am 2.12.2026_
 
 ## Wozu?
 
-Offline fehlt auf der Karte alles, was erst pro Kachel aus dem Netz geladen wird: die Hintergrundkarte, eigene Kachelebenen und WMS-Ebenen. Deine eigenen Ebenen und hochgeladene Vektor-Ebenen funktionieren auch ohne Verbindung – sie liegen bereits auf deinem Gerät. Mit den Offline-Karten lädst du einen Kartenausschnitt zusammen mit den Ebenen, die du brauchst, vorab herunter.
+Offline fehlt auf der Karte alles, was erst pro Kachel aus dem Netz geladen wird: die Hintergrundkarte, eigene Kachelebenen, WMS- und WFS-Ebenen. Deine eigenen Ebenen und hochgeladene Vektor-Ebenen funktionieren auch ohne Verbindung – sie liegen bereits auf deinem Gerät. Mit den Offline-Karten lädst du einen Kartenausschnitt zusammen mit den Ebenen, die du brauchst, vorab herunter.
 
 ## Einen Ausschnitt herunterladen
 
@@ -14,7 +14,7 @@ Offline fehlt auf der Karte alles, was erst pro Kachel aus dem Netz geladen wird
 2. Öffne im Ebenen-Menü den Abschnitt **Offline-Karten** und wähle **Kartenbereich herunterladen**. Das Menü wechselt zur Ansicht **Offline-Karten** mit den Reitern **Herunterladen** und **Heruntergeladen**. Die Karte bleibt sichtbar: Verschieben und Zoomen ändert den Ausschnitt, die Zahlen im Menü zählen laufend mit.
 3. Im Reiter **Herunterladen**:
    - **Name**: standardmässig das heutige Datum. Ändere ihn, wenn du mehrere Ausschnitte brauchst.
-   - **Ebenen**: jede Ebene, die heruntergeladen werden darf, mit einem Kontrollkästchen und ihrer eigenen Stufe. Die auf der Karte aktiven Ebenen sind bereits angekreuzt, die Hintergrundkarte ist dabei. WMS-Ebenen sind dabei, wenn ihr Dienst das Herunterladen erlaubt; ihre Grösse und Dauer werden an fünf Kacheln des Ausschnitts gemessen.
+   - **Ebenen**: jede Ebene, die heruntergeladen werden darf, mit einem Kontrollkästchen und ihrer eigenen Stufe. Die auf der Karte aktiven Ebenen sind bereits angekreuzt, die Hintergrundkarte ist dabei. WMS-Ebenen sind dabei, wenn ihr Dienst das Herunterladen erlaubt; ihre Grösse und Dauer werden an fünf Kacheln des Ausschnitts gemessen. WFS-Ebenen ebenso: Bei ihnen wird gezählt, wie viele Objekte der Ausschnitt enthält, und daraus Grösse und Dauer geschätzt.
    - **Bis Stufe**: bis wo hinein die Ebene geladen wird. Daneben steht, was der Ausschnitt auf dieser Stufe kostet: Kacheln, Grösse und geschätzte Dauer. **Stufen anzeigen** listet jede Stufe mit Metern pro Pixel, Kacheln und der Summe bis dahin.
    - Darunter: das Budget der Anbieter, die eines haben, der freie Speicher des Geräts und das Total.
 4. Wähle **Herunterladen**. Der Fortschritt erscheint als Benachrichtigung, und die Ansicht wechselt zu **Heruntergeladen**.
@@ -40,6 +40,7 @@ Manche Anbieter rechnen jede Kachel als Anfrage, und das Kontingent der App gilt
 
 - Heruntergeladene Kacheln kommen immer vom Gerät, auch online. Sie sind sofort da und kosten keine Daten.
 - WMS-Ebenen fragt die Karte online zuerst beim Server nach – ihre Bilder ändern sich (Parzellen, Schutzgebiete). Offline, bei instabiler Verbindung oder wenn der Server nicht antwortet, zeigt sie die Karte vom Gerät.
+- WFS-Ebenen zeigen offline die heruntergeladenen Objekte, mit ihren Infos: Ein Klick darauf öffnet die Eigenschaften wie online. Ausserhalb der heruntergeladenen Ausschnitte zeigt eine WFS-Ebene offline nichts.
 - Ohne Verbindung zeigt ein Hinweis oben auf der Karte **Offline** und den Ausschnitt, in dem du dich befindest. Die Umrisse der heruntergeladenen Ausschnitte werden eingeblendet. Ausserhalb von ihnen bleibt die Karte leer.
 - Bei instabiler Verbindung passiert dasselbe von selbst: Die Karte zeigt **Verbindung instabil**, nimmt was möglich ist vom Gerät und belastet die Leitung nicht mit Kacheln.
 - Der Schalter **Karten nur vom Gerät laden** (oben in der Ansicht Offline-Karten) hält die Karte ganz vom Netz fern, egal wie die Verbindung ist. Das spart im Feld Daten und Akku.
@@ -69,7 +70,7 @@ Du bist verantwortlich, dass der Anbieter das Herunterladen erlaubt. OpenStreetM
 
 Erlaubt ein Anbieter der App nicht, seine Kacheln zu lesen, lässt sich seine Ebene nicht herunterladen – auf der Karte bleibt sie sichtbar, und die Ansicht weist darauf hin.
 
-WMS-Ebenen laden sich herunter wie Kachelebenen: Mit **Herunterladen erlaubt** im Formular des WMS-Dienstes erscheinen sie im Reiter **Herunterladen**. Ein WMS berechnet jede Kachel auf Anfrage, darum lädt ein Download nur zwei Kacheln gleichzeitig pro Dienst – ein grosser Ausschnitt braucht seine Zeit, die geschätzte Dauer steht daneben. WFS-Ebenen können heute noch nicht heruntergeladen werden: Die Felder sind vorhanden, das Herunterladen folgt in einem späteren Schritt.
+WMS-Ebenen laden sich herunter wie Kachelebenen: Mit **Herunterladen erlaubt** im Formular des WMS-Dienstes erscheinen sie im Reiter **Herunterladen**. Ein WMS berechnet jede Kachel auf Anfrage, darum lädt ein Download nur zwei Kacheln gleichzeitig pro Dienst – ein grosser Ausschnitt braucht seine Zeit, die geschätzte Dauer steht daneben. WFS-Ebenen erscheinen im Reiter **Herunterladen**, sobald im Formular des WFS-Dienstes **Herunterladen erlaubt** eingeschaltet ist. Die App fragt den Dienst, wie viele Objekte der Ausschnitt enthält, und schätzt daraus Grösse und Dauer; sie lädt die Objekte in mehreren Anfragen, damit auch ein grosser Ausschnitt nicht eine einzige riesige Antwort wird. Mehr als 50'000 Objekte in einem Ausschnitt lädt die App nicht herunter – dann den Ausschnitt verkleinern oder die Ebene weglassen.
 
 ## Gut zu wissen
 
@@ -78,3 +79,4 @@ WMS-Ebenen laden sich herunter wie Kachelebenen: Mit **Herunterladen erlaubt** i
 - **Abmelden löscht** alle heruntergeladenen Karten mit den übrigen lokalen Daten.
 - **Beim Herunterladen muss die App offen bleiben.** Ein unterbrochener Download lässt sich später fortsetzen.
 - Die Info per Klick auf eine WMS-Ebene braucht immer eine Verbindung.
+- **WFS-Ebenen werden pro Ausschnitt gezählt.** Die Zahl neben der Ebene ist, was der Dienst für den Ausschnitt meldet; ändert sich der Ausschnitt, wird neu gezählt.

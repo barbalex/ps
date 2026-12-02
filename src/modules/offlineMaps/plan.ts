@@ -7,18 +7,19 @@ import { fillTileTemplate, isRetina, tileKeyOf } from './tileKeys.ts'
 import type {
   OfflineMapLayer,
   OfflineMapRegion,
-  OfflineMapLayerSource,
   QueueItem,
   StoredTile,
+  TileSource,
 } from './types.ts'
 import type { OfflineMapsStore } from './store/types.ts'
 import { wmsTileUrl } from './wms.ts'
 
 // how a layer's tiles are requested, as a queue item carries it
-const sourceOf = (layer: OfflineMapLayer): OfflineMapLayerSource =>
-  layer.kind === 'wms' ?
-    { kind: 'wms', wms: layer.wms }
-  : { template: layer.template, subdomains: layer.subdomains }
+const sourceOf = (layer: OfflineMapLayer): TileSource => {
+  if (layer.kind === 'wms') return { kind: 'wms', wms: layer.wms }
+  if (layer.kind === 'wfs') throw new Error('a WFS layer has no tiles')
+  return { template: layer.template, subdomains: layer.subdomains }
+}
 
 const layerItems = (region: OfflineMapRegion, layer: OfflineMapLayer) => {
   const retina = isRetina()
@@ -43,11 +44,13 @@ const layerItems = (region: OfflineMapRegion, layer: OfflineMapLayer) => {
   return items
 }
 
-// the download queue of a region: its layers' tiles, each once
+// the download queue of a region: its layers' tiles, each once. A WFS layer
+// has no tiles — its features are the WFS job's (wfsDownload.ts)
 export const planDownload = (region: OfflineMapRegion): QueueItem[] => {
   const seen = new Set<string>()
   const items: QueueItem[] = []
   for (const layer of region.layers) {
+    if (layer.kind === 'wfs') continue
     for (const item of layerItems(region, layer)) {
       if (seen.has(item.tileKey)) continue
       seen.add(item.tileKey)

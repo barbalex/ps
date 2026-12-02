@@ -55,7 +55,9 @@ npm run test:e2e     # Playwright e2e — requires the dev stack running and Cad
   IndexedDB store (Node has none; the unit tests use the in-memory double). Change the store,
   the download engine or the tile layer → run it alone:
   `npx playwright test e2e/offline-maps.spec.ts`. `e2e/offline-maps-wms.spec.ts` is the WMS
-  layer's, with a WMS server routed in the page. The specs find tiles by `data-tile-url`, never
+  layer's and `e2e/offline-maps-wfs.spec.ts` the WFS layer's, each with its server routed in
+  the page (the WFS one answers in LV95 and is read back through `window.__pglite_db__`).
+  The specs find tiles by `data-tile-url`, never
   by `src` — tiles are shown from object URLs (dev-documentation.md §20).
 - The dev server's file watcher has missed an edit once: a spec kept testing a stale module. If a
   change you know you made does not show in e2e, check what the server serves
@@ -317,9 +319,11 @@ Conceptually: reader (`read-*`) < writer (`write-*`) < designer (`design`) < own
 layers — are downloaded per area into an
 IndexedDB database of the app's own, `ps-offline-maps`, and served from the device first, online
 or not (a WMS layer: only when the connection is not `online`, otherwise the server comes
-first). Sign-out and the emergency rebuild delete it with everything else — its name matches
-the wipe filter on purpose, a test pins it. Tiles enter the store only through the download
-engine, never as a side effect of viewing.
+first). The features of WFS layers go into a client-only PGlite table,
+`_ps_offline_wfs_features`, and are shown whenever the connection is not `online`. Sign-out
+and the emergency rebuild delete both with everything else — the store's name matches the wipe
+filter on purpose, a test pins it. Tiles enter the store, and features the table, only through
+the download, never as a side effect of viewing.
 ---
 
 ## Geospatial Features
@@ -339,6 +343,15 @@ engine, never as a side effect of viewing.
   answers where the server does not. Its tiles are keyed by its GetMap configuration, and the
   download asks for them through Leaflet's own `WMSTileLayer.getTileUrl`
   (`src/modules/offlineMaps/wms.ts`): never build a WMS url by hand.
+- **A WFS layer asks its service only while `online`**; otherwise it renders the downloaded
+  features of the browser's table through the viewport query, and a click's per-feature
+  request is skipped. The download counts with `resultType=hits`, fetches in boxes bounded by
+  count and measured bytes, and splits again where a service delivers fewer than it counted
+  (`src/modules/offlineMaps/wfs.ts`, `wfsDownload.ts`). MapServer sends no feature ids: rows
+  are keyed by a hash of geometry and properties.
+- **`_ps_offline_wfs_features` is created by `SqlInitializer` at each of its exits** — after
+  the schema, because PostGIS exists only then. It is not part of the stamp; keep it out of
+  every shape and role policy.
 - **What may be downloaded is decided in one module**,
   `src/modules/offlineMaps/sourcePolicies.ts`: OpenStreetMap never (its tile usage policy
   forbids offline use), the app's CARTO and Esri keys within a budget, and for a provider the

@@ -35,6 +35,7 @@ import {
   editingActionGeometryAtom,
   addNotificationAtom,
   mapConnectivityAtom,
+  offlineMapRegionsAtom,
   onlineAtom,
 } from '../../../store.ts'
 import type { MapInfo } from '../../../store.ts'
@@ -440,9 +441,45 @@ export const ClickListener = () => {
     // need to buffer for points and polygons or it will be too hard to get their info
     // (buffer already calculated above for click detection)
 
+    // offline no WFS is asked: the features the map shows are hit-tested
+    // above, with their properties — the downloaded ones come from the
+    // device. Outside every downloaded area there is nothing to show: say
+    // so once, instead of a request that can only fail
+    const wfsLayers = activeVectorLayers.filter(
+      (layer) => layer.type === 'wfs' && layer.wfs_service_layer_name?.trim(),
+    )
+    const outsideEveryArea = wfsLayers.some(
+      (layer) =>
+        !store
+          .get(offlineMapRegionsAtom)
+          .some(
+            (region) =>
+              region.status !== 'expired' &&
+              region.bounds.swLat <= lat &&
+              region.bounds.neLat >= lat &&
+              region.bounds.swLng <= lng &&
+              region.bounds.neLng >= lng &&
+              region.layers.some(
+                (other) =>
+                  other.kind === 'wfs' &&
+                  other.layerId === layer.vector_layer_id,
+              ),
+          ),
+    )
+    if (offline && outsideEveryArea) {
+      addNotification({
+        intent: 'info',
+        duration: 6000,
+        body: formatMessage({
+          id: 'wfsInfoNeedsConnection',
+          defaultMessage:
+            'Ausserhalb der heruntergeladenen Ausschnitte zeigt eine WFS-Ebene offline keine Info',
+        }),
+      })
+    }
+
     // loop through vector layers and get infos
-    for (const layer of activeVectorLayers) {
-      if (layer.type !== 'wfs' || !layer.wfs_service_layer_name?.trim()) continue
+    for (const layer of offline ? [] : wfsLayers) {
       const res = await db.query(
         `SELECT * FROM wfs_services WHERE wfs_service_id = $1`,
         [layer.wfs_service_id],

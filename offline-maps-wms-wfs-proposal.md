@@ -1,11 +1,9 @@
 # Proposal: offline maps for WMS and WFS layers
 
-Status: **WMS implemented** (2026-12-02); **WFS is still a proposal**. The
-second step of [offline-maps-proposal.md](offline-maps-proposal.md): its
-"WMS and WFS" section, worked out to the file. Builds on the store, the
-download engine, the view and the offline tile layer that exist
-(dev-documentation.md §20). How the WMS step works and what it was verified
-with: §20 as well. What differs from this proposal:
+Status: **implemented** — WMS on 2026-12-02, WFS the same day. The second
+step of [offline-maps-proposal.md](offline-maps-proposal.md): its "WMS and
+WFS" section, worked out to the file. How it works and what it was verified
+with: dev-documentation.md §20. What differs from this proposal:
 
 - **D3: the layer id is not part of the source key.** Two layers with the
   same request share their tiles; the id is stored beside it (`layerId`) to
@@ -26,6 +24,35 @@ with: §20 as well. What differs from this proposal:
   of the other layers are linked, not fetched.
 - **A WMS layer names its service by its host.** `wms_services.label` is a
   generated column holding the url.
+
+WFS:
+
+- **D11, the spike:** both services were UMN MapServer (the federal wild
+  quiet zones, Zürich's OGD data). `resultType=hits` works in 1.1.0 and
+  2.0.0; `count`/`startIndex` page; no cap below what was asked for; the
+  answer in EPSG:2056, easting first; a bare x,y bbox in that CRS filters,
+  one in EPSG:4326 is silently ignored; GeoJSON features carry **no id**.
+- **A polygon weighs 13.6 KB on average**, not 600 bytes (that holds for
+  points). So a request is bounded by measured bytes too (16 MB, at most
+  2'000 features, at least 20), the view measures a sample of 20 instead of
+  assuming, and the time is estimated from the sample.
+- **D8: the count is asked per box**, not only per area — the boxes need
+  their counts to be planned (the area's count is reused for the root). And
+  where a service delivers fewer features than it counted, the box is split
+  and the quarters are counted anew: a cap below the count costs no
+  features. A 1.0.0 service, which does not count, is fetched by what comes
+  back and split where that is the most a request carries.
+- **D8: the hash is the rule, not the fallback** — no id comes from these
+  services. The row also stores its bytes, for the area's size.
+- **D9: the renderer keeps its fetch while online** and lets the table stand
+  in where the fetch fails; not online it does not ask at all. The query
+  runs over the downloaded areas that hold the layer; none, nothing is
+  queried.
+- **D10: a click outside every area that holds an active WFS layer says so
+  once offline**, instead of a request that can only fail.
+- **The table is created at each exit of `SqlInitializer`**, after the
+  schema: it needs PostGIS, which exists only then. It is no part of the
+  stamp.
 
 ## Goal
 
