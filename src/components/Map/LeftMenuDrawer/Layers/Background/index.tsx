@@ -7,7 +7,9 @@ import { usePickBackground } from './usePickBackground.ts'
 import {
   backgroundLayerIds,
   backgroundLabels as labels,
+  backgroundLayers,
 } from '../../../layers/backgroundLayers.ts'
+import { matchProvider } from '../../../../../modules/offlineMaps/sourcePolicies.ts'
 import layerStyles from '../index.module.css'
 import styles from './index.module.css'
 
@@ -30,6 +32,20 @@ export const BackgroundLayers = () => {
               key={id}
               appearance="transparent"
               className={styles.row}
+              // what shows where: swisstopo's map in Switzerland, the other
+              // source outside it
+              title={
+                backgroundLayers[id].cover ?
+                  formatMessage(
+                    {
+                      id: 'mapBackgroundOutsideSource',
+                      defaultMessage:
+                        'In der Schweiz: swisstopo. Ausserhalb: {provider}.',
+                    },
+                    { provider: matchProvider(backgroundLayers[id].url).label },
+                  )
+                : undefined
+              }
               icon={
                 id === currentId ?
                   <BsCheckSquareFill

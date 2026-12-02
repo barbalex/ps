@@ -2,7 +2,7 @@
 // Leaflet's (EPSG:3857, 256 px tiles, pixel coordinates rounded), so a
 // download enumerates exactly the tiles the map requests.
 
-import type { OfflineBounds } from './types.ts'
+import type { OfflineBounds, TileArea } from './types.ts'
 
 export type TileCoords = { z: number; x: number; y: number }
 
@@ -59,6 +59,94 @@ export const zoomedRange = (
 
 export const rangeSize = (range: TileRange) =>
   (range.maxX - range.minX + 1) * (range.maxY - range.minY + 1)
+
+// how many tiles two ranges share
+export const sharedSize = (a: TileRange, b: TileRange) => {
+  const width = Math.min(a.maxX, b.maxX) - Math.max(a.minX, b.minX) + 1
+  const height = Math.min(a.maxY, b.maxY) - Math.max(a.minY, b.minY) + 1
+  return width > 0 && height > 0 ? width * height : 0
+}
+
+// Switzerland with ten kilometres around it: inside this rectangle swisstopo's
+// tiles cover the built-in backgrounds, outside it the source under them shows
+export const SWITZERLAND_BOUNDS: OfflineBounds = {
+  swLat: 45.72,
+  swLng: 5.82,
+  neLat: 47.9,
+  neLng: 10.63,
+}
+
+// a longitude's column and a latitude's row in the tile grid of level 0 —
+// unrounded, the inverse of tileBounds
+const columnOfLng = (lng: number) => (lng + 180) / 360
+const rowOfLat = (lat: number) =>
+  0.5 - Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)) / (2 * Math.PI)
+
+// a rectangle's edge that lies on a tile edge — or comes back from the
+// projection a rounding away from it — counts as lying on it
+const ON_EDGE = 1e-9
+
+// the tiles at a zoom that overlap a bounds — those Leaflet's `bounds`
+// option loads (LatLngBounds.overlaps: touching the rectangle is not
+// overlapping it)
+export const tileRangeOverlapping = (
+  bounds: OfflineBounds,
+  zoom: number,
+): TileRange => {
+  const n = 2 ** zoom
+  const minX = Math.floor(columnOfLng(bounds.swLng) * n + ON_EDGE)
+  const maxX = Math.ceil(columnOfLng(bounds.neLng) * n - ON_EDGE) - 1
+  const minY = Math.floor(rowOfLat(bounds.neLat) * n + ON_EDGE)
+  const maxY = Math.ceil(rowOfLat(bounds.swLat) * n - ON_EDGE) - 1
+  return {
+    minX,
+    maxX: Math.max(minX, maxX),
+    minY,
+    maxY: Math.max(minY, maxY),
+  }
+}
+
+// the tiles at a zoom that lie inside a bounds — those the offline tile
+// layer's `outside` option leaves to a cover (LatLngBounds.contains: a tile
+// whose edge lies on the rectangle's edge is inside)
+export const tileRangeInside = (
+  bounds: OfflineBounds,
+  zoom: number,
+): TileRange => {
+  const n = 2 ** zoom
+  const minX = Math.ceil(columnOfLng(bounds.swLng) * n - ON_EDGE)
+  const maxX = Math.floor(columnOfLng(bounds.neLng) * n + ON_EDGE) - 1
+  const minY = Math.ceil(rowOfLat(bounds.neLat) * n - ON_EDGE)
+  const maxY = Math.floor(rowOfLat(bounds.swLat) * n + ON_EDGE) - 1
+  return { minX, maxX, minY, maxY }
+}
+
+const inRange = (range: TileRange, coords: TileCoords) =>
+  coords.x >= range.minX &&
+  coords.x <= range.maxX &&
+  coords.y >= range.minY &&
+  coords.y <= range.maxY
+
+// the tiles of a layer's area among an area's tiles
+export const tileInArea = (coords: TileCoords, area: TileArea) =>
+  'within' in area ?
+    inRange(tileRangeOverlapping(area.within, coords.z), coords)
+  : !inRange(tileRangeInside(area.outside, coords.z), coords)
+
+// the tiles a layer takes of a range at a zoom: the range itself, or its
+// share inside or outside a rectangle
+export const tilesOfArea = (
+  range: TileRange,
+  zoom: number,
+  area: TileArea | undefined,
+) => {
+  if (!area) return rangeSize(range)
+  const share =
+    'within' in area ?
+      sharedSize(range, tileRangeOverlapping(area.within, zoom))
+    : rangeSize(range) - sharedSize(range, tileRangeInside(area.outside, zoom))
+  return Math.max(0, share)
+}
 
 type Cell = { x: number; y: number }
 

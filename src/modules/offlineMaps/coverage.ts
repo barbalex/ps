@@ -2,13 +2,14 @@
 // synchronously. Built from the stored offline maps and kept as long as
 // those only change their counters.
 
-import { coversTile, zoomedRange } from './tileMath.ts'
+import { coversTile, tileInArea, zoomedRange } from './tileMath.ts'
 import type { TileCoords, ZoomedRange } from './tileMath.ts'
 import type {
   OfflineBounds,
   OfflineMapRegion,
   OfflineMapStatus,
   StoredTile,
+  TileArea,
 } from './types.ts'
 
 export type CoverageEntry = {
@@ -18,6 +19,8 @@ export type CoverageEntry = {
   level: number
   // the region's bounds at that level
   range: ZoomedRange
+  // the share of the area's tiles the layer took; absent: all of them
+  area?: TileArea
   // the cache duration that applied at download time
   maxDays: number | null
 }
@@ -41,6 +44,9 @@ export const coverageOf = (regions: OfflineMapRegion[]): Coverage => {
         sourceKey: layer.sourceKey,
         level: layer.level,
         range: zoomedRange(region.bounds, layer.level),
+        ...(layer.kind !== 'wms' && layer.kind !== 'wfs' && layer.area ?
+          { area: layer.area }
+        : {}),
         maxDays: layer.maxDays,
       })
       coverage.set(layer.sourceKey, entries)
@@ -61,14 +67,17 @@ export const coverageKey = (regions: OfflineMapRegion[]) =>
     .join('|')
 
 // the downloaded areas a tile belongs to: at its level, below it, or above it
-// within the bounds (that tile gets scaled up from a parent)
+// within the bounds (that tile gets scaled up from a parent) — and within the
+// layer's share of the area
 export const coveringEntries = (
   coverage: Coverage,
   sourceKey: string,
   coords: TileCoords,
 ) =>
-  (coverage.get(sourceKey) ?? []).filter((entry) =>
-    coversTile(entry.range, coords),
+  (coverage.get(sourceKey) ?? []).filter(
+    (entry) =>
+      coversTile(entry.range, coords) &&
+      (entry.area === undefined || tileInArea(coords, entry.area)),
   )
 
 // stored at its own level — nothing to scale up

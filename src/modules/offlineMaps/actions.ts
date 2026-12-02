@@ -20,6 +20,7 @@ import {
   budgetsExceeded,
   highestLevelOf,
   MAP_MAX_LEVEL,
+  partTilesUpTo,
   sourceKeyOf,
   type LayerPlan,
 } from './estimate.ts'
@@ -31,6 +32,8 @@ import {
 import { forgetObjectUrls } from './objectUrls.ts'
 import { changedLayersOf, planDownload } from './plan.ts'
 import { getOfflineMapsStore } from './store/idbStore.ts'
+import { SWITZERLAND_BOUNDS } from './tileMath.ts'
+import { sourceKeyOfTemplate } from './tileKeys.ts'
 import type {
   OfflineBounds,
   OfflineMapLayer,
@@ -108,26 +111,68 @@ export type DownloadPlan = {
   layers: { plan: LayerPlan; level: number }[]
 }
 
-const layerOf = ({
-  plan,
-  level,
-}: DownloadPlan['layers'][number]): OfflineMapLayer => ({
-  ...(plan.kind === 'wms' ? { kind: 'wms' as const, wms: plan.wms }
-  : plan.kind === 'wfs' ?
-    { kind: 'wfs' as const, wfs: plan.wfs, features: null }
-  : { template: plan.template, subdomains: plan.subdomains ?? null }),
-  sourceKey: sourceKeyOf(plan),
-  layerId: plan.id,
-  label: plan.label,
-  provider: plan.resolved.provider.label,
-  keyKind: plan.resolved.keyKind,
-  // a WFS layer has no level
-  level: plan.kind === 'wfs' ? MAP_MAX_LEVEL : level,
-  maxDays: plan.resolved.policy.maxDays,
-  budget: plan.resolved.policy.budget,
-  imagery: plan.imagery,
-  configHash: plan.configHash,
-})
+// the layers a plan of the download view stores in an area: a background's
+// cover — swisstopo's tiles over Switzerland — and the plan's own source,
+// which a cover hides inside the rectangle and leaves the tiles outside. A
+// part that takes no tile of the area, or that its policy does not allow, is
+// not stored
+const layersOf = (
+  { plan, level }: DownloadPlan['layers'][number],
+  bounds: OfflineBounds,
+): OfflineMapLayer[] => {
+  const highest = Math.min(level, highestLevelOf(plan))
+  const layers: OfflineMapLayer[] = []
+  if (plan.cover && partTilesUpTo(bounds, plan, highest).cover > 0) {
+    const { resolved } = plan.cover
+    layers.push({
+      template: plan.cover.template,
+      subdomains: null,
+      area: { within: SWITZERLAND_BOUNDS },
+      sourceKey: sourceKeyOfTemplate(plan.cover.template),
+      layerId: plan.id,
+      label: plan.cover.label,
+      provider: resolved.provider.label,
+      keyKind: resolved.keyKind,
+      level: highest,
+      maxDays: resolved.policy.maxDays,
+      budget: resolved.policy.budget,
+      imagery: plan.imagery,
+      configHash: plan.configHash,
+    })
+  }
+  if (!plan.cover || partTilesUpTo(bounds, plan, highest).under > 0) {
+    layers.push({
+      ...(plan.kind === 'wms' ? { kind: 'wms' as const, wms: plan.wms }
+        : plan.kind === 'wfs' ?
+          { kind: 'wfs' as const, wfs: plan.wfs, features: null }
+        : {
+            template: plan.template,
+            subdomains: plan.subdomains ?? null,
+            ...(plan.cover ?
+              { area: { outside: SWITZERLAND_BOUNDS } as const }
+            : {}),
+          }),
+      sourceKey: sourceKeyOf(plan),
+      layerId: plan.id,
+      label: plan.cover ?
+          format(
+            'offlineMapsOutsideLayer',
+            '{provider} · ausserhalb der Schweiz',
+            { provider: plan.resolved.provider.label },
+          )
+        : plan.label,
+      provider: plan.resolved.provider.label,
+      keyKind: plan.resolved.keyKind,
+      // a WFS layer has no level
+      level: plan.kind === 'wfs' ? MAP_MAX_LEVEL : highest,
+      maxDays: plan.resolved.policy.maxDays,
+      budget: plan.resolved.policy.budget,
+      imagery: plan.imagery,
+      configHash: plan.configHash,
+    })
+  }
+  return layers
+}
 
 // downloads an area: the region record, its queue, the run. Refuses a plan
 // that breaks a budget — the download view disables the button, this is the
@@ -149,7 +194,7 @@ export const startDownload = async (plan: DownloadPlan) => {
     status: 'downloading',
     created_at: Date.now(),
     last_refreshed_at: null,
-    layers: plan.layers.map(layerOf),
+    layers: plan.layers.flatMap((layer) => layersOf(layer, plan.bounds)),
     total: 0,
     done: 0,
     failed: 0,
@@ -208,14 +253,29 @@ export const refreshRegion = async (
   const changed = changedLayersOf(region, current)
   if (changed.length) {
     const plansById = new Map(current.map((plan) => [plan.id, plan]))
-    const layers = region.layers.map((layer) => {
-      const plan =
-        changed.includes(layer) ? plansById.get(layer.layerId!) : undefined
-      // the layer keeps its level, where the configuration of today has it
-      return plan ?
-          layerOf({ plan, level: Math.min(layer.level, highestLevelOf(plan)) })
-        : layer
-    })
+    // a plan may have stored two layers — a background with its cover: they
+    // renew both, at the deepest level the stored ones had
+    const levels = new Map<string, number>()
+    for (const layer of changed) {
+      levels.set(
+        layer.layerId!,
+        Math.max(levels.get(layer.layerId!) ?? 0, layer.level),
+      )
+    }
+    const layers: OfflineMapLayer[] = []
+    const renewed = new Set<string>()
+    for (const layer of region.layers) {
+      if (!changed.includes(layer)) {
+        layers.push(layer)
+        continue
+      }
+      const plan = plansById.get(layer.layerId!)
+      // a layer whose plan is gone keeps what it has
+      if (!plan || renewed.has(plan.id)) continue
+      renewed.add(plan.id)
+      // the layers keep their level, where the configuration of today has it
+      layers.push(...layersOf({ plan, level: levels.get(plan.id)! }, region.bounds))
+    }
     const keysOf = (of: OfflineMapLayer[]) =>
       new Set(
         planDownload({ ...region, layers: of }).map((item) => item.tileKey),

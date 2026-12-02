@@ -4,10 +4,11 @@
 // is not there gets a hatched placeholder. The showing is the shared loader's
 // (offlineTileLoader.ts); this class ties it to Leaflet's grid.
 
-import { TileLayer } from 'leaflet'
+import { LatLngBounds, TileLayer } from 'leaflet'
 import type {
   Coords,
   DoneCallback,
+  LatLngBoundsExpression,
   LeafletMap,
   TileLayerOptions,
 } from 'leaflet'
@@ -25,6 +26,10 @@ import './offlineTileLayer.css'
 
 export type OfflineTileLayerOptions = TileLayerOptions & {
   offline: OfflineTileHost
+  // the source under a cover (a background's swisstopo tiles over
+  // Switzerland): it leaves out every tile that lies inside the rectangle
+  // and shows the rest. The cover above limits itself with Leaflet's `bounds`
+  outside?: LatLngBoundsExpression
 }
 
 export class OfflineTileLayer extends TileLayer<OfflineTileLayerOptions> {
@@ -45,6 +50,11 @@ export class OfflineTileLayer extends TileLayer<OfflineTileLayerOptions> {
   _isValidTile(coords: Coords): boolean {
     return (
       super._isValidTile(coords) &&
+      // a tile inside Switzerland is the cover's, not this source's
+      (!this.options.outside ||
+        !new LatLngBounds(this.options.outside).contains(
+          this._tileCoordsToBounds(coords),
+        )) &&
       tileIsWantedOffline(this.options.offline, coords)
     )
   }

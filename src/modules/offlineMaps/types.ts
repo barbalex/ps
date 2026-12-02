@@ -18,6 +18,18 @@ export type OfflineBounds = {
   neLng: number
 }
 
+// which of an area's tiles a tile layer takes. A background of two sources
+// splits them at Switzerland (SWITZERLAND_BOUNDS in tileMath.ts): swisstopo's
+// tiles cover the rectangle and the source under them takes the rest. The
+// two tests are Leaflet's — the `bounds` option of a tile layer and the
+// `outside` option of the offline tile layer — so a download fetches exactly
+// the tiles the map shows
+export type TileArea =
+  // the tiles overlapping the rectangle: those the covering layer shows
+  | { within: OfflineBounds }
+  // the tiles not inside the rectangle: those the source under it shows
+  | { outside: OfflineBounds }
+
 // how a layer's tiles are requested: from a url template — entries stored
 // before there were kinds have none and are tiles — or from a WMS
 export type TileSource =
@@ -26,6 +38,8 @@ export type TileSource =
       // the url template as it was at download time, with the key in use
       template: string
       subdomains: string | null
+      // absent: the layer takes every tile of the area
+      area?: TileArea
     }
   | { kind: 'wms'; wms: WmsConfig }
 

@@ -8,10 +8,7 @@ import { useLiveQuery } from '@electric-sql/pglite-react'
 import { useUrlLayers } from '../../../../../modules/useUrlLayers.ts'
 import { ThemeBackground } from '../../../../../modules/themeBackground.ts'
 import { mapLayerSortingAtom } from '../../../../../store.ts'
-import {
-  availableBackgroundId,
-  isBackgroundLayerId,
-} from '../../../layers/backgroundLayers.ts'
+import { isBackgroundLayerId } from '../../../layers/backgroundLayers.ts'
 
 // background tile layers of the project (tile_layers with is_background):
 // their presentation is created with the layer, so they can be listed here
@@ -49,9 +46,8 @@ export const usePickBackground = () => {
   // the chosen background is whichever background id (pseudo or tile layer)
   // the effective render list contains; if none (e.g. a hand-crafted
   // ?layers= link), the default counts as chosen
-  const currentId = availableBackgroundId(
-    effectiveLayers.find(isBackgroundId) ?? defaultBackgroundLayerId,
-  )
+  const currentId =
+    effectiveLayers.find(isBackgroundId) ?? defaultBackgroundLayerId
 
   const pick = (id: string) => {
     if (id === currentId) return

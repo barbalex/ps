@@ -37,6 +37,7 @@ import {
   backgroundLayerIds,
   backgroundLayers,
   isBackgroundLayerId,
+  type BackgroundLayer,
 } from '../../layers/backgroundLayers.ts'
 import { usePickBackground } from '../Layers/Background/usePickBackground.ts'
 import { formatAge, formatBytes, formatCount } from './format.ts'
@@ -51,10 +52,19 @@ type Props = {
 
 type Storage = { usage: number; quota: number }
 
-// the built-in background a region layer came from, if any
+// the source keys of a built-in background: its source's, and its cover's
+const sourceKeysOf = (background: BackgroundLayer) => [
+  sourceKeyOfTemplate(background.url),
+  ...(background.cover ?
+    [sourceKeyOfTemplate(background.cover.template)]
+  : []),
+]
+
+// the built-in background a region layer came from, if any — its source
+// outside Switzerland or swisstopo's cover over it
 const builtInIdOf = (sourceKey: string) =>
-  backgroundLayerIds.find(
-    (id) => sourceKeyOfTemplate(backgroundLayers[id].url) === sourceKey,
+  backgroundLayerIds.find((id) =>
+    sourceKeysOf(backgroundLayers[id]).includes(sourceKey),
   )
 
 const percentOf = (region: OfflineMapRegion) =>
@@ -100,13 +110,15 @@ export const DownloadedTab = ({ projectId, plans }: Props) => {
       [region.bounds.swLat, region.bounds.swLng],
       [region.bounds.neLat, region.bounds.neLng],
     ])
-    const currentSourceKey =
+    const current =
       currentId && isBackgroundLayerId(currentId) ?
-        sourceKeyOfTemplate(backgroundLayers[currentId].url)
-      : null
+        backgroundLayers[currentId]
+      : undefined
     const hasCurrent =
-      currentSourceKey &&
-      region.layers.some((layer) => layer.sourceKey === currentSourceKey)
+      current &&
+      region.layers.some((layer) =>
+        sourceKeysOf(current).includes(layer.sourceKey),
+      )
     if (hasCurrent) return
     const other = region.layers
       .map((layer) => builtInIdOf(layer.sourceKey))

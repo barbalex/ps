@@ -7,3 +7,9 @@
     rgba(128, 128, 128, 0.3) 6px 8px
   );
 }
+
+/* A background's cover shown with inverted colours: the grey national map as
+   a dark map. It is the grey map's own tiles — one download serves both */
+.ps-offline-tiles-inverted {
+  filter: invert(1);
+}

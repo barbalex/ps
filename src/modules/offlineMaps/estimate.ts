@@ -2,7 +2,13 @@
 // budgets of a selection, the time it takes. Pure arithmetic over a bounds —
 // the download view recounts while the map moves.
 
-import { rangeSize, tileRange, tilesOfRange } from './tileMath.ts'
+import {
+  rangeSize,
+  SWITZERLAND_BOUNDS,
+  tileRange,
+  tilesOfArea,
+  tilesOfRange,
+} from './tileMath.ts'
 import { budgetGroupId } from './sourcePolicies.ts'
 import type { ResolvedPolicy } from './sourcePolicies.ts'
 import { sourceKeyOfTemplate } from './tileKeys.ts'
@@ -40,6 +46,17 @@ export type LayerPlanSource =
   // a WFS layer has no level: its cost is counted, not estimated per tile
   | { kind: 'wfs'; wfs: WfsConfig }
 
+// the tiles a built-in background of two sources draws over Switzerland:
+// swisstopo's map covers the rectangle and hides the source under it there
+// (swisstopo-backgrounds-proposal.md)
+export type CoverPlan = {
+  template: string
+  maxNativeZoom: number | null
+  resolved: ResolvedPolicy
+  // the cover's name in the list of a downloaded area
+  label: string
+}
+
 // a raster layer as the download view lists it
 export type LayerPlan = LayerPlanSource & {
   // a background's reserved id, or a tile layer's or a WMS layer's id
@@ -53,6 +70,9 @@ export type LayerPlan = LayerPlanSource & {
   resolved: ResolvedPolicy
   // the layer's configuration, to detect a change since the download
   configHash: string
+  // a background's cover over Switzerland; without one the layer takes
+  // every tile of an area
+  cover?: CoverPlan
 }
 
 // the source key of a layer in the offline store
@@ -61,17 +81,41 @@ export const sourceKeyOf = (plan: LayerPlan) =>
   : plan.kind === 'wfs' ? `f${wfsConfigHash(plan.wfs)}`
   : sourceKeyOfTemplate(plan.template)
 
-// the deepest level a layer can be downloaded to: the map's, the provider's
-// and the layer's own limit, and none of ours beyond the policy's. A tile
-// layer's own limit is its presentation's "Max. Zoom" (19 by default), a
-// background's its maxZoom where it has one — CARTO serves to 20.
-export const highestLevelOf = (plan: LayerPlan) =>
+// the deepest level a part of a layer can be downloaded to: the map's, the
+// provider's and the part's own limit, and none of ours beyond the policy's.
+// A tile layer's own limit is its presentation's "Max. Zoom" (19 by default),
+// a background's its maxZoom where it has one — CARTO serves to 20
+const levelLimitOf = (
+  policy: ResolvedPolicy['policy'],
+  maxNativeZoom: number | null,
+  maxLayerZoom: number | null,
+) =>
   Math.min(
     MAP_MAX_LEVEL,
-    plan.resolved.policy.maxZoom ?? MAP_MAX_LEVEL,
-    plan.maxNativeZoom ?? MAP_MAX_LEVEL,
-    plan.maxLayerZoom ?? MAP_MAX_LEVEL,
+    policy.maxZoom ?? MAP_MAX_LEVEL,
+    maxNativeZoom ?? MAP_MAX_LEVEL,
+    maxLayerZoom ?? MAP_MAX_LEVEL,
   )
+
+// the deepest level a layer can be downloaded to: both of its parts' — the
+// source outside Switzerland goes no deeper than the cover inside it
+export const highestLevelOf = (plan: LayerPlan) => {
+  const own = levelLimitOf(
+    plan.resolved.policy,
+    plan.maxNativeZoom,
+    plan.maxLayerZoom,
+  )
+  return plan.cover ?
+      Math.min(
+        own,
+        levelLimitOf(
+          plan.cover.resolved.policy,
+          plan.cover.maxNativeZoom,
+          plan.maxLayerZoom,
+        ),
+      )
+    : own
+}
 
 // tiles of one level for a bounds
 export const tilesAtLevel = (bounds: OfflineBounds, level: number) =>
@@ -97,6 +141,58 @@ export const levelCounts = (
 // all tiles of a bounds from zoom 0 up to a level
 export const tilesUpTo = (bounds: OfflineBounds, level: number) =>
   levelCounts(bounds, level).at(-1)?.cumulative ?? 0
+
+// the tiles a layer's two parts take of a bounds up to a level: its source's
+// — outside Switzerland where a cover hides it inside — and the cover's. A
+// part its policy does not allow takes none; a layer without a cover takes
+// every tile
+export type PartTiles = { under: number; cover: number }
+
+export const partTilesUpTo = (
+  bounds: OfflineBounds,
+  plan: LayerPlan,
+  level: number,
+): PartTiles => {
+  if (!plan.cover) return { under: tilesUpTo(bounds, level), cover: 0 }
+  let under = 0
+  let cover = 0
+  for (let l = 0; l <= level; l++) {
+    const range = tileRange(bounds, l)
+    if (plan.resolved.policy.allowed) {
+      under += tilesOfArea(range, l, { outside: SWITZERLAND_BOUNDS })
+    }
+    if (plan.cover.resolved.policy.allowed) {
+      cover += tilesOfArea(range, l, { within: SWITZERLAND_BOUNDS })
+    }
+  }
+  return { under, cover }
+}
+
+// all tiles a layer fetches of a bounds up to a level
+export const tilesUpToOf = (
+  bounds: OfflineBounds,
+  plan: LayerPlan,
+  level: number,
+) => {
+  const { under, cover } = partTilesUpTo(bounds, plan, level)
+  return under + cover
+}
+
+// a layer's tiles per level from 0 up to a level, with the running total
+export const levelCountsOf = (
+  bounds: OfflineBounds,
+  plan: LayerPlan,
+  upTo: number,
+): LevelCount[] => {
+  if (!plan.cover) return levelCounts(bounds, upTo)
+  const counts: LevelCount[] = []
+  for (let level = 0; level <= upTo; level++) {
+    const tiles = tilesUpToOf(bounds, plan, level)
+    const previous = counts.at(-1)?.cumulative ?? 0
+    counts.push({ level, tiles: tiles - previous, cumulative: tiles })
+  }
+  return counts
+}
 
 export const estimateBytes = (tiles: number, avgTileBytes = AVG_TILE_BYTES) =>
   tiles * avgTileBytes
@@ -145,7 +241,8 @@ export const costBytes = (cost: TileCost, tiles: number) =>
 export const costSeconds = (cost: TileCost, tiles: number) =>
   (tiles / cost.parallel) * (cost.latencyMs / 1000)
 
-// the deepest level of a layer that stays within a budget for a bounds
+// the deepest level of a layer that stays within a budget for a bounds. The
+// budget is the source's own — a cover has a policy of its own
 export const deepestLevelWithinBudget = (
   bounds: OfflineBounds,
   plan: LayerPlan,
@@ -154,8 +251,8 @@ export const deepestLevelWithinBudget = (
   const highest = highestLevelOf(plan)
   if (budget === null) return highest
   let deepest = 0
-  for (const { level, cumulative } of levelCounts(bounds, highest)) {
-    if (cumulative > budget) break
+  for (let level = 0; level <= highest; level++) {
+    if (partTilesUpTo(bounds, plan, level).under > budget) break
     deepest = level
   }
   return deepest
@@ -178,7 +275,7 @@ export const selectionTiles = (
 ) =>
   selection.reduce(
     (sum, { plan, level }) =>
-      sum + tilesUpTo(bounds, Math.min(level, highestLevelOf(plan))),
+      sum + tilesUpToOf(bounds, plan, Math.min(level, highestLevelOf(plan))),
     0,
   )
 
@@ -198,18 +295,41 @@ export const budgetLines = (
   selection: SelectionItem[],
 ): BudgetLine[] => {
   const lines = new Map<string, BudgetLine>()
-  for (const { plan, level } of selection) {
-    const groupId = budgetGroupId(plan.resolved, plan.id)
+  const add = (
+    resolved: ResolvedPolicy,
+    groupId: string,
+    label: string,
+    used: number,
+  ) => {
     const line = lines.get(groupId) ?? {
       groupId,
-      label: plan.label,
-      keyKind: plan.resolved.keyKind,
-      providerLabel: plan.resolved.provider.label,
+      label,
+      keyKind: resolved.keyKind,
+      providerLabel: resolved.provider.label,
       used: 0,
-      budget: plan.resolved.policy.budget,
+      budget: resolved.policy.budget,
     }
-    line.used += tilesUpTo(bounds, Math.min(level, highestLevelOf(plan)))
+    line.used += used
     lines.set(groupId, line)
+  }
+  for (const { plan, level } of selection) {
+    const tiles = partTilesUpTo(
+      bounds,
+      plan,
+      Math.min(level, highestLevelOf(plan)),
+    )
+    // the source's tiles count against its quota — in Switzerland a cover
+    // spares it them
+    add(plan.resolved, budgetGroupId(plan.resolved, plan.id), plan.label, tiles.under)
+    // a cover with a budget of its own is a group of its own
+    if (plan.cover && plan.cover.resolved.policy.budget !== null) {
+      add(
+        plan.cover.resolved,
+        budgetGroupId(plan.cover.resolved, `${plan.id}:cover`),
+        plan.cover.label,
+        tiles.cover,
+      )
+    }
   }
   return [...lines.values()]
 }

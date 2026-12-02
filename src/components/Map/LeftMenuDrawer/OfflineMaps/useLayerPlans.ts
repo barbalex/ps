@@ -25,6 +25,7 @@ import {
   resolveServicePolicy,
 } from '../../../../modules/offlineMaps/sourcePolicies.ts'
 import { hashString } from '../../../../modules/offlineMaps/tileKeys.ts'
+import { SWITZERLAND_BOUNDS } from '../../../../modules/offlineMaps/tileMath.ts'
 import {
   wfsConfigHash,
   wfsConfigOf,
@@ -141,17 +142,43 @@ export const useLayerPlans = (projectId: string | undefined) => {
     () =>
       backgroundLayerIds.map((id) => {
         const background = backgroundLayers[id]
+        const label = formatMessage(backgroundLabels[id])
+        const { cover } = background
         return {
           kind: 'tiles',
           id,
-          label: formatMessage(backgroundLabels[id]),
+          label,
           template: background.url,
           subdomains: background.subdomains ?? null,
           maxNativeZoom: background.maxNativeZoom ?? null,
           maxLayerZoom: background.maxZoom ?? null,
-          imagery: matchProvider(background.url).imagery,
-          resolved: resolvePolicy(background.url, Object.values(appTileKeys())),
-          configHash: hashString(background.url),
+          imagery:
+            background.imagery ?? matchProvider(background.url).imagery,
+          resolved: resolvePolicy(
+            background.url,
+            Object.values(appTileKeys()),
+          ),
+          // a pair's configuration: its source, its cover and the rectangle
+          // between them
+          configHash: hashString(
+            cover ?
+              `${background.url}|${cover.template}|${JSON.stringify(SWITZERLAND_BOUNDS)}`
+            : background.url,
+          ),
+          ...(cover ?
+            {
+              // swisstopo's map over Switzerland, under the same name
+              cover: {
+                template: cover.template,
+                maxNativeZoom: cover.maxNativeZoom,
+                resolved: resolvePolicy(
+                  cover.template,
+                  Object.values(appTileKeys()),
+                ),
+                label,
+              },
+            }
+          : {}),
         }
       }),
     [formatMessage],

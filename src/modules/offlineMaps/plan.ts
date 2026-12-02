@@ -4,6 +4,7 @@
 
 import { orderedTiles } from './estimate.ts'
 import { fillTileTemplate, isRetina, tileKeyOf } from './tileKeys.ts'
+import { tileInArea } from './tileMath.ts'
 import type {
   OfflineMapLayer,
   OfflineMapRegion,
@@ -18,7 +19,11 @@ import { wmsTileUrl } from './wms.ts'
 const sourceOf = (layer: OfflineMapLayer): TileSource => {
   if (layer.kind === 'wms') return { kind: 'wms', wms: layer.wms }
   if (layer.kind === 'wfs') throw new Error('a WFS layer has no tiles')
-  return { template: layer.template, subdomains: layer.subdomains }
+  return {
+    template: layer.template,
+    subdomains: layer.subdomains,
+    ...(layer.area ? { area: layer.area } : {}),
+  }
 }
 
 const layerItems = (region: OfflineMapRegion, layer: OfflineMapLayer) => {
@@ -28,6 +33,9 @@ const layerItems = (region: OfflineMapRegion, layer: OfflineMapLayer) => {
   const source = sourceOf(layer)
   for (let level = 0; level <= layer.level; level++) {
     for (const coords of orderedTiles(region.bounds, level)) {
+      // a layer of an area takes only its share of the area's tiles
+      if (source.kind !== 'wms' && source.area && !tileInArea(coords, source.area))
+        continue
       items.push({
         offline_map_id: region.offline_map_id,
         tileKey: tileKeyOf(layer.sourceKey, coords, retina),

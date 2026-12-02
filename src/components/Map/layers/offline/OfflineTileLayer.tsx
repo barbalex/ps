@@ -1,14 +1,7 @@
 // react-leaflet wrapper for the offline tile layer. Every raster layer of the
 // app renders through this (offline-maps-proposal.md, rule 1).
-import {
-  createElementObject,
-  createTileLayerComponent,
-  updateGridLayer,
-  withPane,
-  type LayerProps,
-  type LeafletContextInterface,
-  type LeafletElement,
-} from '@react-leaflet/core'
+import { createElementObject, createTileLayerComponent, updateGridLayer, withPane, type LayerProps, type LeafletContextInterface, type LeafletElement } from '@react-leaflet/core'
+import type { LatLngBoundsExpression } from 'leaflet'
 
 import { tileHostFor } from '../../../../modules/offlineMaps/tileHost.ts'
 import { OfflineTileLayer as LeafletOfflineTileLayer } from './OfflineTileLayer.ts'
@@ -24,6 +17,10 @@ export type OfflineTileLayerProps = LayerProps & {
   maxZoom?: number
   className?: string
   opacity?: number
+  // Leaflet's own: the layer loads the tiles overlapping the rectangle only
+  bounds?: LatLngBoundsExpression
+  // the source under a cover: it leaves the tiles inside the rectangle to it
+  outside?: LatLngBoundsExpression
 }
 
 const createOfflineTileLayer = (

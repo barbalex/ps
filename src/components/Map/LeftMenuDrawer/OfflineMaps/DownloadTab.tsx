@@ -33,7 +33,7 @@ import {
   selectionTiles,
   startingLevelOf,
   tileCostOf,
-  tilesUpTo,
+  tilesUpToOf,
   type BudgetLine as BudgetLineData,
   type LayerPlan,
   type SelectionItem,
@@ -224,15 +224,24 @@ export const DownloadTab = ({ projectId, plans, activeIds }: Props) => {
 
   // per layer: did its server let the page read a tile? A server without
   // CORS renders on the map but cannot be downloaded — it is left out with a
-  // hint instead of a download that can only fail
+  // hint instead of a download that can only fail. A background's cover is
+  // asked the same, apart from its source
   const [readable, setReadable] = useState<Record<string, boolean>>({})
+  const [coverReadable, setCoverReadable] = useState<Record<string, boolean>>(
+    {},
+  )
   // what a WMS layer's tiles were measured at (sampleWms), by layer
   const [samples, setSamples] = useState<Record<string, WmsSample>>({})
   useEffect(() => {
     if (!isOnline) return
     for (const plan of plans) {
-      if (levels[plan.id] === undefined || readable[plan.id] !== undefined)
-        continue
+      if (levels[plan.id] === undefined) continue
+      if (plan.cover && coverReadable[plan.id] === undefined) {
+        void probeCors(plan.cover.template, null).then((ok) =>
+          setCoverReadable((prev) => ({ ...prev, [plan.id]: ok })),
+        )
+      }
+      if (readable[plan.id] !== undefined) continue
       // a WFS layer is counted, not probed
       if (plan.kind === 'wfs') continue
       if (plan.kind === 'wms') {
@@ -252,7 +261,7 @@ export const DownloadTab = ({ projectId, plans, activeIds }: Props) => {
         )
       }
     }
-  }, [levels, plans, readable, isOnline, bounds, zoom])
+  }, [levels, plans, readable, coverReadable, isOnline, bounds, zoom])
 
   // what the selected WFS layers hold in the area (WfsLayerRow measures)
   const [measures, setMeasures] = useState<
@@ -277,14 +286,45 @@ export const DownloadTab = ({ projectId, plans, activeIds }: Props) => {
       measure.count <= WFS_MAX_FEATURES
     )
   }
+  // the parts of a layer a download takes. A server the page cannot read is
+  // left out, and so is a part whose policy allows nothing — OpenStreetMap's
+  // source outside Switzerland; under a cover the other part remains
+  const taken = (plan: LayerPlan) => ({
+    under: readable[plan.id] !== false && plan.resolved.policy.allowed,
+    cover:
+      plan.cover !== undefined &&
+      coverReadable[plan.id] !== false &&
+      plan.cover.resolved.policy.allowed,
+  })
+  // the layer as the download takes it: a part that is left out counts no
+  // tile and is not stored
+  const asDownloaded = (plan: LayerPlan): LayerPlan => {
+    const parts = taken(plan)
+    if (!plan.cover) return plan
+    const { cover, resolved, ...rest } = plan
+    return {
+      ...rest,
+      resolved: {
+        ...resolved,
+        policy: { ...resolved.policy, allowed: parts.under },
+      },
+      cover: {
+        ...cover,
+        resolved: {
+          ...cover.resolved,
+          policy: { ...cover.resolved.policy, allowed: parts.cover },
+        },
+      },
+    }
+  }
   const items: SelectionItem[] =
     bounds ?
       Object.entries(levels)
-        .map(([id, level]) => ({ plan: byId.get(id)!, level }))
+        .map(([id, level]) => ({ plan: asDownloaded(byId.get(id)!), level }))
         .filter(
           (item) =>
             item.plan &&
-            readable[item.plan.id] !== false &&
+            (taken(item.plan).under || taken(item.plan).cover) &&
             (!isWfs(item.plan) || wfsDownloadable(item.plan)),
         )
     : []
@@ -299,7 +339,11 @@ export const DownloadTab = ({ projectId, plans, activeIds }: Props) => {
     bounds ?
       tileItems.reduce(
         (sum, { plan, level }) => {
-          const count = tilesUpTo(bounds, Math.min(level, highestLevelOf(plan)))
+          const count = tilesUpToOf(
+            bounds,
+            plan,
+            Math.min(level, highestLevelOf(plan)),
+          )
           const cost = costOf(plan)
           return {
             bytes: sum.bytes + costBytes(cost, count),
@@ -352,11 +396,34 @@ export const DownloadTab = ({ projectId, plans, activeIds }: Props) => {
     }))
 
   // who serves a layer and on whose key: a WMS or WFS layer names its
-  // service — a tile layer its provider, and whether that is the app's key
-  const metaOf = (plan: LayerPlan) =>
-    plan.kind === 'wms' ? `WMS · ${plan.resolved.provider.label}`
-    : plan.kind === 'wfs' ? `WFS · ${plan.resolved.provider.label}`
-    : `${plan.resolved.provider.label} · ${
+  // service — a tile layer its provider, and whether that is the app's key.
+  // A background names both of its parts: swisstopo's map in der Schweiz,
+  // its source ausserhalb — and says when that one downloads nothing there
+  const inside = intl.formatMessage({
+    id: 'offlineMapsInsideSwitzerland',
+    defaultMessage: 'in der Schweiz',
+  })
+  const outside = intl.formatMessage({
+    id: 'offlineMapsOutsideSwitzerland',
+    defaultMessage: 'ausserhalb der Schweiz',
+  })
+  const notDownloadable = intl.formatMessage({
+    id: 'offlineMapsNotDownloadable',
+    defaultMessage: 'nicht herunterladbar',
+  })
+  const sourceOf = (plan: LayerPlan, withKey: boolean) =>
+    `${plan.resolved.provider.label}${withKey ?
+      ` · ${intl.formatMessage({
+        id: 'offlineMapsAppKey',
+        defaultMessage: 'App-Schlüssel',
+      })}`
+    : ''}`
+
+  const metaOf = (plan: LayerPlan) => {
+    if (plan.kind === 'wms') return `WMS · ${plan.resolved.provider.label}`
+    if (plan.kind === 'wfs') return `WFS · ${plan.resolved.provider.label}`
+    if (!plan.cover) {
+      return `${plan.resolved.provider.label} · ${
         plan.resolved.keyKind === 'app' ?
           intl.formatMessage({
             id: 'offlineMapsAppKey',
@@ -367,6 +434,17 @@ export const DownloadTab = ({ projectId, plans, activeIds }: Props) => {
             defaultMessage: 'eigener Schlüssel',
           })
       }`
+    }
+    const cover = `${plan.cover.resolved.provider.label} · ${inside}${
+      plan.cover.resolved.policy.budget === null ?
+        ` · ${intl.formatMessage({ id: 'offlineMapsNoBudget', defaultMessage: 'kein Budget' })}`
+      : ''
+    }`
+    const source = taken(plan).under ?
+        `${sourceOf(plan, plan.resolved.keyKind === 'app')} · ${outside}`
+      : `${plan.resolved.provider.label} · ${outside} · ${notDownloadable}`
+    return `${cover} · ${source}`
+  }
 
   const start = async () => {
     if (!bounds || !canStart) return
@@ -461,8 +539,13 @@ export const DownloadTab = ({ projectId, plans, activeIds }: Props) => {
           )
         }
         const highest = highestLevelOf(plan)
+        // the layer as the download takes it: a part left out counts no tile
+        const downloaded = asDownloaded(plan)
+        const parts = taken(plan)
         const tiles =
-          bounds && selected ? tilesUpTo(bounds, Math.min(level, highest)) : 0
+          bounds && selected ?
+            tilesUpToOf(bounds, downloaded, Math.min(level, highest))
+          : 0
         return (
           <div
             key={plan.id}
@@ -475,10 +558,11 @@ export const DownloadTab = ({ projectId, plans, activeIds }: Props) => {
             />
             <div className={styles.layerMeta}>
               {metaOf(plan)}
-              {plan.resolved.policy.budget === null &&
+              {!plan.cover &&
+                plan.resolved.policy.budget === null &&
                 ` · ${intl.formatMessage({ id: 'offlineMapsNoBudget', defaultMessage: 'kein Budget' })}`}
             </div>
-            {selected && readable[plan.id] === false && (
+            {selected && !parts.under && !plan.cover && (
               <p className={styles.hint}>
                 {intl.formatMessage({
                   id: 'offlineMapsLayerNotReadable',
@@ -487,7 +571,40 @@ export const DownloadTab = ({ projectId, plans, activeIds }: Props) => {
                 })}
               </p>
             )}
-            {selected && readable[plan.id] !== false && (
+            {selected && !parts.under && !!plan.cover && (
+              <p className={styles.hint}>
+                {plan.resolved.policy.allowed ?
+                  intl.formatMessage(
+                    {
+                      id: 'offlineMapsOutsideNotReadable',
+                      defaultMessage:
+                        'Ausserhalb der Schweiz lässt {provider} die App nicht, seine Kacheln zu lesen. Dort kann nichts heruntergeladen werden.',
+                    },
+                    { provider: plan.resolved.provider.label },
+                  )
+                : intl.formatMessage(
+                    {
+                      id: 'offlineMapsOutsideNotDownloadable',
+                      defaultMessage:
+                        'Ausserhalb der Schweiz lässt sich {provider} nicht herunterladen.',
+                    },
+                    { provider: plan.resolved.provider.label },
+                  )}
+              </p>
+            )}
+            {selected && !parts.cover && !!plan.cover && (
+              <p className={styles.hint}>
+                {intl.formatMessage(
+                  {
+                    id: 'offlineMapsCoverNotReadable',
+                    defaultMessage:
+                      'In der Schweiz lässt {provider} die App nicht, seine Kacheln zu lesen. Dort kann nichts heruntergeladen werden.',
+                  },
+                  { provider: plan.cover.resolved.provider.label },
+                )}
+              </p>
+            )}
+            {selected && (parts.under || parts.cover) && (
               <>
                 <div className={styles.stepper}>
                   <Button
@@ -553,7 +670,7 @@ export const DownloadTab = ({ projectId, plans, activeIds }: Props) => {
                 {expanded === plan.id && bounds && (
                   <LevelTable
                     bounds={bounds}
-                    plan={plan}
+                    plan={downloaded}
                     level={Math.min(level, highest)}
                     centerLat={centreLat(bounds)}
                     avgBytes={costOf(plan).avgBytes}
