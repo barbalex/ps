@@ -289,7 +289,10 @@ test('wms layer: checkbox, Active section, pane — and back', async ({
   await expect(
     page.locator(`.leaflet-pane[class*="${WMS_LABEL}-pane"]`),
   ).toBeAttached()
-  await expect(page.locator('img.leaflet-tile-loaded[src*="/e2e-wms?"]').first()).toBeVisible()
+  // the tile's src is an object url: the url it stands for is in data-tile-url
+  await expect(
+    page.locator('img.leaflet-tile-loaded[data-tile-url*="/e2e-wms?"]').first(),
+  ).toBeVisible()
 
   const map = page.locator('#map .leaflet-container')
   const box = await map.boundingBox()

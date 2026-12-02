@@ -1,9 +1,31 @@
 # Proposal: offline maps for WMS and WFS layers
 
-Status: **proposal** (2026-12-01), nothing built. The second step of
-[offline-maps-proposal.md](offline-maps-proposal.md): its "WMS and WFS" section,
-worked out to the file. Builds on the store, the download engine, the view and
-the offline tile layer that exist now (dev-documentation.md §20).
+Status: **WMS implemented** (2026-12-02); **WFS is still a proposal**. The
+second step of [offline-maps-proposal.md](offline-maps-proposal.md): its
+"WMS and WFS" section, worked out to the file. Builds on the store, the
+download engine, the view and the offline tile layer that exist
+(dev-documentation.md §20). How the WMS step works and what it was verified
+with: §20 as well. What differs from this proposal:
+
+- **D3: the layer id is not part of the source key.** Two layers with the
+  same request share their tiles; the id is stored beside it (`layerId`) to
+  find the layer's configuration of today. The CRS is not hashed either: it
+  is the map's, which the app never changes.
+- **D2: a lost connection is not a failed tile.** Where the server does not
+  answer — a timeout, a network error — the device stands in and nothing is
+  reported; the connection state tells it. Only an answer that is no tile
+  (an exception report, a status) is reported, after the one retry in place.
+- **D4: the sample is taken at the view's own zoom** — tiles the service has
+  just delivered — not at the chosen level.
+- **Some WMS label a picture `application/octet-stream`.** The engine and
+  the loader tell a picture by its first bytes where the type does not
+  (`tileImage.ts`); such tiles download.
+- **"Ebene geändert" is derived in the view, never stored** (the stored
+  status has no such value). Refreshing such an area re-plans it with the
+  configuration of today: the changed layer downloads anew, the stored tiles
+  of the other layers are linked, not fetched.
+- **A WMS layer names its service by its host.** `wms_services.label` is a
+  generated column holding the url.
 
 ## Goal
 

@@ -18,14 +18,15 @@ const parseTemplate = (template: string): URL | null => {
 
 // the url template reduced to what identifies a tile source: host and path,
 // {s} as a placeholder, the query with its parameters sorted and the values of
-// secret parameters removed
+// secret parameters removed — and their names in lower case, since they are
+// told by it: ?KEY=one and ?key=two ask the same source
 export const normalizeTemplate = (template: string): string => {
   const url = parseTemplate(template)
   if (!url) return template
   const params = [...url.searchParams.entries()]
     .map(([name, value]) =>
       SECRET_PARAMS.includes(name.toLowerCase()) ?
-        ([name, ''] as const)
+        ([name.toLowerCase(), ''] as const)
       : ([name, value] as const),
     )
     .sort(([a], [b]) => a.localeCompare(b))

@@ -34,7 +34,7 @@ export const OfflineMaps = () => {
     (plan) => plan.resolved.policy.allowed,
   )
   // the layers active on the map: the render list — the background's id and
-  // the presentations — and the project's tile layers behind them
+  // the presentations — and the project's tile and WMS layers behind them
   const activeIds = [
     ...layers,
     ...project
@@ -117,7 +117,11 @@ export const OfflineMaps = () => {
             plans={allowed}
             activeIds={activeIds}
           />
-        : <DownloadedTab projectId={projectId} />}
+        : <DownloadedTab
+            projectId={projectId}
+            plans={[...builtIn, ...project]}
+          />
+        }
       </div>
     </ErrorBoundary>
   )

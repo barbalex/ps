@@ -1,15 +1,15 @@
 <h1>Using maps offline</h1>
-<p><em>Last updated: 1 Dec 2026</em></p>
+<p><em>Last updated: 2 Dec 2026</em></p>
 <hr>
 <h2>What it is</h2>
-<p>Offline, the map lacks everything it loads from the network tile by tile: the background map and your own tile layers. Your own layers and uploaded vector layers work without a connection – they are already on your device. With offline maps you download a map area together with the layers you need.</p>
+<p>Offline, the map lacks everything it loads from the network tile by tile: the background map, your own tile layers and your WMS layers. Your own layers and uploaded vector layers work without a connection – they are already on your device. With offline maps you download a map area together with the layers you need.</p>
 <h2>Downloading an area</h2>
 <ol>
 <li>Open the map and pan and zoom it until it shows the area you need offline. The area is always what you currently see.</li>
 <li>In the layers menu, open the <strong>Offline maps</strong> section and choose <strong>Download map area</strong>. The menu switches to the <strong>Offline maps</strong> view with the tabs <strong>Download</strong> and <strong>Downloaded</strong>. The map stays visible: panning and zooming changes the area, and the numbers in the menu recount as you go.</li>
 <li>In the <strong>Download</strong> tab:<ul>
 <li><strong>Name</strong>: today&#39;s date by default. Change it if you need several areas.</li>
-<li><strong>Layers</strong>: every layer that may be downloaded, with a checkbox and a level of its own. The layers active on the map are ticked already, the background map among them.</li>
+<li><strong>Layers</strong>: every layer that may be downloaded, with a checkbox and a level of its own. The layers active on the map are ticked already, the background map among them. WMS layers are among them when their service allows downloading; their size and time are measured on five tiles of the area.</li>
 <li><strong>Level</strong>: how far in the layer is loaded. Next to it stands what the area costs at that level: tiles, size and estimated time. <strong>Show levels</strong> lists every level with metres per pixel, tiles and the running total.</li>
 <li>Below: the budget of the providers that have one, the free storage of the device and the total.</li>
 </ul>
@@ -53,6 +53,7 @@
 <h2>In the field</h2>
 <ul>
 <li>Downloaded tiles always come from the device, online or not. They are there at once and cost no data.</li>
+<li>A WMS layer is asked from the server first while online – its pictures change (parcels, protection zones). Offline, on an unstable connection, or when the server does not answer, the map shows it from the device.</li>
 <li>Without a connection, a note at the top of the map says <strong>Offline</strong> and names the area you are in. The outlines of the downloaded areas are shown. Outside them the map stays empty.</li>
 <li>On an unstable connection the same happens by itself: the map shows <strong>Unstable connection</strong>, takes what it can from the device and does not load the line with tiles.</li>
 <li>The switch <strong>Load maps from this device only</strong> (at the top of the Offline maps view) keeps the map off the network entirely, whatever the connection is. In the field that saves data and battery.</li>
@@ -64,6 +65,7 @@
 <li><strong>Refresh</strong> fetches the tiles that changed at the provider. This needs a connection.</li>
 <li><strong>Remove</strong> deletes the area from the device and frees the storage.</li>
 <li>An interrupted download can be continued with <strong>Continue</strong>.</li>
+<li><strong>Layer changed – refresh</strong> says that a layer&#39;s configuration changed since the download (for instance the transparency of a WMS layer). <strong>Refresh</strong> downloads the layer anew, as it is configured today.</li>
 </ul>
 <h2>Own providers</h2>
 <p>When you add a tile layer, the <strong>+</strong> (Add tile layer) offers ready-made entries under <strong>Providers</strong>: swisstopo Pixelkarte farbe and grau, swisstopo aerial imagery, CARTO, Esri aerial imagery and MapTiler. They fill in the URL template, the attribution and the offline settings. For the paid ones, put your own API key in place of <code>{key}</code>. With your own key you pay yourself and decide on the budget. The key is part of the URL and visible to every member of the project: restrict it to promote-species.app in the provider&#39;s dashboard. If a layer contains one of the app&#39;s keys, the app&#39;s budget applies in any case.</p>
@@ -76,7 +78,7 @@
 </ul>
 <p>You are responsible that the provider allows downloading. OpenStreetMap can never be downloaded: its server forbids offline use, whoever adds it.</p>
 <p>If a provider does not let the app read its tiles, its layer cannot be downloaded – it stays visible on the map, and the view says so.</p>
-<p>WMS and WFS layers cannot be downloaded yet. The fields are there; the download follows in a later step.</p>
+<p>WMS layers download like tile layers: with <strong>Downloading allowed</strong> set in the WMS service&#39;s form they appear in the <strong>Download</strong> tab. A WMS renders every tile on request, so a download takes only two tiles at a time from a service – a large area takes its time, the estimated time is shown next to it. WFS layers cannot be downloaded yet: the fields are there, the download follows in a later step.</p>
 <h2>Good to know</h2>
 <ul>
 <li><strong>Some maps expire.</strong> CARTO allows tiles on the device for 30 days only. The app refreshes such areas by itself when they are due and you are online. Otherwise they are removed after 30 days; download them again with <strong>Refresh</strong>.</li>

@@ -2774,8 +2774,11 @@ Design and decisions: [offline-maps-proposal.md](offline-maps-proposal.md).
 User docs: `docs/docsMd/offline-maps_*.md`.
 
 Own layers and uploaded vector layers rendered offline before this: they
-live in PGlite. WMS and WFS layers are not downloadable yet — their policy
-fields exist, their download is the next step.
+live in PGlite. WMS layers download too since 2026-12-02
+([offline-maps-wms-wfs-proposal.md](offline-maps-wms-wfs-proposal.md), D1–D6):
+their pictures come from the device offline, and online the WMS is asked
+first. WFS layers are not downloadable yet — the policy fields exist, the
+download is the next step.
 
 ## Where things live
 
@@ -2783,7 +2786,9 @@ fields exist, their download is the next step.
 | --- | --- |
 | Web mercator arithmetic, Leaflet's projection | `src/modules/offlineMaps/tileMath.ts` |
 | Tile keys, source keys, template filling | `src/modules/offlineMaps/tileKeys.ts` |
-| Built-in policies, the catalog, whose key whose budget | `src/modules/offlineMaps/sourcePolicies.ts` |
+| Built-in policies, the catalog, whose key whose budget; a WMS service's policy | `src/modules/offlineMaps/sourcePolicies.ts` |
+| What identifies a WMS layer's pictures, the urls of its tiles, the sample the view measures | `src/modules/offlineMaps/wms.ts` |
+| Is what a server answered a picture | `src/modules/offlineMaps/tileImage.ts` |
 | Counts per level, budgets, starting levels | `src/modules/offlineMaps/estimate.ts` |
 | The connection state machine; its browser glue; what feeds it | `connectivity.ts`, `connectivityTracker.ts` (same folder); `src/components/MapConnectivityTracker.tsx`, `ApiDetector.tsx` (probe timing) |
 | Capped, timed fetches | `src/modules/offlineMaps/requestScheduler.ts` |
@@ -2791,8 +2796,8 @@ fields exist, their download is the next step.
 | The download queue, the engine, what the UI and the manager call | `plan.ts`, `downloadEngine.ts`, `actions.ts` |
 | Which tiles are downloaded; what a layer shows for one tile; object URLs | `coverage.ts`, `offlineTile.ts`, `objectUrls.ts` |
 | What a tile layer needs from the app | `src/modules/offlineMaps/tileHost.ts` |
-| The tile layer every raster layer renders through | `src/components/Map/layers/offline/` |
-| The renderers using it | `Background.tsx`, `TilesLayer.tsx` |
+| The tile layers every raster layer renders through, and the loader both share | `src/components/Map/layers/offline/`: `OfflineTileLayer.ts`, `OfflineWMSTileLayer.ts`, `offlineTileLoader.ts`, `offlineGrid.ts` |
+| The renderers using them | `Background.tsx`, `TilesLayer.tsx`, `WmsLayer/WMS.tsx` |
 | Outlines on the map, the pill | `OfflineMapCoverage.tsx`, `OfflineMapStatus.tsx` |
 | Lifecycle between sessions | `src/components/OfflineMapsManager.tsx` |
 | The view in the layer drawer | `src/components/Map/LeftMenuDrawer/OfflineMaps/`, the tab in `Content.tsx`, the section `Layers/OfflineMapsSection.tsx` |
@@ -2825,6 +2830,15 @@ fields exist, their download is the next step.
   `token`, `apikey`, `api_key`, `access_token` removed: the same tile through
   another subdomain or after a key rotation is one entry. `{r}` is Leaflet's
   retina suffix: a tile is keyed for the device that downloaded it.
+- A WMS layer's source key is a hash of what selects its picture — the
+  service URL (normalized the same way), `layers`, `styles`, `version`,
+  `format`, `transparent` (`wmsSourceKey` in `wms.ts`). Two layers with the
+  same request share their tiles; the same layer with another format or
+  transparency is another source. A layer entry (`OfflineMapLayer`) and a
+  queue item carry how they are requested: `{ template, subdomains }` for
+  tiles, `{ kind: 'wms', wms: WmsConfig }` for WMS. Entries without a kind
+  were stored before WMS came and are tiles — the store needs no new version.
+  An entry also stores `layerId`, to find its configuration of today.
 - A tile is an `ArrayBuffer` (content type, bytes, fetch time, `ETag`,
   `Last-Modified`), shown through an object URL; a small cache keeps the last
   400 so a pan does not reread the store per tile.
@@ -2896,9 +2910,20 @@ offline_max_tiles integer DEFAULT NULL -- tiles one area may take; NULL: no budg
 - The engine works through the persisted queue: at most six tiles in flight
   and four per host, 15 s per request, a pause once on `Retry-After`, a stop
   after ten failures in a row (the area is `incomplete`, its queue stays). A
-  response counts as a tile only with an `image/*` content type and 0 to 5
-  MB. It waits while `onlineAtom` is false and resumes by itself. Every
+  response counts as a tile only when it is a picture of 0 to 5 MB
+  (`readImage` in `tileImage.ts`): an `image/*` content type, or — some WMS
+  label a picture `application/octet-stream` — an image's first bytes. A WMS
+  exception report comes with status 200 and is no picture: a failed tile.
+  It waits while `onlineAtom` is false and resumes by itself. Every
   processed tile leaves the queue as it is processed — a reload resumes.
+- WMS items go through a second scheduler: four in flight, **two per
+  service** — a WMS renders each tile on request. The url of a WMS item is
+  built by Leaflet itself (`wmsTileUrl`): a detached `WMSTileLayer` whose
+  `_map` is an object with `Map.prototype`'s methods and the CRS. That is
+  what `getTileUrl` needs of a map — `unproject` and `getPixelWorldBounds` —
+  so the queue asks for the very tiles the layer on the map requests,
+  whatever Leaflet's parameter order and encoding. `tests/offlineMaps/wms.test.ts`
+  pins the parity against a real map mounted under happy-dom, and one url.
 - A refresh queues the stored tiles with their validators: an unchanged tile
   costs a 304 and only its fetch time is renewed. After a refresh the layers
   redraw (`offlineMapsRevisionAtom`).
@@ -2910,8 +2935,11 @@ offline_max_tiles integer DEFAULT NULL -- tiles one area may take; NULL: no budg
 ## Serving
 
 `OfflineTileLayer` (a Leaflet `TileLayer` subclass behind a react-leaflet
-wrapper) answers every raster layer of the app — `Background.tsx`,
-`TilesLayer.tsx`; the WMS wrapper is untouched until WMS downloads come.
+wrapper) answers the backgrounds and the tile layers — `Background.tsx`,
+`TilesLayer.tsx`. `OfflineWMSTileLayer` (Leaflet's `WMSTileLayer` behind its
+own wrapper) answers the WMS layers — `WmsLayer/WMS.tsx`. Both show a tile
+through one loader, `offlineTileLoader.ts`; `offlineGrid.ts` binds either to
+its host and to Leaflet's tile lifecycle.
 
 1. A stored tile is shown from the device, online or not.
 2. Offline — the state, or "Karten nur vom Gerät laden" — a tile beyond the
@@ -2934,6 +2962,24 @@ a hint when the probe fails.
 downloaded areas while offline. Every tile carries its URL in
 `data-tile-url` — the e2e specs find tiles by it, since `src` is an object
 URL. A tile past its cache duration is not served.
+
+Leaflet drops the tiles a zoom change leaves unfinished without
+`_removeTile` (`TileLayer._abortLoading`): the layers listen for its
+`tileabort` event and release those tiles — an earlier version leaked their
+abort controllers and object urls.
+
+**WMS layers take the server first while online** (`networkFirst` in the
+loader): a WMS layer's pictures change (parcels, protection zones), a
+downloaded tile shown from the device would freeze at download time and form
+a seam against everything outside the area. Where the server does not answer
+— a timeout, no connection, a status, an exception report — the device does:
+a stored tile, else a scaled parent, else the placeholder. Not `online` —
+offline, unstable, "Karten nur vom Gerät laden" — the device comes first, as
+for every tile layer. When the server's answer was an exception, the failure
+reaches the `tileerror` handler with the answer's text (`TileFailure`), so
+`onTileError.ts` parses it and fetches nothing a second time; the handler
+retries a tile once in place (`retry`) before it reports it. Only a tile
+shown as an image (a server without CORS) is fetched again for its body.
 
 ## Connection states
 
@@ -2974,6 +3020,14 @@ between sessions:
   at a time — otherwise CARTO areas would expire in the field;
 - tiles past their duration are deleted; an area that lost every layer to it
   stays as `expired`, and **Aktualisieren** downloads it again;
+- **a changed layer**: an area whose stored layer carries a `layerId` whose
+  plan of today has another `configHash` (a WMS layer's transparency, a tile
+  layer's template) shows *Ebene geändert – aktualisieren*. The status is
+  derived in the view (`changedLayersOf` in `plan.ts`), never stored.
+  **Aktualisieren** then re-plans the area with the configuration of today:
+  the tiles of the old one that nothing needs go, every tile is queued —
+  the stored ones are linked, not fetched — and the changed layer downloads
+  anew.
 - an area whose project the account no longer has goes — **only once the
   sync is up to date**. A project whose rows have not arrived yet is not
   gone; an earlier version removed areas on an empty `projects` table at
@@ -2982,8 +3036,9 @@ between sessions:
 
 ## Rules for changes
 
-1. Every raster layer renders through `OfflineTileLayer`. A react-leaflet
-   `<TileLayer>` for map data is a bug.
+1. Every raster layer renders through `OfflineTileLayer` or
+   `OfflineWMSTileLayer`, and through the one loader. A react-leaflet
+   `<TileLayer>` or `WMSTileLayer` for map data is a bug.
 2. Tiles enter the store only through the download engine.
 3. A new built-in source goes into `sourcePolicies.ts` first, with its terms
    read and dated. OpenStreetMap stays `never`.
@@ -3009,6 +3064,20 @@ between sessions:
   request, a level beyond the download is scaled from a stored parent after a
   reload, offline (two failed probes) the map asks for nothing, **Refresh**
   renews every tile with a conditional request, **Remove** empties the store.
+- `tests/offlineMaps/wms.test.ts` (22, happy-dom): the WMS source key, the
+  parity of the queue's urls with a mounted Leaflet layer, the engine at two
+  per service, an exception report with status 200 as failed, an
+  `application/octet-stream` picture stored, the sample, the cost, the
+  changed layers.
+- `e2e/offline-maps-wms.spec.ts`: the WMS server routed in the page — the
+  view lists the layer with its service and downloads it (every request a
+  GetMap the map would make), "device only" serves it with no request,
+  online again the WMS is asked first, offline the map asks for nothing, an
+  exception report is reported from the answer (two requests per tile, not
+  three) with the device standing in, a changed transparency shows *Layer
+  changed* and **Refresh** downloads the layer anew, **Remove** empties the
+  store. `e2e/wms-info-offline.spec.ts` and `e2e/layer-activation.spec.ts`
+  read `data-tile-url` now too.
 - `e2e/tile-layers.spec.ts`, `e2e/background-layers.spec.ts` read
   `data-tile-url` now; `e2e/offline-sync.spec.ts` is unaffected.
 - The serving paths were also driven by hand in a browser against a seeded
@@ -3017,10 +3086,8 @@ between sessions:
 
 ## Not in v1
 
-- WMS and WFS layers: the policy fields are in their forms, the download and
-  the serving are not built. WMS will answer from the device only when the
-  state is not `online` — its layers change, and a downloaded one shown from
-  the device would form a seam against everything outside the area.
+- WFS layers: the policy fields are in their forms, the download and the
+  serving are not built (the proposal's D7–D11).
 - The info of a WMS layer is a GetFeatureInfo request the server answers per
   click; there is nothing to store for it. While the app is offline, or the
   map's state is `offline`, a click on the map skips those requests and shows

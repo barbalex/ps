@@ -4,7 +4,6 @@ import { useIntl } from 'react-intl'
 import { Radio } from '@fluentui/react-components'
 
 import {
-  AVG_TILE_BYTES,
   highestLevelOf,
   levelCounts,
   LOWEST_CHOOSABLE_LEVEL,
@@ -22,6 +21,8 @@ type Props = {
   // the chosen level
   level: number
   centerLat: number
+  // what a tile of the layer weighs: the assumed bytes, or the measured ones
+  avgBytes: number
   onPick: (level: number) => void
 }
 
@@ -30,6 +31,7 @@ export const LevelTable = ({
   plan,
   level,
   centerLat,
+  avgBytes,
   onPick,
 }: Props) => {
   const intl = useIntl()
@@ -96,7 +98,7 @@ export const LevelTable = ({
             <td>
               {formatCount(intl, cumulative)}
               {' · '}
-              {formatBytes(intl, cumulative * AVG_TILE_BYTES)}
+              {formatBytes(intl, cumulative * avgBytes)}
             </td>
           </tr>
         ))}

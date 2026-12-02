@@ -42,6 +42,10 @@ describe('offline maps: tile keys', () => {
         'https://tiles.example.org/{z}/{x}/{y}.png?token=abc&api_key=def&style=x',
       ),
     ).toBe('tiles.example.org/{z}/{x}/{y}.png?api_key=&style=x&token=')
+    // told by the name, whatever its case
+    expect(
+      normalizeTemplate('https://tiles.example.org/{z}/{x}/{y}.png?KEY=abc'),
+    ).toBe('tiles.example.org/{z}/{x}/{y}.png?key=')
     expect(
       secretValues(
         'https://tiles.example.org/{z}/{x}/{y}.png?token=abc&style=x',

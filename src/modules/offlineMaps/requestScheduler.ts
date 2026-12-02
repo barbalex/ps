@@ -10,6 +10,8 @@ export type ScheduledFetchOptions = {
   signal?: AbortSignal
   priority?: 'low' | 'high'
   headers?: HeadersInit
+  // the browser's cache: a download leaves it alone
+  cache?: RequestCache
 }
 
 export type FetchErrorKind = 'timeout' | 'abort' | 'network-error'
@@ -111,6 +113,7 @@ export class RequestScheduler {
         headers: options.headers,
       }
       if (options.priority) init.priority = options.priority
+      if (options.cache) init.cache = options.cache
       if (controller.signal.aborted) throw controller.signal.reason
       // the fetch is raced against its abort, so a timeout holds even where
       // the request itself ignores the signal

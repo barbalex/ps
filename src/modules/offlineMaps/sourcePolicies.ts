@@ -4,7 +4,7 @@
 // providers a project adds — and a unit test pins it. It must not import
 // browser-only modules: the tests run it in node.
 
-import { normalizeTemplate, secretValues } from './tileKeys.ts'
+import { hostOf, normalizeTemplate, secretValues } from './tileKeys.ts'
 
 export type SourcePolicy = {
   // the provider allows downloading its tiles
@@ -146,6 +146,14 @@ export type ResolvedPolicy = {
   policy: SourcePolicy
 }
 
+// the policy the fields of a provider a project adds say
+const policyOfFields = (fields: PolicyFields): SourcePolicy => ({
+  allowed: fields.offline_allowed === true,
+  maxDays: fields.offline_max_days ?? null,
+  maxZoom: fields.offline_max_zoom ?? null,
+  budget: fields.offline_max_tiles ?? null,
+})
+
 // the policy of a tile source. A template that carries one of the app's keys
 // gets the app's budget whatever a project's fields say; OpenStreetMap's own
 // servers are never downloadable; otherwise the fields of the project decide.
@@ -169,12 +177,23 @@ export const resolvePolicy = (
   return {
     provider,
     keyKind: 'own',
-    policy: {
-      allowed: fields.offline_allowed === true,
-      maxDays: fields.offline_max_days ?? null,
-      maxZoom: fields.offline_max_zoom ?? null,
-      budget: fields.offline_max_tiles ?? null,
-    },
+    policy: policyOfFields(fields),
+  }
+}
+
+// the policy of a WMS service a project added: no key of the app is in it,
+// so the project's fields decide alone — and say nothing until they are set.
+// The provider is the service itself, named by its host
+export const resolveServicePolicy = (
+  url: string,
+  fields?: PolicyFields | null,
+): ResolvedPolicy => {
+  const base = matchProvider(url)
+  const provider: Provider = { ...base, label: hostOf(url) || base.label }
+  return {
+    provider,
+    keyKind: 'own',
+    policy: fields ? policyOfFields(fields) : provider.own,
   }
 }
 
