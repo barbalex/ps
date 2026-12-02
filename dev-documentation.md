@@ -2612,9 +2612,10 @@ User docs: `docs/docsMd/ogc-api-features_*.md`.
   place. Designers and owners only, and only for a layer that can be
   published. The navigation tree lists the publications under the layer, for
   the same people.
-- **Form:** the label in four languages (pre-filled with the owner, the
-  project and the layer — "FNS Kt. ZH: apflora – Kontrollen" — so cantons
-  with the same project name are told apart in a GIS), a description, and:
+- **Form:** the label in four languages (pre-filled with the project and the
+  layer — "apflora – Kontrollen"; the owner of the project is left out, a
+  collection is told apart by its id —
+  `tests/createVectorLayerPublication.test.ts`), a description, and:
   - **Zeilen** (own layers of places, actions, checks): the checkbox
     "Aktuellen Filter anwenden" copies the filter the designer currently has
     on that table's list (`f-<table><level>` in the address) into the

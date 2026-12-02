@@ -1,6 +1,6 @@
 # Publishing layers for a GIS
 
-_Last updated: 30 November 2026_
+_Last updated: 2 December 2026_
 
 ---
 
@@ -12,7 +12,7 @@ You can publish your own layers of places, actions, checks and the project area,
 
 1. Open the layer's form. Below the displays you find **Publications**.
 2. Click **+**. The new publication opens.
-3. Give it a name. The name is pre-filled with the owner, the project and the layer, so that your collections are told apart in the GIS.
+3. Give it a name. The name is pre-filled with the project and the layer, so that your collections can be recognised in the GIS.
 4. Under **Access**, create a credential. You get a username and a password. **The password is shown this once only**: copy it now.
 5. Add the service address in your GIS as an OGC API – Features connection, with the username and the password.
 

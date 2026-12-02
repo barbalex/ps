@@ -1,6 +1,6 @@
 # Publier des couches pour un SIG
 
-_Dernière mise à jour : 30 novembre 2026_
+_Dernière mise à jour : 2 décembre 2026_
 
 ---
 
@@ -12,7 +12,7 @@ Tu peux publier tes propres couches de lieux, d'actions, de contrôles et la zon
 
 1. Ouvre le formulaire de la couche. Sous les affichages, tu trouves **Publications**.
 2. Clique sur **+**. La nouvelle publication s'ouvre.
-3. Donne-lui un nom. Le nom est prérempli avec le propriétaire, le projet et la couche, afin que tes collections soient distinguées dans le SIG.
+3. Donne-lui un nom. Le nom est prérempli avec le projet et la couche, afin que tes collections soient reconnaissables dans le SIG.
 4. Sous **Accès**, crée un identifiant. Tu reçois un nom d'utilisateur et un mot de passe. **Le mot de passe n'est affiché qu'une seule fois** : copie-le maintenant.
 5. Ajoute l'adresse du service dans ton SIG comme connexion OGC API – Features, avec le nom d'utilisateur et le mot de passe.
 
