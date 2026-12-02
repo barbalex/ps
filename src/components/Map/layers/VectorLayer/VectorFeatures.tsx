@@ -5,7 +5,7 @@ import type { Feature } from 'geojson'
 import { ProgressiveGeoJSON } from '../ProgressiveGeoJSON.tsx'
 import type { GeoJSONInput } from '../progressiveGeoJSON.ts'
 import { markSnapTarget } from '../../DrawControl/vectorSnapping.ts'
-import { cachedMarkerIconHtml } from '../markerIconHtml.tsx'
+import { cachedMarkerIconHtml, useMarkerSymbolsReady } from '../markerIconHtml.tsx'
 import { vectorLayerDisplayToProperties } from '../../../../modules/vectorLayerDisplayToProperties.ts'
 import { displayFromFeature } from '../../../../modules/displayByProperty.ts'
 import type { VectorProps } from './index.tsx'
@@ -21,6 +21,7 @@ export const VectorFeatures = ({
 }: VectorProps & { data: GeoJSONInput }) => {
   const { pane } = useLeafletContext()
   const firstDisplay = layer.vector_layer_displays?.[0]
+  const readySymbols = useMarkerSymbolsReady(layer.vector_layer_displays)
   if (!data || !firstDisplay) return null
   const displayFor = (feature?: Feature) =>
     displayFromFeature(
@@ -35,6 +36,7 @@ export const VectorFeatures = ({
       clusterMaxZoom={layerPresentation.max_zoom}
       resetKey={JSON.stringify([
         layer.vector_layer_displays,
+        readySymbols,
         layer.display_by_property,
         layerPresentation,
         layer.label,

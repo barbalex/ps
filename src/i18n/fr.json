@@ -1,4 +1,7 @@
 {
+  "markerCatalogUnavailable": "Impossible de charger le sélecteur de symboles. Ouvrez-le une fois avec une connexion Internet pour l’utiliser hors ligne.",
+  "markerCatalogRetry": "Réessayer",
+  "markerSymbolsNotReady": "Certains symboles de la carte ne sont pas disponibles hors ligne.",
   "fieldInstructions": "Consignes de saisie",
   "followSource": "Afficher à la suite du champ",
   "followWhen": "Afficher ce champ lorsque",
