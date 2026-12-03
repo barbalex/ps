@@ -199,9 +199,7 @@
       #boot-splash-spinner {
         width: 48px;
         height: 48px;
-        border-radius: 50%;
-        border: 3px solid rgba(63, 138, 48, 0.25);
-        border-top-color: #3f8a30;
+        color: #3f8a30;
         animation: boot-splash-spin 1s linear infinite;
       }
       #boot-splash-title {
@@ -438,7 +436,10 @@
     </div>
     <div id="boot-splash" aria-hidden="true">
       <div id="boot-splash-inner">
-        <div id="boot-splash-spinner"></div>
+        <svg id="boot-splash-spinner" width="48" height="48" viewBox="0 0 16 16" fill="none">
+          <circle cx="8" cy="8" r="6.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" opacity="0.2" />
+          <circle cx="8" cy="8" r="6.5" stroke="currentColor" stroke-width="1.3" stroke-dasharray="10.2 20.4" stroke-linecap="round" />
+        </svg>
         <div id="boot-splash-title" class="boot-lang">
           <span data-lang="de">Arten fördern</span>
           <span data-lang="en">Promote Species</span>

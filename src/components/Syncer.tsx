@@ -93,7 +93,7 @@ export const Syncer = () => {
   // Gate the live extension's notify functions against electric.syncing so
   // sync applies stop re-running every mounted live query (see module doc).
   // The extension creates these functions lazily per table, hence the
-  // interval; already-gated bodies are replaced by identical ones.
+  // interval; already-gated bodies are left alone.
   useEffect(() => {
     if (!isAuthenticated) return
     let cancelled = false

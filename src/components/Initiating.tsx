@@ -40,6 +40,12 @@ const Spinner = ({ className }: { className?: string }) => (
   </svg>
 )
 
+export const BootSpinner = () => (
+  <div className={styles.container}>
+    <Spinner className={styles.spinnerAlone} />
+  </div>
+)
+
 const DoneIcon = () => (
   <svg
     className={styles.stepIcon}
@@ -73,11 +79,7 @@ export const Initiating = () => {
   // blank screen. When it is used inside AuthAndDb, the flags flipping to
   // false unmounts it in the same render, so the spinner is never seen there.
   if (pgliteDb && !sqlInitializing && !initialSyncing) {
-    return (
-      <div className={styles.container}>
-        <Spinner className={styles.spinnerAlone} />
-      </div>
-    )
+    return <BootSpinner />
   }
 
   // The "Building local database" card only makes sense when the database
@@ -85,11 +87,7 @@ export const Initiating = () => {
   // of an existing database (or with stale persisted init flags) show a
   // plain spinner instead.
   if (!pgliteDb || !firstRunDbInit) {
-    return (
-      <div className={styles.container}>
-        <Spinner className={styles.spinnerAlone} />
-      </div>
-    )
+    return <BootSpinner />
   }
 
   // the card only renders with the database open, so the boot phase is
