@@ -103,13 +103,15 @@ export const Online = (_props: Props) => {
               ) : (
                 <NetworkOff className={styles.icon} />
               )}
-              <CounterBadge
-                appearance="outline"
-                size="extra-small"
-                className={styles.badge}
-              >
-                {operationsQueue.length}
-              </CounterBadge>
+              {operationsQueue.length > 0 && (
+                <CounterBadge
+                  appearance="outline"
+                  size="extra-small"
+                  className={styles.badge}
+                >
+                  {operationsQueue.length}
+                </CounterBadge>
+              )}
             </div>
           }
           onClick={onClick}
