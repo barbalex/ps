@@ -1,5 +1,5 @@
 <h1>Configuration</h1>
-<p><em>Last updated: 8 May 2026</em></p>
+<p><em>Last updated: 3 December 2026</em></p>
 <hr>
 <h2>Why?</h2>
 <ul>
@@ -7,17 +7,26 @@
 <li>There is no &#39;one size fits all&#39; for nature conservation projects: most projects could/should not use apflora.ch unchanged</li>
 <li>Very few public institutions or ecological consultancies can or want to afford the development of a tailor-made product such as <a href="https://apflora.ch" target="_blank">https://apflora.ch</a>, <a href="https://vermehrung.ch" target="_blank">https://vermehrung.ch</a> or <a href="https://arteigenschaften.ch" target="_blank">https://arteigenschaften.ch</a></li>
 </ul>
+<p>Different organisations can therefore use the same application with different project configurations. The common foundations — data storage, access control, synchronisation and ongoing development — do not need to be built and maintained separately for every project.</p>
+<h2>Who configures a project?</h2>
+<p>You need the <strong>Designer</strong> or <strong>Owner</strong> <a href="/docs/user-roles" target="_blank">role</a> on the project. Enable design mode using the pencil button on the project. Changes to fields, views and form designs apply to the project and its collaborators, not just to your own display.</p>
 <h2>What?</h2>
-<p>That is why arten-fördern.app is highly configurable:</p>
+<p>The following options are available today.</p>
+<h3>Structure and working style</h3>
 <ul>
 <li>Free naming of subprojects (e.g. as &#39;species&#39; or &#39;habitats&#39;)</li>
-<li>Choice of default units (from self-defined lists, see below)</li>
 <li>Choice of which features are used and how they are displayed</li>
 <li>Choice of the number of levels for places (1 or 2)</li>
 <li>Free naming of place levels</li>
 <li>In each place level, row labels can combine built-in and custom fields with separator text. Check and action views can each define their own row labels; existing rules appear in the editor. Clearing a place recipe uses the ID; clearing a view recipe uses the year.</li>
 <li>Changing the place label recipe recalculates existing labels and synchronizes changed places to devices. This can cause substantial work and data traffic in a large project. Plan the design early and coordinate later changes with collaborators.</li>
 <li>Choice of which features are used in which place levels (actions, checks, reports etc.)</li>
+<li>Named table views for checks and actions: select records with a filter and/or select custom fields with a field group. For example, show volunteer checks separately from professional checks. Field groups can also provide separate forms on a subproject or place, such as a habitat description.</li>
+<li>Work primarily through the navigation tree, through the map, or using both. This is a choice of working style, not a separate project type.</li>
+</ul>
+<p>A view presents existing records; it does not create a separate copy of the data. Views and hidden fields are not access controls. Use <a href="/docs/user-roles" target="_blank">roles</a> to determine who can read or change data.</p>
+<h3>Fields and forms</h3>
+<ul>
 <li>Ability to add custom fields to many tables<ul>
 <li>Add plain-text <strong>Instructions for this field</strong> to guide data entry. Under <strong>Show as a follow-up to</strong>, choose another field on the same form, then choose <strong>answered</strong>, <strong>unanswered</strong>, or <strong>matches a specific value</strong>. For a coded list enter the code; for a multiselect any selected matching code qualifies. <strong>No</strong> and zero are answers. Clearing the source selector makes the field unconditional again. Hiding a follow-up never deletes its answer. Filters and the designer still show all fields.</li>
 <li>For a boolean, choose <strong>boolean-buttons</strong> when <strong>No</strong> must be distinct from <strong>Not assessed</strong>. New records start as not assessed. In filters, <strong>Not assessed</strong> finds unanswered records; <strong>All</strong> removes the restriction. Use a coded list if more states are needed.</li>
@@ -29,10 +38,20 @@
 <li>Choose <strong>text → markdown</strong> to edit the Markdown source directly, including tables. <strong>Preview</strong> shows the formatted result.</li>
 </ul>
 </li>
+<li>Use automatically generated forms or create your own layout. In design mode, choose <strong>Design form</strong> on a supported project form. Arrange the available standard and custom fields in grids, with headings, images, spacing and page breaks. A design applies to a table or a particular table view within the project and can be printed. <strong>Custom form</strong> switches between the designed and automatically generated form for everyone; switching it off does not delete the recorded data.</li>
+</ul>
+<h3>Lists, taxonomies and outputs</h3>
+<ul>
 <li>Free definition and import of taxonomies</li>
 <li>Free definition and import of lists</li>
+<li>Choice of default units from self-defined lists</li>
 <li>Selection of ready-made charts, ability to build custom ones</li>
 <li>Ability to build custom reports at project and sub-project level, incorporating charts</li>
+<li>Selection of ready-made <a href="/docs/quality-controls" target="_blank">quality controls</a> and <a href="/docs/exports" target="_blank">exports</a>, ability to build custom ones. Writing your own queries requires SQL knowledge. Quality controls flag suspicious records; they are not an approval workflow that blocks data entry.</li>
+<li>Available in 4 languages: German, French, Italian, English</li>
+</ul>
+<h3>Maps and data exchange</h3>
+<ul>
 <li>Ability to import observations from any source</li>
 <li>Inclusion of various sources for map layers (WMS, WFS, imports...)<ul>
 <li>For split geometries, select the files together, check the source layers to include, and choose the UUID field separately for each layer (not needed for a single target object). Append or replace runs once per matched object across all selected layers. If any layer fails, nothing is changed.</li>
@@ -46,12 +65,28 @@
 <li>Use the globe beside “Show map center” to switch between WGS84 and the project&#39;s configured systems. In design mode, this changes the project default; otherwise, the choice is saved only for your account on this device.</li>
 </ul>
 </li>
-<li>Selection of ready-made quality checks, ability to build custom ones</li>
-<li>Selection of ready-made exports, ability to build custom ones</li>
-<li>Available in 4 languages: German, French, Italian, English</li>
 </ul>
+<h2>When configuration is not enough</h2>
+<p>Configuration has limits. Requirements such as the following may need development rather than another setting:</p>
+<ul>
+<li>A specialised input tool, a multi-step field survey or a form that the existing layout components cannot express</li>
+<li>A client-specific scoring method or calculations involving several records</li>
+<li>A submission and approval workflow with mandatory review steps or notifications</li>
+<li>Automated exchange with another organisation&#39;s system</li>
+</ul>
+<p>The proposed approach is to check the existing configuration first, then add reusable functionality to the common application where it would help other projects too. Genuinely project-specific behaviour could be implemented as a small code extension, keeping the common data model, permissions and synchronisation.</p>
+<p><strong>Project-specific code extensions are currently a proposal, not a feature that designers can enable or upload.</strong> Their scope, cost and maintenance would need to be agreed. Changing one form does not by itself require a copy of the whole application or a new server.</p>
+<p>Separate operation is a different question: requirements for data residency, a client&#39;s own infrastructure or independent update dates may justify it. Those requirements should be discussed before onboarding, independently of form design.</p>
 <h2>How?</h2>
 <p>You need to think at the very beginning about how to best organise your project and how to use arten-fördern.app for it.</p>
+<p>Start with a few representative records:</p>
+<ol>
+<li>Define the hierarchy, place levels and required child tables.</li>
+<li>Agree on fields, lists, views, labels and form layouts.</li>
+<li>Try data entry with future collaborators, including on a phone and <a href="/docs/offline" target="_blank">offline</a>, and check their roles.</li>
+<li>Check whether charts, reports, quality controls and exports produce the results you need before importing large amounts of data.</li>
+<li>Coordinate later redesigns: test the changes on a small example first and <a href="/docs/exports" target="_blank">export the existing project</a> before major changes. Changes can affect existing data, outputs and every collaborator&#39;s next synchronisation.</li>
+</ol>
 <p>For this, you have three options:</p>
 <h3>1 &quot;I&#39;ll just get started and deal with configuration when it becomes necessary&quot;</h3>
 <p>I’m glad if you take out a subscription for that. But it is likely that things could have gone much better for you all. Retroactive configuration changes can be very time-consuming and affect everyone involved.</p>

@@ -1,6 +1,6 @@
 # Configuration
 
-_Last updated: 8 May 2026_
+_Last updated: 3 December 2026_
 
 ---
 
@@ -10,18 +10,32 @@ _Last updated: 8 May 2026_
 - There is no 'one size fits all' for nature conservation projects: most projects could/should not use apflora.ch unchanged
 - Very few public institutions or ecological consultancies can or want to afford the development of a tailor-made product such as https://apflora.ch, https://vermehrung.ch or https://arteigenschaften.ch
 
+Different organisations can therefore use the same application with different project configurations. The common foundations — data storage, access control, synchronisation and ongoing development — do not need to be built and maintained separately for every project.
+
+## Who configures a project?
+
+You need the **Designer** or **Owner** [role](/docs/user-roles) on the project. Enable design mode using the pencil button on the project. Changes to fields, views and form designs apply to the project and its collaborators, not just to your own display.
+
 ## What?
 
-That is why arten-fördern.app is highly configurable:
+The following options are available today.
+
+### Structure and working style
 
 - Free naming of subprojects (e.g. as 'species' or 'habitats')
-- Choice of default units (from self-defined lists, see below)
 - Choice of which features are used and how they are displayed
 - Choice of the number of levels for places (1 or 2)
 - Free naming of place levels
 - In each place level, row labels can combine built-in and custom fields with separator text. Check and action views can each define their own row labels; existing rules appear in the editor. Clearing a place recipe uses the ID; clearing a view recipe uses the year.
 - Changing the place label recipe recalculates existing labels and synchronizes changed places to devices. This can cause substantial work and data traffic in a large project. Plan the design early and coordinate later changes with collaborators.
 - Choice of which features are used in which place levels (actions, checks, reports etc.)
+- Named table views for checks and actions: select records with a filter and/or select custom fields with a field group. For example, show volunteer checks separately from professional checks. Field groups can also provide separate forms on a subproject or place, such as a habitat description.
+- Work primarily through the navigation tree, through the map, or using both. This is a choice of working style, not a separate project type.
+
+A view presents existing records; it does not create a separate copy of the data. Views and hidden fields are not access controls. Use [roles](/docs/user-roles) to determine who can read or change data.
+
+### Fields and forms
+
 - Ability to add custom fields to many tables
   - Add plain-text **Instructions for this field** to guide data entry. Under **Show as a follow-up to**, choose another field on the same form, then choose **answered**, **unanswered**, or **matches a specific value**. For a coded list enter the code; for a multiselect any selected matching code qualifies. **No** and zero are answers. Clearing the source selector makes the field unconditional again. Hiding a follow-up never deletes its answer. Filters and the designer still show all fields.
   - For a boolean, choose **boolean-buttons** when **No** must be distinct from **Not assessed**. New records start as not assessed. In filters, **Not assessed** finds unanswered records; **All** removes the restriction. Use a coded list if more states are needed.
@@ -31,10 +45,20 @@ That is why arten-fördern.app is highly configurable:
   - In a Markdown field, select text and use the formatting bar for headings, bold, italics, lists or links. On narrow screens, open **More formats**. Ctrl (Mac: ⌘) + B, I or K applies bold, italics or a link.
   - Choose **text → rich-text** to see formatting as you type. The toolbar offers headings, bold, italics, lists, links, undo and redo. Pasting retains supported formatting. Notes save as Markdown even offline and print with their formatting.
   - Choose **text → markdown** to edit the Markdown source directly, including tables. **Preview** shows the formatted result.
+- Use automatically generated forms or create your own layout. In design mode, choose **Design form** on a supported project form. Arrange the available standard and custom fields in grids, with headings, images, spacing and page breaks. A design applies to a table or a particular table view within the project and can be printed. **Custom form** switches between the designed and automatically generated form for everyone; switching it off does not delete the recorded data.
+
+### Lists, taxonomies and outputs
+
 - Free definition and import of taxonomies
 - Free definition and import of lists
+- Choice of default units from self-defined lists
 - Selection of ready-made charts, ability to build custom ones
 - Ability to build custom reports at project and sub-project level, incorporating charts
+- Selection of ready-made [quality controls](/docs/quality-controls) and [exports](/docs/exports), ability to build custom ones. Writing your own queries requires SQL knowledge. Quality controls flag suspicious records; they are not an approval workflow that blocks data entry.
+- Available in 4 languages: German, French, Italian, English
+
+### Maps and data exchange
+
 - Ability to import observations from any source
 - Inclusion of various sources for map layers (WMS, WFS, imports...)
   - For split geometries, select the files together, check the source layers to include, and choose the UUID field separately for each layer (not needed for a single target object). Append or replace runs once per matched object across all selected layers. If any layer fails, nothing is changed.
@@ -44,13 +68,33 @@ That is why arten-fördern.app is highly configurable:
   - Importing requires a connection and project write access. **Append** keeps the existing features; **Replace** removes them only if the import succeeds. After sync, activate, style and inspect the layer on the map, including offline. Limits: 64 MiB per file, 256 MiB uncompressed per archive.
 - Free choice of coordinate reference system, ability to define your own
   - Use the globe beside “Show map center” to switch between WGS84 and the project's configured systems. In design mode, this changes the project default; otherwise, the choice is saved only for your account on this device.
-- Selection of ready-made quality checks, ability to build custom ones
-- Selection of ready-made exports, ability to build custom ones
-- Available in 4 languages: German, French, Italian, English
+
+## When configuration is not enough
+
+Configuration has limits. Requirements such as the following may need development rather than another setting:
+
+- A specialised input tool, a multi-step field survey or a form that the existing layout components cannot express
+- A client-specific scoring method or calculations involving several records
+- A submission and approval workflow with mandatory review steps or notifications
+- Automated exchange with another organisation's system
+
+The proposed approach is to check the existing configuration first, then add reusable functionality to the common application where it would help other projects too. Genuinely project-specific behaviour could be implemented as a small code extension, keeping the common data model, permissions and synchronisation.
+
+**Project-specific code extensions are currently a proposal, not a feature that designers can enable or upload.** Their scope, cost and maintenance would need to be agreed. Changing one form does not by itself require a copy of the whole application or a new server.
+
+Separate operation is a different question: requirements for data residency, a client's own infrastructure or independent update dates may justify it. Those requirements should be discussed before onboarding, independently of form design.
 
 ## How?
 
 You need to think at the very beginning about how to best organise your project and how to use arten-fördern.app for it.
+
+Start with a few representative records:
+
+1. Define the hierarchy, place levels and required child tables.
+2. Agree on fields, lists, views, labels and form layouts.
+3. Try data entry with future collaborators, including on a phone and [offline](/docs/offline), and check their roles.
+4. Check whether charts, reports, quality controls and exports produce the results you need before importing large amounts of data.
+5. Coordinate later redesigns: test the changes on a small example first and [export the existing project](/docs/exports) before major changes. Changes can affect existing data, outputs and every collaborator's next synchronisation.
 
 For this, you have three options:
 

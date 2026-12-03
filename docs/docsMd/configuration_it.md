@@ -1,6 +1,6 @@
 # Configurazione
 
-_Ultimo aggiornamento: 8 maggio 2026_
+_Ultimo aggiornamento: 3 dicembre 2026_
 
 ---
 
@@ -10,18 +10,32 @@ _Ultimo aggiornamento: 8 maggio 2026_
 - Non esiste una soluzione «universale» per i progetti di protezione della natura: la maggior parte dei progetti non potrebbe/dovrebbe usare apflora.ch senza modifiche
 - Pochissime istituzioni pubbliche o studi ecologici possono o vogliono permettersi lo sviluppo di un prodotto su misura come https://apflora.ch, https://vermehrung.ch o https://arteigenschaften.ch
 
+Organizzazioni diverse possono quindi usare la stessa applicazione con progetti configurati diversamente. Le basi comuni — archiviazione dei dati, permessi di accesso, sincronizzazione e sviluppo — non devono essere create e mantenute separatamente per ogni progetto.
+
+## Chi configura un progetto?
+
+Devi avere il [ruolo](/docs/user-roles) **Designer** o **Proprietario** nel progetto. Attiva la modalità progettazione con il pulsante a matita del progetto. Le modifiche a campi, viste e moduli valgono per il progetto e i suoi collaboratori, non solo per la tua visualizzazione.
+
 ## Cosa?
 
-Per questo arten-fördern.app è altamente configurabile:
+Le seguenti possibilità sono disponibili oggi.
+
+### Struttura e modo di lavorare
 
 - Denominazione libera dei sottoprogetti (p.es. come 'specie' o 'biotopi')
-- Scelta di unità predefinite (da liste definite autonomamente, vedi sotto)
 - Scelta delle funzionalità utilizzate e del loro modo di visualizzazione
 - Scelta del numero di livelli per i luoghi (1 o 2)
 - Denominazione libera dei livelli dei luoghi
 - In ogni livello di luogo, le etichette possono combinare campi standard, campi personalizzati e separatori. Ogni vista di controlli o misure può definire le proprie etichette; le regole esistenti appaiono nell'editor. Svuotare il modello di un luogo usa l'ID; svuotare quello di una vista usa l'anno.
 - Modificare il modello dei luoghi ricalcola le etichette esistenti e sincronizza i luoghi modificati sui dispositivi. In un progetto grande questo può richiedere lavoro e traffico di dati. Pianificare la configurazione all'inizio e coordinare le modifiche successive con le persone coinvolte.
 - Scelta delle funzionalità utilizzate per ogni livello di luogo (misure, controlli, rapporti ecc.)
+- Viste nominate delle tabelle di controlli e misure: selezionare i record con un filtro e/o i campi personalizzati con un gruppo di campi. Ad esempio, mostrare separatamente i controlli dei volontari e quelli professionali. I gruppi di campi permettono anche moduli separati su un sottoprogetto o un luogo, ad esempio per descrivere un habitat.
+- Lavorare principalmente con l’albero di navigazione, la mappa o entrambi. È una scelta del modo di lavorare, non un tipo di progetto distinto.
+
+Una vista mostra record esistenti; non crea una copia separata dei dati. Le viste e i campi nascosti non sono controlli di accesso. I [ruoli](/docs/user-roles) stabiliscono chi può leggere o modificare i dati.
+
+### Campi e moduli
+
 - Possibilità di aggiungere campi personalizzati in molte tabelle
   - Aggiungere **Istruzioni per il campo** in testo semplice. In **Mostra come seguito del campo**, scegliere un altro campo del modulo e indicare se deve avere una risposta, essere senza risposta o avere un valore specifico. Per un elenco inserire il codice; per una selezione multipla basta un codice corrispondente. **No** e zero sono risposte. Rimuovere il campo di riferimento per mostrare sempre la domanda. Nascondere un campo non cancella la risposta. I filtri e l’editor mostrano tutti i campi.
   - Per un campo booleano, scegliere **boolean-buttons** per distinguere **No** da **Non valutato**. Nei nuovi record il campo è inizialmente non valutato. Nel filtro, **Non valutato** trova le risposte mancanti e **Tutti** rimuove la restrizione. Per ulteriori stati usare un elenco di codici.
@@ -31,10 +45,20 @@ Per questo arten-fördern.app è altamente configurabile:
   - Nei campi Markdown selezionare il testo e usare la barra per titoli, grassetto, corsivo, elenchi o link. Sugli schermi stretti aprire **Altri formati**. Ctrl (Mac: ⌘) + B, I o K applica il grassetto, il corsivo o inserisce un link.
   - Scegliere **text → rich-text** per vedere la formattazione mentre si scrive. La barra offre titoli, grassetto, corsivo, elenchi, link, annulla e ripristina. Incollando si mantiene la formattazione supportata. Le note sono salvate in Markdown anche offline e stampate con la loro formattazione.
   - Scegliere **text → markdown** per modificare direttamente il sorgente Markdown, anche per le tabelle. **Anteprima** mostra il risultato formattato.
+- Usare i moduli generati automaticamente oppure creare un proprio layout. In modalità progettazione, scegliere **Progettare il modulo** su un modulo di progetto che lo supporta. Disporre i campi standard disponibili e quelli personalizzati in griglie, con titoli, immagini, spazi e interruzioni di pagina. Un modello vale per una tabella o una vista specifica nel progetto e può essere stampato. **Modulo personalizzato** alterna il modulo progettato e quello automatico per tutti; disattivarlo non cancella i dati inseriti.
+
+### Liste, tassonomie e risultati
+
 - Definizione e importazione libere di tassonomie
 - Definizione e importazione libere di liste
+- Scelta di unità predefinite da liste definite autonomamente
 - Selezione di grafici predefiniti, possibilità di creare i propri
 - Possibilità di creare rapporti personalizzati a livello di progetto e sottoprogetto, con integrazione dei grafici
+- Selezione di [controlli di qualità](/docs/quality-controls) ed [esportazioni](/docs/exports) predefiniti, possibilità di crearne di propri. Scrivere query personalizzate richiede conoscenze SQL. I controlli segnalano record sospetti; non sono un processo di approvazione che blocca l’inserimento dei dati.
+- Disponibile in 4 lingue: tedesco, francese, italiano, inglese
+
+### Mappe e scambio di dati
+
 - Possibilità di importare osservazioni da qualsiasi fonte
 - Integrazione di diverse fonti per livelli mappa (WMS, WFS, importazioni...)
   - Per geometrie suddivise, selezionare insieme i file, spuntare i livelli desiderati e scegliere il campo UUID di ogni livello (non necessario per un singolo oggetto). L’aggiunta o la sostituzione avviene una sola volta per oggetto su tutti i livelli selezionati. In caso di errore non viene modificato nulla.
@@ -44,13 +68,33 @@ Per questo arten-fördern.app è altamente configurabile:
   - L’importazione richiede una connessione e permessi di scrittura nel progetto. L’aggiunta conserva gli oggetti esistenti; la sostituzione li elimina solo se l’importazione riesce. Dopo la sincronizzazione il livello si può attivare, stilizzare e interrogare anche offline. Limiti: 64 MiB per file, 256 MiB per archivio decompresso.
 - Scelta libera del sistema di riferimento di coordinate, possibilità di definire il proprio
   - Il globo accanto a «Mostra il centro della mappa» permette di scegliere tra WGS84 e i sistemi configurati nel progetto. In modalità progettazione la scelta modifica il valore predefinito del progetto; altrimenti vale solo per il tuo account su questo dispositivo.
-- Selezione di controlli qualità predefiniti, possibilità di creare i propri
-- Selezione di esportazioni predefinite, possibilità di creare le proprie
-- Disponibile in 4 lingue: tedesco, francese, italiano, inglese
+
+## Quando la configurazione non basta
+
+La configurazione ha dei limiti. Esigenze come le seguenti possono richiedere sviluppo anziché un’altra impostazione:
+
+- Uno strumento di inserimento specializzato, un rilievo sul campo in più passaggi o un modulo non realizzabile con i componenti di layout esistenti
+- Un metodo di valutazione specifico di un’organizzazione o calcoli che coinvolgono più record
+- Un processo di invio e approvazione con passaggi di revisione obbligatori o notifiche
+- Scambio automatico di dati con il sistema di un’altra organizzazione
+
+L’approccio proposto è verificare prima la configurazione esistente, poi aggiungere funzionalità riutilizzabili all’applicazione comune se possono servire anche ad altri progetti. Un comportamento davvero specifico di un progetto potrebbe essere realizzato con una piccola estensione di codice, mantenendo il modello dei dati, i permessi e la sincronizzazione comuni.
+
+**Le estensioni di codice specifiche di un progetto sono attualmente una proposta, non una funzione che i designer possono attivare o caricare.** Ambito, costi e manutenzione andrebbero concordati. Modificare un solo modulo non richiede di per sé una copia dell’intera applicazione o un nuovo server.
+
+La gestione separata è un’altra questione: requisiti sul luogo di archiviazione dei dati, un’infrastruttura propria o date di aggiornamento indipendenti possono giustificarla. Vanno discussi prima dell’avvio del progetto, indipendentemente dalla progettazione dei moduli.
 
 ## Come?
 
 Devi riflettere fin dall'inizio su come organizzare al meglio il tuo progetto e su come utilizzare arten-fördern.app per farlo.
+
+Inizia con pochi record rappresentativi:
+
+1. Definire la gerarchia, i livelli dei luoghi e le tabelle subordinate necessarie.
+2. Concordare campi, liste, viste, etichette e layout dei moduli.
+3. Provare l’inserimento con i futuri collaboratori, anche su un telefono e [offline](/docs/offline), e verificare i loro ruoli.
+4. Verificare che grafici, rapporti, controlli di qualità ed esportazioni diano i risultati necessari prima di importare grandi quantità di dati.
+5. Coordinare le riprogettazioni successive: provare prima le modifiche su un piccolo esempio ed [esportare il progetto esistente](/docs/exports) prima di cambiamenti importanti. Le modifiche possono influire sui dati, sui risultati e sulla prossima sincronizzazione di ogni collaboratore.
 
 Per questo hai tre opzioni:
 
