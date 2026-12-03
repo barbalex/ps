@@ -1,5 +1,5 @@
 <h1>Configurazione</h1>
-<p><em>Ultimo aggiornamento: 8 maggio 2026</em></p>
+<p><em>Ultimo aggiornamento: 3 dicembre 2026</em></p>
 <hr>
 <h2>Perché?</h2>
 <ul>
@@ -7,17 +7,26 @@
 <li>Non esiste una soluzione «universale» per i progetti di protezione della natura: la maggior parte dei progetti non potrebbe/dovrebbe usare apflora.ch senza modifiche</li>
 <li>Pochissime istituzioni pubbliche o studi ecologici possono o vogliono permettersi lo sviluppo di un prodotto su misura come <a href="https://apflora.ch" target="_blank">https://apflora.ch</a>, <a href="https://vermehrung.ch" target="_blank">https://vermehrung.ch</a> o <a href="https://arteigenschaften.ch" target="_blank">https://arteigenschaften.ch</a></li>
 </ul>
+<p>Organizzazioni diverse possono quindi usare la stessa applicazione con progetti configurati diversamente. Le basi comuni — archiviazione dei dati, permessi di accesso, sincronizzazione e sviluppo — non devono essere create e mantenute separatamente per ogni progetto.</p>
+<h2>Chi configura un progetto?</h2>
+<p>Devi avere il <a href="/docs/user-roles" target="_blank">ruolo</a> <strong>Designer</strong> o <strong>Proprietario</strong> nel progetto. Attiva la modalità progettazione con il pulsante a matita del progetto. Le modifiche a campi, viste e moduli valgono per il progetto e i suoi collaboratori, non solo per la tua visualizzazione.</p>
 <h2>Cosa?</h2>
-<p>Per questo arten-fördern.app è altamente configurabile:</p>
+<p>Le seguenti possibilità sono disponibili oggi.</p>
+<h3>Struttura e modo di lavorare</h3>
 <ul>
 <li>Denominazione libera dei sottoprogetti (p.es. come &#39;specie&#39; o &#39;biotopi&#39;)</li>
-<li>Scelta di unità predefinite (da liste definite autonomamente, vedi sotto)</li>
 <li>Scelta delle funzionalità utilizzate e del loro modo di visualizzazione</li>
 <li>Scelta del numero di livelli per i luoghi (1 o 2)</li>
 <li>Denominazione libera dei livelli dei luoghi</li>
 <li>In ogni livello di luogo, le etichette possono combinare campi standard, campi personalizzati e separatori. Ogni vista di controlli o misure può definire le proprie etichette; le regole esistenti appaiono nell&#39;editor. Svuotare il modello di un luogo usa l&#39;ID; svuotare quello di una vista usa l&#39;anno.</li>
 <li>Modificare il modello dei luoghi ricalcola le etichette esistenti e sincronizza i luoghi modificati sui dispositivi. In un progetto grande questo può richiedere lavoro e traffico di dati. Pianificare la configurazione all&#39;inizio e coordinare le modifiche successive con le persone coinvolte.</li>
 <li>Scelta delle funzionalità utilizzate per ogni livello di luogo (misure, controlli, rapporti ecc.)</li>
+<li>Viste nominate delle tabelle di controlli e misure: selezionare i record con un filtro e/o i campi personalizzati con un gruppo di campi. Ad esempio, mostrare separatamente i controlli dei volontari e quelli professionali. I gruppi di campi permettono anche moduli separati su un sottoprogetto o un luogo, ad esempio per descrivere un habitat.</li>
+<li>Lavorare principalmente con l’albero di navigazione, la mappa o entrambi. È una scelta del modo di lavorare, non un tipo di progetto distinto.</li>
+</ul>
+<p>Una vista mostra record esistenti; non crea una copia separata dei dati. Le viste e i campi nascosti non sono controlli di accesso. I <a href="/docs/user-roles" target="_blank">ruoli</a> stabiliscono chi può leggere o modificare i dati.</p>
+<h3>Campi e moduli</h3>
+<ul>
 <li>Possibilità di aggiungere campi personalizzati in molte tabelle<ul>
 <li>Aggiungere <strong>Istruzioni per il campo</strong> in testo semplice. In <strong>Mostra come seguito del campo</strong>, scegliere un altro campo del modulo e indicare se deve avere una risposta, essere senza risposta o avere un valore specifico. Per un elenco inserire il codice; per una selezione multipla basta un codice corrispondente. <strong>No</strong> e zero sono risposte. Rimuovere il campo di riferimento per mostrare sempre la domanda. Nascondere un campo non cancella la risposta. I filtri e l’editor mostrano tutti i campi.</li>
 <li>Per un campo booleano, scegliere <strong>boolean-buttons</strong> per distinguere <strong>No</strong> da <strong>Non valutato</strong>. Nei nuovi record il campo è inizialmente non valutato. Nel filtro, <strong>Non valutato</strong> trova le risposte mancanti e <strong>Tutti</strong> rimuove la restrizione. Per ulteriori stati usare un elenco di codici.</li>
@@ -29,10 +38,20 @@
 <li>Scegliere <strong>text → markdown</strong> per modificare direttamente il sorgente Markdown, anche per le tabelle. <strong>Anteprima</strong> mostra il risultato formattato.</li>
 </ul>
 </li>
+<li>Usare i moduli generati automaticamente oppure creare un proprio layout. In modalità progettazione, scegliere <strong>Progettare il modulo</strong> su un modulo di progetto che lo supporta. Disporre i campi standard disponibili e quelli personalizzati in griglie, con titoli, immagini, spazi e interruzioni di pagina. Un modello vale per una tabella o una vista specifica nel progetto e può essere stampato. <strong>Modulo personalizzato</strong> alterna il modulo progettato e quello automatico per tutti; disattivarlo non cancella i dati inseriti.</li>
+</ul>
+<h3>Liste, tassonomie e risultati</h3>
+<ul>
 <li>Definizione e importazione libere di tassonomie</li>
 <li>Definizione e importazione libere di liste</li>
+<li>Scelta di unità predefinite da liste definite autonomamente</li>
 <li>Selezione di grafici predefiniti, possibilità di creare i propri</li>
 <li>Possibilità di creare rapporti personalizzati a livello di progetto e sottoprogetto, con integrazione dei grafici</li>
+<li>Selezione di <a href="/docs/quality-controls" target="_blank">controlli di qualità</a> ed <a href="/docs/exports" target="_blank">esportazioni</a> predefiniti, possibilità di crearne di propri. Scrivere query personalizzate richiede conoscenze SQL. I controlli segnalano record sospetti; non sono un processo di approvazione che blocca l’inserimento dei dati.</li>
+<li>Disponibile in 4 lingue: tedesco, francese, italiano, inglese</li>
+</ul>
+<h3>Mappe e scambio di dati</h3>
+<ul>
 <li>Possibilità di importare osservazioni da qualsiasi fonte</li>
 <li>Integrazione di diverse fonti per livelli mappa (WMS, WFS, importazioni...)<ul>
 <li>Per geometrie suddivise, selezionare insieme i file, spuntare i livelli desiderati e scegliere il campo UUID di ogni livello (non necessario per un singolo oggetto). L’aggiunta o la sostituzione avviene una sola volta per oggetto su tutti i livelli selezionati. In caso di errore non viene modificato nulla.</li>
@@ -46,12 +65,28 @@
 <li>Il globo accanto a «Mostra il centro della mappa» permette di scegliere tra WGS84 e i sistemi configurati nel progetto. In modalità progettazione la scelta modifica il valore predefinito del progetto; altrimenti vale solo per il tuo account su questo dispositivo.</li>
 </ul>
 </li>
-<li>Selezione di controlli qualità predefiniti, possibilità di creare i propri</li>
-<li>Selezione di esportazioni predefinite, possibilità di creare le proprie</li>
-<li>Disponibile in 4 lingue: tedesco, francese, italiano, inglese</li>
 </ul>
+<h2>Quando la configurazione non basta</h2>
+<p>La configurazione ha dei limiti. Esigenze come le seguenti possono richiedere sviluppo anziché un’altra impostazione:</p>
+<ul>
+<li>Uno strumento di inserimento specializzato, un rilievo sul campo in più passaggi o un modulo non realizzabile con i componenti di layout esistenti</li>
+<li>Un metodo di valutazione specifico di un’organizzazione o calcoli che coinvolgono più record</li>
+<li>Un processo di invio e approvazione con passaggi di revisione obbligatori o notifiche</li>
+<li>Scambio automatico di dati con il sistema di un’altra organizzazione</li>
+</ul>
+<p>L’approccio proposto è verificare prima la configurazione esistente, poi aggiungere funzionalità riutilizzabili all’applicazione comune se possono servire anche ad altri progetti. Un comportamento davvero specifico di un progetto potrebbe essere realizzato con una piccola estensione di codice, mantenendo il modello dei dati, i permessi e la sincronizzazione comuni.</p>
+<p><strong>Le estensioni di codice specifiche di un progetto sono attualmente una proposta, non una funzione che i designer possono attivare o caricare.</strong> Ambito, costi e manutenzione andrebbero concordati. Modificare un solo modulo non richiede di per sé una copia dell’intera applicazione o un nuovo server.</p>
+<p>La gestione separata è un’altra questione: requisiti sul luogo di archiviazione dei dati, un’infrastruttura propria o date di aggiornamento indipendenti possono giustificarla. Vanno discussi prima dell’avvio del progetto, indipendentemente dalla progettazione dei moduli.</p>
 <h2>Come?</h2>
 <p>Devi riflettere fin dall&#39;inizio su come organizzare al meglio il tuo progetto e su come utilizzare arten-fördern.app per farlo.</p>
+<p>Inizia con pochi record rappresentativi:</p>
+<ol>
+<li>Definire la gerarchia, i livelli dei luoghi e le tabelle subordinate necessarie.</li>
+<li>Concordare campi, liste, viste, etichette e layout dei moduli.</li>
+<li>Provare l’inserimento con i futuri collaboratori, anche su un telefono e <a href="/docs/offline" target="_blank">offline</a>, e verificare i loro ruoli.</li>
+<li>Verificare che grafici, rapporti, controlli di qualità ed esportazioni diano i risultati necessari prima di importare grandi quantità di dati.</li>
+<li>Coordinare le riprogettazioni successive: provare prima le modifiche su un piccolo esempio ed <a href="/docs/exports" target="_blank">esportare il progetto esistente</a> prima di cambiamenti importanti. Le modifiche possono influire sui dati, sui risultati e sulla prossima sincronizzazione di ogni collaboratore.</li>
+</ol>
 <p>Per questo hai tre opzioni:</p>
 <h3>1 «Mi lancio e mi preoccupo della configurazione quando sarà necessario»</h3>
 <p>Mi fa piacere se sottoscrivi un abbonamento per farlo. Ma è probabile che le cose avrebbero potuto andare molto meglio per voi. Le modifiche di configurazione a posteriori possono essere molto dispendiose in termini di tempo e riguardare tutte le persone coinvolte.</p>
