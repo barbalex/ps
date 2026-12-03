@@ -189,8 +189,10 @@ ps tries to be configurable to multiple clients. Many details are geared to that
 - own exports
 - working nav tree centric or map centric
 
-But configuration has its limits. Some clients might want forms designed in a way that is not possible with the currently used tool. Or specific functionality that can not be configured.
+But configuration has its limits. Some clients might want forms designed in a way that is not possible with the currently used tool. Or specific functionality that can not be configured. Not sure what they could all want to have different - can you list some likely wishes?
 
 Is there a way to enable using different code in specific projects while maximizing reusability code and infrastructure in general?
 
 Example: if a client needs a change in a single form in a single project. I don't want to have to fork the entire project and run it separately on a new server. Or would that be the right way to go? What could be options?
+
+Please create a proposal for a way to prepare for or simply deal with such wishes when they come.
