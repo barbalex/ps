@@ -7,6 +7,8 @@ import { RadioGroupField } from '../../components/shared/RadioGroupField.tsx'
 import { Section } from '../../components/shared/Section.tsx'
 import { SectionLevel2 } from '../../components/shared/SectionLevel2.tsx'
 import { SectionDescription } from '../../components/shared/SectionDescription.tsx'
+import { LabelRecipeEditor } from '../../components/shared/LabelRecipeEditor.tsx'
+import type { LabelElement } from '../../components/shared/LabelCreator/index.tsx'
 import type PlaceLevels from '../../models/public/PlaceLevels.ts'
 
 import '../../form.css'
@@ -15,6 +17,7 @@ import type { FieldChangeHandler } from '../../components/shared/fieldChange.ts'
 type Props = {
   row: PlaceLevels
   onChange: FieldChangeHandler
+  onChangeLabelRecipe: (value: LabelElement[] | null) => Promise<void>
   validations?: Record<string, { state: 'error'; message: string }>
   autoFocusRef?: React.Ref<HTMLInputElement>
 }
@@ -35,11 +38,25 @@ type TableView = {
 export const PlaceLevelForm = ({
   row,
   onChange,
+  onChangeLabelRecipe,
   validations,
   autoFocusRef,
 }: Props) => {
   const { formatMessage, locale } = useIntl()
   const lang = locale.split('-')[0]
+  const projectResult = useLiveQuery<{ places_label_by: string | null; places_label_recipe: unknown }>(
+    'SELECT places_label_by, places_label_recipe FROM projects WHERE project_id = $1',
+    [row.project_id],
+  )
+  const project = projectResult?.rows[0]
+  const legacyField = project?.places_label_by
+  const legacyRecipe = [{
+    type: 'field' as const,
+    value: legacyField === 'name' ? 'column:name'
+      : legacyField === 'level' ? 'column:level'
+      : !legacyField || legacyField === 'id' ? 'column:place_id'
+      : `data:${legacyField}`,
+  }]
 
   const resTableViews = useLiveQuery(
     `SELECT table_view_id, table_name, name_singular_de, name_singular_en, name_singular_fr, name_singular_it, name_plural_de, name_plural_en, name_plural_fr, name_plural_it
@@ -96,6 +113,17 @@ export const PlaceLevelForm = ({
         validationState={validations?.level?.state}
         validationMessage={validations?.level?.message}
       />
+      {project && (
+        <LabelRecipeEditor
+          projectId={row.project_id}
+          table="places"
+          level={row.level}
+          name="label_recipe"
+          recipe={row.label_recipe ?? project.places_label_recipe ?? legacyRecipe}
+          onChange={(_event, data) => onChangeLabelRecipe(data?.value ?? [])}
+          validation={validations?.label_recipe}
+        />
+      )}
       <Section title={formatMessage({ id: 'XkV5yZ', defaultMessage: 'Name' })}>
         <SectionDescription>
           {formatMessage({

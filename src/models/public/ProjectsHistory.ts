@@ -123,6 +123,8 @@ export default interface ProjectsHistory {
   updated_by: string | null;
 
   geometry: unknown | null;
+
+  places_label_recipe: unknown | null;
 }
 
 /**
@@ -276,6 +278,8 @@ export interface ProjectsHistoryInitializer {
   updated_by?: string | null;
 
   geometry?: unknown | null;
+
+  places_label_recipe?: unknown | null;
 }
 
 /**
@@ -401,4 +405,6 @@ export interface ProjectsHistoryMutator {
   updated_by?: string | null;
 
   geometry?: unknown | null;
+
+  places_label_recipe?: unknown | null;
 }

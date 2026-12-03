@@ -309,6 +309,42 @@ describe('role policies: writes', () => {
 })
 
 describe('role policies: writes the role triggers make as the caller', () => {
+  it('a designer can change a place level recipe and relabel its places', async () => {
+    const level = f.rowId('place_levels', 'own', 'project')
+    expect(await attempt(
+      ids.designer,
+      'UPDATE place_levels SET label_recipe = $1 WHERE place_level_id = $2',
+      [[{ type: 'separator', value: 'Level' }], level],
+    )).toBeNull()
+    const labels = await run(ids.designer, 'SELECT label FROM places WHERE place_id = $1', [own.place])
+    expect(labels.rows[0]?.label).toBe('Level')
+    expect(await attempt(ids.designer, 'UPDATE place_levels SET label_recipe = NULL WHERE place_level_id = $1', [level])).toBeNull()
+  })
+
+  it('a designer can change the place label recipe and relabel the project', async () => {
+    const recipe = [{ type: 'separator', value: 'Place' }]
+    expect(
+      await attempt(
+        ids.designer,
+        'UPDATE projects SET places_label_recipe = $1 WHERE project_id = $2',
+        [recipe, own.project],
+      ),
+    ).toBeNull()
+    const labels = await run(
+      ids.designer,
+      'SELECT label FROM places WHERE place_id = $1',
+      [own.place],
+    )
+    expect(labels.rows[0]?.label).toBe('Place')
+    expect(
+      await attempt(
+        ids.designer,
+        'UPDATE projects SET places_label_recipe = NULL WHERE project_id = $1',
+        [own.project],
+      ),
+    ).toBeNull()
+  })
+
   it('the owner of an account creates a project and becomes its owner', async () => {
     const project = randomUUID()
     expect(

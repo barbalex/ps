@@ -169,6 +169,8 @@ export default interface Projects {
   updated_by: string | null;
 
   geometry: unknown | null;
+
+  places_label_recipe: unknown | null;
 }
 
 /**
@@ -413,6 +415,8 @@ export interface ProjectsInitializer {
   updated_by?: string | null;
 
   geometry?: unknown | null;
+
+  places_label_recipe?: unknown | null;
 }
 
 /**
@@ -579,4 +583,6 @@ export interface ProjectsMutator {
   updated_by?: string | null;
 
   geometry?: unknown | null;
+
+  places_label_recipe?: unknown | null;
 }

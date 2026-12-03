@@ -668,6 +668,7 @@ export const SqlInitializer = () => {
           projectAreaLayerSql,
           mapProvidersSql,
           triggersSql,
+          labelRecipesSql,
           writeAccessHelpersSql,
           repairNestedGeometriesRaw,
         ] = await Promise.all([
@@ -693,6 +694,7 @@ export const SqlInitializer = () => {
           import(`../sql/projectAreaLayer.sql?raw`).then((m) => m.default),
           import(`../sql/mapProviders.sql?raw`).then((m) => m.default),
           import(`../sql/triggers.sql?raw`).then((m) => m.default),
+          import(`../sql/labelRecipes.sql?raw`).then((m) => m.default),
           import(`../sql/writeAccessHelpers.sql?raw`).then((m) => m.default),
           // the geometry repair is part of the initialization too: changes
           // to it must re-run the routine
@@ -720,6 +722,7 @@ export const SqlInitializer = () => {
             projectAreaLayerSql,
             mapProvidersSql,
             triggersSql,
+            labelRecipesSql,
             writeAccessHelpersSql,
             repairNestedGeometriesRaw,
           ].join('\n;\n'),
@@ -828,6 +831,7 @@ export const SqlInitializer = () => {
             healExistingDbSql,
             'healExistingDbSql (duplicate-guard triggers et al)',
           )
+          await exec(labelRecipesSql, 'labelRecipes.sql')
           await exec(writeAccessHelpersSql, 'writeAccessHelpers.sql')
           await exec(
             syncIgnoreDuplicateInsertTriggersSql,
@@ -885,6 +889,7 @@ export const SqlInitializer = () => {
         await exec(projectAreaSql, 'projectArea.sql')
         await exec(ownVectorLayersSql, 'ownVectorLayers.sql')
         await exec(triggersSql, 'triggers.sql')
+        await exec(labelRecipesSql, 'labelRecipes.sql')
         await exec(projectAreaLayerSql, 'projectAreaLayer.sql')
         await exec(mapProvidersSql, 'mapProviders.sql')
         await exec(writeAccessHelpersSql, 'writeAccessHelpers.sql')

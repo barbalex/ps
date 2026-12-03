@@ -5,6 +5,7 @@ import { isEqual } from 'es-toolkit'
 import { useIntl } from 'react-intl'
 
 import { treeOpenNodesSetAtom, languageAtom } from '../store.ts'
+import { tableViewLabel } from './tableViewLabel.ts'
 
 type Props = {
   projectId: string
@@ -29,6 +30,7 @@ type ViewData = {
   name_singular_fr: string | null
   name_singular_it: string | null
   label_by: unknown
+  label_recipe: unknown
 }
 
 export const useTableActionNavData = ({
@@ -45,22 +47,13 @@ export const useTableActionNavData = ({
   const location = useLocation()
 
   const resView = useLiveQuery<ViewData>(
-    `SELECT name_singular_de, name_singular_en, name_singular_fr, name_singular_it, label_by FROM table_views WHERE table_view_id = $1`,
+    `SELECT name_singular_de, name_singular_en, name_singular_fr, name_singular_it, label_by, label_recipe FROM table_views WHERE table_view_id = $1`,
     [tableViewId],
   )
   const view = resView?.rows?.[0]
   const viewNameSingular =
     view?.[`name_singular_${language}`] ?? view?.name_singular_de
-  const labelBy = (view?.label_by ?? []) as string[]
-
-  // rows are labeled in apf2 manner: 4-digit year, then the value of each
-  // field in label_by, separated by ": " — e.g. "2019: Kontrolle"
-  const viewLabelSql = `coalesce(lpad(extract(year from actions.date)::text, 4, '0'), '(kein Jahr)')${labelBy
-    .map(
-      (field) =>
-        ` || ': ' || coalesce(actions.data->>'${field}', '(kein ${field.charAt(0).toUpperCase()}${field.slice(1)})')`,
-    )
-    .join('')}`
+  const viewLabel = tableViewLabel('actions', view)
 
   const sql = `
       WITH
@@ -69,7 +62,7 @@ export const useTableActionNavData = ({
         files_count AS (SELECT count(*) FROM files WHERE action_id = '${actionId}')
       SELECT
         action_id,
-        ${viewLabelSql} AS label,
+        ${viewLabel.sql} AS label,
         action_quantities_count.count AS action_quantities_count,
         action_taxa_count.count AS action_taxa_count,
         files_count.count AS files_count
@@ -80,7 +73,7 @@ export const useTableActionNavData = ({
         files_count
       WHERE
         actions.action_id = '${actionId}'`
-  const res = useLiveQuery<NavData>(sql)
+  const res = useLiveQuery<NavData>(sql, viewLabel.params)
   const loading = res === undefined
   const nav: NavData | undefined = res?.rows?.[0]
 

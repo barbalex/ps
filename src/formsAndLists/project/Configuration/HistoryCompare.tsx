@@ -253,6 +253,10 @@ export const ProjectConfigurationHistoryCompare = () => {
         id: 'eG9HiJ',
         defaultMessage: 'Orte beschriften nach',
       },
+      places_label_recipe: {
+        id: 'labelRecipeTitle',
+        defaultMessage: 'Eigene Zeilenbeschriftung',
+      },
       places_order_by: {
         id: 'fK0LmN',
         defaultMessage: 'Orte sortieren nach',

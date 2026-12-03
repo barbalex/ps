@@ -85,6 +85,10 @@ export const Configuration = ({ from }: { from: string }) => {
     data?: FieldChangeData,
   ) => {
     const { name, value } = getValueFromChange(e, data)
+    await updateField(name, value)
+  }
+
+  const updateField = async (name: string, value: unknown) => {
     // only change if value has changed: maybe only focus entered and left
     if ((row as unknown as Record<string, unknown>)[name] === value) return
 
@@ -182,8 +186,16 @@ export const Configuration = ({ from }: { from: string }) => {
           />
         }
       />
-      <div className="form-container" role="tabpanel" aria-labelledby="form">
-        <Type row={row} onChange={onChange} validations={validations} />
+      <div
+        className="form-container"
+        role="tabpanel"
+        aria-labelledby="form"
+      >
+        <Type
+          row={row}
+          onChange={onChange}
+          validations={validations}
+        />
         <Section
           title={formatMessage({
             id: 'aQ5RsT',
@@ -810,18 +822,6 @@ export const Configuration = ({ from }: { from: string }) => {
             extraFieldNames={['id']}
             from={from}
           />
-          <LabelBy
-            label={formatMessage({
-              id: 'eG9HiJ',
-              defaultMessage: 'Orte beschriften nach',
-            })}
-            name="places_label_by"
-            table="places"
-            value={row.places_label_by ?? ''}
-            onChange={onChange}
-            extraFieldNames={['id', 'level']}
-            from={from}
-          />
           <FieldList
             label={formatMessage({
               id: 'fK0LmN',
@@ -831,6 +831,7 @@ export const Configuration = ({ from }: { from: string }) => {
             table="projects"
             fieldsTable="places"
             id={projectId!}
+            idField="project_id"
             value={row.places_order_by}
             from={from}
           />

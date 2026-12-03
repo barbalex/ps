@@ -18,6 +18,8 @@ Deshalb ist arten-fördern.app stark konfigurierbar:
 - Wahl, welche Fähigkeiten verwendet werden und wie sie angezeigt werden
 - Wahl der Anzahl Stufen für Orte (1 oder 2)
 - Freie Benennung der Ort-Stufen
+- In jeder Ort-Stufe lässt sich eine eigene Zeilenbeschriftung aus Standardfeldern, eigenen Feldern und frei wählbaren Trennzeichen zusammenstellen. Ansichten von Kontrollen und Massnahmen können ihre Zeilen unabhängig davon beschriften; bestehende Regeln erscheinen im Werkzeug. Eine geleerte Ortsbeschriftung verwendet die ID, eine geleerte Ansichtsbeschriftung das Jahr.
+- Eine Änderung der Ortsbeschriftung berechnet bestehende Beschriftungen neu und synchronisiert geänderte Orte auf die Geräte. Bei grossen bestehenden Projekten kann das Aufwand und Datenverkehr verursachen. Die Gestaltung möglichst zu Beginn planen; spätere Änderungen mit den Beteiligten vorbereiten.
 - Wahl, in welchen Ort-Stufen welche Fähigkeiten genutzt werden (Massnahmen, Kontrollen, Berichte etc.)
 - Möglichkeit in vielen Tabellen eigene Felder zu ergänzen
   - Unter **Hinweise zur Eingabe** kann eine Anleitung als Klartext stehen. Unter **Folgefrage abhängig von** ein anderes Feld desselben Formulars wählen und festlegen, ob es beantwortet, unbeantwortet oder mit einem bestimmten Wert beantwortet sein muss. Bei Listen den Code eingeben; bei Mehrfachauswahl genügt ein passender Code. **Nein** und null als Zahl gelten als Antworten. Ohne Bezugsfeld wird die Frage immer angezeigt. Ausblenden löscht keine Antwort. Filter und Entwurfsansicht zeigen weiterhin alle Felder.

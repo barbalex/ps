@@ -11,20 +11,23 @@ import { DropIndicator } from '@atlaskit/pragmatic-drag-and-drop-react-drop-indi
 import { BsArrowsMove } from 'react-icons/bs'
 
 import { BetweenCharacters } from './BetweenCharacters.tsx'
-import {
-  isLabelCreatorData,
-  labelCreatorItemKey,
-} from '../dnd.ts'
+import { isLabelCreatorData, labelCreatorItemKey } from '../dnd.ts'
 import { LabelElement } from '../index.tsx'
 import styles from './TargetElements.module.css'
 
 interface TargetElementsProps {
-  label: ({ type: 'field' | 'separator'; value: string; id?: string })[] | null
+  label: { type: 'field' | 'separator'; value: string; id?: string }[] | null
   onChange: (newLabel: LabelElement[] | null) => void
   instanceId: symbol
+  fieldNames?: Record<string, string>
 }
 
-export const TargetElements = ({ label, onChange, instanceId }: TargetElementsProps) => {
+export const TargetElements = ({
+  label,
+  onChange,
+  instanceId,
+  fieldNames,
+}: TargetElementsProps) => {
   const containerRef = useRef<HTMLDivElement>(null)
   const [isDraggingOver, setIsDraggingOver] = useState(false)
 
@@ -64,12 +67,16 @@ export const TargetElements = ({ label, onChange, instanceId }: TargetElementsPr
     >
       {label?.map((labelElement, index) => (
         <TargetElement
-          key={labelElement.id ?? `${labelElement.type}-${labelElement.value}-${index}`}
+          key={
+            labelElement.id ??
+            `${labelElement.type}-${labelElement.value}-${index}`
+          }
           labelElement={labelElement}
           label={label}
           onChange={onChange}
           index={index}
           instanceId={instanceId}
+          fieldNames={fieldNames}
         />
       ))}
     </div>
@@ -78,10 +85,11 @@ export const TargetElements = ({ label, onChange, instanceId }: TargetElementsPr
 
 interface TargetElementProps {
   labelElement: { type: 'field' | 'separator'; value: string; id?: string }
-  label: ({ type: 'field' | 'separator'; value: string; id?: string })[] | null
+  label: { type: 'field' | 'separator'; value: string; id?: string }[] | null
   onChange: (newLabel: LabelElement[] | null) => void
   index: number
   instanceId: symbol
+  fieldNames?: Record<string, string>
 }
 
 const TargetElement = ({
@@ -90,6 +98,7 @@ const TargetElement = ({
   onChange,
   index,
   instanceId,
+  fieldNames,
 }: TargetElementProps) => {
   const elementRef = useRef<HTMLDivElement>(null)
   const [isDragging, setIsDragging] = useState(false)
@@ -150,12 +159,15 @@ const TargetElement = ({
   }, [index, instanceId, labelElement])
 
   return (
-    <div ref={elementRef} className={styles.elementContainer}>
+    <div
+      ref={elementRef}
+      className={styles.elementContainer}
+    >
       {labelElement.type === 'field' ?
         <div
           className={`${styles.fieldElement}${isDragging ? ` ${styles.fieldElementDragging}` : ''}`}
         >
-          {labelElement.value}
+          {fieldNames?.[labelElement.value] ?? labelElement.value}
           <BsArrowsMove className={styles.fieldHandle} />
         </div>
       : <BetweenCharacters
@@ -168,7 +180,12 @@ const TargetElement = ({
           <BsArrowsMove className={styles.fieldHandle} />
         </BetweenCharacters>
       }
-      {closestEdge && <DropIndicator edge={closestEdge} gap="1px" />}
+      {closestEdge && (
+        <DropIndicator
+          edge={closestEdge}
+          gap="1px"
+        />
+      )}
     </div>
   )
 }
