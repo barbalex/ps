@@ -52,16 +52,16 @@ const isUpdateInFlight = (pending: PendingUpdate | null): boolean =>
   Date.now() - pending.startedAt <= GIVE_UP_AFTER_MS
 
 /**
- * The service worker can keep a stale bundle running for days
- * (registerType: 'autoUpdate' only swaps in after a reload). This
+ * An open tab can keep running a stale bundle after a deployment. This
  * banner compares the running version against /version.json (emitted
  * by vite.config.ts, never cached by sw or Netlify) and offers a
  * worker update. Stale clients otherwise fail silently against
  * the api. Ported from apflora (apf2).
  *
- * The reload takes the new page from the network (prepareAppUpdate.ts); the
- * worker catches up in the background. The handshake survives reloads in
- * localStorage and gives up after MAX_UPDATE_ATTEMPTS.
+ * The new page is fetched directly into the current document
+ * (prepareAppUpdate.ts); the worker catches up in the background. The
+ * handshake survives document replacement in localStorage and gives up
+ * after MAX_UPDATE_ATTEMPTS.
  *
  * A dismissed banner only hides it for as long as this bundle runs —
  * stale clients degrade the shared api for everyone, so the update is
@@ -78,7 +78,7 @@ export const VersionCheck = () => {
     () => localStorage.getItem(DISMISSED_KEY) === appVersion,
   )
   // an update started by this or a previous (stale) bundle is in
-  // flight; carried across reloads via localStorage
+  // flight; carried across document replacement via localStorage
   const [pending, setPending] = useState(readPendingUpdate)
   const [updateFailed, setUpdateFailed] = useState(false)
   const preparing = useRef<Promise<void> | null>(null)
@@ -99,12 +99,11 @@ export const VersionCheck = () => {
       return
     }
     let active = true
-    preparing.current ??= prepareAppUpdate(navigator.serviceWorker)
+    preparing.current ??= prepareAppUpdate()
     void preparing.current.then(
       () => {
         if (!active) return
         writePendingUpdate({ ...pending, attempts: pending.attempts + 1 })
-        window.location.reload()
       },
       (error: unknown) => {
         if (!active) return

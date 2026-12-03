@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test'
 
 // Vite dev mode doesn't install a worker. Serve revisions on an isolated
 // origin so Chromium exercises real install, activation and offline navigation.
-test('updating reloads straight into the new page, and keeps the old worker offline and when the new page is not reachable', async ({
+test('updating loads the new page during worker installation and preserves offline data', async ({
   page,
   context,
 }) => {
@@ -15,8 +15,18 @@ test('updating reloads straight into the new page, and keeps the old worker offl
   let version = 1
   // the network does not hold the new page (yet)
   let unreachable = false
+  let releaseInstall: (() => void) | undefined
+  let installRequestSeen: (() => void) | undefined
+  const installRequested = new Promise<void>((resolve) => {
+    installRequestSeen = resolve
+  })
   const server = createServer((req, res) => {
     res.setHeader('Cache-Control', 'no-store')
+    if (req.url === '/install-block') {
+      releaseInstall = () => res.end('ready')
+      installRequestSeen?.()
+      return
+    }
     if (req.url === '/update.js') {
       res.setHeader('Content-Type', 'text/javascript')
       return res.end(helper)
@@ -24,18 +34,25 @@ test('updating reloads straight into the new page, and keeps the old worker offl
     if (req.url === '/sw.js') {
       res.setHeader('Content-Type', 'text/javascript')
       return res.end(`
-        self.addEventListener('install', e => e.waitUntil(
-          caches.open('shell-${version}').then(c => c.addAll(['/', '/update.js']))
-        ))
+        const build = ${version}
+        self.addEventListener('install', e => e.waitUntil((async () => {
+          const cache = await caches.open('shell-' + build)
+          await cache.addAll(['/', '/update.js'])
+          ${version === 2 ? "await fetch('/install-block')" : ''}
+        })()))
         self.addEventListener('activate', e => e.waitUntil(self.clients.claim()))
+        self.addEventListener('message', e => {
+          if (e.data?.type === 'SKIP_WAITING') e.waitUntil(self.skipWaiting())
+          else e.ports[0]?.postMessage(build)
+        })
         self.addEventListener('fetch', e => {
-          const shell = caches.open('shell-${version}')
+          const shell = caches.open('shell-' + build)
           if (e.request.mode === 'navigate') e.respondWith(shell.then(c => c.match('/')))
           else if (e.request.url.endsWith('/update.js')) e.respondWith(shell.then(c => c.match('/update.js')))
         })
       `)
     }
-    if (unreachable) {
+    if (unreachable && req.url?.startsWith('/index.html?update=')) {
       res.statusCode = 503
       return res.end()
     }
@@ -46,7 +63,7 @@ test('updating reloads straight into the new page, and keeps the old worker offl
         import {prepareAppUpdate} from '/update.js'
         navigator.serviceWorker.register('/sw.js')
         window.update = async () => {
-          try { await prepareAppUpdate(navigator.serviceWorker); location.reload() }
+          try { await prepareAppUpdate() }
           catch { document.querySelector('button').textContent = 'Retry' }
         }
       </script>`)
@@ -65,13 +82,55 @@ test('updating reloads straight into the new page, and keeps the old worker offl
       ),
     )
 
-    // the new page is reachable: the old worker goes, the reload takes the
-    // new page from the network, and the page's own registration brings a
-    // worker for the new version back
+    // Hold the new worker in its install event. The old worker remains in
+    // control, but fetched HTML replaces this document without navigating
+    // through the old worker's cached page.
     version = 2
+    await page.evaluate(async () =>
+      (await navigator.serviceWorker.getRegistration())?.update(),
+    )
+    await installRequested
+    expect(releaseInstall).toBeDefined()
     await page.getByRole('button', { name: 'Update' }).click()
     await expect(page.getByRole('heading')).toHaveText('Version 2')
-    await page.waitForFunction(() => !!navigator.serviceWorker.controller)
+    expect(
+      await page.evaluate(
+        async () =>
+          (await navigator.serviceWorker.getRegistration())?.installing?.state,
+      ),
+    ).toBe('installing')
+    expect(
+      await page.evaluate(async () => (await caches.match('/saved'))?.text()),
+    ).toBe('attachment')
+
+    // The replacement can finish and take control after the new page is
+    // already running, and the existing offline cache remains available.
+    const reloaded = page.waitForNavigation({ waitUntil: 'domcontentloaded' })
+    releaseInstall?.()
+    await reloaded
+    await expect(page.getByRole('heading')).toHaveText('Version 2')
+    await page.waitForFunction(
+      async () =>
+        (await navigator.serviceWorker.getRegistration())?.installing === null,
+      undefined,
+      { timeout: 10_000 },
+    )
+    const activeVersion = await page.evaluate(
+      () =>
+        new Promise((resolve) => {
+          const registrationPromise = navigator.serviceWorker.getRegistration()
+          void registrationPromise.then((registration) => {
+            const channel = new MessageChannel()
+            const timeout = setTimeout(() => resolve(null), 1000)
+            channel.port1.onmessage = (event) => {
+              clearTimeout(timeout)
+              resolve(event.data)
+            }
+            registration?.active?.postMessage('get-version', [channel.port2])
+          })
+        }),
+    )
+    expect(activeVersion).toBe(2)
     expect(await page.evaluate(() => caches.has('shell-2'))).toBe(true)
 
     // the new page is not reachable: nothing is let go, the old version stays
