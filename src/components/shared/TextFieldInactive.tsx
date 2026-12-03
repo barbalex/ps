@@ -15,7 +15,12 @@ type Props = Omit<InputProps, 'value'> &
     value?: string | number
   }
 
-export const TextFieldInactive = (props: Props) => {
+export const TextFieldInactive = ({
+  label,
+  validationMessage,
+  validationState,
+  ...inputProps
+}: Props) => {
   const styles = useStyles()
   const { formatMessage } = useIntl()
 
@@ -24,18 +29,17 @@ export const TextFieldInactive = (props: Props) => {
   return (
     <Field
       label={
-        props.label ??
-        formatMessage({ id: 'bCQuRv', defaultMessage: '(kein Label)' })
+        label ?? formatMessage({ id: 'bCQuRv', defaultMessage: '(kein Label)' })
       }
-      validationMessage={props.validationMessage}
-      validationState={props.validationState ?? 'none'}
+      validationMessage={validationMessage}
+      validationState={validationState ?? 'none'}
     >
       <Input
         appearance="underline"
-        {...props}
-        value={(props.value ?? '') as string}
+        {...inputProps}
+        value={(inputProps.value ?? '') as string}
         onChange={(e) => {
-          if (!changed && e.target.value !== props.value) {
+          if (!changed && e.target.value !== inputProps.value) {
             setChanged(true)
           }
         }}
@@ -50,7 +54,7 @@ export const TextFieldInactive = (props: Props) => {
               id: 'bCPrSt',
               defaultMessage: '{label} kann nicht geändert werden',
             },
-            { label: props.label },
+            { label },
           )}
         </Body1>
       )}
