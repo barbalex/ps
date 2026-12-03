@@ -238,6 +238,16 @@ preview account (34 MB on its first sync), by one-off probe scripts.
   stages that resume without applying anything. Polled every 20 ms since:
   the reload shows the project at 3.8 s instead of 6.8 s, a first sync is
   2 s sooner.
+- **Startup catalog work (2026-12-03).** The dependency lookup now reads
+  `pg_constraint` directly, rather than joining the information-schema
+  views: on the dev preview database the query took 3–5 ms instead of
+  150–180 ms, with the same FK edges. The live-notification gate also skips
+  functions already carrying its current body instead of rewriting them on
+  every boot and 30-second pass. In the same local headless Chromium setup,
+  five warm reloads showed the project list in 3.1–3.8 s (four at 3.1–3.3 s),
+  versus about 3.8 s before. The first boot after this change may still need
+  to update the existing functions. Neither change bypasses the stages or
+  their post-commit checks.
 - **A slow reload is a re-fetch.** When Electric no longer holds a shape —
   its cache expired, it was restarted, a role change dropped it (section
   22) — the resume gets `409` and the shape is delivered whole again: as

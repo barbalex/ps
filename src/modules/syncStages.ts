@@ -22,16 +22,15 @@ export const dependencyLevels = async (
     table_name: string
     references_table: string
   }>(`
-    SELECT tc.table_name, ccu.table_name AS references_table
-    FROM information_schema.table_constraints tc
-    JOIN information_schema.key_column_usage kcu
-      ON kcu.constraint_schema = tc.constraint_schema
-      AND kcu.constraint_name = tc.constraint_name
-    JOIN information_schema.constraint_column_usage ccu
-      ON ccu.constraint_schema = tc.constraint_schema
-      AND ccu.constraint_name = tc.constraint_name
-    WHERE tc.constraint_type = 'FOREIGN KEY'
-      AND tc.table_schema = 'public'
+    SELECT child.relname AS table_name, parent.relname AS references_table
+    FROM pg_catalog.pg_constraint c
+    JOIN pg_catalog.pg_class child ON child.oid = c.conrelid
+    JOIN pg_catalog.pg_namespace child_ns ON child_ns.oid = child.relnamespace
+    JOIN pg_catalog.pg_class parent ON parent.oid = c.confrelid
+    JOIN pg_catalog.pg_namespace parent_ns ON parent_ns.oid = parent.relnamespace
+    WHERE c.contype = 'f'
+      AND child_ns.nspname = 'public'
+      AND parent_ns.nspname = 'public'
   `)
 
   const parentsOf = new Map<string, Set<string>>(
