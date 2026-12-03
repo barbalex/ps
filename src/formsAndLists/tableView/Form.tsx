@@ -8,8 +8,10 @@ const { Dropdown, Field, Option, Input } = fluentUiReactComponents
 import { TextField } from '../../components/shared/TextField.tsx'
 import { Section } from '../../components/shared/Section.tsx'
 import { SectionDescription } from '../../components/shared/SectionDescription.tsx'
+import { LabelRecipeEditor } from '../../components/shared/LabelRecipeEditor.tsx'
 import { tableViewTables, tableViewTableLabel, singleRowTableViewTables } from '../../modules/tableViewTables.ts'
 import { uniqFieldsByName } from '../../modules/fieldTableLabel.ts'
+import { legacyTableViewRecipe } from '../../modules/tableViewLabel.ts'
 import type TableViews from '../../models/public/TableViews.ts'
 import type { TableRowFilter } from '../../store.ts'
 
@@ -170,7 +172,18 @@ export const TableViewForm = ({
         {!isSingleRowTable && <FilterEditor row={row} onChange={onChange} />}
         <FieldGroupEditor row={row} onChange={onChange} />
         {!isSingleRowTable && (
-          <LabelByEditor row={row} onChange={onChange} />
+          <>
+            {(row.table_name == null || row.table_name === 'checks' || row.table_name === 'actions') && (
+              <LabelRecipeEditor
+                projectId={row.project_id}
+                table={row.table_name === 'actions' ? 'actions' : 'checks'}
+                name="label_recipe"
+                recipe={row.label_recipe ?? legacyTableViewRecipe(row.label_by)}
+                onChange={(event, data) => onChange(event, { value: data?.value ?? [] })}
+                validation={validations.label_recipe}
+              />
+            )}
+          </>
         )}
         <TextField
           label={formatMessage({ id: 'Pq7nWk', defaultMessage: 'Sortierwert' })}
@@ -192,7 +205,6 @@ export const TableViewForm = ({
     </>
   )
 }
-
 /**
  * Chooses the optional field group of the view: the view then shows only
  * the group's columns (Feldergruppen are managed in the project
@@ -469,77 +481,5 @@ const FilterEditor = ({
         </Field>
       )}
     </>
-  )
-}
-
-/**
- * Chooses the data field appended to the year when labeling the rows of the
- * view (apf2 manner: "2019: Kontrolle"). None = year only.
- */
-const LabelByEditor = ({
-  row,
-  onChange,
-}: {
-  row: TableViews
-  onChange: (e: React.ChangeEvent<HTMLElement>, data?: unknown) => void
-}) => {
-  const { formatMessage } = useIntl()
-  const projectId = row.project_id as string | null
-  const tableName = (row.table_name ?? 'checks') as string
-
-  const resFields = useLiveQuery(
-    `SELECT name, field_label FROM fields WHERE project_id = $1 AND table_name = $2 ORDER BY field_label`,
-    [projectId, tableName],
-  )
-  // a view is not bound to one place level — fields of several levels share
-  // the name, and label_by addresses fields by name: show each name once
-  const fields = uniqFieldsByName(
-    (resFields?.rows ?? []) as {
-      name: string
-      field_label: string | null
-    }[],
-  )
-
-  const labelBy = (row.label_by ?? []) as string[]
-  const selectedField = labelBy[0] ?? ''
-
-  const setLabelBy = (fieldName: string) => {
-    onChange({ target: { name: 'label_by', type: 'change' } } as never, {
-      value: fieldName ? [fieldName] : null,
-    })
-  }
-
-  return (
-    <Field
-      label={formatMessage({
-        id: '0kZ1wM',
-        defaultMessage: 'Zeilen beschriften mit (zusätzlich zum Jahr)',
-      })}
-    >
-      <Dropdown
-        value={
-          selectedField
-            ? (fields.find((f) => f.name === selectedField)?.field_label ??
-              selectedField)
-            : formatMessage({ id: '1lA2wN', defaultMessage: 'nur Jahr' })
-        }
-        onOptionSelect={(_e, data) => {
-          setLabelBy((data.optionValue ?? '') as string)
-        }}
-        selectedOptions={selectedField ? [selectedField] : []}
-      >
-        <Option
-          value=""
-          text={formatMessage({ id: '1lA2wN', defaultMessage: 'nur Jahr' })}
-        >
-          {formatMessage({ id: '1lA2wN', defaultMessage: 'nur Jahr' })}
-        </Option>
-        {fields.map((f) => (
-          <Option key={f.name} value={f.name} text={f.field_label ?? f.name}>
-            {f.field_label ?? f.name}
-          </Option>
-        ))}
-      </Dropdown>
-    </Field>
   )
 }

@@ -9,6 +9,7 @@ import { filterStringFromFilter } from './filterStringFromFilter.ts'
 import { useProjectAreaFilter } from './useProjectAreaFilter.ts'
 import { andFilters } from './projectAreaFilter.ts'
 import { buildNavLabel } from './buildNavLabel.ts'
+import { tableViewLabel } from './tableViewLabel.ts'
 import { treeOpenNodesSetAtom, languageAtom } from '../store.ts'
 import type { TableRowFilter } from '../store.ts'
 
@@ -25,6 +26,7 @@ type ViewData = {
   table_name: string | null
   filter: unknown
   label_by: unknown
+  label_recipe: unknown
   name_singular_de: string | null
   name_singular_en: string | null
   name_singular_fr: string | null
@@ -90,15 +92,7 @@ export const useTableChecksNavData = ({
   )
   const isFiltered = !!filterString
 
-  // rows are labeled in apf2 manner: 4-digit year, then the value of each
-  // field in label_by, separated by ": " — e.g. "2019: Kontrolle"
-  const labelBy = (view?.label_by ?? []) as string[]
-  const viewLabelSql = `coalesce(lpad(extract(year from checks.date)::text, 4, '0'), '(kein Jahr)')${labelBy
-    .map(
-      (field) =>
-        ` || ': ' || coalesce(checks.data->>'${field}', '(kein ${field.charAt(0).toUpperCase()}${field.slice(1)})')`,
-    )
-    .join('')}`
+  const viewLabel = tableViewLabel('checks', view)
 
   const sql =
     isOpen ?
@@ -108,7 +102,7 @@ export const useTableChecksNavData = ({
         count_filtered AS (SELECT count(*) FROM checks WHERE place_id = '${placeId2 ?? placeId}'${hasViewFilter ? ` AND (${viewFilterString})` : ''}${isFiltered ? ` AND (${filterString})` : ''})
       SELECT
         check_id AS id,
-        ${viewLabelSql} AS label,
+        ${viewLabel.sql} AS label,
         count_unfiltered.count AS count_unfiltered,
         count_filtered.count AS count_filtered
       FROM checks, count_unfiltered, count_filtered
@@ -127,7 +121,7 @@ export const useTableChecksNavData = ({
         count_filtered.count AS count_filtered
       FROM count_unfiltered, count_filtered
     `
-  const res = useLiveQuery<NavData[number]>(sql)
+  const res = useLiveQuery<NavData[number]>(sql, isOpen ? viewLabel.params : [])
 
   const loading = res === undefined
 

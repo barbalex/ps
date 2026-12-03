@@ -129,6 +129,8 @@ export default interface PlaceLevels {
   updated_at: Date;
 
   updated_by: string | null;
+
+  label_recipe: unknown | null;
 }
 
 /**
@@ -334,6 +336,8 @@ export interface PlaceLevelsInitializer {
   updated_at?: Date;
 
   updated_by?: string | null;
+
+  label_recipe?: unknown | null;
 }
 
 /**
@@ -460,4 +464,6 @@ export interface PlaceLevelsMutator {
   updated_at?: Date;
 
   updated_by?: string | null;
+
+  label_recipe?: unknown | null;
 }

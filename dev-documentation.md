@@ -238,6 +238,16 @@ preview account (34 MB on its first sync), by one-off probe scripts.
   stages that resume without applying anything. Polled every 20 ms since:
   the reload shows the project at 3.8 s instead of 6.8 s, a first sync is
   2 s sooner.
+- **Startup catalog work (2026-12-03).** The dependency lookup now reads
+  `pg_constraint` directly, rather than joining the information-schema
+  views: on the dev preview database the query took 3–5 ms instead of
+  150–180 ms, with the same FK edges. The live-notification gate also skips
+  functions already carrying its current body instead of rewriting them on
+  every boot and 30-second pass. In the same local headless Chromium setup,
+  five warm reloads showed the project list in 3.1–3.8 s (four at 3.1–3.3 s),
+  versus about 3.8 s before. The first boot after this change may still need
+  to update the existing functions. Neither change bypasses the stages or
+  their post-commit checks.
 - **A slow reload is a re-fetch.** When Electric no longer holds a shape —
   its cache expired, it was restarted, a role change dropped it (section
   22) — the resume gets `409` and the shape is delivered whole again: as
@@ -879,8 +889,8 @@ its own breadcrumbs, its own list form and edit form — parallel to the
   view — same format and semantics as the user's table row filters.
 - **Columns**: an optional field group (`field_group_id`) selects the
   columns — the edit form then renders only the group's fields, in the
-  usual form order. The list labels are unaffected (they are built from
-  `label_by`). Fields of groups used by a view are **reserved**: they
+  usual form order. The list labels are unaffected (they follow the view's
+  label recipe, or the legacy `label_by`). Fields of groups used by a view are **reserved**: they
   only render in the views whose group contains them, not in the plain
   form of the table (nor in groupless views). Design mode ignores the
   reservation — designers always see all fields.
@@ -902,7 +912,7 @@ Implemented runtimes:
   `.../places/<placeId>/table-views/<tableViewId>/actions/**` (both
   levels), nav hooks `useTableActionsNavData`/`useTableActionNavData`,
   `createAction` presets the view's filter values, the action form shows
-  only the view's field group, row labels follow `label_by`. Enabled per
+  only the view's field group, row labels follow its recipe or legacy `label_by`. Enabled per
   place level via the same `place_levels.table_views` map (the switches
   in the place level form list the views of checks, actions and places)
 - `subprojects` — single-row runtime: every view on `subprojects` renders
@@ -946,7 +956,9 @@ Not implemented: `projects` (removed from the tables list again).
   - `field_group_id`: **optional** field group — the view's edit form
     shows only these columns (null = all columns). Deleting the group
     sets this to null (`ON DELETE SET NULL`)
-  - `label_by`: names of data fields appended to the year when labeling the
+  - `label_recipe`: optional field-and-separator recipe for check/action view
+    labels. The editor displays the equivalent legacy recipe when it is null.
+  - `label_by`: legacy names of data fields appended to the year when labeling the
     view's rows, in apf2 manner (`createComputedLabels.sql`):
     `lpad(year, 4)`, then ": " and the value of each field, e.g.
     "2019: Kontrolle". Fallbacks like apf2: "(kein Jahr)" and "(kein
@@ -1053,8 +1065,31 @@ a filter presets nothing.
    the view's checks as children; the check form shows only the field
    group's fields when the view has one.
 
+Place labels can combine built-in columns and project data fields with literal
+separators (`place_levels.label_recipe`, one per level). Place labels remain stored:
+changing a level's recipe updates only labels that actually change in that level, producing history
+and sync traffic for those rows. Plan redesigns of established projects.
+Check and action views can set their own `table_views.label_recipe`; these
+labels are computed in the navigation query, without rewriting the rows.
+For older views the editor shows the equivalent of `label_by` (year and its
+fields), including imported apflora views. An empty view recipe or one with
+no output uses the year alone. A cleared place-level recipe uses the place
+ID; a place recipe with no output falls back to the existing project rule.
+
 ## Deploying to an existing database
 
+- Label recipes: back up the database, apply `08_labelRecipes.sql` (it adds the
+  columns to the live and history tables and partman templates and replaces the
+  label triggers), and notify PostgREST to reload its schema. Deploy the updated
+  auth shape definitions before the frontend: the table-view and place-level
+  shapes include `label_recipe`. Existing PGlite databases run the mirrored script during
+  initialization. A shape column change can require a refetch; run
+  `e2e/sync-shape-change.spec.ts` and `e2e/offline-sync.spec.ts` against the
+  updated stack before release. Do not apply a production migration without
+  separate authorization. After `08`, apply `32_apfloraPlaceLabelRecipes.sql`
+  on an existing database to install the two imported apflora recipes. It
+  refuses to change a level if any existing label would differ, and does not
+  replace a designer's existing recipe. Fresh databases run it after the seed.
 - Backend: the init SQL is idempotent and heals the rename — `04` renames
   `filtered_views` → `table_views` (table, pk column, constraint, indexes),
   adds `field_group_id` and creates `field_groups`; `05` renames
@@ -2080,15 +2115,28 @@ localStorage) and hidden when running standalone or in desktop view.
 **What the service worker keeps** ([src/sw.ts](src/sw.ts)):
 
 - **The precache:** the app shell, down to the PGlite wasm and its two
-  small extension bundles (`unaccent`, `pg_trgm`) and the icon chunk
-  (`react-icons/md`, 1.9 MB — the marker symbol picker imports the whole
-  set, and the login layout, header, filters and forms all need a piece of
-  it) and the document viewer's chunk (`Viewer-*.js`, 500 KB — shared
+  small extension bundles (`unaccent`, `pg_trgm`), the icons statically
+  imported by the UI and the document viewer's chunk (`Viewer-*.js`, 500 KB — shared
   helpers landed in it, see `precacheIgnores` in
   [vite.config.ts](vite.config.ts)). It is downloaded on every install and
-  update, so large things stay out of it.
+  update, so large things stay out of it. TanStack Router bundles each lazy
+  route screen with its not-found component instead of precaching a separate
+  wrapper per route. Error components remain split separately.
 - **Cold chunks, on first use** (`assets-on-first-use`): the lazily
   loaded features, cached the first time each is requested.
+- **Map marker symbols** (`marker-symbols`): the browser never imports the
+  Material icon namespace. The build converts it to 64 content-hashed JSON
+  files plus a name index. `MarkerSymbolsManager` watches the distinct symbol
+  names in the locally synced layer styles, including hidden layers, and
+  saves just their files directly in Cache Storage. This also works before
+  the first service worker controls the page. A map renders synchronously
+  from memory, redrawing the affected layer when its symbols arrive. Only
+  opening the designer's symbol picker fetches the index and the full set;
+  after that the picker also works offline. To check a production build
+  against the dev backend, run `PS_E2E_BUILT_APP=1 npx playwright test
+  e2e/marker-symbols.spec.ts` after `npm run build`. The test monitors actual
+  install requests, empties Chromium's HTTP cache, restarts the browser
+  offline, and checks the SVGs of previously hidden own and uploaded layers.
 - **The PostGIS bundle, on first use** (`pglite-postgis`): the browser
   database's 20 MB extension bundle. Too large for the precache and
   needed at every database start, it is cached the first time the

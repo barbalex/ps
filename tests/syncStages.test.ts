@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { PGlite } from '@electric-sql/pglite'
 
 import { createTestDb } from './helpers/createTestDb.ts'
 import { dependencyLevels } from '../src/modules/syncStages.ts'
@@ -84,5 +85,27 @@ describe('syncStages', () => {
     expect(levelIndexOf2.get('subprojects')).toBeLessThan(levelIndexOf2.get('places'))
     expect(levelIndexOf2.get('places')).toBeLessThan(levelIndexOf2.get('checks'))
     expect(levelIndexOf2.get('checks')).toBeLessThan(levelIndexOf2.get('check_taxa'))
+  })
+
+  it('uses the actual FK target when constraint names are reused', async () => {
+    const db = await PGlite.create()
+    try {
+      await db.exec(`
+        CREATE TABLE parent_a (id int PRIMARY KEY);
+        CREATE TABLE parent_b (id int PRIMARY KEY);
+        CREATE TABLE child_a (id int REFERENCES parent_a, CONSTRAINT same_name FOREIGN KEY (id) REFERENCES parent_a);
+        CREATE TABLE child_b (id int, CONSTRAINT same_name FOREIGN KEY (id) REFERENCES parent_b);
+        CREATE SCHEMA other;
+        CREATE TABLE other.parent_a (id int PRIMARY KEY);
+        CREATE TABLE external_child (id int REFERENCES other.parent_a);
+      `)
+      const levels = await dependencyLevels(db, [
+        'parent_a', 'parent_b', 'child_a', 'child_b', 'external_child',
+      ])
+      expect(levels[0]).toEqual(['parent_a', 'parent_b', 'external_child'])
+      expect(levels[1]).toEqual(['child_a', 'child_b'])
+    } finally {
+      await db.close()
+    }
   })
 })

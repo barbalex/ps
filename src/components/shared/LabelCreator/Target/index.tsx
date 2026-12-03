@@ -26,10 +26,11 @@ interface Props {
   label: LabelElement[]
   labelChanged: boolean
   onChange: (newLabel: LabelElement[] | null) => void
-  saveToDb: () => void
+  saveToDb: () => Promise<void> | void
   buttonLabel?: string
   onApply?: (label: LabelElement[]) => Promise<void> | void
   instanceId: symbol
+  fieldNames?: Record<string, string>
 }
 
 export const Target = ({
@@ -40,54 +41,83 @@ export const Target = ({
   buttonLabel,
   onApply,
   instanceId,
+  fieldNames,
 }: Props) => {
   const [changing, setChanging] = useState(false)
-  const [prevLabelChanged, setPrevLabelChanged] = useState(labelChanged)
   const { formatMessage } = useIntl()
-
-  // Reset changing state when labelChanged becomes false (getDerivedStateFromProps pattern)
-  if (prevLabelChanged !== labelChanged) {
-    setPrevLabelChanged(labelChanged)
-    if (changing && !labelChanged) {
-      setChanging(false)
-    }
-  }
 
   const onClickApply = async () => {
     setChanging(true)
-    saveToDb()
-    if (onApply) {
-      await onApply(label)
+    try {
+      await saveToDb()
+      if (onApply) {
+        await onApply(label)
+      }
+    } finally {
+      setChanging(false)
     }
-    setChanging(false)
   }
 
   return (
     <div className={styles.container}>
       <div className={styles.innerContainer}>
         <div className={styles.titleContainer}>
-          <h4 className={styles.title}>{formatMessage({ id: 'lCrTtl', defaultMessage: 'Beschriftungs-Werkzeug' })}</h4>
-          <p className={styles.explainer}>{formatMessage({ id: 'lCrBld', defaultMessage: 'Eigene Beschriftung erstellen.' })}</p>
+          <h4 className={styles.title}>
+            {formatMessage({
+              id: 'lCrTtl',
+              defaultMessage: 'Beschriftungs-Werkzeug',
+            })}
+          </h4>
           <p className={styles.explainer}>
-            {formatMessage({ id: 'lCrPul', defaultMessage: 'Felder hierher ziehen. Der Feldwert wird in der Beschriftung verwendet.' })}
+            {formatMessage({
+              id: 'lCrBld',
+              defaultMessage: 'Eigene Beschriftung erstellen.',
+            })}
           </p>
-          <p className={styles.explainer}>{formatMessage({ id: 'lCrCmb', defaultMessage: 'Mehrere Felder kombinieren.' })}</p>
           <p className={styles.explainer}>
-            {formatMessage({ id: 'lCrSep', defaultMessage: 'Trenntext mit dem Trennzeichen-Werkzeug einfügen.' })}
+            {formatMessage({
+              id: 'lCrPul',
+              defaultMessage:
+                'Felder hierher ziehen. Der Feldwert wird in der Beschriftung verwendet.',
+            })}
+          </p>
+          <p className={styles.explainer}>
+            {formatMessage({
+              id: 'lCrCmb',
+              defaultMessage: 'Mehrere Felder kombinieren.',
+            })}
+          </p>
+          <p className={styles.explainer}>
+            {formatMessage({
+              id: 'lCrSep',
+              defaultMessage:
+                'Trenntext mit dem Trennzeichen-Werkzeug einfügen.',
+            })}
           </p>
         </div>
         <TargetElements
           label={label}
           onChange={onChange}
           instanceId={instanceId}
+          fieldNames={fieldNames}
         />
         <Button
           onClick={onClickApply}
           className={styles.button}
-          disabled={!labelChanged}
+          disabled={!labelChanged || changing}
           icon={changing ? <Spinner size="tiny" /> : undefined}
         >
-          {changing ? formatMessage({ id: 'lBlAplg', defaultMessage: 'Änderungen werden angewendet' }) : buttonLabel || formatMessage({ id: 'lBlApl', defaultMessage: 'Änderungen anwenden' })}
+          {changing ?
+            formatMessage({
+              id: 'lBlAplg',
+              defaultMessage: 'Änderungen werden angewendet',
+            })
+          : buttonLabel ||
+            formatMessage({
+              id: 'lBlApl',
+              defaultMessage: 'Änderungen anwenden',
+            })
+          }
         </Button>
       </div>
     </div>

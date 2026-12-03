@@ -49,6 +49,10 @@ project_id` / `GROUP BY subproject_id` with `count(*) FILTER` for filtered
       enforces the rule that a precached chunk must never import a non-precached one
       statically (`check-precache-closure` in [vite.config.ts](vite.config.ts)).
       Precache total: 24.6 MB.
+      **2026-12-02 — marker symbols separated:** UI icons are tree-shaken;
+      the full Material catalog is no longer an app-shell dependency. Synced
+      layer styles warm their symbol shards without opening a map. Only the
+      designer's picker needs all shards (dev-documentation.md, “The precache”).
 
 - [x] **3. Map pan path** (branch: `perf/map-pan-path`)
   - `mapViewportBoundsAtom` was written every animation frame

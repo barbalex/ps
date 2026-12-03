@@ -56,6 +56,8 @@ export default interface TableViews {
   updated_at: Date;
 
   updated_by: string | null;
+
+  label_recipe: unknown | null;
 }
 
 /**
@@ -114,6 +116,8 @@ export interface TableViewsInitializer {
   updated_at?: Date;
 
   updated_by?: string | null;
+
+  label_recipe?: unknown | null;
 }
 
 /**
@@ -166,4 +170,6 @@ export interface TableViewsMutator {
   updated_at?: Date;
 
   updated_by?: string | null;
+
+  label_recipe?: unknown | null;
 }

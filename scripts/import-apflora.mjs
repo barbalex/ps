@@ -240,14 +240,9 @@ COMMIT;`,
 console.log('Refreshing place labels ...')
 queryInDb(`SET electric.syncing TO 'true';
 
-UPDATE places SET label = CASE
-    WHEN p.places_label_by IS NULL THEN places.place_id::text
-    WHEN p.places_label_by = 'id' THEN places.place_id::text
-    WHEN p.places_label_by = 'level' THEN places.level::text
-    WHEN p.places_label_by = 'name' THEN coalesce(nullif(places.name, ''), places.place_id::text)
-    WHEN places.data -> p.places_label_by IS NULL THEN places.place_id::text
-    ELSE places.data ->> p.places_label_by
-  END
+UPDATE places SET label = ps_place_label(
+    coalesce((SELECT pl.label_recipe FROM place_levels pl WHERE pl.project_id = p.project_id AND pl.level = places.level ORDER BY pl.place_level_id LIMIT 1), p.places_label_recipe),
+    p.places_label_by, places.place_id, places.level, places.name, places.since, places.until, places.data)
   FROM projects p
   WHERE places.subproject_id IN (
     SELECT subproject_id FROM subprojects WHERE project_id = '${PROJECT_ID}'

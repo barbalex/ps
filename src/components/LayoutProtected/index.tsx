@@ -31,6 +31,7 @@ import { OperationsObserver } from '../OperationsObserver.tsx'
 import { OfflineFilesManager } from '../OfflineFilesManager.tsx'
 import { MapConnectivityTracker } from '../MapConnectivityTracker.tsx'
 import { OfflineMapsManager } from '../OfflineMapsManager.tsx'
+import { MarkerSymbolsManager } from '../MarkerSymbolsManager.tsx'
 
 const tanstackQueryClient = new QueryClient()
 
@@ -137,6 +138,7 @@ export const LayoutProtected = () => {
           <ApiDetector />
           <MapConnectivityTracker />
           <OfflineMapsManager />
+          <MarkerSymbolsManager />
           <AppAdminDetector />
           <OperationsObserver />
           <OfflineFilesManager />

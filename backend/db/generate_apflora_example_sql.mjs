@@ -541,10 +541,10 @@ const tpopName = (tpop) => {
 }
 
 // non-null jsonb data per row: [key, value] pairs, null values dropped
-const buildData = (entries) => {
+const buildData = (entries, preserveEmpty = []) => {
   const obj = {}
   for (const [key, value] of entries) {
-    if (value !== null && value !== undefined && value !== '') obj[key] = value
+    if (value !== null && value !== undefined && (value !== '' || preserveEmpty.includes(key))) obj[key] = value
   }
   return Object.keys(obj).length ? obj : null
 }
@@ -584,11 +584,11 @@ data.arts.forEach((art, artIndex) => {
       massnberichte: pop.massnberichte ?? [],
       data: buildData([
         ['nr', pop.nr],
-        ['name', pop.name],
+        ['name', pop.nr == null && pop.name === '' ? null : pop.name],
         ['status', werteText('popStatus', pop.status)],
         ['status_unklar', pop.status_unklar],
         ['status_unklar_begruendung', pop.status_unklar_begruendung],
-      ]),
+      ], ['name']),
     })
     for (const ber of pop.berichte ?? []) {
       checkReports.push({
@@ -657,7 +657,7 @@ data.arts.forEach((art, artIndex) => {
           ['ekfrequenz_abweichend', tpop.ekfrequenz_abweichend],
           ['ekf_kontrolleur', adressName(tpop.ekf_kontrolleur)],
           ['bemerkungen', tpop.bemerkungen],
-        ]),
+        ], ['gemeinde']),
       })
       for (const ber of tpop.berichte ?? []) {
         checkReports.push({
@@ -953,9 +953,17 @@ const placeLevelDefs = [
   },
 ]
 
+const apfloraPlaceRecipe = (level) => [
+  { type: 'field', value: 'data:nr', default: '(keine Nr)' },
+  { type: 'separator', value: ': ' },
+  level === 1
+    ? { type: 'field', value: 'data:name', default: '(kein Name)', allow_empty: true }
+    : { type: 'field', value: 'data:flurname', fallback_fields: ['data:gemeinde'], allow_empty_fallback_fields: ['data:gemeinde'], default: '(kein Flurname)' },
+]
+
 emit('-- place levels')
 emit(
-  `INSERT INTO place_levels(place_level_id, project_id, level, name_singular_de, name_plural_de, name_singular_en, name_plural_en, name_singular_fr, name_plural_fr, name_singular_it, name_plural_it, checks, check_quantities, check_taxa, check_reports, check_report_quantities, actions, action_quantities, action_taxa, action_reports, action_report_quantities, table_views) values`,
+  `INSERT INTO place_levels(place_level_id, project_id, level, name_singular_de, name_plural_de, name_singular_en, name_plural_en, name_singular_fr, name_plural_fr, name_singular_it, name_plural_it, checks, check_quantities, check_taxa, check_reports, check_report_quantities, actions, action_quantities, action_taxa, action_reports, action_report_quantities, table_views, label_recipe) values`,
 )
 placeLevelDefs.forEach((def, i) => {
   const [sgDe, plDe] = def.names.de
@@ -967,7 +975,7 @@ placeLevelDefs.forEach((def, i) => {
       ? 'false, false, false, true, true, false, false, false, true, true'
       : 'false, true, true, true, true, true, true, true, true, true'
   emit(
-    `  (${q(def.id)}, ${q(PROJECT_ID)}, ${def.level}, ${q(sgDe)}, ${q(plDe)}, ${q(sgEn)}, ${q(plEn)}, ${q(sgFr)}, ${q(plFr)}, ${q(sgIt)}, ${q(plIt)}, ${config}, ${def.level === 1 ? `'{}'::jsonb` : jsonbOrNull(tableViewsMap())})${i < placeLevelDefs.length - 1 ? ',' : ''}`,
+    `  (${q(def.id)}, ${q(PROJECT_ID)}, ${def.level}, ${q(sgDe)}, ${q(plDe)}, ${q(sgEn)}, ${q(plEn)}, ${q(sgFr)}, ${q(plFr)}, ${q(sgIt)}, ${q(plIt)}, ${config}, ${def.level === 1 ? `'{}'::jsonb` : jsonbOrNull(tableViewsMap())}, ${jsonbOrNull(apfloraPlaceRecipe(def.level))})${i < placeLevelDefs.length - 1 ? ',' : ''}`,
   )
 })
 emit(`  ON CONFLICT (place_level_id) DO NOTHING;`)
@@ -1512,12 +1520,9 @@ emit('-- refresh labels of existing rows (the inserts above conflict-do-nothing,
 emit('-- and the label triggers skip while electric.syncing is set). Only rows')
 emit('-- whose label differs: the updated_at trigger would otherwise change')
 emit('-- every row, and the versioning trigger archive a version of each')
-const placeLabelSql = `CASE WHEN projects.places_label_by IS NULL THEN places.place_id::text
-    WHEN projects.places_label_by = 'id' THEN places.place_id::text
-    WHEN projects.places_label_by = 'level' THEN places.level::text
-    WHEN projects.places_label_by = 'name' THEN coalesce(nullif(places.name, ''), places.place_id::text)
-    WHEN places.data -> projects.places_label_by IS NULL THEN places.place_id::text
-    ELSE places.data ->> projects.places_label_by END`
+const placeLabelSql = `ps_place_label(
+    coalesce((SELECT pl.label_recipe FROM place_levels pl WHERE pl.project_id = projects.project_id AND pl.level = places.level ORDER BY pl.place_level_id LIMIT 1), projects.places_label_recipe),
+    projects.places_label_by, places.place_id, places.level, places.name, places.since, places.until, places.data)`
 emit(`UPDATE places SET label =`)
 emit(`  ${placeLabelSql}`)
 emit(

@@ -51,6 +51,9 @@ export const PlaceLevelHistoryCompare = () => {
     data?: FieldChangeData,
   ) => {
     const { name, value } = getValueFromChange(e, data)
+    await updateField(name, value)
+  }
+  const updateField = async (name: string, value: unknown) => {
     if (!row || (row as unknown as Record<string, unknown>)[name] === value)
       return
 
@@ -101,6 +104,7 @@ export const PlaceLevelHistoryCompare = () => {
       <PlaceLevelForm
         row={row}
         onChange={onChange}
+        onChangeLabelRecipe={(value) => updateField('label_recipe', value)}
         validations={
           validations as Record<string, { state: 'error'; message: string }>
         }
@@ -111,6 +115,7 @@ export const PlaceLevelHistoryCompare = () => {
 
   const visibleCurrentFields = new Set([
     'level',
+    'label_recipe',
     'name_singular_de',
     'name_plural_de',
     'name_singular_en',

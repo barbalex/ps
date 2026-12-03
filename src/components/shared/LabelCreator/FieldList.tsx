@@ -11,9 +11,14 @@ import styles from './FieldList.module.css'
 interface FieldListProps {
   fieldLabels: { type: 'field'; value: string; id: string }[]
   instanceId: symbol
+  fieldNames?: Record<string, string>
 }
 
-export const FieldList = ({ fieldLabels, instanceId }: FieldListProps) => {
+export const FieldList = ({
+  fieldLabels,
+  instanceId,
+  fieldNames,
+}: FieldListProps) => {
   const { formatMessage } = useIntl()
   const fieldsListRef = useRef<HTMLDivElement>(null)
   const separatorRef = useRef<HTMLDivElement>(null)
@@ -69,7 +74,10 @@ export const FieldList = ({ fieldLabels, instanceId }: FieldListProps) => {
           {formatMessage({ id: 'fLdTtl', defaultMessage: 'Felder' })}{' '}
           <span className={styles.titleSpan}>({fieldLabels.length})</span>
         </h5>
-        <div className={styles.fieldsList} ref={fieldsListRef}>
+        <div
+          className={styles.fieldsList}
+          ref={fieldsListRef}
+        >
           {(fieldLabels ?? []).map((fieldLabel) => (
             <div
               key={fieldLabel.id}
@@ -82,7 +90,7 @@ export const FieldList = ({ fieldLabels, instanceId }: FieldListProps) => {
               }}
               className={styles.fieldContainer}
             >
-              {fieldLabel.value}
+              {fieldNames?.[fieldLabel.value] ?? fieldLabel.value}
               <BsArrowsMove className={styles.fieldHandle} />
             </div>
           ))}
@@ -93,7 +101,10 @@ export const FieldList = ({ fieldLabels, instanceId }: FieldListProps) => {
             defaultMessage: 'Trenntext / Zeichen',
           })}
         </h5>
-        <div ref={separatorRef} className={styles.dividerContainer}>
+        <div
+          ref={separatorRef}
+          className={styles.dividerContainer}
+        >
           {formatMessage({
             id: 'fLdAny',
             defaultMessage: 'Beliebiger Text',

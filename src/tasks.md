@@ -1,11 +1,8 @@
 ---
-TODO: test passkey on mobile
-TODO: test verification of login via email/password: does a banner appear before I verificated?
 ---
 
 Better-Auth, possible extensions:
 
-- Last Login Method: https://better-auth.com/docs/plugins/last-login-method
 - payment: https://better-auth.com/docs/plugins/stripe
 
 ---
@@ -30,10 +27,6 @@ Better-Auth, possible extensions:
 
 ---
 
-I am missing places level 2 checks in apflora project.
-
-Actually: an own layer should only be built, if the corresponding table has been configured in place_levels. We need to implement this. It means also: when a table with geometry has been activated in place_levels, its vector layer has to be built.
-
 ---
 
 ---
@@ -55,17 +48,9 @@ If you want soft deletes for product reasons, such as a recycle bin or longer un
 
 ---
 
-user menu in appbar versus user form in data (/data/users/01a22557-6907-7d95-96e4-269fb9f3b128). It could become hard to understand differences. For instance: I searched for 'Delete account' in the abbpar menu first. Maybe we should put all the settings, data and data protection stuff in the form. And auth related stuff in the menu? Plus a 'settings' menu in the user menu that links to the form? What do you think would make sense?
-
 ---
 
 ---
-
-every visitor downloads 415 KB gzipped of icons for the handful the UI uses. Separating them would need the map's marker rendering to load the full set lazily.
-
----
-
-A first visit still downloads all 1,237 files. Merging the many tiny scripts into a few would speed that up, but it is a build change with its own risk, so I would treat it as a separate task
 
 ---
 
@@ -89,9 +74,12 @@ A first visit still downloads all 1,237 files. Merging the many tiny scripts int
 
 ---
 
-Sync service crashes: I read Electric's source. When a user loses access to a project while someone is synced, Electric 1.8.1 converts a binary UUID as if it were text and drops that shape; clients then re-fetch. The newest release has the same code and nothing has changed upstream since September, so there is no fixed version to move to. Nothing to change in this repo; **I can draft an upstream bug report**.
+Upstream reports
+I have not filed anything; these are drafts if you want to.
 
----
+PGlite — "PGliteWorker can miss the worker's leader-now: isLeader stays false in a single tab" In packages/pglite/src/worker/index.ts, init() awaits acquireLock(tabCloseLockId) at line 154 before adding the leader-now listener at line 184. The worker posts ready and leader-now back to back (lines 541–571). If the main thread is busy across both, the second message is dropped and isLeader never flips, while queries work. Seen on 0.6.0; the same order is on main. Fix: register the listener before the first await, or have the worker re-announce on tab-here. Workaround on our side: post a custom message from init().
+
+Electric — "1.8.1: Materializer crashes in Casting.uuid_to_string on move-out of a binary uuid parameter" When a parameter value moves out of a subquery dependency, Materializer.process_move_event/6 (materializer.ex:839) calls Casting.uuid_to_string/1 (casting.ex:51) with a binary uuid and fails with {:badmatch, :error}. Electric removes the shape and about 80 dependents ("Materializer shape invalidated"). Clients recover via 409. materializer.ex is unchanged since September.
 
 ---
 
@@ -107,13 +95,9 @@ error_reports
 
 ---
 
-The e2e suite has stale specs (charts, two layer-activation, three url-layers, one form-design-columns, one choose-geometry); I left them as they are
-
 ---
 
 ---
-
-lets commit and push. then: Lets enable changing a user's email. Also, an agent once said: "The e-mail field works exactly as before: it writes the login address with no check of the new address. The auth server has no working verified change (better-auth's /change-email needs a verification-mail setup this server doesn't have). I moved it unchanged and documented the gap."
 
 ---
 

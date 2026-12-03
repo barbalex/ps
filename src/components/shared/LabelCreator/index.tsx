@@ -18,12 +18,13 @@ export interface LabelElement {
 }
 
 interface Props {
-  label: LabelElement[]
+  label: LabelElement[] | null
   fields: string[]
+  fieldNames?: Record<string, string>
   name: string
   onChange: (event: {
     target: { value: LabelElement[] | null; name: string }
-  }) => void
+  }) => Promise<void> | void
   buttonLabel?: string
   onApply?: (label: LabelElement[]) => Promise<void> | void
 }
@@ -31,6 +32,7 @@ interface Props {
 export const LabelCreator = ({
   label: labelPassed,
   fields,
+  fieldNames,
   name,
   onChange: onChangePassed,
   buttonLabel,
@@ -216,8 +218,13 @@ export const LabelCreator = ({
           buttonLabel={buttonLabel}
           onApply={onApply}
           instanceId={instanceId}
+          fieldNames={fieldNames}
         />
-        <FieldList fieldLabels={fieldLabels} instanceId={instanceId} />
+        <FieldList
+          fieldLabels={fieldLabels}
+          instanceId={instanceId}
+          fieldNames={fieldNames}
+        />
       </div>
     </div>
   )

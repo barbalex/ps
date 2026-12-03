@@ -91,6 +91,8 @@ export default interface PlaceLevelsHistory {
   updated_at: Date;
 
   updated_by: string | null;
+
+  label_recipe: unknown | null;
 }
 
 /**
@@ -217,6 +219,8 @@ export interface PlaceLevelsHistoryInitializer {
   updated_at?: Date;
 
   updated_by?: string | null;
+
+  label_recipe?: unknown | null;
 }
 
 /**
@@ -312,4 +316,6 @@ export interface PlaceLevelsHistoryMutator {
   updated_at?: Date;
 
   updated_by?: string | null;
+
+  label_recipe?: unknown | null;
 }

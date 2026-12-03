@@ -6,7 +6,7 @@ import type { Feature, FeatureCollection } from 'geojson'
 
 import { ProgressiveGeoJSON } from '../ProgressiveGeoJSON.tsx'
 import { markSnapTarget } from '../../DrawControl/vectorSnapping.ts'
-import { cachedMarkerIconHtml } from '../markerIconHtml.tsx'
+import { cachedMarkerIconHtml, useMarkerSymbolsReady } from '../markerIconHtml.tsx'
 
 import { vectorLayerDisplayToProperties } from '../../../../modules/vectorLayerDisplayToProperties.ts'
 import { displayFromFeature } from '../../../../modules/displayByProperty.ts'
@@ -104,6 +104,7 @@ export const TableLayer = ({
 
   // adapt to multiple vector_layer_displays
   const vectorLayerDisplays = layer.vector_layer_displays
+  const readySymbols = useMarkerSymbolsReady(vectorLayerDisplays)
   const firstDisplay = vectorLayerDisplays?.[0]
 
   // when the layer is styled by absence via displays, the configured styling
@@ -177,7 +178,7 @@ export const TableLayer = ({
         geomanIgnore
         cluster={layerPresentation.cluster_markers && !isDraggable && !droppableLayers.includes(layerNameForState as string) && layer.own_table !== 'observations_assigned_lines'}
         clusterMaxZoom={layerPresentation.max_zoom}
-        resetKey={`${subprojectId ?? projectId}/${filterSql}/${areaMode}/${editVersion ?? ''}/${JSON.stringify(vectorLayerDisplays)}/${layer.display_by_property}/${layerPresentation.opacity_percent}/${activeId ?? ''}/${isDraggable}`}
+        resetKey={`${subprojectId ?? projectId}/${filterSql}/${areaMode}/${editVersion ?? ''}/${JSON.stringify(vectorLayerDisplays)}/${readySymbols}/${layer.display_by_property}/${layerPresentation.opacity_percent}/${activeId ?? ''}/${isDraggable}`}
         data={data}
         featureKey={featureKey}
         // style by properties, use a function that receives the feature: https://stackoverflow.com/a/66106512/712005

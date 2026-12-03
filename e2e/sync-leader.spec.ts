@@ -1,9 +1,11 @@
+import { randomBytes, randomUUID } from 'node:crypto'
 import { expect, test } from '@playwright/test'
 import {
   ensureProjectFixture,
   ensureUser,
   grantRoles,
   login,
+  psql,
 } from './helpers.ts'
 
 /**
@@ -25,8 +27,9 @@ const projectId = 'd1500000-0000-7000-8000-000000000001'
 const subprojectId = 'd1500000-0000-7000-8000-000000000002'
 const placeLevelId = 'd1500000-0000-7000-8000-000000000003'
 const placeId = 'd1500000-0000-7000-8000-000000000004'
-const email = 'sync-leader@example.com'
-const password = 'e2e-sync-leader-123'
+const email = `sync-leader-${randomUUID()}@example.com`
+const password = randomBytes(32).toString('base64url')
+let userId: string | undefined
 
 test.beforeAll(async () => {
   await ensureProjectFixture({
@@ -38,7 +41,7 @@ test.beforeAll(async () => {
     placeId,
     placeName: 'First',
   })
-  const userId = await ensureUser({
+  userId = await ensureUser({
     email,
     password,
     name: 'E2E Sync Leader',
@@ -51,6 +54,15 @@ test.beforeAll(async () => {
     subprojectIds: [subprojectId],
     placeIds: [placeId],
   })
+})
+
+test.afterAll(() => {
+  if (!userId) return
+  psql(`BEGIN;
+    SET LOCAL electric.syncing = true;
+    DELETE FROM project_users WHERE auth_user_id = '${userId}' AND email = '${email}';
+    DELETE FROM users WHERE user_id = '${userId}' AND email = '${email}';
+    COMMIT;`)
 })
 
 test('the sync starts although the page was busy when its worker announced the election', async ({
