@@ -167,3 +167,30 @@ Where it does make sense is for privileged accounts: project owners, app admins,
 
 Recommendation
 Leave it optional during the preview and point users to passkeys, which I am about to get working on promote-species.app. Decide on enforcement for owners and admins when the first real organisations come on board, with the preview account exempt.
+
+---
+
+---
+
+This is a deeply architectural question.
+
+ps tries to be configurable to multiple clients. Many details are geared to that like:
+
+- jsonb columns to enable configurable form fields
+- configurable usage of one or two levels of places
+- configuarable usage of child tables of places
+- use of views on tables, field groups for forms
+- own map layers
+- own lists
+- own taxonomies
+- own charts
+- own reports
+- own quality controls
+- own exports
+- working nav tree centric or map centric
+
+But configuration has its limits. Some clients might want forms designed in a way that is not possible with the currently used tool. Or specific functionality that can not be configured.
+
+Is there a way to enable using different code in specific projects while maximizing reusability code and infrastructure in general?
+
+Example: if a client needs a change in a single form in a single project. I don't want to have to fork the entire project and run it separately on a new server. Or would that be the right way to go? What could be options?
