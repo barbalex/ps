@@ -2,26 +2,27 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { prepareAppUpdate } from '../src/components/VersionCheck/prepareAppUpdate.ts'
 
-const containerWith = (registration: object | undefined) =>
-  ({ getRegistration: async () => registration }) as ServiceWorkerContainer
-
 describe('prepareAppUpdate', () => {
+  const replacePage = vi.fn()
+
   afterEach(() => {
+    vi.restoreAllMocks()
     vi.unstubAllGlobals()
+    replacePage.mockReset()
   })
 
-  it('lets the old worker go once the network holds the new page', async () => {
-    const fetchMock = vi.fn(async () => new Response('<h1>new</h1>'))
+  it('replaces the current document with the reachable new page', async () => {
+    const fetchMock = vi.fn(
+      async () =>
+        new Response('<!doctype html><h1>new</h1>', {
+          headers: { 'Content-Type': 'text/html' },
+        }),
+    )
     vi.stubGlobal('fetch', fetchMock)
-    const unregister = vi.fn(async () => true)
-    const registration = { unregister, update: vi.fn() }
 
-    await prepareAppUpdate(containerWith(registration))
+    await prepareAppUpdate(replacePage)
 
-    expect(unregister).toHaveBeenCalledTimes(1)
-    // nothing waits for a replacement to download the new version
-    expect(registration.update).not.toHaveBeenCalled()
-    // the old worker would serve the bare document from its cache
+    expect(replacePage).toHaveBeenCalledWith('<!doctype html><h1>new</h1>')
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
     expect([String(url).replace(/\d+$/, ''), init.cache]).toEqual([
       '/index.html?update=',
@@ -29,52 +30,58 @@ describe('prepareAppUpdate', () => {
     ])
   })
 
-  it('keeps the old worker when the new page is not reachable', async () => {
+  it('keeps the current document when the new page is not reachable', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => new Response('', { status: 503 })),
     )
-    const unregister = vi.fn(async () => true)
-
-    await expect(
-      prepareAppUpdate(containerWith({ unregister })),
-    ).rejects.toThrow('not reachable')
-    expect(unregister).not.toHaveBeenCalled()
+    await expect(prepareAppUpdate(replacePage)).rejects.toThrow('not reachable')
+    expect(replacePage).not.toHaveBeenCalled()
   })
 
-  it('keeps the old worker when the request itself fails', async () => {
+  it('keeps the current document when the request itself fails', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => {
         throw new TypeError('fetch failed')
       }),
     )
-    const unregister = vi.fn(async () => true)
-
-    await expect(
-      prepareAppUpdate(containerWith({ unregister })),
-    ).rejects.toThrow('fetch failed')
-    expect(unregister).not.toHaveBeenCalled()
+    await expect(prepareAppUpdate(replacePage)).rejects.toThrow('fetch failed')
+    expect(replacePage).not.toHaveBeenCalled()
   })
 
-  it('has nothing to let go without a worker', async () => {
-    const fetchMock = vi.fn()
-    vi.stubGlobal('fetch', fetchMock)
-
-    await prepareAppUpdate(containerWith(undefined))
-    await prepareAppUpdate(undefined)
-
-    expect(fetchMock).not.toHaveBeenCalled()
-  })
-
-  it('reports a worker that refuses to go', async () => {
+  it('does not replace the current page with a non-HTML response', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => new Response('<h1>new</h1>')),
+      vi.fn(
+        async () =>
+          new Response('Not found', {
+            headers: { 'Content-Type': 'text/plain' },
+          }),
+      ),
     )
 
-    await expect(
-      prepareAppUpdate(containerWith({ unregister: async () => false })),
-    ).rejects.toThrow('could not be unregistered')
+    await expect(prepareAppUpdate(replacePage)).rejects.toThrow(
+      'not an HTML document',
+    )
+    expect(replacePage).not.toHaveBeenCalled()
+  })
+
+  it('surfaces document replacement failures', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response('<!doctype html><h1>new</h1>', {
+            headers: { 'Content-Type': 'text/html' },
+          }),
+      ),
+    )
+    replacePage.mockImplementation(() => {
+      throw new Error('document replacement failed')
+    })
+    await expect(prepareAppUpdate(replacePage)).rejects.toThrow(
+      'document replacement failed',
+    )
   })
 })

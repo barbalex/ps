@@ -1,6 +1,6 @@
 # Configuration
 
-_Dernière mise à jour: 8 mai 2026_
+_Dernière mise à jour: 3 décembre 2026_
 
 ---
 
@@ -10,18 +10,32 @@ _Dernière mise à jour: 8 mai 2026_
 - Il n'existe pas de solution «universelle» pour les projets de protection de la nature: la plupart des projets ne pourraient/devraient pas utiliser apflora.ch sans modifications
 - Très peu d'institutions publiques ou de bureaux d'écologie peuvent ou veulent se permettre de développer un produit sur mesure comme https://apflora.ch, https://vermehrung.ch ou https://arteigenschaften.ch
 
+Différentes organisations peuvent donc utiliser la même application avec des projets configurés différemment. Les bases communes — stockage des données, droits d’accès, synchronisation et développement — n’ont pas besoin d’être créées et maintenues séparément pour chaque projet.
+
+## Qui configure un projet?
+
+Tu dois avoir le [rôle](/docs/user-roles) **Designer** ou **Propriétaire** dans le projet. Active le mode conception avec le bouton au crayon du projet. Les modifications des champs, des vues et des formulaires s’appliquent au projet et à ses collaborateurs, pas seulement à ton affichage.
+
 ## Quoi?
 
-C'est pourquoi arten-fördern.app est très fortement configurable:
+Les possibilités suivantes sont disponibles aujourd’hui.
+
+### Structure et manière de travailler
 
 - Dénomination libre des sous-projets (p.ex. comme 'espèces' ou 'biotopes')
-- Choix d'unités par défaut (à partir de listes définies soi-même, voir ci-dessous)
 - Choix des fonctionnalités utilisées et de leur mode d'affichage
 - Choix du nombre de niveaux pour les lieux (1 ou 2)
 - Dénomination libre des niveaux de lieux
 - Dans chaque niveau de lieu, les libellés peuvent combiner champs standard, champs personnalisés et séparateurs. Chaque vue de contrôles ou de mesures peut définir ses propres libellés; les règles existantes apparaissent dans l'éditeur. Vider le modèle d'un lieu utilise l'identifiant; vider celui d'une vue utilise l'année.
 - Modifier le modèle des lieux recalcule les libellés existants et synchronise les lieux modifiés sur les appareils. Dans un grand projet, cela peut entraîner du travail et du trafic de données. Planifier la configuration au début et coordonner les changements ultérieurs avec les personnes concernées.
 - Choix des fonctionnalités utilisées pour chaque niveau de lieu (mesures, contrôles, rapports etc.)
+- Vues nommées des tables de contrôles et de mesures : sélectionner les fiches avec un filtre et/ou les champs personnalisés avec un groupe de champs. On peut par exemple séparer les contrôles bénévoles des contrôles professionnels. Les groupes de champs permettent aussi des formulaires distincts sur un sous-projet ou un lieu, par exemple pour décrire un habitat.
+- Travailler principalement avec l’arbre de navigation, la carte ou les deux. C’est un choix de méthode de travail, pas un type de projet distinct.
+
+Une vue présente des fiches existantes ; elle ne crée pas une copie séparée des données. Les vues et les champs masqués ne protègent pas l’accès aux données. Les [rôles](/docs/user-roles) déterminent qui peut les lire ou les modifier.
+
+### Champs et formulaires
+
 - Possibilité d'ajouter des champs personnalisés dans de nombreuses tables
   - Ajouter des **Consignes de saisie** en texte simple. Sous **Afficher à la suite du champ**, choisir un autre champ du formulaire et préciser s’il doit avoir une réponse, être sans réponse ou avoir une valeur donnée. Pour une liste, saisir le code ; en sélection multiple, un code correspondant suffit. **Non** et zéro sont des réponses. Retirer le champ de référence pour toujours afficher la question. Masquer un champ ne supprime pas sa réponse. Les filtres et l’éditeur affichent tous les champs.
   - Pour un booléen, choisir **boolean-buttons** pour distinguer **Non** de **Non évalué**. Les nouvelles fiches sont initialement non évaluées. Dans le filtre, **Non évalué** trouve les réponses manquantes et **Tous** supprime la restriction. Utiliser une liste de codes si d’autres états sont nécessaires.
@@ -31,10 +45,20 @@ C'est pourquoi arten-fördern.app est très fortement configurable:
   - Dans un champ Markdown, sélectionner du texte puis utiliser la barre de mise en forme pour les titres, le gras, l’italique, les listes ou les liens. Sur petit écran, ouvrir **Autres formats**. Ctrl (Mac : ⌘) + B, I ou K applique le gras, l’italique ou insère un lien.
   - Choisir **text → rich-text** pour voir la mise en forme pendant la saisie. La barre propose titres, gras, italique, listes, liens, annulation et rétablissement. Le collage conserve la mise en forme prise en charge. Les notes sont enregistrées en Markdown même hors ligne et imprimées avec leur mise en forme.
   - Choisir **text → markdown** pour modifier directement la source Markdown, y compris les tableaux. **Aperçu** affiche le résultat mis en forme.
+- Utiliser les formulaires générés automatiquement ou créer sa propre mise en page. En mode conception, choisir **Créer le formulaire** sur un formulaire de projet qui le permet. Disposer les champs standard disponibles et les champs personnalisés en grilles, avec titres, images, espacements et sauts de page. Un modèle s’applique à une table ou à une vue particulière dans le projet et peut être imprimé. **Formulaire personnalisé** bascule entre le formulaire conçu et le formulaire automatique pour tout le monde ; le désactiver ne supprime pas les données saisies.
+
+### Listes, taxonomies et résultats
+
 - Définition et import libres de taxonomies
 - Définition et import libres de listes
+- Choix d’unités par défaut dans des listes définies soi-même
 - Sélection de graphiques prédéfinis, possibilité d'en créer soi-même
 - Possibilité de créer des rapports personnalisés au niveau projet et sous-projet, avec intégration des graphiques
+- Sélection de [contrôles de qualité](/docs/quality-controls) et d’[exports](/docs/exports) prédéfinis, possibilité d’en créer soi-même. Écrire ses propres requêtes nécessite des connaissances SQL. Les contrôles signalent les fiches suspectes ; ils ne constituent pas un processus d’approbation bloquant la saisie.
+- Disponible en 4 langues: allemand, français, italien, anglais
+
+### Cartes et échanges de données
+
 - Possibilité d'importer des observations de n'importe quelle source
 - Intégration de diverses sources de couches cartographiques (WMS, WFS, imports...)
   - Pour les géométries réparties, sélectionner les fichiers ensemble, cocher les couches souhaitées et choisir le champ UUID de chaque couche (inutile pour un seul objet cible). L’ajout ou le remplacement est appliqué une seule fois par objet pour toutes les couches choisies. En cas d’erreur, rien n’est modifié.
@@ -44,13 +68,33 @@ C'est pourquoi arten-fördern.app est très fortement configurable:
   - L’importation nécessite une connexion et des droits d’écriture dans le projet. L’ajout conserve les objets existants ; le remplacement ne les supprime que si l’importation réussit. Après synchronisation, la couche peut être activée, stylisée et interrogée même hors ligne. Limites : 64 Mio par fichier, 256 Mio par archive décompressée.
 - Choix libre du système de référence de coordonnées, possibilité de définir le sien
   - Le globe à côté de « Afficher le centre de la carte » permet de choisir entre WGS84 et les systèmes configurés dans le projet. En mode conception, ce choix modifie la valeur par défaut du projet ; sinon, il ne s’applique qu’à votre compte sur cet appareil.
-- Sélection de contrôles qualité prédéfinis, possibilité d'en créer soi-même
-- Sélection d'exports prédéfinis, possibilité d'en créer soi-même
-- Disponible en 4 langues: allemand, français, italien, anglais
+
+## Quand la configuration ne suffit pas
+
+La configuration a ses limites. Des besoins comme les suivants peuvent nécessiter du développement plutôt qu’un réglage supplémentaire :
+
+- Un outil de saisie spécialisé, un relevé de terrain en plusieurs étapes ou un formulaire impossible à réaliser avec les composants de mise en page existants
+- Une méthode d’évaluation propre à une organisation ou des calculs portant sur plusieurs fiches
+- Un processus de soumission et d’approbation avec des étapes de contrôle obligatoires ou des notifications
+- Des échanges automatiques avec le système d’une autre organisation
+
+L’approche proposée consiste à examiner d’abord la configuration existante, puis à enrichir l’application commune avec des fonctionnalités réutilisables si elles peuvent aussi servir à d’autres projets. Un comportement réellement spécifique à un projet pourrait être réalisé par une petite extension de code, en conservant le modèle de données, les permissions et la synchronisation communs.
+
+**Les extensions de code propres à un projet sont actuellement une proposition, pas une fonction que les designers peuvent activer ou téléverser.** Leur portée, leur coût et leur maintenance devraient être convenus. Modifier un seul formulaire n’exige pas en soi une copie de toute l’application ni un nouveau serveur.
+
+Une exploitation séparée est une autre question : des exigences sur le lieu de stockage des données, une infrastructure propre ou un calendrier de mises à jour indépendant peuvent la justifier. Il faut en discuter avant le démarrage du projet, indépendamment de la conception des formulaires.
 
 ## Comment?
 
 Tu dois réfléchir dès le tout début à la façon d'organiser ton projet de manière optimale et d'y utiliser arten-fördern.app.
+
+Commence avec quelques fiches représentatives :
+
+1. Définir la hiérarchie, les niveaux de lieux et les tables enfants nécessaires.
+2. S’accorder sur les champs, listes, vues, libellés et mises en page.
+3. Essayer la saisie avec les futurs collaborateurs, aussi sur téléphone et [hors ligne](/docs/offline), et vérifier leurs rôles.
+4. Vérifier que les graphiques, rapports, contrôles de qualité et exports donnent les résultats attendus avant d’importer de grandes quantités de données.
+5. Coordonner les remaniements ultérieurs : tester d’abord les changements sur un petit exemple et [exporter le projet existant](/docs/exports) avant les modifications importantes. Les changements peuvent affecter les données, les résultats et la prochaine synchronisation de chaque collaborateur.
 
 Pour cela, tu as trois options:
 

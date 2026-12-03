@@ -1,5 +1,5 @@
 <h1>Configuration</h1>
-<p><em>Dernière mise à jour: 8 mai 2026</em></p>
+<p><em>Dernière mise à jour: 3 décembre 2026</em></p>
 <hr>
 <h2>Pourquoi?</h2>
 <ul>
@@ -7,17 +7,26 @@
 <li>Il n&#39;existe pas de solution «universelle» pour les projets de protection de la nature: la plupart des projets ne pourraient/devraient pas utiliser apflora.ch sans modifications</li>
 <li>Très peu d&#39;institutions publiques ou de bureaux d&#39;écologie peuvent ou veulent se permettre de développer un produit sur mesure comme <a href="https://apflora.ch" target="_blank">https://apflora.ch</a>, <a href="https://vermehrung.ch" target="_blank">https://vermehrung.ch</a> ou <a href="https://arteigenschaften.ch" target="_blank">https://arteigenschaften.ch</a></li>
 </ul>
+<p>Différentes organisations peuvent donc utiliser la même application avec des projets configurés différemment. Les bases communes — stockage des données, droits d’accès, synchronisation et développement — n’ont pas besoin d’être créées et maintenues séparément pour chaque projet.</p>
+<h2>Qui configure un projet?</h2>
+<p>Tu dois avoir le <a href="/docs/user-roles" target="_blank">rôle</a> <strong>Designer</strong> ou <strong>Propriétaire</strong> dans le projet. Active le mode conception avec le bouton au crayon du projet. Les modifications des champs, des vues et des formulaires s’appliquent au projet et à ses collaborateurs, pas seulement à ton affichage.</p>
 <h2>Quoi?</h2>
-<p>C&#39;est pourquoi arten-fördern.app est très fortement configurable:</p>
+<p>Les possibilités suivantes sont disponibles aujourd’hui.</p>
+<h3>Structure et manière de travailler</h3>
 <ul>
 <li>Dénomination libre des sous-projets (p.ex. comme &#39;espèces&#39; ou &#39;biotopes&#39;)</li>
-<li>Choix d&#39;unités par défaut (à partir de listes définies soi-même, voir ci-dessous)</li>
 <li>Choix des fonctionnalités utilisées et de leur mode d&#39;affichage</li>
 <li>Choix du nombre de niveaux pour les lieux (1 ou 2)</li>
 <li>Dénomination libre des niveaux de lieux</li>
 <li>Dans chaque niveau de lieu, les libellés peuvent combiner champs standard, champs personnalisés et séparateurs. Chaque vue de contrôles ou de mesures peut définir ses propres libellés; les règles existantes apparaissent dans l&#39;éditeur. Vider le modèle d&#39;un lieu utilise l&#39;identifiant; vider celui d&#39;une vue utilise l&#39;année.</li>
 <li>Modifier le modèle des lieux recalcule les libellés existants et synchronise les lieux modifiés sur les appareils. Dans un grand projet, cela peut entraîner du travail et du trafic de données. Planifier la configuration au début et coordonner les changements ultérieurs avec les personnes concernées.</li>
 <li>Choix des fonctionnalités utilisées pour chaque niveau de lieu (mesures, contrôles, rapports etc.)</li>
+<li>Vues nommées des tables de contrôles et de mesures : sélectionner les fiches avec un filtre et/ou les champs personnalisés avec un groupe de champs. On peut par exemple séparer les contrôles bénévoles des contrôles professionnels. Les groupes de champs permettent aussi des formulaires distincts sur un sous-projet ou un lieu, par exemple pour décrire un habitat.</li>
+<li>Travailler principalement avec l’arbre de navigation, la carte ou les deux. C’est un choix de méthode de travail, pas un type de projet distinct.</li>
+</ul>
+<p>Une vue présente des fiches existantes ; elle ne crée pas une copie séparée des données. Les vues et les champs masqués ne protègent pas l’accès aux données. Les <a href="/docs/user-roles" target="_blank">rôles</a> déterminent qui peut les lire ou les modifier.</p>
+<h3>Champs et formulaires</h3>
+<ul>
 <li>Possibilité d&#39;ajouter des champs personnalisés dans de nombreuses tables<ul>
 <li>Ajouter des <strong>Consignes de saisie</strong> en texte simple. Sous <strong>Afficher à la suite du champ</strong>, choisir un autre champ du formulaire et préciser s’il doit avoir une réponse, être sans réponse ou avoir une valeur donnée. Pour une liste, saisir le code ; en sélection multiple, un code correspondant suffit. <strong>Non</strong> et zéro sont des réponses. Retirer le champ de référence pour toujours afficher la question. Masquer un champ ne supprime pas sa réponse. Les filtres et l’éditeur affichent tous les champs.</li>
 <li>Pour un booléen, choisir <strong>boolean-buttons</strong> pour distinguer <strong>Non</strong> de <strong>Non évalué</strong>. Les nouvelles fiches sont initialement non évaluées. Dans le filtre, <strong>Non évalué</strong> trouve les réponses manquantes et <strong>Tous</strong> supprime la restriction. Utiliser une liste de codes si d’autres états sont nécessaires.</li>
@@ -29,10 +38,20 @@
 <li>Choisir <strong>text → markdown</strong> pour modifier directement la source Markdown, y compris les tableaux. <strong>Aperçu</strong> affiche le résultat mis en forme.</li>
 </ul>
 </li>
+<li>Utiliser les formulaires générés automatiquement ou créer sa propre mise en page. En mode conception, choisir <strong>Créer le formulaire</strong> sur un formulaire de projet qui le permet. Disposer les champs standard disponibles et les champs personnalisés en grilles, avec titres, images, espacements et sauts de page. Un modèle s’applique à une table ou à une vue particulière dans le projet et peut être imprimé. <strong>Formulaire personnalisé</strong> bascule entre le formulaire conçu et le formulaire automatique pour tout le monde ; le désactiver ne supprime pas les données saisies.</li>
+</ul>
+<h3>Listes, taxonomies et résultats</h3>
+<ul>
 <li>Définition et import libres de taxonomies</li>
 <li>Définition et import libres de listes</li>
+<li>Choix d’unités par défaut dans des listes définies soi-même</li>
 <li>Sélection de graphiques prédéfinis, possibilité d&#39;en créer soi-même</li>
 <li>Possibilité de créer des rapports personnalisés au niveau projet et sous-projet, avec intégration des graphiques</li>
+<li>Sélection de <a href="/docs/quality-controls" target="_blank">contrôles de qualité</a> et d’<a href="/docs/exports" target="_blank">exports</a> prédéfinis, possibilité d’en créer soi-même. Écrire ses propres requêtes nécessite des connaissances SQL. Les contrôles signalent les fiches suspectes ; ils ne constituent pas un processus d’approbation bloquant la saisie.</li>
+<li>Disponible en 4 langues: allemand, français, italien, anglais</li>
+</ul>
+<h3>Cartes et échanges de données</h3>
+<ul>
 <li>Possibilité d&#39;importer des observations de n&#39;importe quelle source</li>
 <li>Intégration de diverses sources de couches cartographiques (WMS, WFS, imports...)<ul>
 <li>Pour les géométries réparties, sélectionner les fichiers ensemble, cocher les couches souhaitées et choisir le champ UUID de chaque couche (inutile pour un seul objet cible). L’ajout ou le remplacement est appliqué une seule fois par objet pour toutes les couches choisies. En cas d’erreur, rien n’est modifié.</li>
@@ -46,12 +65,28 @@
 <li>Le globe à côté de « Afficher le centre de la carte » permet de choisir entre WGS84 et les systèmes configurés dans le projet. En mode conception, ce choix modifie la valeur par défaut du projet ; sinon, il ne s’applique qu’à votre compte sur cet appareil.</li>
 </ul>
 </li>
-<li>Sélection de contrôles qualité prédéfinis, possibilité d&#39;en créer soi-même</li>
-<li>Sélection d&#39;exports prédéfinis, possibilité d&#39;en créer soi-même</li>
-<li>Disponible en 4 langues: allemand, français, italien, anglais</li>
 </ul>
+<h2>Quand la configuration ne suffit pas</h2>
+<p>La configuration a ses limites. Des besoins comme les suivants peuvent nécessiter du développement plutôt qu’un réglage supplémentaire :</p>
+<ul>
+<li>Un outil de saisie spécialisé, un relevé de terrain en plusieurs étapes ou un formulaire impossible à réaliser avec les composants de mise en page existants</li>
+<li>Une méthode d’évaluation propre à une organisation ou des calculs portant sur plusieurs fiches</li>
+<li>Un processus de soumission et d’approbation avec des étapes de contrôle obligatoires ou des notifications</li>
+<li>Des échanges automatiques avec le système d’une autre organisation</li>
+</ul>
+<p>L’approche proposée consiste à examiner d’abord la configuration existante, puis à enrichir l’application commune avec des fonctionnalités réutilisables si elles peuvent aussi servir à d’autres projets. Un comportement réellement spécifique à un projet pourrait être réalisé par une petite extension de code, en conservant le modèle de données, les permissions et la synchronisation communs.</p>
+<p><strong>Les extensions de code propres à un projet sont actuellement une proposition, pas une fonction que les designers peuvent activer ou téléverser.</strong> Leur portée, leur coût et leur maintenance devraient être convenus. Modifier un seul formulaire n’exige pas en soi une copie de toute l’application ni un nouveau serveur.</p>
+<p>Une exploitation séparée est une autre question : des exigences sur le lieu de stockage des données, une infrastructure propre ou un calendrier de mises à jour indépendant peuvent la justifier. Il faut en discuter avant le démarrage du projet, indépendamment de la conception des formulaires.</p>
 <h2>Comment?</h2>
 <p>Tu dois réfléchir dès le tout début à la façon d&#39;organiser ton projet de manière optimale et d&#39;y utiliser arten-fördern.app.</p>
+<p>Commence avec quelques fiches représentatives :</p>
+<ol>
+<li>Définir la hiérarchie, les niveaux de lieux et les tables enfants nécessaires.</li>
+<li>S’accorder sur les champs, listes, vues, libellés et mises en page.</li>
+<li>Essayer la saisie avec les futurs collaborateurs, aussi sur téléphone et <a href="/docs/offline" target="_blank">hors ligne</a>, et vérifier leurs rôles.</li>
+<li>Vérifier que les graphiques, rapports, contrôles de qualité et exports donnent les résultats attendus avant d’importer de grandes quantités de données.</li>
+<li>Coordonner les remaniements ultérieurs : tester d’abord les changements sur un petit exemple et <a href="/docs/exports" target="_blank">exporter le projet existant</a> avant les modifications importantes. Les changements peuvent affecter les données, les résultats et la prochaine synchronisation de chaque collaborateur.</li>
+</ol>
 <p>Pour cela, tu as trois options:</p>
 <h3>1 «Je me lance et je m&#39;occupe de la configuration quand ce sera nécessaire»</h3>
 <p>Je suis ravi si tu prends un abonnement pour cela. Mais il est probable que les choses auraient pu se passer bien mieux pour vous. Les modifications de configuration après coup peuvent être très coûteuses en temps et concerner toutes les personnes impliquées.</p>

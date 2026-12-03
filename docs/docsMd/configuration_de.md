@@ -1,6 +1,6 @@
 # Konfiguration
 
-_Zuletzt aktualisiert am 8.5.2026_
+_Zuletzt aktualisiert am 3.12.2026_
 
 ---
 
@@ -10,17 +10,32 @@ _Zuletzt aktualisiert am 8.5.2026_
 - Es gibt kein «one size fits all» für Naturschutzprojekte: Die meisten Projekte könnten/sollten apflora.ch nicht unverändert verwenden
 - Nur die wenigsten öffentlichen Institutionen oder Ökobüros können oder wollen sich die Entwicklung eines massgeschneiderten Produkts wie z.B. https://apflora.ch, https://vermehrung.ch oder https://arteigenschaften.ch leisten
 
+Verschiedene Organisationen können deshalb dieselbe Anwendung mit unterschiedlich konfigurierten Projekten nutzen. Die gemeinsamen Grundlagen — Datenhaltung, Zugriffsrechte, Synchronisation und Weiterentwicklung — müssen nicht für jedes Projekt separat aufgebaut und gepflegt werden.
+
+## Wer konfiguriert ein Projekt?
+
+Du brauchst im Projekt die [Rolle](/docs/user-roles) **Designer** oder **Eigentümer**. Über die Schaltfläche mit dem Stift am Projekt schaltest du den Gestaltungsmodus ein. Änderungen an Feldern, Ansichten und Formular-Designs gelten für das Projekt und seine Mitarbeitenden, nicht nur für deine eigene Anzeige.
+
 ## Was?
 
-Deshalb ist arten-fördern.app stark konfigurierbar:
+Die folgenden Möglichkeiten sind heute verfügbar.
 
-- Freie Bennennung von Teilprojekten (z.B. als 'Arten' oder 'Biotope')
+### Struktur und Arbeitsweise
+
+- Freie Benennung von Teilprojekten (z.B. als 'Arten' oder 'Biotope')
 - Wahl, welche Fähigkeiten verwendet werden und wie sie angezeigt werden
 - Wahl der Anzahl Stufen für Orte (1 oder 2)
 - Freie Benennung der Ort-Stufen
 - In jeder Ort-Stufe lässt sich eine eigene Zeilenbeschriftung aus Standardfeldern, eigenen Feldern und frei wählbaren Trennzeichen zusammenstellen. Ansichten von Kontrollen und Massnahmen können ihre Zeilen unabhängig davon beschriften; bestehende Regeln erscheinen im Werkzeug. Eine geleerte Ortsbeschriftung verwendet die ID, eine geleerte Ansichtsbeschriftung das Jahr.
 - Eine Änderung der Ortsbeschriftung berechnet bestehende Beschriftungen neu und synchronisiert geänderte Orte auf die Geräte. Bei grossen bestehenden Projekten kann das Aufwand und Datenverkehr verursachen. Die Gestaltung möglichst zu Beginn planen; spätere Änderungen mit den Beteiligten vorbereiten.
 - Wahl, in welchen Ort-Stufen welche Fähigkeiten genutzt werden (Massnahmen, Kontrollen, Berichte etc.)
+- Benannte Tabellen-Ansichten für Kontrollen und Massnahmen: Mit einem Filter die Datensätze und/oder mit einer Feldergruppe die eigenen Felder auswählen. So lassen sich beispielsweise Freiwilligen-Kontrollen getrennt von Fachkontrollen darstellen. Feldergruppen ermöglichen auch separate Formulare an einem Teilprojekt oder Ort, etwa für eine Lebensraumbeschreibung.
+- Vorwiegend im Navigationsbaum, auf der Karte oder mit beidem arbeiten. Das ist eine Wahl der Arbeitsweise, kein eigener Projekttyp.
+
+Eine Ansicht zeigt bestehende Datensätze und legt keine separate Kopie der Daten an. Ansichten und ausgeblendete Felder sind kein Zugriffsschutz. Wer Daten lesen oder ändern darf, wird über [Rollen](/docs/user-roles) geregelt.
+
+### Felder und Formulare
+
 - Möglichkeit in vielen Tabellen eigene Felder zu ergänzen
   - Unter **Hinweise zur Eingabe** kann eine Anleitung als Klartext stehen. Unter **Folgefrage abhängig von** ein anderes Feld desselben Formulars wählen und festlegen, ob es beantwortet, unbeantwortet oder mit einem bestimmten Wert beantwortet sein muss. Bei Listen den Code eingeben; bei Mehrfachauswahl genügt ein passender Code. **Nein** und null als Zahl gelten als Antworten. Ohne Bezugsfeld wird die Frage immer angezeigt. Ausblenden löscht keine Antwort. Filter und Entwurfsansicht zeigen weiterhin alle Felder.
   - Für Ja/Nein-Felder **boolean-buttons** wählen, wenn **Nein** von **Nicht beurteilt** unterschieden werden muss. Neue Datensätze sind zunächst nicht beurteilt. Im Filter findet **Nicht beurteilt** unbeantwortete Felder; **Alle** hebt die Einschränkung auf. Für weitere Zustände eine Codeliste verwenden.
@@ -30,11 +45,20 @@ Deshalb ist arten-fördern.app stark konfigurierbar:
   - Im Markdown-Feld Text markieren und mit der Werkzeugleiste Überschriften, Fett- oder Kursivschrift, Listen oder Links einfügen. Auf schmalen Bildschirmen **Weitere Formate** öffnen. Strg (Mac: ⌘) + B, I oder K setzt Fettschrift, Kursivschrift oder einen Link.
   - Mit **text → rich-text** erscheint die Formatierung direkt beim Schreiben. Die Werkzeugleiste bietet Überschriften, Fett- und Kursivschrift, Listen, Links sowie Rückgängig und Wiederholen. Beim Einfügen bleibt die unterstützte Formatierung erhalten. Auch offline werden die Notizen als Markdown gespeichert und formatiert gedruckt.
   - Mit **text → markdown** lässt sich stattdessen der Markdown-Quelltext direkt bearbeiten, auch für Tabellen. **Vorschau** zeigt die formatierte Fassung.
+- Automatisch erzeugte Formulare verwenden oder ein eigenes Layout gestalten. Dazu im Gestaltungsmodus bei einem unterstützten Projektformular **Formular gestalten** wählen. Die verfügbaren Standardfelder und eigenen Felder lassen sich in Rastern mit Überschriften, Bildern, Abständen und Seitenumbrüchen anordnen. Ein Design gilt im Projekt für eine Tabelle oder eine bestimmte Tabellen-Ansicht und lässt sich drucken. **Eigenes Formular** wechselt für alle zwischen dem gestalteten und dem automatisch erzeugten Formular; Ausschalten löscht keine erfassten Daten.
+
+### Listen, Taxonomien und Auswertungen
+
 - Freie Definition und Import von Taxonomien
 - Freie Definition und Import von Listen
 - Wahl von Standard-Einheiten (aus selber definierten Listen)
 - Wahl vorbereiteter Diagramme, Möglichkeit eigene zu bauen
 - Möglichkeit, eigene Berichte zu bauen, auf Stufe Projekt und Teil-Projekt, mit Einbezug der Diagramme
+- Wahl vorbereiteter [Qualitätskontrollen](/docs/quality-controls) und [Exporte](/docs/exports), Möglichkeit eigene zu bauen. Eigene Abfragen erfordern SQL-Kenntnisse. Qualitätskontrollen weisen auf verdächtige Datensätze hin; sie sind kein Freigabeverfahren, das die Dateneingabe blockiert.
+- 4 Sprachig: Deutsch, Französisch, Italienisch, Englisch
+
+### Karten und Datenaustausch
+
 - Möglichkeit, Beobachtungen aus jeglicher Quelle zu importieren
 - Einbezug diverser Quellen für Karten-Layer (WMS, WFS, Importe...)
   - Bei aufgeteilten Geometrien die Dateien gemeinsam auswählen, die gewünschten Ebenen markieren und je Ebene das UUID-Feld wählen (bei einem einzelnen Zielobjekt nicht nötig). Hinzufügen oder Ersetzen erfolgt einmal pro Zielobjekt über alle gewählten Ebenen. Bei einem Fehler wird nichts geändert.
@@ -44,13 +68,33 @@ Deshalb ist arten-fördern.app stark konfigurierbar:
   - Der Import benötigt eine Verbindung und Schreibrechte im Projekt. Beim Hinzufügen bleiben vorhandene Objekte erhalten, beim Ersetzen werden sie erst nach erfolgreichem Import ausgetauscht. Nach der Synchronisation lässt sich die Ebene auch offline aktivieren, gestalten und abfragen. Grenzen: 64 MiB pro Datei, 256 MiB pro entpacktem Archiv.
 - Freie Wahl des Koordinaten-Bezugs-Systems, Möglichkeit eigenes zu definieren
   - Über den Globus neben «Kartenmitte anzeigen» wechseln Sie zwischen WGS84 und den im Projekt konfigurierten Systemen. Im Gestaltungsmodus ändern Sie den Projektstandard, sonst gilt die Auswahl nur für Ihr Konto auf diesem Gerät.
-- Wahl vorbereiteter Qualitätskontrollen, Möglichkeit eigene zu bauen
-- Wahl vorbereiteter Exporte, Möglichkeit eigene zu bauen
-- 4 Sprachig: Deutsch, Französisch, Italienisch, Englisch
+
+## Wenn Konfiguration nicht reicht
+
+Konfiguration hat Grenzen. Wünsche wie die folgenden können Entwicklung statt einer weiteren Einstellung erfordern:
+
+- Ein spezielles Eingabewerkzeug, eine schrittweise Felderhebung oder ein Formular, das sich mit den vorhandenen Layout-Bausteinen nicht gestalten lässt
+- Eine kundenspezifische Bewertungsmethode oder Berechnungen über mehrere Datensätze
+- Ein Einreichungs- und Freigabeverfahren mit verbindlichen Prüfschritten oder Benachrichtigungen
+- Automatischer Datenaustausch mit dem System einer anderen Organisation
+
+Der vorgeschlagene Weg ist, zuerst die vorhandene Konfiguration zu prüfen. Hilft eine fehlende Funktion auch anderen Projekten, soll sie die gemeinsame Anwendung erweitern. Wirklich projektspezifisches Verhalten könnte als kleine Code-Erweiterung umgesetzt werden, die das gemeinsame Datenmodell, die Zugriffsrechte und die Synchronisation weiterverwendet.
+
+**Projektspezifische Code-Erweiterungen sind derzeit ein Vorschlag, keine Funktion, die Designer einschalten oder hochladen können.** Umfang, Kosten und Pflege müssten vereinbart werden. Eine Änderung an einem einzelnen Formular erfordert für sich allein weder eine Kopie der ganzen Anwendung noch einen neuen Server.
+
+Ein separater Betrieb ist eine andere Frage: Vorgaben zum Speicherort der Daten, eine eigene Infrastruktur oder unabhängige Aktualisierungstermine können ihn rechtfertigen. Solche Anforderungen sollten vor dem Projektstart besprochen werden, unabhängig von der Formulargestaltung.
 
 ## Wie?
 
 Du musst ganz am Anfang überlegen, wie du dein Projekt optimal organisierst und arten-fördern.app dafür einsetzt.
+
+Beginne mit wenigen repräsentativen Datensätzen:
+
+1. Hierarchie, Ort-Stufen und benötigte untergeordnete Tabellen festlegen.
+2. Felder, Listen, Ansichten, Beschriftungen und Formular-Layouts abstimmen.
+3. Die Dateneingabe mit künftigen Mitarbeitenden ausprobieren, auch auf einem Telefon und [offline](/docs/offline), und ihre Rollen prüfen.
+4. Vor einem grossen Datenimport prüfen, ob Diagramme, Berichte, Qualitätskontrollen und Exporte die benötigten Ergebnisse liefern.
+5. Spätere Umgestaltungen gemeinsam planen: Änderungen zuerst an einem kleinen Beispiel testen und vor grösseren Eingriffen [das bestehende Projekt exportieren](/docs/exports). Änderungen können bestehende Daten, Auswertungen und die nächste Synchronisation aller Mitarbeitenden betreffen.
 
 Dafür hast du drei Varianten:
 
