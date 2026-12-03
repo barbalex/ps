@@ -56,6 +56,8 @@ TextFieldInactive.tsx:33 React does not recognize the `validationMessage` prop o
 
 ---
 
+you are online / pending operations: this menu at the left of the appbar can show the number of pending operations in a small circle/badge at its top right. It now shows 0 too. 0 should not be shown.
+
 ---
 
 ---
