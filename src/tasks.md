@@ -50,8 +50,6 @@ If you want soft deletes for product reasons, such as a recycle bin or longer un
 
 ---
 
-updating takes more than 2 minutes for ps. On vermehrung and ae3 it was almost instant. Is there something wrong?
-
 ---
 
 TextFieldInactive.tsx:33 React does not recognize the `validationMessage` prop on a DOM element. If you intentionally want it to appear in the DOM as a custom attribute, spell it as lowercase `validationmessage` instead. If you accidentally passed it from a parent component, remove it from the DOM element.
