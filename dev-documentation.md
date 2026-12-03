@@ -889,8 +889,8 @@ its own breadcrumbs, its own list form and edit form — parallel to the
   view — same format and semantics as the user's table row filters.
 - **Columns**: an optional field group (`field_group_id`) selects the
   columns — the edit form then renders only the group's fields, in the
-  usual form order. The list labels are unaffected (they are built from
-  `label_by`). Fields of groups used by a view are **reserved**: they
+  usual form order. The list labels are unaffected (they follow the view's
+  label recipe, or the legacy `label_by`). Fields of groups used by a view are **reserved**: they
   only render in the views whose group contains them, not in the plain
   form of the table (nor in groupless views). Design mode ignores the
   reservation — designers always see all fields.
@@ -912,7 +912,7 @@ Implemented runtimes:
   `.../places/<placeId>/table-views/<tableViewId>/actions/**` (both
   levels), nav hooks `useTableActionsNavData`/`useTableActionNavData`,
   `createAction` presets the view's filter values, the action form shows
-  only the view's field group, row labels follow `label_by`. Enabled per
+  only the view's field group, row labels follow its recipe or legacy `label_by`. Enabled per
   place level via the same `place_levels.table_views` map (the switches
   in the place level form list the views of checks, actions and places)
 - `subprojects` — single-row runtime: every view on `subprojects` renders
@@ -956,7 +956,9 @@ Not implemented: `projects` (removed from the tables list again).
   - `field_group_id`: **optional** field group — the view's edit form
     shows only these columns (null = all columns). Deleting the group
     sets this to null (`ON DELETE SET NULL`)
-  - `label_by`: names of data fields appended to the year when labeling the
+  - `label_recipe`: optional field-and-separator recipe for check/action view
+    labels. The editor displays the equivalent legacy recipe when it is null.
+  - `label_by`: legacy names of data fields appended to the year when labeling the
     view's rows, in apf2 manner (`createComputedLabels.sql`):
     `lpad(year, 4)`, then ": " and the value of each field, e.g.
     "2019: Kontrolle". Fallbacks like apf2: "(kein Jahr)" and "(kein
@@ -1063,8 +1065,31 @@ a filter presets nothing.
    the view's checks as children; the check form shows only the field
    group's fields when the view has one.
 
+Place labels can combine built-in columns and project data fields with literal
+separators (`place_levels.label_recipe`, one per level). Place labels remain stored:
+changing a level's recipe updates only labels that actually change in that level, producing history
+and sync traffic for those rows. Plan redesigns of established projects.
+Check and action views can set their own `table_views.label_recipe`; these
+labels are computed in the navigation query, without rewriting the rows.
+For older views the editor shows the equivalent of `label_by` (year and its
+fields), including imported apflora views. An empty view recipe or one with
+no output uses the year alone. A cleared place-level recipe uses the place
+ID; a place recipe with no output falls back to the existing project rule.
+
 ## Deploying to an existing database
 
+- Label recipes: back up the database, apply `08_labelRecipes.sql` (it adds the
+  columns to the live and history tables and partman templates and replaces the
+  label triggers), and notify PostgREST to reload its schema. Deploy the updated
+  auth shape definitions before the frontend: the table-view and place-level
+  shapes include `label_recipe`. Existing PGlite databases run the mirrored script during
+  initialization. A shape column change can require a refetch; run
+  `e2e/sync-shape-change.spec.ts` and `e2e/offline-sync.spec.ts` against the
+  updated stack before release. Do not apply a production migration without
+  separate authorization. After `08`, apply `32_apfloraPlaceLabelRecipes.sql`
+  on an existing database to install the two imported apflora recipes. It
+  refuses to change a level if any existing label would differ, and does not
+  replace a designer's existing recipe. Fresh databases run it after the seed.
 - Backend: the init SQL is idempotent and heals the rename — `04` renames
   `filtered_views` → `table_views` (table, pk column, constraint, indexes),
   adds `field_group_id` and creates `field_groups`; `05` renames

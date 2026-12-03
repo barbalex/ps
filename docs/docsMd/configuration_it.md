@@ -19,6 +19,8 @@ Per questo arten-fördern.app è altamente configurabile:
 - Scelta delle funzionalità utilizzate e del loro modo di visualizzazione
 - Scelta del numero di livelli per i luoghi (1 o 2)
 - Denominazione libera dei livelli dei luoghi
+- In ogni livello di luogo, le etichette possono combinare campi standard, campi personalizzati e separatori. Ogni vista di controlli o misure può definire le proprie etichette; le regole esistenti appaiono nell'editor. Svuotare il modello di un luogo usa l'ID; svuotare quello di una vista usa l'anno.
+- Modificare il modello dei luoghi ricalcola le etichette esistenti e sincronizza i luoghi modificati sui dispositivi. In un progetto grande questo può richiedere lavoro e traffico di dati. Pianificare la configurazione all'inizio e coordinare le modifiche successive con le persone coinvolte.
 - Scelta delle funzionalità utilizzate per ogni livello di luogo (misure, controlli, rapporti ecc.)
 - Possibilità di aggiungere campi personalizzati in molte tabelle
   - Aggiungere **Istruzioni per il campo** in testo semplice. In **Mostra come seguito del campo**, scegliere un altro campo del modulo e indicare se deve avere una risposta, essere senza risposta o avere un valore specifico. Per un elenco inserire il codice; per una selezione multipla basta un codice corrispondente. **No** e zero sono risposte. Rimuovere il campo di riferimento per mostrare sempre la domanda. Nascondere un campo non cancella la risposta. I filtri e l’editor mostrano tutti i campi.

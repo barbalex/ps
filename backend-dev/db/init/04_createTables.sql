@@ -200,6 +200,7 @@ CREATE TABLE IF NOT EXISTS projects(
   subproject_name_plural_it text DEFAULT NULL,
   subproject_order_by text DEFAULT NULL,
   places_label_by text DEFAULT NULL, -- TODO: jsonb array
+  places_label_recipe jsonb DEFAULT NULL,
   places_order_by text DEFAULT NULL, -- TODO: jsonb array
   goals_label_by text DEFAULT NULL, -- TODO: jsonb array
   goal_reports_label_by text DEFAULT NULL, -- TODO: jsonb array
@@ -314,6 +315,7 @@ CREATE TABLE IF NOT EXISTS place_levels(
   place_level_id uuid PRIMARY KEY DEFAULT uuidv7(),
   project_id uuid DEFAULT NULL REFERENCES projects(project_id) ON DELETE CASCADE ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
   level integer DEFAULT 1,
+  label_recipe jsonb DEFAULT NULL,
   name_singular_de text DEFAULT NULL,
   name_plural_de text DEFAULT NULL,
   name_singular_en text DEFAULT NULL,
@@ -1584,6 +1586,7 @@ CREATE TABLE IF NOT EXISTS table_views(
   filter jsonb DEFAULT NULL,
   field_group_id uuid DEFAULT NULL REFERENCES field_groups(field_group_id) ON DELETE SET NULL ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
   label_by jsonb DEFAULT NULL,
+  label_recipe jsonb DEFAULT NULL,
   sort integer DEFAULT 0,
   label text GENERATED ALWAYS AS (coalesce(nullif(name_plural_de, ''), table_view_id::text)) STORED,
   sys_period tstzrange DEFAULT NULL,

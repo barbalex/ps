@@ -39,6 +39,10 @@ export const PlaceLevel = () => {
     data?: FieldChangeData,
   ) => {
     const { name, value } = getValueFromChange(e, data)
+    await updateField(name, value)
+  }
+
+  const updateField = async (name: string, value: unknown) => {
     // only change if value has changed: maybe only focus entered and left
     if ((row as unknown as Record<string, unknown>)[name] === value) return
 
@@ -115,6 +119,7 @@ export const PlaceLevel = () => {
         <PlaceLevelForm
           row={row}
           onChange={onChange}
+          onChangeLabelRecipe={(value) => updateField('label_recipe', value)}
           validations={validations}
           autoFocusRef={autoFocusRef}
         />

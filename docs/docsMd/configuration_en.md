@@ -19,6 +19,8 @@ That is why arten-fördern.app is highly configurable:
 - Choice of which features are used and how they are displayed
 - Choice of the number of levels for places (1 or 2)
 - Free naming of place levels
+- In each place level, row labels can combine built-in and custom fields with separator text. Check and action views can each define their own row labels; existing rules appear in the editor. Clearing a place recipe uses the ID; clearing a view recipe uses the year.
+- Changing the place label recipe recalculates existing labels and synchronizes changed places to devices. This can cause substantial work and data traffic in a large project. Plan the design early and coordinate later changes with collaborators.
 - Choice of which features are used in which place levels (actions, checks, reports etc.)
 - Ability to add custom fields to many tables
   - Add plain-text **Instructions for this field** to guide data entry. Under **Show as a follow-up to**, choose another field on the same form, then choose **answered**, **unanswered**, or **matches a specific value**. For a coded list enter the code; for a multiselect any selected matching code qualifies. **No** and zero are answers. Clearing the source selector makes the field unconditional again. Hiding a follow-up never deletes its answer. Filters and the designer still show all fields.

@@ -19,6 +19,8 @@ C'est pourquoi arten-fördern.app est très fortement configurable:
 - Choix des fonctionnalités utilisées et de leur mode d'affichage
 - Choix du nombre de niveaux pour les lieux (1 ou 2)
 - Dénomination libre des niveaux de lieux
+- Dans chaque niveau de lieu, les libellés peuvent combiner champs standard, champs personnalisés et séparateurs. Chaque vue de contrôles ou de mesures peut définir ses propres libellés; les règles existantes apparaissent dans l'éditeur. Vider le modèle d'un lieu utilise l'identifiant; vider celui d'une vue utilise l'année.
+- Modifier le modèle des lieux recalcule les libellés existants et synchronise les lieux modifiés sur les appareils. Dans un grand projet, cela peut entraîner du travail et du trafic de données. Planifier la configuration au début et coordonner les changements ultérieurs avec les personnes concernées.
 - Choix des fonctionnalités utilisées pour chaque niveau de lieu (mesures, contrôles, rapports etc.)
 - Possibilité d'ajouter des champs personnalisés dans de nombreuses tables
   - Ajouter des **Consignes de saisie** en texte simple. Sous **Afficher à la suite du champ**, choisir un autre champ du formulaire et préciser s’il doit avoir une réponse, être sans réponse ou avoir une valeur donnée. Pour une liste, saisir le code ; en sélection multiple, un code correspondant suffit. **Non** et zéro sont des réponses. Retirer le champ de référence pour toujours afficher la question. Masquer un champ ne supprime pas sa réponse. Les filtres et l’éditeur affichent tous les champs.

@@ -119,6 +119,8 @@ export default interface TemplatePublicProjectsHistory {
   updated_by: string | null;
 
   geometry: unknown | null;
+
+  places_label_recipe: unknown | null;
 }
 
 /** Represents the initializer for the table partman.template_public_projects_history */
@@ -240,6 +242,8 @@ export interface TemplatePublicProjectsHistoryInitializer {
   updated_by?: string | null;
 
   geometry?: unknown | null;
+
+  places_label_recipe?: unknown | null;
 }
 
 /** Represents the mutator for the table partman.template_public_projects_history */
@@ -361,4 +365,6 @@ export interface TemplatePublicProjectsHistoryMutator {
   updated_by?: string | null;
 
   geometry?: unknown | null;
+
+  places_label_recipe?: unknown | null;
 }

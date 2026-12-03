@@ -39,6 +39,8 @@ export default interface TemplatePublicTableViewsHistory {
   updated_at: Date;
 
   updated_by: string | null;
+
+  label_recipe: unknown | null;
 }
 
 /** Represents the initializer for the table partman.template_public_table_views_history */
@@ -82,6 +84,8 @@ export interface TemplatePublicTableViewsHistoryInitializer {
   updated_at: Date;
 
   updated_by?: string | null;
+
+  label_recipe?: unknown | null;
 }
 
 /** Represents the mutator for the table partman.template_public_table_views_history */
@@ -125,4 +129,6 @@ export interface TemplatePublicTableViewsHistoryMutator {
   updated_at?: Date;
 
   updated_by?: string | null;
+
+  label_recipe?: unknown | null;
 }

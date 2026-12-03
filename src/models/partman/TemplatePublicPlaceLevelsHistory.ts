@@ -87,6 +87,8 @@ export default interface TemplatePublicPlaceLevelsHistory {
   updated_at: Date;
 
   updated_by: string | null;
+
+  label_recipe: unknown | null;
 }
 
 /** Represents the initializer for the table partman.template_public_place_levels_history */
@@ -178,6 +180,8 @@ export interface TemplatePublicPlaceLevelsHistoryInitializer {
   updated_at: Date;
 
   updated_by?: string | null;
+
+  label_recipe?: unknown | null;
 }
 
 /** Represents the mutator for the table partman.template_public_place_levels_history */
@@ -269,4 +273,6 @@ export interface TemplatePublicPlaceLevelsHistoryMutator {
   updated_at?: Date;
 
   updated_by?: string | null;
+
+  label_recipe?: unknown | null;
 }
