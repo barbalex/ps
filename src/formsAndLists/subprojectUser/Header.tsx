@@ -8,6 +8,7 @@ import { MdMenuBook } from 'react-icons/md'
 
 const { Button } = fluentUiReactComponents
 
+import { openDocs } from '../../modules/docsReturn.ts'
 import { AddProjectUserButton } from '../../components/shared/AddProjectUserButton.tsx'
 import { FormHeader } from '../../components/FormHeader/index.tsx'
 import { HistoryToggleButton } from '../../components/shared/HistoryCompare/HistoryToggleButton.tsx'
@@ -96,9 +97,6 @@ export const Header = ({ autoFocusRef }: { autoFocusRef?: React.RefObject<HTMLIn
     }
   }
 
-  const openDocs = () =>
-    window.open('/docs/user-roles', '_blank', 'noreferrer')
-
   return (
     <FormHeader
       title={title}
@@ -130,7 +128,7 @@ export const Header = ({ autoFocusRef }: { autoFocusRef?: React.RefObject<HTMLIn
               id: 'user.openDocs',
               defaultMessage: 'Dokumentation öffnen',
             })}
-            onClick={openDocs}
+            onClick={() => openDocs('/docs/user-roles')}
           />
         </>
       }

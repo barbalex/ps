@@ -10,8 +10,9 @@ import {
 import { reconcileSyncScope } from '../modules/reconcileSyncScope.ts'
 import { useSession } from '../modules/authClient.ts'
 
-// a revoked role is rare; a periodic check plus a check whenever the tab
-// comes back keeps the local data within scope without a page reload
+// a safety net: the sync takes a row that leaves itself
+// (src/modules/syncMoveOuts.ts), and this catches one that stayed — rarely;
+// a periodic check plus a check whenever the tab comes back
 const INTERVAL_MS = 10 * 60_000
 const SETTLE_DELAY_MS = 5_000
 

@@ -84,7 +84,7 @@ export const ActionQuantityHistoryCompare = (_: {
   const selectedUnit = units.find((u) => u.unit_id === row?.unit_id)
 
   const listValuesRes = useLiveQuery(
-    `SELECT * FROM list_values WHERE list_id = $1 AND (obsolete IS NULL OR obsolete = false) ORDER BY value_integer, value_numeric, value_text, label`,
+    `SELECT * FROM list_values WHERE list_id = $1 AND (obsolete IS NULL OR obsolete = false) ORDER BY sort NULLS LAST, value_integer, value_numeric, value_text, label, list_value_id`,
     [selectedUnit?.list_id ?? '00000000-0000-0000-0000-000000000000'],
   )
   const listValues = (listValuesRes?.rows ?? []) as unknown as ListValues[]

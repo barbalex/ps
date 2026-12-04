@@ -12,6 +12,8 @@ import { NotFound } from '../../components/NotFound.tsx'
 import { TextField } from '../../components/shared/TextField.tsx'
 import { DropdownField } from '../../components/shared/DropdownField.tsx'
 import { RadioGroupField } from '../../components/shared/RadioGroupField.tsx'
+import { Jsonb } from '../../components/shared/Jsonb/index.tsx'
+import { jsonbDataFromRow } from '../../modules/jsonbDataFromRow.ts'
 import { getValueFromChange } from '../../modules/getValueFromChange.ts'
 import { addOperationAtom } from '../../store.ts'
 import {
@@ -25,7 +27,9 @@ import type CheckTaxaHistory from '../../models/public/CheckTaxaHistory.ts'
 import type Units from '../../models/public/Units.ts'
 import type { FieldChangeData } from '../../components/shared/fieldChange.ts'
 
-export const CheckTaxonHistoryCompare = (_: {
+export const CheckTaxonHistoryCompare = ({
+  from,
+}: {
   from:
     | '/data/projects/$projectId_/subprojects/$subprojectId_/places/$placeId_/checks/$checkId_/taxa/$checkTaxonId_/histories/$checkTaxonHistoryId'
     | '/data/projects/$projectId_/subprojects/$subprojectId_/places/$placeId_/places/$placeId2_/checks/$checkId_/taxa/$checkTaxonId_/histories/$checkTaxonHistoryId'
@@ -47,8 +51,9 @@ export const CheckTaxonHistoryCompare = (_: {
     placeId2,
     tableViewId,
   } = useParams({ strict: false })
-  const checkTaxonPath = placeId2
-    ? `/data/projects/${projectId}/subprojects/${subprojectId}/places/${placeId}/places/${placeId2}${tableViewId ? `/table-views/${tableViewId}` : ''}/checks/${checkId}/taxa/${checkTaxonId}`
+  const checkTaxonPath =
+    placeId2 ?
+      `/data/projects/${projectId}/subprojects/${subprojectId}/places/${placeId}/places/${placeId2}${tableViewId ? `/table-views/${tableViewId}` : ''}/checks/${checkId}/taxa/${checkTaxonId}`
     : `/data/projects/${projectId}/subprojects/${subprojectId}/places/${placeId}${tableViewId ? `/table-views/${tableViewId}` : ''}/checks/${checkId}/taxa/${checkTaxonId}`
   const historyPath = `${checkTaxonPath}/histories`
 
@@ -160,18 +165,18 @@ export const CheckTaxonHistoryCompare = (_: {
           value={(row.unit_id as string | null) ?? ''}
           onChange={onChange}
           validationState={
-            selectedUnit && !selectedUnit.type
-              ? 'warning'
-              : (validations?.unit_id?.state ?? 'none')
+            selectedUnit && !selectedUnit.type ?
+              'warning'
+            : (validations?.unit_id?.state ?? 'none')
           }
           validationMessage={
-            selectedUnit && !selectedUnit.type
-              ? formatMessage({
-                  id: 'uN4VwX',
-                  defaultMessage:
-                    'Mengen-Feld wird nicht angezeigt, weil die gewählte Einheit keinen Typ hat.',
-                })
-              : validations?.unit_id?.message
+            selectedUnit && !selectedUnit.type ?
+              formatMessage({
+                id: 'uN4VwX',
+                defaultMessage:
+                  'Mengen-Feld wird nicht angezeigt, weil die gewählte Einheit keinen Typ hat.',
+              })
+            : validations?.unit_id?.message
           }
         />
         {(selectedUnit?.type === 'integer' ||
@@ -208,6 +213,13 @@ export const CheckTaxonHistoryCompare = (_: {
             validationMessage={validations?.quantity_text?.message}
           />
         )}
+        <Jsonb
+          table="check_taxa"
+          idField="check_taxon_id"
+          id={row.check_taxon_id}
+          data={jsonbDataFromRow(row)}
+          from={from}
+        />
       </>
     </div>
   )
@@ -243,6 +255,7 @@ export const CheckTaxonHistoryCompare = (_: {
     'quantity_integer',
     'quantity_numeric',
     'quantity_text',
+    'data',
   ])
 
   return (

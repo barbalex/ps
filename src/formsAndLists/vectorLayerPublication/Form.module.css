@@ -45,6 +45,14 @@
   font-size: 13px;
 }
 
+/* explanatory text of its own: under a sub-heading, or where the rows of an
+   empty list would be. Neither a section's description nor a field's hint */
+.note {
+  margin: 8px 0 0;
+  font-size: 13px;
+  opacity: 0.7;
+}
+
 .selectButtons {
   display: flex;
   gap: 8px;

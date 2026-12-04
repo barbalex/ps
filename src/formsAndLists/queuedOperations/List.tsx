@@ -7,7 +7,7 @@ const { Button } = fluentUiReactComponents
 import { ListHeader } from '../../components/ListHeader.tsx'
 import { Row } from '../../components/shared/Row.tsx'
 import { useQueuedOperationsNavData } from '../../modules/useQueuedOperationsNavData.ts'
-import { constants } from '../../modules/constants.ts'
+import { openDocs } from '../../modules/docsReturn.ts'
 import { operationsQueueAtom, removeOperationAtom } from '../../store.ts'
 import { revertOperation } from '../../modules/revertOperation.ts'
 
@@ -20,14 +20,6 @@ export const QueuedOperationsList = () => {
 
   const { navData } = useQueuedOperationsNavData()
   const { label, nameSingular, navs } = navData
-
-  const openDocs = () => {
-    const url = `${constants?.getAppUri()}/docs/offline`
-    if (window.matchMedia('(display-mode: standalone)').matches) {
-      return window.open(url, '_blank', 'toolbar=no')
-    }
-    window.open(url)
-  }
 
   const revertAll = async () => {
     for (const qo of operationsQueue) {
@@ -53,7 +45,7 @@ export const QueuedOperationsList = () => {
         menus={
           <Button
             icon={<MdMenuBook />}
-            onClick={openDocs}
+            onClick={() => openDocs('/docs/offline')}
             title={formatMessage({
               id: 'qc.openDocs',
               defaultMessage: 'Dokumentation öffnen',

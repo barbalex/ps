@@ -8,7 +8,7 @@ import { useIntl } from 'react-intl'
 
 import { ErrorBoundary } from '../../components/shared/ErrorBoundary.tsx'
 import { QueuedOperation } from './QueuedOperation.tsx'
-import { constants } from '../../modules/constants.ts'
+import { openDocs } from '../../modules/docsReturn.ts'
 import { operationsQueueAtom } from '../../store.ts'
 
 import styles from './index.module.css'
@@ -23,14 +23,6 @@ export const QueuedOperations = () => {
   const onClickCloseIcon = () =>
     canGoBack ? history.go(-1) : navigate({ to: '/data' })
 
-  const openDocs = () => {
-    const url = `${constants?.getAppUri()}/Dokumentation/offline`
-    if (window.matchMedia('(display-mode: standalone)').matches) {
-      return window.open(url, '_blank', 'toolbar=no')
-    }
-    window.open(url)
-  }
-
   if (!operationsQueue.length) {
     return (
       <div className={styles.container}>
@@ -40,7 +32,7 @@ export const QueuedOperations = () => {
             <Button
               aria-label={formatMessage({ id: 'qc.openDocs', defaultMessage: 'Dokumentation öffnen' })}
               title={formatMessage({ id: 'qc.openDocs', defaultMessage: 'Dokumentation öffnen' })}
-              onClick={openDocs}
+              onClick={() => openDocs('/docs/offline')}
               icon={<IoMdInformationCircleOutline />}
             />
             <Button
@@ -68,7 +60,7 @@ export const QueuedOperations = () => {
             <Button
               title={formatMessage({ id: 'qoOpenGuideBtn', defaultMessage: 'Anleitung öffnen' })}
               aria-label={formatMessage({ id: 'qoOpenGuideBtn', defaultMessage: 'Anleitung öffnen' })}
-              onClick={openDocs}
+              onClick={() => openDocs('/docs/offline')}
               icon={<IoMdInformationCircleOutline />}
             />
             <Button

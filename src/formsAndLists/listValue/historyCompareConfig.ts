@@ -17,4 +17,5 @@ export const preferredOrder = [
   'value_date',
   'value_datetime',
   'obsolete',
+  'sort',
 ]

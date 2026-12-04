@@ -1,0 +1,83 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+
+import { PGlite } from '@electric-sql/pglite'
+import { postgis } from '@electric-sql/pglite-postgis'
+import { unaccent } from '@electric-sql/pglite/contrib/unaccent'
+import { pg_trgm } from '@electric-sql/pglite/contrib/pg_trgm'
+import { electricSync } from '@electric-sql/pglite-sync'
+
+import { sharedDir } from './paths.ts'
+
+/**
+ * What the browser runs on a first run, in its order: SqlInitializer's
+ * first-run branch. One entry is not a file: 'postgis extension' is
+ * `CREATE EXTENSION IF NOT EXISTS postgis`. The repository's
+ * tests/companionParity.test.ts fails when the two lists drift.
+ */
+export const firstRunSql: readonly string[] = [
+  'immutableDate.sql',
+  'postgis extension',
+  'createTables.sql',
+  'numericFieldSettings.sql',
+  'fieldFollowups.sql',
+  'fieldSortItems.sql',
+  'apfloraValueFields.sql',
+  'projectArea.sql',
+  'ownVectorLayers.sql',
+  'triggers.sql',
+  'labelRecipes.sql',
+  'projectAreaLayer.sql',
+  'mapProviders.sql',
+  'writeAccessHelpers.sql',
+  'triggersUpdatedAt.sql',
+  'searchText.sql',
+  'syncIgnoreDuplicateInsertTriggers.sql',
+  'syncReplaceStaleUniqueRows.sql',
+  'syncParkOrphanedRows.sql',
+]
+
+const postgisExtension = 'CREATE EXTENSION IF NOT EXISTS postgis;'
+
+/**
+ * The database as the agent's own code may use it once clients can connect.
+ * It hands out transactions and nothing else: a write is a statement on the
+ * transaction, and every transaction passes the gate (gate.ts). Through
+ * PGlite's JavaScript API a statement would otherwise run inside whatever
+ * transaction is open — a GIS client's, or the sync's.
+ */
+export type AgentDb = Pick<PGlite, 'transaction'>
+
+/**
+ * The local database: PGlite with the extensions the browser loads. Without
+ * a directory it lives in memory (tests).
+ */
+export const openDatabase = async (dataDir?: string): Promise<PGlite> =>
+  PGlite.create(dataDir ? pathToFileURL(dataDir).href : undefined, {
+    extensions: { electric: electricSync(), postgis, unaccent, pg_trgm },
+    // the browser's setting: the write-ahead log is not fsynced on every commit
+    ...(dataDir ? { relaxedDurability: true } : {}),
+  })
+
+export const hasSchema = async (db: Pick<PGlite, 'query'>) => {
+  const { rows } = await db.query<{ oid: string | null }>(
+    `SELECT to_regclass('public.projects')::text AS oid`,
+  )
+  return rows[0]?.oid != null
+}
+
+/** sets a database up the way the browser's first run does; a no-op afterwards */
+export const setupSchema = async (
+  db: Pick<PGlite, 'query' | 'exec'>,
+): Promise<'created' | 'exists'> => {
+  if (await hasSchema(db)) return 'exists'
+  for (const entry of firstRunSql) {
+    await db.exec(
+      entry === 'postgis extension' ? postgisExtension : (
+        readFileSync(join(sharedDir, 'sql', entry), 'utf8')
+      ),
+    )
+  }
+  return 'created'
+}

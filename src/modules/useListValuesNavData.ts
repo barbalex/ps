@@ -29,7 +29,7 @@ export const useListValuesNavData = ({ projectId, listId }: Props) => {
         label 
       FROM list_values 
       WHERE list_id = $1 
-      ORDER BY label`,
+      ORDER BY sort NULLS LAST, label, list_value_id`,
     [listId],
   )
 

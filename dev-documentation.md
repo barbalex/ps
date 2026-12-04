@@ -221,6 +221,54 @@ since the lists exist (31 October), next to listed siblings such as
   own: it syncs with a narrower list for `checks`, loads the real one, and
   the column arrives while the check's files stay.
 
+### A row that leaves a shape
+
+A row deleted on the server, moved out of the user's reach, or losing a role
+leaves every shape whose `where` no longer holds it. Electric 1.8.1 reports
+that — for every one of the 69 shapes, all of which select through
+subqueries — as an event, `{"event":"move-out","patterns":[{"value":"<tag>",
+"pos":0}]}`, without a key and without an lsn. pglite-sync applies no
+message without a key, so until 2026-12-05 such a row stayed for good, in the
+agent as in the browser, and a new client got it too while the shape's log
+kept its insert. The apps asked the server for the scope (`sync_scope()`) and
+deleted the rest.
+
+What the service sends is enough to act on, and `src/modules/syncMoveOuts.ts`
+— shared with the companion — does:
+
+- Every change of a row carries `headers.tags` and `removed_tags`: what the
+  change gave the row and took from it. A tag names a condition of the
+  shape's `where` and the group through which the row satisfies it. Where the
+  `where` has several branches (`users`, `accounts`), a tag has one part per
+  branch with `/` between them, and `active_conditions` says which branches
+  hold the row: it is in the shape while one of its tags has every branch it
+  takes part in active.
+- `move-out` takes a branch from every row whose tag names the value at that
+  position; `move-in` gives it back, followed by an insert with
+  `is_move_in: true` and no lsn.
+- The hooks keep the tags in `ps_sync.shape_tags`, written in the transaction
+  that applies the row they came with, and delete a row left without a tag in
+  the library's next commit: after every change of its shape that came before
+  it, and with the referential triggers suspended, as `clearForRefetch`
+  suspends them — the server did not delete the row, and rows still in reach
+  may refer to it.
+- `scripts/patch-pglite-sync.mjs` gives the library the two hooks,
+  `onMessages` and `onApplied`. `tests/companionParity.test.ts` holds the
+  installed library to them, and to the lines the module reads the same way
+  the library does.
+- Measured on the dev stack with the final code: such a row is gone in
+  100–200 ms. A local database from before the tags is read anew, once: its
+  rows have tags it can never learn.
+- The scope reconciliations (`src/modules/reconcileSyncScope.ts`, the agent's
+  `scope.ts`) stay as the safety net and hand what they prune to the sync, so
+  no entry outlives its row.
+
+After a change to the patch or the library: `rm -rf node_modules/.vite` and
+restart the dev server — it pre-bundles the library and keeps the copy it
+loaded in memory. Seen on 2026-12-04: the dev server also served a stale
+transform of `startSyncing.ts` after an edit, so a page ran the new module
+without the hooks being handed to the library.
+
 ## What A Reload Costs (measured 2026-12-02)
 
 Dev build, headless Chromium, on a fast machine: production loads sooner
@@ -374,9 +422,7 @@ prefix.
 
 Potential missing features, surfaced by mapping apf2 data into ps:
 
-1. **Counting method lost**: apf2 `tpopkontrzaehl.methode` (geschätzt/gezählt)
-   has no counterpart on `check_taxa` / `check_quantities`.
-2. **Subset counts double-count**: apf2 einheiten like "davon blühende
+1. **Subset counts double-count**: apf2 einheiten like "davon blühende
    Pflanzen" are subsets of "Pflanzen total". ps units are flat — summing
    `check_taxa` per check mixes totals with subsets.
 3. **No person directory**: apf2 links `adresse` records (Bearbeiter,
@@ -811,7 +857,7 @@ The map uses the server's `user_can_write_subproject` and `user_can_write_place`
 - we will also link to docs from many pages inside the app
 - a docs url should be: /docs/{doc title slugified to lowercase, spaces to -}
 - this route needs no login nor database thus it will always load very fast
-- for navigation we have a symbol-button in the app header (home: left of enter, data: left of online). It links to /docs
+- for navigation we have a symbol-button in the app header (home: left of enter, data: left of online). It opens the docs: in a tab of their own from the app, in the same tab on the public pages (see "The Way Back")
 - metadata for docs is stored in an array of objects in a metadata.ts file with these keys: 1. id: {doc title slugified to lowercase, spaces to -} 2. label (= title) 3. order 4. isTechnical
 - the menu list is on the left (similar to the nav tree in /data). It can be filtered by: all, contentual, technical (these three are mutually exclusive - only one can be choosen, default is all), text (label)
 - docs are rendered on the right
@@ -825,8 +871,28 @@ The map uses the server's `user_can_write_subproject` and `user_can_write_place`
 - Shared assets (metadata, CSS) live directly in `docs/`
 - there exists standard css to style docs similarly and simplify their creation. Things prestyled could be: ol, ul, p, h1, h2, h3. We can add to this later when we use it
 - docs will not be added in the ui but by devs in dev mode. Thus they need not editing functionality
-- TODO: links in docs should always open in a new tab
+- links in docs: another document opens in the same tab, everything else in a new one (see "The Way Back")
 - docs need to exist in de, en, fr and it. They will be written in either de or en. the writer creates the four files, adds the language to the file name. The metadata contains the label in four versions, fallback is label_de (later could be added to the docs:build script?)
+
+## The Way Back
+
+The docs are reached from many places, and the way back has to work from each of them. It is decided in one module, `src/modules/docsReturn.ts`; "Zurück" is a button in the docs' header (`components/Layout/Header`).
+
+**From the app** — the header's book icon and every "Dokumentation öffnen" (`openDocs`) — the docs open in a tab of their own. The app stays as it is: a form keeps its state, and nothing is built again on the way back. "Zurück" brings the tab that opened the docs to the front (`window.opener.focus()`) and closes the docs tab. That needs the opener, so `openDocs` opens without `noopener`/`noreferrer`: the docs are this app's own page, the link between the two tabs is harmless.
+
+That is what used to cost the wait. The docs live in the public layout, outside the `/data` route tree, so a docs visit in the app's tab unmounted the whole app shell (`AuthAndDb` → `LayoutProtected`), and the way back mounted it again: every live query of the tree, the list and the map ran once more. Measured on 2026-12-04 (headless Chromium, dev data): the shell was back in 50–140 ms, its data after 0.5–1.5 s of the data pane's spinner — the browser's back button, the title link → Enter and the book icon all alike. In a tab that never had the app (the docs opened by "Dokumentation öffnen", then home → Enter) it is the app's boot instead: PGlite, the schema check and the sync's seven stages, 2.6–4.3 s there.
+
+**In the same tab** (the public pages: home, sign-in) the router remembers the page a navigation into the docs comes from, before the docs mount (`onBeforeRouteMount`, `src/router.tsx`). "Zurück" navigates there, search and hash included, so view state survives.
+
+**Without the opener** — the app's tab was closed in the meantime, or the docs came from a link with `target="_blank"`, which browsers open without an opener — "Zurück" opens the remembered page in the docs tab instead: the app's boot, as after a reload.
+
+**Opened directly** (a bookmark, a shared link) there is no page to go back to: no "Zurück", and the book icon leads to the docs list.
+
+The return target sits in `sessionStorage` (`docsReturn`): per tab, so tabs do not overwrite each other; kept over a reload; cleared on sign-out. A tab opened by `window.open` starts with a copy of its opener's, which is how a docs tab learns the page it was opened from.
+
+Links between documents open in the same tab (`formsAndLists/doc`): the build gives every link `target="_blank"`, and each one would open a tab more — without the way back that tab knows. A click that asks for a tab of its own (middle button, ctrl, cmd, shift) and every other link is the browser's.
+
+`e2e/docs.spec.ts` covers these ways: the public ones, and from the app the tab of their own with the way back to the untouched app.
 
 ## Implementation
 
@@ -1161,8 +1227,8 @@ Labels follow apflora.ch (`apf2/sql/apflora/createComputedLabels.sql`):
   label as fallback; fields without a value are skipped — that is how one
   config serves both levels). nr/name/flurname are real fields of the place
   forms
-- check_taxa (Zaehlungen): `einheit: anzahl` (apf2 also appends the
-  methode, which ps does not store)
+- check_taxa (Zaehlungen): `einheit: anzahl`; the counting method is stored
+  separately as the configurable `methode` field.
 
 ### Importing apflora data into the dev backend
 
@@ -1196,9 +1262,33 @@ sync shows stale remnants.
 `APF2_JSON` seeds another extract into `apflora_migrated` — `apf2-all.json`
 for every species, which then has to exist already.
 
+All 15 apf2 `_werte` tables are imported as lists, retaining their order and
+historic flags. Counting methods and goal types have configurable fields;
+the unused assessment-criteria and billing-type lists stand alone. List values
+without an order follow ordered values, using the existing label or typed-value
+ordering of each picker.
+
+Existing cached extracts must be refreshed with `extract_apflora_example.mjs`:
+older files lack some value tables and historic flags and are rejected by the
+generator. To prepare a non-destructive configuration upgrade for an existing
+`apflora_migrated`, generate a separate file with `APF2_PROJECT=migrated`,
+`APF2_CONFIGURATION_ONLY=1`, `APF2_JSON`, `APF2_OWNER_EMAIL` and `APF2_SQL`.
+Apply it only after the additive database schema and sync shape are upgraded.
+It preserves changed records and configuration, fails on conflicting list or
+field names, and updates counting methods only on untouched imported counts.
+It does not recreate missing counts (they may have been deleted intentionally);
+counts omitted by an older import therefore require a separately planned
+re-import. Existing lists and their deleted values are not recreated, but a
+missing one of the five newly introduced lists is created; review before
+re-running if one was intentionally deleted. Existing sync snapshots must be
+refreshed after a server-side seed.
+
 Manual equivalent for a single file: `APF2_APPLY_LATER=1
 npm run apflora:generate`, then psql the file with `SET electric.syncing TO
 'true'` first (the write-permission triggers otherwise reject the writes).
+If an observation lacks its configured source ID, it is retained with a null
+`id_in_source`; the generator warns how many cannot be matched by source ID
+on subsequent updates.
 
 ### Two projects: `apflora_example` and `apflora_migrated`
 
@@ -2612,6 +2702,10 @@ be published: their data is imported, not the project's to hand out.
 Design and decisions: [ogc-api-features-proposal.md](ogc-api-features-proposal.md).
 User docs: `docs/docsMd/ogc-api-features_*.md`.
 
+For a continuously synchronized local SQL database rather than an online
+feature service, see [the local PostGIS companion proposal](local-postgis-sync-proposal.md)
+(not implemented).
+
 ## Where things live
 
 | Piece | Where |
@@ -3162,10 +3256,10 @@ downloaded areas while offline. Every tile carries its URL in
 `data-tile-url` — the e2e specs find tiles by it, since `src` is an object
 URL. A tile past its cache duration is not served.
 
-Leaflet drops the tiles a zoom change leaves unfinished without
-`_removeTile` (`TileLayer._abortLoading`): the layers listen for its
-`tileabort` event and release those tiles — an earlier version leaked their
-abort controllers and object urls.
+Leaflet 2 retains old tiles during a redraw until their replacements load.
+The layers release their requests and object URLs on `tileunload`, including
+those retained tiles, and on `tileabort` for unfinished tiles dropped by a
+zoom. The listeners stay bound until layer removal has unloaded its tiles.
 
 **WMS layers take the server first while online** (`networkFirst` in the
 loader): a WMS layer's pictures change (parcels, protection zones), a

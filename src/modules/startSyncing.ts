@@ -1,4 +1,4 @@
-import type { PGlite, Transaction } from '@electric-sql/pglite'
+import type { PGlite } from '@electric-sql/pglite'
 import type {
   SyncShapesToTablesOptions,
   SyncShapesToTablesResult,
@@ -20,9 +20,8 @@ import {
 } from './fetchPostgrestToken.ts'
 import { dependencyLevels, untilApplied } from './syncStages.ts'
 import { armSyncErrorRecovery, syncRecovered } from './syncErrorRecovery.ts'
-import { shapeDefinitions } from './shapeDefinitions.mjs'
-import { mapColumnsByTable } from './mapColumns.ts'
-import { clearForRefetch } from './syncRefetch.ts'
+import { buildSyncShapes } from './syncShapes.ts'
+import { stageKey, startMoveOuts } from './syncMoveOuts.ts'
 
 /** the aggregate sync object stored in syncObjectAtom */
 export type PsSyncObject = SyncShapesToTablesResult & {
@@ -78,34 +77,21 @@ export const startSyncing = async (userId: string) => {
 
   try {
     // shape definitions (table, where, columns) are shared with the auth
-    // server, which rejects any shape request that deviates from them
-    const shapes = Object.fromEntries(
-      Object.entries(shapeDefinitions).map(
-        ([table, { where, columns, primaryKey }]) => [
-          table,
-          {
-            shape: {
-              url,
-              params: {
-                table,
-                ...(columns ? { columns } : {}),
-                ...(where ? { where, params: { '1': userId } } : {}),
-              },
-              fetchClient: noCacheFetch,
-              headers: authHeaders,
-            },
-            table,
-            primaryKey,
-            // the service's must-refetch reads the table anew: cleared through
-            // clearForRefetch, which keeps what refers to it
-            onMustRefetch: (tx: Transaction) => clearForRefetch(tx, table),
-            ...(mapColumnsByTable[table] ?
-              { mapColumns: mapColumnsByTable[table] }
-            : {}),
-          },
-        ],
-      ),
-    )
+    // server, which rejects any shape request that deviates from them — and
+    // with the desktop companion, which mirrors syncShapes.ts
+    const shapes = buildSyncShapes({
+      url,
+      userId,
+      headers: authHeaders,
+      fetchClient: noCacheFetch,
+    })
+
+    // A row that leaves one of these shapes — deleted on the server, moved
+    // out of the user's reach — arrives as an event the library drops. The
+    // hooks keep the rows' tags and turn the event into deletes; and once,
+    // a local database from before them is read anew, as on a first run.
+    // The token above was asked for: the stack answered.
+    const moveOuts = await startMoveOuts(db as PGlite, shapes)
 
     // Apply the shapes in FK-safe levels: every table's foreign-key parents
     // are subscribed and up to date before its own level starts. pglite
@@ -248,11 +234,15 @@ export const startSyncing = async (userId: string) => {
       const sync = await (db as ElectricDb).electric.syncShapesToTables({
         shapes: stageShapes,
         // one persistent key per level, for live updates across page reloads
-        key: `ps-sync-stage-${index + 1}`,
+        key: stageKey(index),
         // fresh subscriptions bulk-load the snapshot via json_to_recordset
         // (10k rows per statement) instead of batched INSERTs; pglite-sync
         // ignores this when resuming persisted state (409 re-snapshots)
         initialInsertMethod: 'json',
+        // the repository's patch of the library calls them
+        // (scripts/patch-pglite-sync.mjs)
+        onMessages: moveOuts.onMessages,
+        onApplied: moveOuts.onApplied,
         onInitialSync: async () => {
           if (stopped) return
           stageApplied[index] = true
@@ -265,7 +255,7 @@ export const startSyncing = async (userId: string) => {
           syncRecovered()
         },
         onError,
-      })
+      } as SyncShapesToTablesOptions)
 
       // Validate sync object
       if (!sync || typeof sync.unsubscribe !== 'function') {

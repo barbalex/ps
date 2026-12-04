@@ -74,9 +74,14 @@ export const ListValueHistoryCompare = (_: {
   ) => {
     const { name, value: valueRaw } = getValueFromChange(e, data)
     const value =
-      (name === 'value_date' || name === 'value_datetime') && valueRaw === ''
-        ? null
-        : valueRaw
+      (
+        (name === 'value_date' ||
+          name === 'value_datetime' ||
+          name === 'sort') &&
+        valueRaw === ''
+      ) ?
+        null
+      : valueRaw
     if (!row || (row as unknown as Record<string, unknown>)[name] === value)
       return
 
@@ -188,12 +193,24 @@ export const ListValueHistoryCompare = (_: {
           validationState={validations?.obsolete?.state}
           validationMessage={validations?.obsolete?.message}
         />
+        <TextField
+          label={formatMessage({
+            id: 'listValueSort',
+            defaultMessage: 'Reihenfolge',
+          })}
+          name="sort"
+          type="number"
+          value={row.sort ?? ''}
+          onChange={onChange}
+          validationState={validations?.sort?.state}
+          validationMessage={validations?.sort?.message}
+        />
       </>
     </div>
   )
 
   const visibleCurrentFields = new Set(
-    valueField ? [valueField.name, 'obsolete'] : ['obsolete'],
+    valueField ? [valueField.name, 'obsolete', 'sort'] : ['obsolete', 'sort'],
   )
 
   const formatFieldLabel = createHistoryFieldLabelFormatter({
@@ -205,6 +222,7 @@ export const ListValueHistoryCompare = (_: {
       value_date: { id: 'ejuFAr', defaultMessage: 'Wert' },
       value_datetime: { id: 'ejuFAr', defaultMessage: 'Wert' },
       obsolete: { id: 'Ob2kQz', defaultMessage: 'Obsolet' },
+      sort: { id: 'listValueSort', defaultMessage: 'Reihenfolge' },
     },
   })
 

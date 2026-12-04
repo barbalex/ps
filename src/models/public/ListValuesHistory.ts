@@ -29,6 +29,8 @@ export default interface ListValuesHistory {
   updated_at: Date;
 
   updated_by: string | null;
+
+  sort: number | null;
 }
 
 /**
@@ -66,6 +68,8 @@ export interface ListValuesHistoryInitializer {
   updated_at?: Date;
 
   updated_by?: string | null;
+
+  sort?: number | null;
 }
 
 /**
@@ -99,4 +103,6 @@ export interface ListValuesHistoryMutator {
   updated_at?: Date;
 
   updated_by?: string | null;
+
+  sort?: number | null;
 }

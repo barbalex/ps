@@ -1,48 +1,31 @@
 import { useState } from 'react'
 import { MdLogin, MdMenuBook } from '../../shared/mdIcons.ts'
-import { useNavigate, useLocation } from '@tanstack/react-router'
-import { useAtom } from 'jotai'
+import { useNavigate } from '@tanstack/react-router'
 import { useIntl } from 'react-intl'
 
 import globalStyles from '../../../styles.module.css'
 import styles from './Menu.module.css'
 import { LanguageChooser } from '../../shared/LanguageChooser.tsx'
 import { ThemeChooser } from '../../shared/ThemeChooser.tsx'
-import { docsReturnUrlAtom } from '../../../store.ts'
 
 export const Menu = () => {
   const navigate = useNavigate({ from: '/' })
   const [loading, setLoading] = useState(false)
   const intl = useIntl()
-  const { pathname } = useLocation()
-  const [docsReturnUrl, setDocsReturnUrl] = useAtom(docsReturnUrlAtom)
-  const isInDocs = pathname.startsWith('/docs')
 
   const onClickEnter = () => {
     setLoading(true)
     navigate({ to: '/data/projects' })
   }
 
-  const onClickDocs = () => {
-    if (isInDocs) {
-      navigate({ to: docsReturnUrl ?? '/' })
-      setDocsReturnUrl(null)
-    } else {
-      setDocsReturnUrl(pathname)
-      navigate({ to: '/docs' })
-    }
-  }
+  // in the same tab: the public pages are light, and the docs remember
+  // where they were opened from (modules/docsReturn.ts)
+  const onClickDocs = () => navigate({ to: '/docs' })
 
-  const docsLabel =
-    isInDocs ?
-      intl.formatMessage({
-        id: 'navigationDocsGoBack',
-        defaultMessage: 'Zurück',
-      })
-    : intl.formatMessage({
-        id: 'navigationDocs',
-        defaultMessage: 'Dokumentation',
-      })
+  const docsLabel = intl.formatMessage({
+    id: 'navigationDocs',
+    defaultMessage: 'Dokumentation',
+  })
 
   return (
     <div className={globalStyles.controls}>

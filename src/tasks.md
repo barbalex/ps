@@ -1,10 +1,6 @@
 ---
 ---
 
-Better-Auth, possible extensions:
-
-- payment: https://better-auth.com/docs/plugins/stripe
-
 ---
 
 ---
@@ -31,19 +27,6 @@ Better-Auth, possible extensions:
 
 ---
 
-soft deletes? Syncing can get fucked up without...
-
-On soft deletes
-Your instinct is right in general. Sync systems need tombstones, and physical deletes combined with replaying history is exactly where this bites. I would still not take on soft deletes for this bug alone:
-
-- It is a whole-schema change with a long tail. Every list, count, report, export and sync filter must exclude deleted rows. Unique keys such as layer names per project collide with deleted rows. Cascades stop working, so children must be flagged too. Real erasure needs a separate path, and storage never shrinks.
-- Half of it already exists. Deleted rows are archived in the *_history tables, and the undo bar captures the deleted rows and their cascade before the delete.
-- This bug was narrow. It came from new clients replaying the whole log, and it now has a contained fix in one client-only SQL file.
-
-The cheaper root-cause fix is on the reading side: start a new client from a current snapshot instead of the beginning of the log. The sync client requests the full log today. I have not checked whether the current sync client and Electric support that.
-
-If you want soft deletes for product reasons, such as a recycle bin or longer undo, treat it as its own project.
-
 ---
 
 ---
@@ -52,11 +35,14 @@ If you want soft deletes for product reasons, such as a recycle bin or longer un
 
 ---
 
-TextFieldInactive.tsx:33 React does not recognize the `validationMessage` prop on a DOM element. If you intentionally want it to appear in the DOM as a custom attribute, spell it as lowercase `validationmessage` instead. If you accidentally passed it from a parent component, remove it from the DOM element.
+View form (example: /data/projects/0195a101-0000-7000-8000-000000000101/table-views/checks/4c6d5ab9-a1cc-7dcd-85ab-49a93f755adc), Field group: the ui seems weird: there is a green area half covered by the Field group input. What is wrong here? Could it be that the green area is supposed to be a header for the Custom row label and Sort value inputs?
 
 ---
 
-you are online / pending operations: this menu at the left of the appbar can show the number of pending operations in a small circle/badge at its top right. It now shows 0 too. 0 should not be shown.
+order_by: does it allow ordering by multiple fields where custom row labels can be created?
+
+1. place_levels: nope. we need to be able to set order by in the place level form right below the custom row label. It is now implemented in the project configuration, further settings. that is wrong because as seen in the apflora project sorting (and label creation) can differ depending on place level. When changing this we need to also ensure that the setting is set correctly when importing from apflora
+2. Similar for table views (example: /data/projects/0195a101-0000-7000-8000-000000000101/table-views/checks/4c6d5ab9-a1cc-7dcd-85ab-49a93f755adc): Under the custom row label we should also be able to determine order_by. Not sure how sorting is determined now. Also: order_by needs to be set to what is implemented in apf2 when importing the apflora project
 
 ---
 
@@ -138,6 +124,19 @@ similar as done for reports?
 placement of 'Design form'?
 
 ---
+
+soft deletes? Syncing can get fucked up without...
+
+On soft deletes
+Your instinct is right in general. Sync systems need tombstones, and physical deletes combined with replaying history is exactly where this bites. I would still not take on soft deletes for this bug alone:
+
+- It is a whole-schema change with a long tail. Every list, count, report, export and sync filter must exclude deleted rows. Unique keys such as layer names per project collide with deleted rows. Cascades stop working, so children must be flagged too. Real erasure needs a separate path, and storage never shrinks.
+- Half of it already exists. Deleted rows are archived in the *_history tables, and the undo bar captures the deleted rows and their cascade before the delete.
+- This bug was narrow. It came from new clients replaying the whole log, and it now has a contained fix in one client-only SQL file.
+
+The cheaper root-cause fix is on the reading side: start a new client from a current snapshot instead of the beginning of the log. The sync client requests the full log today. I have not checked whether the current sync client and Electric support that.
+
+If you want soft deletes for product reasons, such as a recycle bin or longer undo, treat it as its own project.
 
 ---
 

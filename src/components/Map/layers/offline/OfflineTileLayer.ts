@@ -65,9 +65,9 @@ export class OfflineTileLayer extends TileLayer<OfflineTileLayerOptions> {
   }
 
   onRemove(map: LeafletMap) {
+    super.onRemove(map)
     this.unbind?.()
     this.unbind = undefined
-    super.onRemove(map)
   }
 
   _isValidTile(coords: Coords): boolean {
@@ -77,11 +77,6 @@ export class OfflineTileLayer extends TileLayer<OfflineTileLayerOptions> {
       (!this.options.area || tileInArea(wrapped, this.options.area)) &&
       tileIsWantedOffline(this.options.offline, wrapped)
     )
-  }
-
-  _removeTile(key: string) {
-    this.loader.forget(this._tiles[key]?.el)
-    super._removeTile(key)
   }
 
   createTile(coords: Coords, done: DoneCallback): HTMLElement {

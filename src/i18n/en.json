@@ -664,6 +664,8 @@
   "field.actions": "{place}: Actions",
   "field.actionReports": "{place}: Action reports",
   "field.checks": "{place}: Checks",
+  "field.checkTaxa": "{place}: Check taxa",
+  "listValueSort": "Order",
   "field.checkReports": "{place}: Check reports",
   "field.observations": "{place}: Observations",
   "field.files": "{place}: Files",

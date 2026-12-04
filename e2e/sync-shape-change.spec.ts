@@ -34,6 +34,9 @@ const E2E_PLACE_LEVEL_ID = '66000000-0000-7000-8000-000000000002'
 const E2E_SUBPROJECT_ID = '66000000-0000-7000-8000-000000000003'
 const E2E_PLACE_ID = '66000000-0000-7000-8000-000000000004'
 const E2E_CHECK_ID = '66000000-0000-7000-8000-000000000005'
+const E2E_LIST_ID = '66000000-0000-7000-8000-000000000008'
+const E2E_LIST_VALUE_ID = '66000000-0000-7000-8000-000000000009'
+const E2E_CHECK_TAXON_ID = '66000000-0000-7000-8000-000000000010'
 const E2E_FILE_IDS = [
   '66000000-0000-7000-8000-000000000006',
   '66000000-0000-7000-8000-000000000007',
@@ -41,7 +44,10 @@ const E2E_FILE_IDS = [
 const PROJECT_URL = `/data/projects/${E2E_PROJECT_ID}`
 
 type Db = {
-  query(sql: string, params?: unknown[]): Promise<{ rows: Record<string, unknown>[] }>
+  query(
+    sql: string,
+    params?: unknown[],
+  ): Promise<{ rows: Record<string, unknown>[] }>
 }
 
 // rows of the browser database; null while there is no database or no table
@@ -50,8 +56,7 @@ const rowsOf = (page: Page, sql: string, params: unknown[] = []) =>
   page.evaluate(
     async ([statement, values]) => {
       try {
-        const db = (window as unknown as { __pglite_db__: Db })
-          .__pglite_db__
+        const db = (window as unknown as { __pglite_db__: Db }).__pglite_db__
         if (!db) return null
         return (await db.query(statement, values)).rows
       } catch {
@@ -63,9 +68,11 @@ const rowsOf = (page: Page, sql: string, params: unknown[] = []) =>
 
 // the check's files in the browser database: null while there is none yet
 const filesOf = async (page: Page) => {
-  const rows = await rowsOf(page, 'SELECT file_id FROM files WHERE check_id = $1', [
-    E2E_CHECK_ID,
-  ])
+  const rows = await rowsOf(
+    page,
+    'SELECT file_id FROM files WHERE check_id = $1',
+    [E2E_CHECK_ID],
+  )
   return rows?.length ?? null
 }
 
@@ -78,6 +85,11 @@ const relevantOf = async (page: Page) => {
   )
   return rows?.[0]?.v ?? null
 }
+
+const listValueOf = async (page: Page) =>
+  rowsOf(page, 'SELECT sort FROM list_values WHERE list_value_id = $1', [
+    E2E_LIST_VALUE_ID,
+  ])
 
 test.describe('the sync reads a table anew when its shape changes', () => {
   test.beforeAll(async () => {
@@ -121,11 +133,25 @@ test.describe('the sync reads a table anew when its shape changes', () => {
           `('${id}', '${E2E_PROJECT_ID}', '${E2E_SUBPROJECT_ID}', '${E2E_PLACE_ID}', '${E2E_CHECK_ID}', 'e2e file ${index + 1}')`,
       ).join(', ')}
       ON CONFLICT (file_id) DO NOTHING;
+
+      INSERT INTO lists (list_id, project_id, name, value_type)
+      VALUES ('${E2E_LIST_ID}', '${E2E_PROJECT_ID}', 'e2e shape list', 'text')
+      ON CONFLICT (list_id) DO NOTHING;
+      INSERT INTO list_values (list_value_id, list_id, value_text, sort)
+      VALUES ('${E2E_LIST_VALUE_ID}', '${E2E_LIST_ID}', 'e2e option', 42)
+      ON CONFLICT (list_value_id) DO NOTHING;
+      UPDATE list_values SET sort = 42 WHERE list_value_id = '${E2E_LIST_VALUE_ID}';
+      INSERT INTO check_taxa (check_taxon_id, check_id, data)
+      VALUES ('${E2E_CHECK_TAXON_ID}', '${E2E_CHECK_ID}', '{"methode":"counted"}')
+      ON CONFLICT (check_taxon_id) DO NOTHING;
+      UPDATE check_taxa SET data = '{"methode":"counted"}' WHERE check_taxon_id = '${E2E_CHECK_TAXON_ID}';
     `)
   })
 
   test('a narrower column list, then the real one: the column arrives and the files of the check stay', async () => {
-    const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'ps-e2e-shape-change-'))
+    const profile = fs.mkdtempSync(
+      path.join(os.tmpdir(), 'ps-e2e-shape-change-'),
+    )
     const context = await chromium.launchPersistentContext(profile, {
       headless: true,
       ignoreHTTPSErrors: true,
@@ -142,11 +168,21 @@ test.describe('the sync reads a table anew when its shape changes', () => {
           if (!narrow) return route.continue()
           const response = await route.fetch()
           const body = await response.text()
-          const narrowed = body.replace(
+          const narrowedChecks = body.replace(
             /(\n\s*checks:\s*\{\s*columns:\s*\[[^\]]*?)\s*'relevant_for_reports',/,
             '$1',
           )
-          expect(narrowed, 'the checks shape names relevant_for_reports').not.toBe(body)
+          expect(
+            narrowedChecks,
+            'the checks shape names relevant_for_reports',
+          ).not.toBe(body)
+          const narrowed = narrowedChecks.replace(
+            /(\n\s*list_values:\s*\{\s*columns:\s*\[[^\]]*?)\s*'sort',/,
+            '$1',
+          )
+          expect(narrowed, 'the list values shape names sort').not.toBe(
+            narrowedChecks,
+          )
           await route.fulfill({ response, body: narrowed })
         },
       )
@@ -156,6 +192,25 @@ test.describe('the sync reads a table anew when its shape changes', () => {
       // synced without the column: the browser shows the table's default
       await expect.poll(() => filesOf(first), { timeout: 240_000 }).toBe(2)
       expect(await relevantOf(first)).toBe('true')
+      await expect
+        .poll(async () => (await listValueOf(first))?.length, {
+          timeout: 240_000,
+        })
+        .toBe(1)
+      expect((await listValueOf(first))?.[0]?.sort).toBeNull()
+      await expect
+        .poll(
+          async () =>
+            (
+              await rowsOf(
+                first,
+                'SELECT data FROM check_taxa WHERE check_taxon_id = $1',
+                [E2E_CHECK_TAXON_ID],
+              )
+            )?.[0]?.data,
+          { timeout: 240_000 },
+        )
+        .toEqual({ methode: 'counted' })
 
       narrow = false
       await first.close()
@@ -163,7 +218,23 @@ test.describe('the sync reads a table anew when its shape changes', () => {
       await second.goto(PROJECT_URL)
       // the changed list is answered with a new read of checks: the server's
       // value arrives …
-      await expect.poll(() => relevantOf(second), { timeout: 240_000 }).toBe('false')
+      await expect
+        .poll(() => relevantOf(second), { timeout: 240_000 })
+        .toBe('false')
+      await expect
+        .poll(async () => (await listValueOf(second))?.[0]?.sort, {
+          timeout: 240_000,
+        })
+        .toBe(42)
+      expect(
+        (
+          await rowsOf(
+            second,
+            'SELECT data FROM check_taxa WHERE check_taxon_id = $1',
+            [E2E_CHECK_TAXON_ID],
+          )
+        )?.[0]?.data,
+      ).toEqual({ methode: 'counted' })
       // … and what refers to checks is still there, right after and a while on
       expect(await filesOf(second)).toBe(2)
       await second.waitForTimeout(5000)

@@ -1,0 +1,38 @@
+{
+  "name": "ps-companion",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "The desktop companion of arten-fördern.app: a local PostGIS database, synced with the signed-in user's shapes, for editing geometries in the user's own GIS (local-postgis-sync-proposal.md, §13).",
+  "scripts": {
+    "postinstall": "node ../scripts/patch-pglite-sync.mjs node_modules",
+    "start": "node src/agent/main.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "verify": "npm run typecheck && npm test"
+  },
+  "dependencies": {
+    "@electric-sql/client": "1.5.28",
+    "@electric-sql/experimental": "6.0.28",
+    "@electric-sql/pglite": "0.6.1",
+    "@electric-sql/pglite-postgis": "0.3.1",
+    "@electric-sql/pglite-socket": "0.3.1",
+    "@electric-sql/pglite-sync": "0.7.1"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.11",
+    "@types/pg": "8.23.1",
+    "pg": "8.23.1",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  },
+  "overrides": {
+    "@electric-sql/pglite-sync": {
+      "@electric-sql/client": "$@electric-sql/client",
+      "@electric-sql/experimental": "$@electric-sql/experimental"
+    }
+  },
+  "devRemarks": {
+    "versions": "The PGlite and Electric packages are pinned to exactly the versions of the root package.json, and the override is the root's: the companion runs the sync the browser runs, with the same patches (its postinstall runs scripts/patch-pglite-sync.mjs of the repository on this package's node_modules). tests/companionParity.test.ts of the repository fails when a version drifts."
+  }
+}

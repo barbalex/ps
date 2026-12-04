@@ -5,6 +5,7 @@ import { MdMenuBook } from 'react-icons/md'
 
 const { Button } = fluentUiReactComponents
 
+import { openDocs } from '../modules/docsReturn.ts'
 import { createQc } from '../modules/createRows.ts'
 import { ListHeader } from '../components/ListHeader.tsx'
 import { Row } from '../components/shared/Row.tsx'
@@ -32,9 +33,6 @@ export const Qcs = () => {
     navigate({ to: qcsId })
   }
 
-  const openDocs = () =>
-    window.open('/docs/quality-controls', '_blank', 'noreferrer')
-
   return (
     <div className="list-view">
       <ListHeader
@@ -50,7 +48,7 @@ export const Qcs = () => {
                 id: 'qc.openDocs',
                 defaultMessage: 'Dokumentation öffnen',
               })}
-              onClick={openDocs}
+              onClick={() => openDocs('/docs/quality-controls')}
             />
           </>
         }

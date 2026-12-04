@@ -8,6 +8,7 @@ import { useAtomValue } from 'jotai'
 
 const { Button } = fluentUiReactComponents
 
+import { openDocs } from '../../modules/docsReturn.ts'
 import { createUser } from '../../modules/createRows.ts'
 import { FormHeader } from '../../components/FormHeader/index.tsx'
 import { useRequestRowDelete } from '../../modules/deleteRow.ts'
@@ -75,9 +76,6 @@ export const Header = ({ autoFocusRef }: { autoFocusRef?: React.RefObject<HTMLIn
     }
   }
 
-  const openDocs = () =>
-    window.open('/docs/user-roles', '_blank', 'noreferrer')
-
   return (
     <FormHeader
       title={formatMessage({ id: 'qyI8KV', defaultMessage: 'Benutzer' })}
@@ -93,7 +91,7 @@ export const Header = ({ autoFocusRef }: { autoFocusRef?: React.RefObject<HTMLIn
             id: 'user.openDocs',
             defaultMessage: 'Dokumentation öffnen',
           })}
-          onClick={openDocs}
+          onClick={() => openDocs('/docs/user-roles')}
         />
       }
     />

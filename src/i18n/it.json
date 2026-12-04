@@ -662,6 +662,8 @@
   "field.actions": "{place}: Misure",
   "field.actionReports": "{place}: Rapporti di misure",
   "field.checks": "{place}: Controlli",
+  "field.checkTaxa": "{place}: Taxa del controllo",
+  "listValueSort": "Ordine",
   "field.checkReports": "{place}: Rapporti di controllo",
   "field.observations": "{place}: Osservazioni",
   "field.files": "{place}: File",

@@ -16,4 +16,5 @@ export const preferredOrder = [
   'quantity_integer',
   'quantity_numeric',
   'quantity_text',
+  'data',
 ]
