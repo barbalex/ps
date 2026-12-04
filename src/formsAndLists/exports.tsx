@@ -3,6 +3,7 @@ import { useIntl } from 'react-intl'
 import * as fluentUiReactComponents from '@fluentui/react-components'
 import { MdMenuBook } from 'react-icons/md'
 
+import { openDocs } from '../modules/docsReturn.ts'
 import { createExport } from '../modules/createRows.ts'
 import { ListHeader } from '../components/ListHeader.tsx'
 import { Row } from '../components/shared/Row.tsx'
@@ -45,9 +46,7 @@ export const Exports = () => {
                 id: 'exports.openDocs',
                 defaultMessage: 'Dokumentation öffnen',
               })}
-              onClick={() =>
-                window.open('/docs/exports', '_blank', 'noreferrer')
-              }
+              onClick={() => openDocs('/docs/exports')}
             />
           </>
         }

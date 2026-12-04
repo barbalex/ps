@@ -433,6 +433,7 @@ the download, never as a side effect of viewing.
 - **NEVER edit** `docs/docs/` directly — only sources
 - App imports pre-built HTML for instant rendering
 - Metadata in `docs/metadata.ts` (id, label, order, isTechnical)
+- The docs' way back is decided in one place, `src/modules/docsReturn.ts`: from the app they open in a tab of their own and "Zurück" returns to the untouched app; links between documents stay in the tab (dev-documentation.md, "The Way Back")
 
 ---
 

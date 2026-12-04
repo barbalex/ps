@@ -3,6 +3,7 @@ import { usePGlite } from '@electric-sql/pglite-react'
 import { useRef, useEffect } from 'react'
 import { useIntl } from 'react-intl'
 
+import { openDocs } from '../../modules/docsReturn.ts'
 import { createProjectExport } from '../../modules/createRows.ts'
 import { FormHeader } from '../../components/FormHeader/index.tsx'
 import { HistoryToggleButton } from '../../components/shared/HistoryCompare/HistoryToggleButton.tsx'
@@ -125,9 +126,7 @@ export const Header = ({ autoFocusRef }: { autoFocusRef?: React.RefObject<HTMLIn
               id: 'exports.openDocs',
               defaultMessage: 'Dokumentation öffnen',
             })}
-            onClick={() =>
-              window.open('/docs/exports', '_blank', 'noreferrer')
-            }
+            onClick={() => openDocs('/docs/exports')}
           />
         </>
       }

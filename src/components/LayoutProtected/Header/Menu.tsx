@@ -8,7 +8,6 @@ import { useAtom } from 'jotai'
 import { useIntl } from 'react-intl'
 
 import {
-  docsReturnUrlAtom,
   enforceMobileNavigationAtom,
   isMobileViewAtom,
   mapMaximizedAtom,
@@ -19,6 +18,7 @@ import {
 import { useUrlPanes } from '../../../modules/useUrlPanes.ts'
 import { clearLocalSyncedData } from '../../../modules/clearLocalSyncedData.ts'
 import { constants } from '../../../modules/constants.ts'
+import { openDocs } from '../../../modules/docsReturn.ts'
 import { Online } from './Online.tsx'
 import { OfflineFiles } from './OfflineFiles.tsx'
 import styles from './Menu.module.css'
@@ -87,8 +87,6 @@ export const Menu = () => {
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const isHome = pathname === '/'
-  const isInDocs = pathname.startsWith('/docs')
-  const [docsReturnUrl, setDocsReturnUrl] = useAtom(docsReturnUrlAtom)
 
   const { data: session } = useSession()
   const authUser = session?.user
@@ -160,25 +158,14 @@ export const Menu = () => {
 
   const onClickHome = () => navigate({ to: '/' })
 
-  const onClickDocs = () => {
-    if (isInDocs) {
-      navigate({ to: docsReturnUrl ?? '/data/projects' })
-      setDocsReturnUrl(null)
-    } else {
-      setDocsReturnUrl(pathname)
-      navigate({ to: '/docs' })
-    }
-  }
+  // the docs open in a tab of their own: this tab stays as it is, and the
+  // docs' "Zurück" leads back to it (modules/docsReturn.ts)
+  const onClickDocs = () => openDocs('/docs')
 
-  const docsLabel = isInDocs
-    ? intl.formatMessage({
-        id: 'navigationDocsGoBack',
-        defaultMessage: 'Zurück',
-      })
-    : intl.formatMessage({
-        id: 'navigationDocs',
-        defaultMessage: 'Dokumentation',
-      })
+  const docsLabel = intl.formatMessage({
+    id: 'navigationDocs',
+    defaultMessage: 'Dokumentation',
+  })
 
   return (
     <div className={`${styles.container} no-print`}>
