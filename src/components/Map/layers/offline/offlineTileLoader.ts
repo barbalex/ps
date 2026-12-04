@@ -137,6 +137,7 @@ export class OfflineTileLoader {
     offline: boolean,
   ) {
     const resolved = await this.resolve(context.coords, offline)
+    if (!this.loads.has(el)) return
     switch (resolved.kind) {
       case 'hit':
         return this.showImage(
@@ -187,6 +188,7 @@ export class OfflineTileLoader {
     failed?: TileFailure,
   ) {
     const resolved = await this.resolve(context.coords, true)
+    if (!this.loads.has(el)) return
     const done: DoneCallback =
       failed ?
         (error, tile) => context.done(error ?? failed, tile)
@@ -212,10 +214,17 @@ export class OfflineTileLoader {
     context: Context,
     onImageError: () => void,
   ) {
-    el.addEventListener('load', () => context.done(null, el), { once: true })
+    el.addEventListener(
+      'load',
+      () => {
+        if (this.loads.has(el)) context.done(null, el)
+      },
+      { once: true },
+    )
     el.addEventListener(
       'error',
       () => {
+        if (!this.loads.has(el)) return
         this.host.report('network-error')
         onImageError()
       },
@@ -225,9 +234,20 @@ export class OfflineTileLoader {
   }
 
   private showImage(el: HTMLImageElement, url: string, done: DoneCallback) {
-    el.addEventListener('load', () => done(null, el), { once: true })
-    el.addEventListener('error', () =>
-      done(new Error('the tile could not be decoded'), el),
+    el.addEventListener(
+      'load',
+      () => {
+        if (this.loads.has(el)) done(null, el)
+      },
+      { once: true },
+    )
+    el.addEventListener(
+      'error',
+      () => {
+        if (this.loads.has(el))
+          done(new Error('the tile could not be decoded'), el)
+      },
+      { once: true },
     )
     el.src = url
   }
@@ -247,6 +267,7 @@ export class OfflineTileLoader {
     )
     const image = new Image()
     image.onload = () => {
+      if (!this.loads.has(el)) return
       const size = TILE_SIZE * 2 ** resolved.levels
       const offset = offsetInAncestor(coords, resolved.levels)
       el.style.backgroundImage = `url("${url}")`
@@ -255,7 +276,9 @@ export class OfflineTileLoader {
       el.classList.add('offline-tile-scaled')
       done(null, el)
     }
-    image.onerror = () => this.showPlaceholder(el, done)
+    image.onerror = () => {
+      if (this.loads.has(el)) this.showPlaceholder(el, done)
+    }
     image.src = url
   }
 

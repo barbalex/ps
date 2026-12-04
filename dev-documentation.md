@@ -3184,10 +3184,10 @@ downloaded areas while offline. Every tile carries its URL in
 `data-tile-url` — the e2e specs find tiles by it, since `src` is an object
 URL. A tile past its cache duration is not served.
 
-Leaflet drops the tiles a zoom change leaves unfinished without
-`_removeTile` (`TileLayer._abortLoading`): the layers listen for its
-`tileabort` event and release those tiles — an earlier version leaked their
-abort controllers and object urls.
+Leaflet 2 retains old tiles during a redraw until their replacements load.
+The layers release their requests and object URLs on `tileunload`, including
+those retained tiles, and on `tileabort` for unfinished tiles dropped by a
+zoom. The listeners stay bound until layer removal has unloaded its tiles.
 
 **WMS layers take the server first while online** (`networkFirst` in the
 loader): a WMS layer's pictures change (parcels, protection zones), a
