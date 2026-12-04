@@ -354,13 +354,13 @@ export const PublicationForm = ({
                 </Button>
               </div>
             </div>
-          : <SectionDescription>
+          : <p className={styles.note}>
               {formatMessage({
                 id: '8ClTgl',
                 defaultMessage:
                   'Kein Filter gesetzt: Die Sammlung liefert alle Zeilen.',
               })}
-            </SectionDescription>
+            </p>
           }
         </Section>
       )}
@@ -472,13 +472,13 @@ export const PublicationForm = ({
           <h4 className={styles.credentialsTitle}>
             {formatMessage({ id: 'NmdITu', defaultMessage: 'Zugangsdaten' })}
           </h4>
-          <SectionDescription>
+          <p className={styles.note}>
             {formatMessage({
               id: 'A5MrLO',
               defaultMessage:
                 'Jede Zugangsdaten öffnen alle publizierten Sammlungen dieses Projekts. Das Passwort wird einmal angezeigt und nirgends gespeichert.',
             })}
-          </SectionDescription>
+          </p>
           {shownSecret && (
             <div className={styles.secret}>
               <div className={styles.secretTitle}>
@@ -554,13 +554,13 @@ export const PublicationForm = ({
             </div>
           ))}
           {credentials.data?.credentials.length === 0 && (
-            <SectionDescription>
+            <p className={styles.note}>
               {formatMessage({
                 id: '2XyIGZ',
                 defaultMessage:
                   'Noch keine Zugangsdaten. Neue erstellen, um eine Sammlung in einem GIS öffnen zu können.',
               })}
-            </SectionDescription>
+            </p>
           )}
           <div className={styles.newCredential}>
             <div className={styles.newCredentialField}>
