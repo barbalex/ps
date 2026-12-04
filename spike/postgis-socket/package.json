@@ -1,0 +1,13 @@
+{
+  "name": "ps-spike-postgis-socket",
+  "private": true,
+  "type": "module",
+  "description": "Step 0 of local-postgis-sync-proposal.md: QGIS against PGlite's socket server. A scratch experiment, not part of the app.",
+  "scripts": {
+    "start": "node server.mjs",
+    "qgis": "python3 qgis-check.py"
+  },
+  "dependencies": {
+    "@electric-sql/pglite-socket": "0.3.1"
+  }
+}
