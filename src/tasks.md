@@ -52,6 +52,10 @@ Please create a proposal.
 
 ---
 
+- "Read-only source data first": geometries should be editable. That is what the GIS is used for
+- "For the first technical pilot, connect the agent to an explicitly provided
+  local PostGIS database": that is too difficult for apflora users. We need to have an installation that provides an accessible PG/PostGIS
+
 ---
 
 ---
