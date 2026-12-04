@@ -1,16 +1,30 @@
 import { expect, test, type Page } from '@playwright/test'
+import { login } from './helpers.ts'
 
 /**
  * The docs list marks the document that is open — the row that is
  * aria-current="page" (Row's isActive) — so that it stands out from the other
  * rows in either theme. From 1040px up the list stands beside the document;
  * on a phone it is shown on the index only, where nothing is open.
+ *
+ * The docs' way back is the header's "Zurück": to the page they were opened
+ * from, in the same tab or — from the app — in a tab of their own
+ * (modules/docsReturn.ts).
  */
 
 test.use({ locale: 'de-CH', viewport: { width: 1400, height: 900 } })
 
 // the open document's row: the one element of the page that is aria-current
 const currentRow = (page: Page) => page.locator('[aria-current="page"]')
+
+// the docs' way back, in their header on every screen size
+const backButton = (page: Page) =>
+  page.getByRole('button', { name: 'Zurück', exact: true })
+
+// the header's book icon: on the public pages and in the docs it is named
+// after the docs alone
+const docsButton = (page: Page) =>
+  page.getByRole('button', { name: 'Dokumentation', exact: true })
 
 // a row's face: the element inside .row that carries the tint
 const rowFace = (page: Page, label: string) =>
@@ -160,5 +174,128 @@ test.describe('in the dark theme', () => {
       'background-color',
       'rgba(38, 82, 37, 0.85)',
     )
+  })
+})
+
+test('"Zurück" leads back to the page the docs were opened from', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await docsButton(page).click()
+  await expect(page).toHaveURL(/\/docs$/)
+  await expect(backButton(page)).toBeVisible()
+  // inside the docs the book icon is the way to the list, not a second back
+  await expect(docsButton(page)).toHaveCount(1)
+
+  await backButton(page).click()
+  await expect(page).toHaveURL(/\/$/)
+  await expect(backButton(page)).toHaveCount(0)
+
+  // the browser's back button into the docs: the way back is still known
+  await page.goBack()
+  await expect(page).toHaveURL(/\/docs$/)
+  await expect(backButton(page)).toBeVisible()
+  await backButton(page).click()
+  await expect(page).toHaveURL(/\/$/)
+})
+
+test('opened from a link or a bookmark, the docs have no page to go back to', async ({
+  page,
+}) => {
+  await openDocs(page, 'configuration')
+  await expect(backButton(page)).toHaveCount(0)
+  // the book icon still leads to the list
+  await docsButton(page).click()
+  await expect(page).toHaveURL(/\/docs$/)
+})
+
+test('a link to another document opens it in the same tab', async ({
+  page,
+}) => {
+  await openDocs(page, 'configuration')
+  const link = page.locator('.doc a[href^="/docs/"]').first()
+  // the build gives every link its own tab; a plain click is kept in this one
+  await expect(link).toHaveAttribute('target', '_blank')
+  const pages = page.context().pages().length
+  const href = await link.getAttribute('href')
+
+  await link.click()
+  await expect(page).toHaveURL(new RegExp(`${href}$`))
+  expect(page.context().pages().length).toBe(pages)
+})
+
+test('on a phone the way back is the arrow alone, beside the home link', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 800 })
+  await page.goto('/')
+  await docsButton(page).click()
+  await expect(page).toHaveURL(/\/docs$/)
+
+  const back = backButton(page)
+  await expect(back).toBeVisible()
+  // no room for the label there: the title link is hidden at that width too
+  await expect(back.locator('span')).toBeHidden()
+  await expect(back.locator('svg')).toBeVisible()
+})
+
+test.describe('from the app', () => {
+  const EMAIL = 'test@test.ch'
+  const PASSWORD = 'test-test-2026'
+
+  const listRows = (page: Page) => page.locator('.list-container .row')
+
+  // a fresh profile builds its local database first: the rows come long
+  // after the url does
+  const appReady = (page: Page) =>
+    expect(listRows(page).first()).toBeVisible({ timeout: 240_000 })
+
+  test('the docs open in a tab of their own, and "Zurück" leads back to the app as it was', async ({
+    page,
+  }) => {
+    await login(page, EMAIL, PASSWORD)
+    await appReady(page)
+    const appUrl = page.url()
+
+    // the tab opens during the click: it is expected before it
+    const popupPromise = page.waitForEvent('popup')
+    await docsButton(page).click()
+    const popup = await popupPromise
+    await expect(popup).toHaveURL(/\/docs$/)
+    await expect(backButton(popup)).toBeVisible()
+    // the app's tab did not move
+    expect(page.url()).toBe(appUrl)
+
+    const closed = popup.waitForEvent('close')
+    // the click closes its own page, which playwright reports as an error
+    await backButton(popup)
+      .click()
+      .catch(() => undefined)
+    await closed
+    expect(popup.isClosed()).toBe(true)
+
+    // the app was not left, so nothing was built again: no spinner, the rows
+    // are on screen at once
+    expect(page.url()).toBe(appUrl)
+    await expect(listRows(page).first()).toBeVisible()
+    await expect(page.locator('.list-view .fui-Spinner')).toHaveCount(0)
+  })
+
+  test('with the app\'s tab gone, "Zurück" opens its page in the docs tab', async ({
+    page,
+  }) => {
+    await login(page, EMAIL, PASSWORD)
+    await appReady(page)
+
+    const popupPromise = page.waitForEvent('popup')
+    await docsButton(page).click()
+    const popup = await popupPromise
+    await expect(popup).toHaveURL(/\/docs$/)
+    await page.close()
+
+    await backButton(popup).click()
+    await expect(popup).toHaveURL(/\/data\/projects/)
+    // the app boots in this tab now
+    await expect(listRows(popup).first()).toBeVisible({ timeout: 120_000 })
   })
 })

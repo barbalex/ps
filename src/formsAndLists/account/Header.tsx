@@ -7,6 +7,7 @@ import { MdMenuBook } from 'react-icons/md'
 import * as fluentUiReactComponents from '@fluentui/react-components'
 const { Button } = fluentUiReactComponents
 
+import { openDocs } from '../../modules/docsReturn.ts'
 import { createAccount } from '../../modules/createRows.ts'
 import { FormHeader } from '../../components/FormHeader/index.tsx'
 import { addOperationAtom, confirmDeleteAccountAtom } from '../../store.ts'
@@ -111,9 +112,6 @@ export const Header = ({
     }
   }
 
-  const openDocs = () =>
-    window.open('/docs/user-accounts', '_blank', 'noreferrer')
-
   return (
     <FormHeader
       title={formatMessage({ id: '9oKaIi', defaultMessage: 'Konto' })}
@@ -131,7 +129,7 @@ export const Header = ({
             id: 'qc.openDocs',
             defaultMessage: 'Dokumentation öffnen',
           })}
-          onClick={openDocs}
+          onClick={() => openDocs('/docs/user-accounts')}
         />
       }
     />

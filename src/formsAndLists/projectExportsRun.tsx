@@ -1,3 +1,4 @@
+import { openDocs } from '../modules/docsReturn.ts'
 import { useUrlFilter } from '../modules/useUrlFilter.ts'
 import { useStringSearchParam } from '../modules/useUrlSearchParam.ts'
 import { useState, useEffect } from 'react'
@@ -257,7 +258,7 @@ export const ProjectExportsRun = (_: { from: string }) => {
             id: 'exports.openDocs',
             defaultMessage: 'Dokumentation öffnen',
           })}
-          onClick={() => window.open('/docs/exports', '_blank', 'noreferrer')}
+          onClick={() => openDocs('/docs/exports')}
         />
       </div>
 

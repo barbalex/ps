@@ -809,7 +809,7 @@ The map uses the server's `user_can_write_subproject` and `user_can_write_place`
 - we will also link to docs from many pages inside the app
 - a docs url should be: /docs/{doc title slugified to lowercase, spaces to -}
 - this route needs no login nor database thus it will always load very fast
-- for navigation we have a symbol-button in the app header (home: left of enter, data: left of online). It links to /docs
+- for navigation we have a symbol-button in the app header (home: left of enter, data: left of online). It opens the docs: in a tab of their own from the app, in the same tab on the public pages (see "The Way Back")
 - metadata for docs is stored in an array of objects in a metadata.ts file with these keys: 1. id: {doc title slugified to lowercase, spaces to -} 2. label (= title) 3. order 4. isTechnical
 - the menu list is on the left (similar to the nav tree in /data). It can be filtered by: all, contentual, technical (these three are mutually exclusive - only one can be choosen, default is all), text (label)
 - docs are rendered on the right
@@ -823,8 +823,28 @@ The map uses the server's `user_can_write_subproject` and `user_can_write_place`
 - Shared assets (metadata, CSS) live directly in `docs/`
 - there exists standard css to style docs similarly and simplify their creation. Things prestyled could be: ol, ul, p, h1, h2, h3. We can add to this later when we use it
 - docs will not be added in the ui but by devs in dev mode. Thus they need not editing functionality
-- TODO: links in docs should always open in a new tab
+- links in docs: another document opens in the same tab, everything else in a new one (see "The Way Back")
 - docs need to exist in de, en, fr and it. They will be written in either de or en. the writer creates the four files, adds the language to the file name. The metadata contains the label in four versions, fallback is label_de (later could be added to the docs:build script?)
+
+## The Way Back
+
+The docs are reached from many places, and the way back has to work from each of them. It is decided in one module, `src/modules/docsReturn.ts`; "Zurück" is a button in the docs' header (`components/Layout/Header`).
+
+**From the app** — the header's book icon and every "Dokumentation öffnen" (`openDocs`) — the docs open in a tab of their own. The app stays as it is: a form keeps its state, and nothing is built again on the way back. "Zurück" brings the tab that opened the docs to the front (`window.opener.focus()`) and closes the docs tab. That needs the opener, so `openDocs` opens without `noopener`/`noreferrer`: the docs are this app's own page, the link between the two tabs is harmless.
+
+That is what used to cost the wait. The docs live in the public layout, outside the `/data` route tree, so a docs visit in the app's tab unmounted the whole app shell (`AuthAndDb` → `LayoutProtected`), and the way back mounted it again: every live query of the tree, the list and the map ran once more. Measured on 2026-12-04 (headless Chromium, dev data): the shell was back in 50–140 ms, its data after 0.5–1.5 s of the data pane's spinner — the browser's back button, the title link → Enter and the book icon all alike. In a tab that never had the app (the docs opened by "Dokumentation öffnen", then home → Enter) it is the app's boot instead: PGlite, the schema check and the sync's seven stages, 2.6–4.3 s there.
+
+**In the same tab** (the public pages: home, sign-in) the router remembers the page a navigation into the docs comes from, before the docs mount (`onBeforeRouteMount`, `src/router.tsx`). "Zurück" navigates there, search and hash included, so view state survives.
+
+**Without the opener** — the app's tab was closed in the meantime, or the docs came from a link with `target="_blank"`, which browsers open without an opener — "Zurück" opens the remembered page in the docs tab instead: the app's boot, as after a reload.
+
+**Opened directly** (a bookmark, a shared link) there is no page to go back to: no "Zurück", and the book icon leads to the docs list.
+
+The return target sits in `sessionStorage` (`docsReturn`): per tab, so tabs do not overwrite each other; kept over a reload; cleared on sign-out. A tab opened by `window.open` starts with a copy of its opener's, which is how a docs tab learns the page it was opened from.
+
+Links between documents open in the same tab (`formsAndLists/doc`): the build gives every link `target="_blank"`, and each one would open a tab more — without the way back that tab knows. A click that asks for a tab of its own (middle button, ctrl, cmd, shift) and every other link is the browser's.
+
+`e2e/docs.spec.ts` covers these ways: the public ones, and from the app the tab of their own with the way back to the untouched app.
 
 ## Implementation
 
