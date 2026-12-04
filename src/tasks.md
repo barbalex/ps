@@ -35,19 +35,11 @@
 
 ---
 
-Navigating back from docks:
-
-1. via home leads to waiting a while (spinner) while back button goes direct. So we need a direct way to go back. Also: Navigation to docs can happen from many places. So we need a back button
-2. why is it necessary to rebuild whatever is rebuilt while the spinner is active if it was done already as is apparent when navigating back instead of via home?
-
 ---
 
 order_by: implemented as by multiple fields?
 
 ---
-
-for apf2:
-lets implement leaflet v2 beta 6: https://github.com/Leaflet/Leaflet/releases/tag/v2.0.0-beta.6
 
 ---
 
