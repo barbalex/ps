@@ -1,4 +1,4 @@
-import type { PGlite, Transaction } from '@electric-sql/pglite'
+import type { PGlite } from '@electric-sql/pglite'
 import type {
   SyncShapesToTablesOptions,
   SyncShapesToTablesResult,
@@ -20,9 +20,7 @@ import {
 } from './fetchPostgrestToken.ts'
 import { dependencyLevels, untilApplied } from './syncStages.ts'
 import { armSyncErrorRecovery, syncRecovered } from './syncErrorRecovery.ts'
-import { shapeDefinitions } from './shapeDefinitions.mjs'
-import { mapColumnsByTable } from './mapColumns.ts'
-import { clearForRefetch } from './syncRefetch.ts'
+import { buildSyncShapes } from './syncShapes.ts'
 
 /** the aggregate sync object stored in syncObjectAtom */
 export type PsSyncObject = SyncShapesToTablesResult & {
@@ -78,34 +76,14 @@ export const startSyncing = async (userId: string) => {
 
   try {
     // shape definitions (table, where, columns) are shared with the auth
-    // server, which rejects any shape request that deviates from them
-    const shapes = Object.fromEntries(
-      Object.entries(shapeDefinitions).map(
-        ([table, { where, columns, primaryKey }]) => [
-          table,
-          {
-            shape: {
-              url,
-              params: {
-                table,
-                ...(columns ? { columns } : {}),
-                ...(where ? { where, params: { '1': userId } } : {}),
-              },
-              fetchClient: noCacheFetch,
-              headers: authHeaders,
-            },
-            table,
-            primaryKey,
-            // the service's must-refetch reads the table anew: cleared through
-            // clearForRefetch, which keeps what refers to it
-            onMustRefetch: (tx: Transaction) => clearForRefetch(tx, table),
-            ...(mapColumnsByTable[table] ?
-              { mapColumns: mapColumnsByTable[table] }
-            : {}),
-          },
-        ],
-      ),
-    )
+    // server, which rejects any shape request that deviates from them — and
+    // with the desktop companion, which mirrors syncShapes.ts
+    const shapes = buildSyncShapes({
+      url,
+      userId,
+      headers: authHeaders,
+      fetchClient: noCacheFetch,
+    })
 
     // Apply the shapes in FK-safe levels: every table's foreign-key parents
     // are subscribed and up to date before its own level starts. pglite
