@@ -241,12 +241,42 @@ const FieldGroupEditor = ({
     })
   }
 
+  const showSingleRowHint =
+    singleRowTableViewTables.has(tableName) && !selectedGroupId
+  const fieldGroupsUrl = `/data/projects/${projectId}/field-groups/${tableName}`
+
+  // the hints go into the field's hint slot: a SectionDescription is made to
+  // sit right under a section title — below the dropdown its negative margin
+  // slides it under the dropdown
   return (
     <Field
       label={formatMessage({
         id: 'wF4gR8',
         defaultMessage: 'Feldergruppe (Spalten)',
       })}
+      hint={
+        fieldGroups.length === 0 ?
+          <>
+            {formatMessage({
+              id: 'qD6fG4',
+              defaultMessage:
+                'Für diese Tabelle gibt es noch keine Feldergruppe. Feldergruppen werden pro Tabelle erstellt und bündeln deren Felder.',
+            })}{' '}
+            <Link to={fieldGroupsUrl as string}>
+              {formatMessage({
+                id: 'rE7gH5',
+                defaultMessage: 'Feldergruppe für diese Tabelle erstellen →',
+              })}
+            </Link>
+          </>
+        : showSingleRowHint ?
+          formatMessage({
+            id: 'tG9iJ7',
+            defaultMessage:
+              'Ohne Feldergruppe entspricht diese Ansicht dem Formular des Teil-Projekts. Üblicherweise wählt man eine Feldergruppe.',
+          })
+        : undefined
+      }
     >
       <Dropdown
         value={
@@ -272,34 +302,9 @@ const FieldGroupEditor = ({
           </Option>
         ))}
       </Dropdown>
-      {fieldGroups.length === 0 ? (
-        <SectionDescription>
-          {formatMessage({
-            id: 'qD6fG4',
-            defaultMessage:
-              'Für diese Tabelle gibt es noch keine Feldergruppe. Feldergruppen werden pro Tabelle erstellt und bündeln deren Felder.',
-          })}{' '}
-          <Link
-            to={`/data/projects/${projectId}/field-groups/${tableName}` as string}
-            style={{ fontSize: 'small' }}
-          >
-            {formatMessage({
-              id: 'rE7gH5',
-              defaultMessage: 'Feldergruppe für diese Tabelle erstellen →',
-            })}
-          </Link>
-        </SectionDescription>
-      ) : singleRowTableViewTables.has(tableName) && !selectedGroupId ? (
-        <SectionDescription>
-          {formatMessage({
-            id: 'tG9iJ7',
-            defaultMessage:
-              'Ohne Feldergruppe entspricht diese Ansicht dem Formular des Teil-Projekts. Üblicherweise wählt man eine Feldergruppe.',
-          })}
-        </SectionDescription>
-      ) : (
+      {fieldGroups.length > 0 && !showSingleRowHint && (
         <Link
-          to={`/data/projects/${projectId}/field-groups/${tableName}` as string}
+          to={fieldGroupsUrl as string}
           style={{ fontSize: 'small' }}
         >
           {formatMessage({
