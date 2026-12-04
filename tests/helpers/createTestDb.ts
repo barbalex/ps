@@ -19,6 +19,7 @@ const SQL_FILES = [
   'numericFieldSettings.sql',
   'fieldFollowups.sql',
   'fieldSortItems.sql',
+  'apfloraValueFields.sql',
   'projectArea.sql',
   'ownVectorLayers.sql',
   'triggers.sql',

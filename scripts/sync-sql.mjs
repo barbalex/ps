@@ -74,6 +74,7 @@ const frontendMappings = [
   ['04_numericFieldSettings.sql', 'numericFieldSettings.sql'],
   ['04_fieldFollowups.sql', 'fieldFollowups.sql'],
   ['04_fieldSortItems.sql', 'fieldSortItems.sql'],
+  ['04_apfloraValueFields.sql', 'apfloraValueFields.sql'],
   ['07_triggers.sql', 'triggers.sql'],
   ['08_projectAreaLayer.sql', 'projectAreaLayer.sql'],
   ['08_mapProviders.sql', 'mapProviders.sql'],

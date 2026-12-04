@@ -254,6 +254,8 @@ const werteTables = {
   massnErfbeurt: 'tpopmassn_erfbeurt_werte',
   ekzaehleinheit: 'ekzaehleinheit',
   apErfkrit: 'ap_erfkrit_werte',
+  apErfbeurtkrit: 'ap_erfbeurtkrit_werte',
+  ekAbrechnungstyp: 'ek_abrechnungstyp_werte',
   zielTyp: 'ziel_typ_werte',
   popStatus: 'pop_status_werte',
   apberRelevantGrund: 'tpop_apberrelevant_grund_werte',
@@ -266,6 +268,7 @@ for (const [key, table] of Object.entries(werteTables)) {
       code: r.code,
       text: r.text,
       sort: r.sort,
+      historic: asBool(r.historic),
       // ekzaehleinheit references einheit werte by UUID, not by code
       ...(key === 'einheit' ? { id: r.id } : {}),
     }))

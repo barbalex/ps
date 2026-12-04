@@ -49,6 +49,7 @@ const opts: Opt[] = [
   // ── Place level 1 ─────────────────────────────────────────────
   { id: 'places_1', table_name: 'places', level: 1 },
   { id: 'checks_1', table_name: 'checks', level: 1 },
+  { id: 'check_taxa_1', table_name: 'check_taxa', level: 1 },
   { id: 'check_reports_1', table_name: 'check_reports', level: 1 },
   { id: 'actions_1', table_name: 'actions', level: 1 },
   { id: 'action_reports_1', table_name: 'action_reports', level: 1 },
@@ -57,6 +58,7 @@ const opts: Opt[] = [
   // ── Place level 2 ─────────────────────────────────────────────
   { id: 'places_2', table_name: 'places', level: 2 },
   { id: 'checks_2', table_name: 'checks', level: 2 },
+  { id: 'check_taxa_2', table_name: 'check_taxa', level: 2 },
   { id: 'check_reports_2', table_name: 'check_reports', level: 2 },
   { id: 'actions_2', table_name: 'actions', level: 2 },
   { id: 'action_reports_2', table_name: 'action_reports', level: 2 },
@@ -189,6 +191,11 @@ export const TableAndLevel = ({
       },
       { place },
     )
+  const checkTaxaLabel = (place: string) =>
+    formatMessage(
+      { id: 'field.checkTaxa', defaultMessage: '{place}: Kontroll-Taxa' },
+      { place },
+    )
   const observationsLabel = (place: string) =>
     formatMessage(
       { id: 'field.observations', defaultMessage: '{place}: Beobachtungen' },
@@ -209,6 +216,8 @@ export const TableAndLevel = ({
     action_reports_2: actionReportsLabel(singular2),
     checks_1: checksLabel(singular1),
     checks_2: checksLabel(singular2),
+    check_taxa_1: checkTaxaLabel(singular1),
+    check_taxa_2: checkTaxaLabel(singular2),
     check_reports_1: checkReportsLabel(singular1),
     check_reports_2: checkReportsLabel(singular2),
     observations_1: observationsLabel(singular1),
@@ -240,15 +249,20 @@ export const TableAndLevel = ({
     }),
   }
 
-  const combinedValue = fieldsRow.table_name
-    ? fieldsRow.level != null && placeScopedFieldTables.has(fieldsRow.table_name)
-      ? `${fieldsRow.table_name}_${fieldsRow.level}`
+  const combinedValue =
+    fieldsRow.table_name ?
+      (
+        fieldsRow.level != null &&
+        placeScopedFieldTables.has(fieldsRow.table_name)
+      ) ?
+        `${fieldsRow.table_name}_${fieldsRow.level}`
       : fieldsRow.table_name
     : ''
 
   const handleChange = (_e: unknown, data: DropdownOnSelectData) => {
-    const opt = data.optionValue
-      ? (opts.find((o) => o.id === data.optionValue) ?? null)
+    const opt =
+      data.optionValue ?
+        (opts.find((o) => o.id === data.optionValue) ?? null)
       : null
     onChange(
       {
@@ -271,9 +285,9 @@ export const TableAndLevel = ({
       label={tableLabel}
       validationMessage={
         validations?.table_name?.message ??
-        (!row.table_name
-          ? formatMessage({ id: 'Rq3wXp', defaultMessage: 'Pflichtfeld' })
-          : undefined)
+        (!row.table_name ?
+          formatMessage({ id: 'Rq3wXp', defaultMessage: 'Pflichtfeld' })
+        : undefined)
       }
       validationState={validations?.table_name?.state ?? 'none'}
     >
@@ -287,7 +301,10 @@ export const TableAndLevel = ({
         clearable
       >
         {opts.map((o) => (
-          <Option key={o.id} value={o.id}>
+          <Option
+            key={o.id}
+            value={o.id}
+          >
             {labelMap[o.id] ?? o.id}
           </Option>
         ))}

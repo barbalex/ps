@@ -46,10 +46,12 @@ export function MultiSelectFromList({
     label: string
     obsolete: boolean
   }>(
-    `SELECT DISTINCT ON (code) to_jsonb(v)->('value_' || l.value_type) AS code, v.label, v.obsolete
-     FROM list_values v JOIN lists l USING(list_id)
-     WHERE l.list_id=$1 AND l.value_type::text=$2 AND to_jsonb(v)->>('value_' || l.value_type) IS NOT NULL
-     ORDER BY code, v.obsolete, v.list_value_id`,
+    `SELECT code, label, obsolete FROM (
+       SELECT DISTINCT ON (code) to_jsonb(v)->('value_' || l.value_type) AS code, v.label, v.obsolete, v.sort, v.list_value_id
+       FROM list_values v JOIN lists l USING(list_id)
+       WHERE l.list_id=$1 AND l.value_type::text=$2 AND to_jsonb(v)->>('value_' || l.value_type) IS NOT NULL
+       ORDER BY code, v.obsolete, v.list_value_id
+     ) choices ORDER BY sort NULLS LAST, label, list_value_id`,
     [listId || null, fieldType === 'decimal' ? 'numeric' : fieldType],
   )
   const rule = filter ? selectionFilter(value) : undefined

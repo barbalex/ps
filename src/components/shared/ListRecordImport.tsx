@@ -110,7 +110,7 @@ function ImportDialog({
   const fields = useLiveQuery<Column>(
     `SELECT f.name, ft.name AS type, CASE WHEN f.list_id IS NOT NULL THEN ARRAY(
     SELECT to_jsonb(lv)->>('value_' || l.value_type) FROM list_values lv JOIN lists l USING(list_id)
-    WHERE lv.list_id=f.list_id AND NOT coalesce(lv.obsolete,false) ORDER BY lv.label
+    WHERE lv.list_id=f.list_id AND NOT coalesce(lv.obsolete,false) ORDER BY lv.sort NULLS LAST, lv.label, lv.list_value_id
   ) END AS choices FROM fields f JOIN field_types ft USING(field_type_id)
     WHERE f.project_id=$1 AND f.table_name=$2 AND ($2 <> 'places' OR f.level=$3)
       AND f.name IS NOT NULL AND NOT coalesce(f.obsolete,false) ORDER BY f.name`,

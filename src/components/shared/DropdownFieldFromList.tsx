@@ -51,7 +51,7 @@ export const DropdownFieldFromList = ({
      FROM list_values lv
      JOIN lists l ON l.list_id = lv.list_id
      WHERE lv.list_id = $1
-     ORDER BY lv.obsolete, lv.label, lv.list_value_id`,
+     ORDER BY lv.sort NULLS LAST, lv.label, lv.list_value_id`,
     [list_id],
   )
   const rows = (res?.rows ?? [])

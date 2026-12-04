@@ -27,6 +27,7 @@ type ListValueRow = Record<string, unknown> & {
   list_value_id: string
   label?: string | null
   value_type?: string | null
+  obsolete: boolean | null
 }
 
 export const RadioGroupFromList = ({
@@ -42,11 +43,12 @@ export const RadioGroupFromList = ({
   button,
 }: Props) => {
   const res = useLiveQuery(
-    `SELECT lv.list_value_id, lv.label, l.value_type,
+    `SELECT lv.list_value_id, lv.label, lv.obsolete, l.value_type,
       lv.value_integer, lv.value_numeric, lv.value_text, lv.value_date, lv.value_datetime
      FROM list_values lv
      JOIN lists l ON l.list_id = lv.list_id
-     WHERE lv.list_id = $1`,
+     WHERE lv.list_id = $1
+     ORDER BY lv.sort NULLS LAST, lv.label, lv.list_value_id`,
     [list_id],
   )
   const rows = (res?.rows ?? []) as ListValueRow[]
@@ -67,9 +69,9 @@ export const RadioGroupFromList = ({
     // deliver the value via a plain target event: getValueFromChange's radio
     // case parseFloats numeric-looking strings and would corrupt text values
     onChangePassed(
-      { target: { name, value } } as unknown as React.ChangeEvent<
-        HTMLInputElement
-      >,
+      {
+        target: { name, value },
+      } as unknown as React.ChangeEvent<HTMLInputElement>,
       { value },
     )
   }
@@ -90,20 +92,21 @@ export const RadioGroupFromList = ({
           autoFocus={autoFocus}
           ref={ref as unknown as React.Ref<HTMLDivElement>}
         >
-          {res === undefined ? (
+          {res === undefined ?
             <Loading />
-          ) : (
-            <>
-              {rows.map((row) => (
-                <Radio
-                  key={row.list_value_id}
-                  label={row.label ?? row.list_value_id}
-                  value={row.list_value_id}
-                  onClick={() => selectRow(row)}
-                />
-              ))}
+          : <>
+              {rows
+                .filter((row) => !row.obsolete || row === selectedRow)
+                .map((row) => (
+                  <Radio
+                    key={row.list_value_id}
+                    label={row.label ?? row.list_value_id}
+                    value={row.list_value_id}
+                    onClick={() => selectRow(row)}
+                  />
+                ))}
             </>
-          )}
+          }
         </RadioGroup>
         {!!button && button}
       </div>

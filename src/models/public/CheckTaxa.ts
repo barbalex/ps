@@ -31,6 +31,8 @@ export default interface CheckTaxa {
   updated_at: Date;
 
   updated_by: string | null;
+
+  data: unknown | null;
 }
 
 /** Represents the initializer for the table public.check_taxa */
@@ -62,6 +64,8 @@ export interface CheckTaxaInitializer {
   updated_at?: Date;
 
   updated_by?: string | null;
+
+  data?: unknown | null;
 }
 
 /** Represents the mutator for the table public.check_taxa */
@@ -90,4 +94,6 @@ export interface CheckTaxaMutator {
   updated_at?: Date;
 
   updated_by?: string | null;
+
+  data?: unknown | null;
 }

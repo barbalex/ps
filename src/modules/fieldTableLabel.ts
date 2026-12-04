@@ -30,6 +30,7 @@ type ResolveFieldTableContextParams = {
 export const placeScopedFieldTables = new Set([
   'places',
   'checks',
+  'check_taxa',
   'check_reports',
   'actions',
   'action_reports',
@@ -139,6 +140,14 @@ export const buildFieldTableLabelMap = ({
   ),
   checks_2: formatMessage(
     { id: 'field.checks', defaultMessage: '{place}: Kontrollen' },
+    { place: singular2 },
+  ),
+  check_taxa_1: formatMessage(
+    { id: 'field.checkTaxa', defaultMessage: '{place}: Kontroll-Taxa' },
+    { place: singular1 },
+  ),
+  check_taxa_2: formatMessage(
+    { id: 'field.checkTaxa', defaultMessage: '{place}: Kontroll-Taxa' },
     { place: singular2 },
   ),
   check_reports_1: formatMessage(

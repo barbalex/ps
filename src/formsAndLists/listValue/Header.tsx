@@ -50,7 +50,7 @@ export const Header = ({ autoFocusRef }: { autoFocusRef?: React.RefObject<HTMLIn
   const toNext = async () => {
     try {
       const res = await db.query(
-        `SELECT list_value_id FROM list_values WHERE list_id = $1 ORDER BY label`,
+        `SELECT list_value_id FROM list_values WHERE list_id = $1 ORDER BY sort NULLS LAST, label, list_value_id`,
         [listId],
       )
       const listValues = res?.rows as { list_value_id: string }[]
@@ -71,7 +71,7 @@ export const Header = ({ autoFocusRef }: { autoFocusRef?: React.RefObject<HTMLIn
   const toPrevious = async () => {
     try {
       const res = await db.query(
-        `SELECT list_value_id FROM list_values WHERE list_id = $1 ORDER BY label`,
+        `SELECT list_value_id FROM list_values WHERE list_id = $1 ORDER BY sort NULLS LAST, label, list_value_id`,
         [listId],
       )
       const listValues = res?.rows as { list_value_id: string }[]

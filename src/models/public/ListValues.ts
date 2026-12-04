@@ -31,6 +31,8 @@ export default interface ListValues {
   updated_at: Date;
 
   updated_by: string | null;
+
+  sort: number | null;
 }
 
 /** Represents the initializer for the table public.list_values */
@@ -63,6 +65,8 @@ export interface ListValuesInitializer {
   updated_at?: Date;
 
   updated_by?: string | null;
+
+  sort?: number | null;
 }
 
 /** Represents the mutator for the table public.list_values */
@@ -91,4 +95,6 @@ export interface ListValuesMutator {
   updated_at?: Date;
 
   updated_by?: string | null;
+
+  sort?: number | null;
 }
