@@ -35,9 +35,11 @@
 
 ---
 
+View form (example: /data/projects/0195a101-0000-7000-8000-000000000101/table-views/checks/4c6d5ab9-a1cc-7dcd-85ab-49a93f755adc), Field group: the ui seems weird: there is a green area half covered by the Field group input. What is wrong here? Could it be that the green area is supposed to be a header for the Custom row label and Sort value inputs?
+
 ---
 
-order_by: implemented as by multiple fields?
+order_by: does it allow ordering by multiple fields where custom row labels can be created?
 
 1. place_levels: nope. we need to be able to set order by in the place level form right below the custom row label. It is now implemented in the project configuration, further settings. that is wrong because as seen in the apflora project sorting (and label creation) can differ depending on place level. When changing this we need to also ensure that the setting is set correctly when importing from apflora
 2. Similar for table views (example: /data/projects/0195a101-0000-7000-8000-000000000101/table-views/checks/4c6d5ab9-a1cc-7dcd-85ab-49a93f755adc): Under the custom row label we should also be able to determine order_by. Not sure how sorting is determined now. Also: order_by needs to be set to what is implemented in apf2 when importing the apflora project
@@ -46,16 +48,7 @@ order_by: implemented as by multiple fields?
 
 ---
 
-I'd like to enable clients to have a synced local PostgreSQL with PostGIS, that they can access directly from their GIS. The WASM version does not work for this, correct? How about building a desktop app that can work on Windows, MacOS and Linux for this use case? Its UI could manage login and initiate syncing (maybe even a background service). It could install PostgreSQL in a local podman or docker container?
-
-Please create a proposal.
-
 ---
-
-- "Read-only source data first": geometries should be editable. That is what the GIS is used for
-- "For the first technical pilot, connect the agent to an explicitly provided
-  local PostGIS database": that is too difficult for apflora users. We need to have an installation that provides an accessible PG/PostGIS
-- Desktop framework:
 
 ---
 
