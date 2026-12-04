@@ -40,6 +40,7 @@ npm run test:e2e     # Playwright e2e — requires the dev stack running and Cad
 ```
 
 - Unit tests (`tests/`) never touch Docker — `tests/helpers/createTestDb.ts` boots PGlite with the real schema and provides reader/writer/designer/outsider fixtures
+- The desktop companion's own tests are the exception to the root install: `cd companion && npm install && npm run verify` (type-check + `companion/test/`). The tests that tie it to the app, `tests/companionParity.test.ts`, run with the others
 - E2e specs (`e2e/`) provision their own users and roles against the dev stack via `e2e/helpers.ts` (`ensureUser`, `grantRoles`, `ensureProjectFixture`, `login`)
 - `E2E_EMAIL` / `E2E_PASSWORD` env vars override the account a spec uses (each spec has its own default)
 - The charts spec runs on `apflora_migrated`: `npm run apflora:import:migrated` seeds it (requires the local apf2 dump; the import restarts the electric container to drop stale shape snapshots). Without that project the spec skips
@@ -80,7 +81,7 @@ npm run test:e2e     # Playwright e2e — requires the dev stack running and Cad
 
 ```bash
 npm run models:generate      # Generate TypeScript types from PostgreSQL schema (Kanel)
-npm run sync-sql             # Mirror SQL files from backend/db/init/ → backend-dev & src/sql
+npm run sync-sql             # Mirror SQL files from backend/db/init/ → backend-dev, src/sql and companion/src/shared
 npm run sync-sql:check       # Verify SQL files are in sync (pre-commit hook)
 ```
 
@@ -135,6 +136,7 @@ Depending on what the pull changed:
   local synced data) and back in (`test@test.ch` / `test-test-2026`). Smaller schema changes heal
   themselves on the next load (`src/components/SqlInitializer.tsx`).
 - **`@playwright/test` bumped** and you plan to run e2e: `npx playwright install`.
+- **`companion/package-lock.json` changed** and you work on the desktop companion: `cd companion && npm ci` (its postinstall re-applies the sync patch to its `node_modules`).
 - Generated files (`src/sql/`, `src/models/`, `docs/docs/`, `src/routeTree.gen.ts`) are committed or
   auto-generated on dev — nothing to regenerate. `npm run hooks:install` is one-time per clone (the
   git config persists) — not needed again.
@@ -194,6 +196,7 @@ For agent-driven releases, use the [release skill](.github/skills/release/SKILL.
 | `src/sql/`           | **Auto-synced** SQL files from backend (DO NOT edit)        |
 | `backend/db/init/`   | **SQL source of truth** — edit here, run `sync-sql`         |
 | `backend-dev/`       | Development backend (auth, GBIF, docker-compose)            |
+| `companion/`         | The desktop companion's agent — own package, reaches the app through `companion/src/shared/` only |
 | `docs/`              | Documentation system (sources in `docsMd/` and `docsHtml/`) |
 
 ### Data Flow
@@ -210,9 +213,19 @@ For agent-driven releases, use the [release skill](.github/skills/release/SKILL.
 ### SQL Files — Single Source of Truth
 
 - **Edit ONLY:** `backend/db/init/` and shared generator files in `backend/db/`
-- **NEVER edit:** `backend-dev/db/init/`, `src/sql/` (these are auto-synced)
+- **NEVER edit:** `backend-dev/db/init/`, `src/sql/`, `companion/src/shared/` (these are auto-synced)
 - Pre-commit hook runs `sync-sql:check` — will block commits if drift detected
 - After editing SQL, run `npm run sync-sql` before committing
+
+### Desktop companion
+
+`companion/` is the desktop companion's headless agent ([local-postgis-sync-proposal.md](local-postgis-sync-proposal.md), §12–§13): a local PostGIS database (PGlite) set up like the browser's, synced with the signed-in user's shapes, served on loopback for a GIS, with `gis` views through which geometry edits go to `import_own_geometries`. Phase A: a script against the dev stack — no Electron, no installer yet.
+
+- **An own package, not a workspace:** it pins the same PGlite and Electric versions as the root, and its postinstall runs `scripts/patch-pglite-sync.mjs` on its own `node_modules` (the script takes the directory to patch)
+- **It reaches the app through `companion/src/shared/` only** — generated copies, never edited by hand. `npm run sync-sql` mirrors the shape definitions, the whole of `src/sql/` and the sync modules there. A shared file imports nothing but shared files and types, and the agent imports nothing from outside `companion/src` (ESLint, on the import path as written)
+- **Change any of these → `npm run sync-sql`, then `npx vitest run tests/companionParity.test.ts`** (it also runs in `npm test`): a shape's column list (`backend/auth/shapeDefinitions.mjs`), a file of `src/sql/` or the browser's first-run order (`SqlInitializer.tsx`), `syncShapes.ts`, `syncStages.ts`, `syncRefetch.ts`, `mapColumns.ts`, `import_own_geometries`, `sync_scope` (the server's answer of the user's scope, which the agent's reconciliation reads), or the PGlite and Electric versions. The test fails by name: a view reading a column a shape withholds, an editable table the geometry import does not accept, a drifted version, a first-run list out of step with the browser's
+- **The gate** (`companion/src/agent/gate.ts`) keeps the agent's transactions and the GIS clients' apart, and does so through the internals of `@electric-sql/pglite-socket`. Bump that package → `companion/test/gate.test.ts` has to pass, with real connections
+- How to run it: [companion/README.md](companion/README.md)
 
 ### Type Generation
 

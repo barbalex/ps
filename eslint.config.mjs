@@ -30,6 +30,8 @@ export default [
       'src/components/Map/WmsLayers/WmsLayer/WMTSOffline.tsx',
       // leaflet 2 experiment page, not part of the app
       'spike',
+      // the desktop companion's local database (companion/.gitignore has it too)
+      'companion/data',
     ],
   },
   ...fixupConfigRules(
@@ -105,6 +107,49 @@ export default [
         {
           js: 'never',
           jsx: 'never',
+        },
+      ],
+    },
+  },
+  {
+    // The desktop companion reaches the app through the files mirrored into
+    // companion/src/shared only (local-postgis-sync-proposal.md, §13). Held
+    // on the import path as written: ESLint's resolver does not reach across
+    // the companion's package boundary, so a rule that resolves first sees
+    // none of these. tests/companionParity.test.ts holds the rest — the
+    // type half of the next rule
+    files: ['companion/src/agent/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              // out of companion/src: the web app, the backend, the repository
+              group: ['../../*', '../../../*', '../../../../*'],
+              message:
+                'the companion reaches the app through companion/src/shared only (local-postgis-sync-proposal.md, §13)',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // A shared file imports nothing but shared files and types: it is
+    // mirrored as it is, and nothing else of the app comes along
+    files: ['companion/src/shared/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['../*'],
+              message:
+                'a shared file imports nothing but shared files and types (local-postgis-sync-proposal.md, §13)',
+            },
+          ],
         },
       ],
     },

@@ -1,0 +1,277 @@
+-- What a GIS connects to: local-postgis-sync-proposal.md, §5 and §9.
+--
+-- The parts that do not depend on the data. Applied anew on every start, so
+-- nothing here may rename or drop: a GIS project saved against these names
+-- keeps working. The synced tables in public stay as the browser's SQL sets
+-- them up; this file adds one index and makes them read-only.
+--
+-- The typed views a GIS edits — gis.places_points, gis.actions_polygons and
+-- so on, one per geometry type, with one column per configurable field of
+-- the app — depend on the fields the sync delivered. They are generated:
+-- src/agent/fieldViews.ts.
+
+CREATE SCHEMA IF NOT EXISTS gis;
+CREATE SCHEMA IF NOT EXISTS ps_gis;
+
+-- The project area: the browser schema has no spatial index on it
+CREATE INDEX IF NOT EXISTS projects_geometry_idx ON public.projects
+  USING gist (geometry);
+
+-- An edit of one row's geometry. Upserted per (table_name, row_id): a second
+-- edit of the same row replaces the first while it is pending. created_at
+-- tells the agent's two steps apart, so the outcome of a send reaches the
+-- edit that was sent and not a newer one.
+CREATE TABLE IF NOT EXISTS ps_gis.geometry_edits (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  table_name text NOT NULL
+    CHECK (table_name IN ('projects', 'places', 'actions', 'checks')),
+  row_id uuid NOT NULL,
+  geometry geometry(Geometry, 4326) NOT NULL,
+  -- the synced row's updated_at when the edit was made
+  base_updated_at timestamptz NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  sent_at timestamptz,
+  state text NOT NULL DEFAULT 'pending'
+    CHECK (state IN ('pending', 'sent', 'rejected')),
+  message text
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS geometry_edits_row
+  ON ps_gis.geometry_edits (table_name, row_id);
+
+-- ── a synced row next to its edit: what the typed views read ──────────────
+-- The geometry is the edit's while the edit is pending or sent. A refused
+-- edit shows the row again and its state, for inspection.
+
+CREATE OR REPLACE VIEW ps_gis.places_current AS
+SELECT
+  p.place_id,
+  p.name,
+  p.label,
+  p.level,
+  p.data,
+  p.updated_at,
+  e.state AS edit_state,
+  CASE
+    WHEN e.state IS NULL OR e.state = 'rejected' THEN p.geometry
+    ELSE e.geometry
+  END AS geometry,
+  pr.name AS project,
+  s.name AS subproject,
+  parent.name AS parent
+FROM public.places p
+-- a place of the second level has a parent and no subproject of its own
+LEFT JOIN public.places parent ON parent.place_id = p.parent_id
+LEFT JOIN public.subprojects s
+  ON s.subproject_id = COALESCE(p.subproject_id, parent.subproject_id)
+LEFT JOIN public.projects pr ON pr.project_id = s.project_id
+LEFT JOIN ps_gis.geometry_edits e
+  ON e.table_name = 'places' AND e.row_id = p.place_id;
+
+CREATE OR REPLACE VIEW ps_gis.actions_current AS
+SELECT
+  a.action_id,
+  a.date,
+  a.label,
+  a.data,
+  a.updated_at,
+  e.state AS edit_state,
+  CASE
+    WHEN e.state IS NULL OR e.state = 'rejected' THEN a.geometry
+    ELSE e.geometry
+  END AS geometry,
+  p.name AS place,
+  pr.name AS project,
+  s.name AS subproject
+FROM public.actions a
+LEFT JOIN public.places p ON p.place_id = a.place_id
+LEFT JOIN public.places parent ON parent.place_id = p.parent_id
+LEFT JOIN public.subprojects s
+  ON s.subproject_id = COALESCE(p.subproject_id, parent.subproject_id)
+LEFT JOIN public.projects pr ON pr.project_id = s.project_id
+LEFT JOIN ps_gis.geometry_edits e
+  ON e.table_name = 'actions' AND e.row_id = a.action_id;
+
+CREATE OR REPLACE VIEW ps_gis.checks_current AS
+SELECT
+  c.check_id,
+  c.date,
+  c.label,
+  c.data,
+  c.updated_at,
+  e.state AS edit_state,
+  CASE
+    WHEN e.state IS NULL OR e.state = 'rejected' THEN c.geometry
+    ELSE e.geometry
+  END AS geometry,
+  p.name AS place,
+  pr.name AS project,
+  s.name AS subproject
+FROM public.checks c
+LEFT JOIN public.places p ON p.place_id = c.place_id
+LEFT JOIN public.places parent ON parent.place_id = p.parent_id
+LEFT JOIN public.subprojects s
+  ON s.subproject_id = COALESCE(p.subproject_id, parent.subproject_id)
+LEFT JOIN public.projects pr ON pr.project_id = s.project_id
+LEFT JOIN ps_gis.geometry_edits e
+  ON e.table_name = 'checks' AND e.row_id = c.check_id;
+
+-- The project area is polygons only: import_own_geometries refuses another type
+CREATE OR REPLACE VIEW gis.projects AS
+SELECT
+  project_id,
+  name,
+  label,
+  updated_at,
+  edit_state,
+  geometry::geometry(MultiPolygon, 4326) AS geometry
+FROM (
+  SELECT
+    p.project_id,
+    p.name,
+    p.label,
+    p.updated_at,
+    e.state AS edit_state,
+    CASE
+      WHEN e.state IS NULL OR e.state = 'rejected' THEN p.geometry
+      ELSE e.geometry
+    END AS geometry
+  FROM public.projects p
+  LEFT JOIN ps_gis.geometry_edits e
+    ON e.table_name = 'projects' AND e.row_id = p.project_id
+) c
+WHERE geometry IS NOT NULL AND NOT ST_IsEmpty(geometry);
+
+-- ── configurable fields ────────────────────────────────────────────────────
+-- The app keeps a row's configurable fields in data (jsonb), keyed by the
+-- field's name. This reads one of them as text, in the form its kind takes,
+-- or NULL when it is absent, empty or of another kind: a view must not fail
+-- on one odd value. The typed views cast the result (fieldViews.ts).
+--   text                                              the text
+--   boolean, integer, decimal, date, date-time, time  the value, when it is of that kind
+--   multi                                             the values of a multi-select, joined with ', '
+CREATE OR REPLACE FUNCTION ps_gis.field_multi_text(value jsonb)
+RETURNS text LANGUAGE sql IMMUTABLE AS $$
+  SELECT string_agg(element #>> '{}', ', ' ORDER BY ordinality)
+  FROM jsonb_array_elements(
+    CASE WHEN jsonb_typeof(value) = 'array' THEN value ELSE '[]'::jsonb END
+  ) WITH ORDINALITY AS selected(element, ordinality)
+$$;
+
+-- STABLE, and written without a column of its own to read: both let the
+-- planner inline this into the view's query, folded down to the one branch a
+-- column's kind takes. pg_input_is_valid is stable — whether a date parses
+-- depends on the session's settings — so the function is not IMMUTABLE; and
+-- while it read its value through a FROM alias the expression was not
+-- inlined either: a call per field per row. Reading 1,455 places with 43
+-- fields through the socket took 700 ms that way, and 31 ms inlined.
+CREATE OR REPLACE FUNCTION ps_gis.field_text(data jsonb, name text, kind text)
+RETURNS text LANGUAGE sql STABLE AS $$
+  SELECT CASE
+    WHEN jsonb_typeof(data -> name) = 'null' THEN NULL
+    WHEN kind = 'text' THEN (data -> name) #>> '{}'
+    WHEN kind = 'multi' THEN ps_gis.field_multi_text(data -> name)
+    WHEN kind = 'boolean' AND jsonb_typeof(data -> name) = 'boolean' THEN (data -> name) #>> '{}'
+    WHEN kind = 'integer'
+      AND jsonb_typeof(data -> name) IN ('number', 'string')
+      AND ((data -> name) #>> '{}') ~ '^-?[0-9]+$' THEN (data -> name) #>> '{}'
+    WHEN kind = 'decimal'
+      AND jsonb_typeof(data -> name) IN ('number', 'string')
+      AND ((data -> name) #>> '{}') ~ '^-?[0-9]*\.?[0-9]+([eE][-+]?[0-9]+)?$' THEN (data -> name) #>> '{}'
+    WHEN kind IN ('date', 'time')
+      AND jsonb_typeof(data -> name) = 'string'
+      AND pg_input_is_valid((data -> name) #>> '{}', kind) THEN (data -> name) #>> '{}'
+    WHEN kind = 'date-time'
+      AND jsonb_typeof(data -> name) = 'string'
+      AND pg_input_is_valid((data -> name) #>> '{}', 'timestamptz') THEN (data -> name) #>> '{}'
+    ELSE NULL
+  END
+$$;
+
+-- ── editing ────────────────────────────────────────────────────────────────
+-- A view cannot tell QGIS that only the geometry column is editable, so the
+-- trigger is the guard: a change to another column, an insert or a delete is
+-- refused, and the message says where it is done instead. TG_ARGV is the
+-- synced table and its key column. An edit is written to the outbox at once
+-- — QGIS shows it, no server is involved yet.
+
+CREATE OR REPLACE FUNCTION ps_gis.geometry_edit()
+RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+  changed text;
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    RAISE EXCEPTION '% are not created from a GIS: create them in promote-species.app.',
+      initcap(TG_ARGV[0])
+      USING ERRCODE = 'check_violation';
+  END IF;
+  IF TG_OP = 'DELETE' THEN
+    RAISE EXCEPTION '% are not deleted from a GIS: delete them in promote-species.app.',
+      initcap(TG_ARGV[0])
+      USING ERRCODE = 'check_violation';
+  END IF;
+
+  SELECT string_agg(n.key, ', ' ORDER BY n.key)
+    INTO changed
+  FROM jsonb_each(to_jsonb(NEW)) n
+  JOIN jsonb_each(to_jsonb(OLD)) o ON o.key = n.key
+  WHERE n.key <> 'geometry' AND n.value IS DISTINCT FROM o.value;
+  IF changed IS NOT NULL THEN
+    RAISE EXCEPTION
+      'From a GIS only the geometry is edited: change other attributes in promote-species.app. Changed here: %',
+      changed
+      USING ERRCODE = 'check_violation';
+  END IF;
+  IF to_jsonb(NEW)->'geometry' IS NOT DISTINCT FROM to_jsonb(OLD)->'geometry' THEN
+    RETURN NEW;
+  END IF;
+
+  INSERT INTO ps_gis.geometry_edits (table_name, row_id, geometry, base_updated_at)
+    VALUES (
+      TG_ARGV[0],
+      (to_jsonb(NEW)->>TG_ARGV[1])::uuid,
+      NEW.geometry,
+      OLD.updated_at
+    )
+  ON CONFLICT (table_name, row_id) DO UPDATE
+    SET geometry = EXCLUDED.geometry,
+        base_updated_at = EXCLUDED.base_updated_at,
+        created_at = now(),
+        sent_at = NULL,
+        state = 'pending',
+        message = NULL;
+  RETURN NEW;
+END;
+$$;
+
+CREATE OR REPLACE TRIGGER projects_edit_update
+  INSTEAD OF UPDATE ON gis.projects
+  FOR EACH ROW EXECUTE FUNCTION ps_gis.geometry_edit('projects', 'project_id');
+CREATE OR REPLACE TRIGGER projects_refuse_insert
+  INSTEAD OF INSERT ON gis.projects
+  FOR EACH ROW EXECUTE FUNCTION ps_gis.geometry_edit('projects', 'project_id');
+CREATE OR REPLACE TRIGGER projects_refuse_delete
+  INSTEAD OF DELETE ON gis.projects
+  FOR EACH ROW EXECUTE FUNCTION ps_gis.geometry_edit('projects', 'project_id');
+
+-- ── the synced tables are read-only ────────────────────────────────────────
+-- public is a copy the sync maintains: a GIS writing there would be undone
+-- by the next change, or break the sync's own apply. The sync announces
+-- itself with electric.syncing, as the browser's triggers know it; nothing
+-- else passes. The triggers are created on every synced table by
+-- src/agent/gis.ts.
+
+CREATE OR REPLACE FUNCTION ps_gis.refuse_direct_write()
+RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF COALESCE(NULLIF(current_setting('electric.syncing', true), ''), 'false')::boolean THEN
+    -- NULL would skip the statement
+    IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
+    RETURN NEW;
+  END IF;
+  RAISE EXCEPTION
+    '% is a synced copy that only the sync writes. Edit geometries through the gis views; change anything else in promote-species.app.',
+    TG_TABLE_NAME
+    USING ERRCODE = 'check_violation';
+END;
+$$;

@@ -1,6 +1,8 @@
 # Fast feedback gate: lint, unit tests (real SQL schema in in-memory
 # PGlite — no backend needed), SQL-sync and i18n punctuation checks.
-# E2E stays local: it needs Caddy plus the backend-dev docker stack.
+# The companion job type-checks and tests the desktop companion on its own
+# install (companion/test); the parity tests that tie it to the app run in
+# verify. E2E stays local: it needs Caddy plus the backend-dev docker stack.
 name: CI
 
 on:
@@ -20,5 +22,23 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
+      - run: npm ci
+      - run: npm run verify
+
+  # Always, not only on changes under companion/: its postinstall runs the
+  # repository's patch of the sync, and the files mirrored into companion/
+  # come from everywhere in the app
+  companion:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: companion
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: companion/package-lock.json
       - run: npm ci
       - run: npm run verify

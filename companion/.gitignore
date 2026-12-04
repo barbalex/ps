@@ -1,0 +1,2 @@
+# the agent's local database (synced rows and pending edits) and its status
+data/

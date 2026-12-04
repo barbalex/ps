@@ -15,9 +15,15 @@ const frontendSqlDir = path.join(repoRoot, 'src', 'sql')
 const sourceAuthDir = path.join(repoRoot, 'backend', 'auth')
 const backendDevAuthDir = path.join(repoRoot, 'backend-dev', 'auth')
 const frontendModulesDir = path.join(repoRoot, 'src', 'modules')
+// the desktop companion (local-postgis-sync-proposal.md, §13) takes the same
+// files as the browser and nothing by hand: the generated copies are its
+// only link to the app
+const companionSharedDir = path.join(repoRoot, 'companion', 'src', 'shared')
+const companionSqlDir = path.join(companionSharedDir, 'sql')
 
 // shared between the auth servers and the client: [source, [targets...]].
-// shapeDefinitions: shape request authorization / shape subscriptions;
+// shapeDefinitions: shape request authorization / shape subscriptions, for
+// the browser and for the desktop companion;
 // passwordPolicy: password rules / the client's own validation;
 // microsoftIdentity: which e-mail a Microsoft sign-in vouches for (server only);
 // rowFilterSql: table row filters → SQL for list views and for published
@@ -41,6 +47,7 @@ const sharedAuthMappings = [
     [
       path.join(backendDevAuthDir, 'shapeDefinitions.mjs'),
       path.join(frontendModulesDir, 'shapeDefinitions.mjs'),
+      path.join(companionSharedDir, 'shapeDefinitions.mjs'),
     ],
   ],
   [
@@ -157,6 +164,33 @@ const syncFrontendFiles = async () => {
   return results
 }
 
+// the companion's database is set up with the SQL the browser database runs:
+// the whole of src/sql, the mirrored files and the client-only ones alike
+const syncCompanionSql = async () =>
+  syncDirectory(frontendSqlDir, companionSqlDir)
+
+// the sync modules the companion shares with the browser. A file may be
+// listed here only when it imports nothing but shared files and types —
+// tests/companionParity.test.ts holds that rule
+const companionModuleMappings = [
+  ['syncShapes.ts', 'syncShapes.ts'],
+  ['syncStages.ts', 'syncStages.ts'],
+  ['syncRefetch.ts', 'syncRefetch.ts'],
+  ['mapColumns.ts', 'mapColumns.ts'],
+]
+
+const syncCompanionModules = async () => {
+  const results = []
+
+  for (const [sourceName, targetName] of companionModuleMappings) {
+    const fromPath = path.join(frontendModulesDir, sourceName)
+    const toPath = path.join(companionSharedDir, targetName)
+    results.push(await copyFileIfNeeded(fromPath, toPath))
+  }
+
+  return results
+}
+
 const syncBackendDbFiles = async () => {
   const results = []
 
@@ -188,6 +222,8 @@ const main = async () => {
     ...(await syncBackendDbFiles()),
     ...(await syncFrontendFiles()),
     ...(await syncSharedAuthFiles()),
+    ...(await syncCompanionSql()),
+    ...(await syncCompanionModules()),
   ]
 
   const changed = results.filter((result) => result.changed)

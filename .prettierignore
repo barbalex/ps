@@ -6,3 +6,10 @@ src/routeTree.gen.ts
 
 # baseline of the row filter compiler: one case per line on purpose
 tests/helpers/rowFilterSqlBaseline.json
+
+# step 0 of the local PostGIS proposal: the experiment's database and outputs
+spike/postgis-socket/data
+spike/postgis-socket/out
+
+# the desktop companion's local database (companion/.gitignore has it too)
+companion/data

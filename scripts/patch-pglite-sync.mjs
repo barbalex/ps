@@ -8,11 +8,16 @@
 // explicit column list after every install. Idempotent. Remove once upstream
 // ships the fix (packages/pglite-sync/src/apply.ts, applyMessagesToTableWithJson).
 import { readFileSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
+import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 
+// patches the repo's node_modules, or the one whose path is given — the
+// desktop companion installs the same pglite-sync and runs this script on its
+// own node_modules (companion/package.json)
 const root = dirname(dirname(fileURLToPath(import.meta.url)))
-const dist = join(root, 'node_modules', '@electric-sql', 'pglite-sync', 'dist')
+const nodeModules = process.argv[2] ? resolve(process.argv[2]) : join(root, 'node_modules')
+const dist = join(nodeModules, '@electric-sql', 'pglite-sync', 'dist')
 
 // `(${cols.map(c=>`"${c.column_name}"`).join(", ")})` — cols is the variable the
 // minifier chose for the information_schema rows, captured from the SELECT below
