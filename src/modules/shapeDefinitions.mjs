@@ -273,6 +273,7 @@ export const shapeDefinitions = {
       'value_date',
       'value_datetime',
       'obsolete',
+      'sort',
       ...auditColumns,
     ],
     where: `list_id IN (SELECT list_id FROM lists WHERE project_id IN (${projectIdsOfUser}))`,

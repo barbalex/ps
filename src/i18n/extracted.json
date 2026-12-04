@@ -1997,6 +1997,9 @@
   "field.checkReports": {
     "defaultMessage": "{place}: Kontroll-Berichte"
   },
+  "field.checkTaxa": {
+    "defaultMessage": "{place}: Kontroll-Taxa"
+  },
   "field.checks": {
     "defaultMessage": "{place}: Kontrollen"
   },
@@ -2446,6 +2449,9 @@
   },
   "layerShowInMapBtnTitle": {
     "defaultMessage": "Ebene in Karte anzeigen"
+  },
+  "listValueSort": {
+    "defaultMessage": "Reihenfolge"
   },
   "localTimeInvalid": {
     "defaultMessage": "Diese Ortszeit existiert nicht."

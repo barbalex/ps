@@ -7,6 +7,8 @@ import { useIntl } from 'react-intl'
 import { TextField } from '../../components/shared/TextField.tsx'
 import { DropdownField } from '../../components/shared/DropdownField.tsx'
 import { RadioGroupField } from '../../components/shared/RadioGroupField.tsx'
+import { Jsonb } from '../../components/shared/Jsonb/index.tsx'
+import { jsonbDataFromRow } from '../../modules/jsonbDataFromRow.ts'
 import { getValueFromChange } from '../../modules/getValueFromChange.ts'
 import { Header } from './Header.tsx'
 import { Loading } from '../../components/shared/Loading.tsx'
@@ -165,6 +167,13 @@ export const CheckTaxon = ({ from }: { from: string }) => {
                 validationMessage={validations?.quantity_text?.message}
               />
             )}
+            <Jsonb
+              table="check_taxa"
+              idField="check_taxon_id"
+              id={row.check_taxon_id}
+              data={jsonbDataFromRow(row)}
+              from={from}
+            />
           </>
         ) : (
           <NotFound

@@ -59,9 +59,14 @@ export const ListValue = () => {
   ) => {
     const { name, value: valueRaw } = getValueFromChange(e, data)
     const value =
-      (name === 'value_date' || name === 'value_datetime') && valueRaw === ''
-        ? null
-        : valueRaw
+      (
+        (name === 'value_date' ||
+          name === 'value_datetime' ||
+          name === 'sort') &&
+        valueRaw === ''
+      ) ?
+        null
+      : valueRaw
     // only change if value has changed: maybe only focus entered and left
     if ((row as unknown as Record<string, unknown>)[name] === value) return
 
@@ -137,9 +142,9 @@ export const ListValue = () => {
     <div className="form-outer-container">
       <Header autoFocusRef={autoFocusRef} />
       <div className="form-container">
-        {!res || !listRes ? (
+        {!res || !listRes ?
           <Loading />
-        ) : !row ? (
+        : !row ?
           <NotFound
             table={formatMessage({
               id: 'QMOyrE',
@@ -147,8 +152,7 @@ export const ListValue = () => {
             })}
             id={listValueId}
           />
-        ) : (
-          <>
+        : <>
             {!!valueField && (
               <TextField
                 label={formatMessage({ id: 'ejuFAr', defaultMessage: 'Wert' })}
@@ -182,8 +186,20 @@ export const ListValue = () => {
               validationState={validations?.obsolete?.state}
               validationMessage={validations?.obsolete?.message}
             />
+            <TextField
+              label={formatMessage({
+                id: 'listValueSort',
+                defaultMessage: 'Reihenfolge',
+              })}
+              name="sort"
+              type="number"
+              value={row.sort ?? ''}
+              onChange={onChange}
+              validationState={validations?.sort?.state}
+              validationMessage={validations?.sort?.message}
+            />
           </>
-        )}
+        }
       </div>
     </div>
   )

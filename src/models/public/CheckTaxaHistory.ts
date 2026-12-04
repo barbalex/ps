@@ -27,6 +27,8 @@ export default interface CheckTaxaHistory {
   updated_at: Date;
 
   updated_by: string | null;
+
+  data: unknown | null;
 }
 
 /**
@@ -61,6 +63,8 @@ export interface CheckTaxaHistoryInitializer {
   updated_at?: Date;
 
   updated_by?: string | null;
+
+  data?: unknown | null;
 }
 
 /**
@@ -92,4 +96,6 @@ export interface CheckTaxaHistoryMutator {
   updated_at?: Date;
 
   updated_by?: string | null;
+
+  data?: unknown | null;
 }

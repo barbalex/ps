@@ -89,6 +89,13 @@ const jsonPath = process.env.APF2_JSON ?? target.jsonPath
 const sqlPath = resolve(process.env.APF2_SQL ?? target.sqlPath)
 // a private seed only ever meets a live stack
 const applyLater = process.env.APF2_APPLY_LATER === '1' || !!target.private
+const configurationOnly = process.env.APF2_CONFIGURATION_ONLY === '1'
+if (configurationOnly && !target.private) {
+  throw new Error('APF2_CONFIGURATION_ONLY requires APF2_PROJECT=migrated')
+}
+if (configurationOnly && !process.env.APF2_SQL) {
+  throw new Error('APF2_CONFIGURATION_ONLY requires a separate APF2_SQL output path')
+}
 
 // the owner of a private project: its account owns the project and holds
 // 'own'. Resolved when the seed runs — account ids differ per database
@@ -130,6 +137,17 @@ const WIDGET = {
 }
 
 const data = JSON.parse(readFileSync(jsonPath, 'utf8'))
+for (const key of [
+  'typ', 'entwicklung', 'idbiotuebereinst', 'einheit', 'methode',
+  'massnTyp', 'massnErfbeurt', 'apErfkrit', 'apErfbeurtkrit',
+  'ekAbrechnungstyp', 'zielTyp', 'popStatus', 'apberRelevantGrund',
+  'apBearbstand', 'apUmsetzung',
+]) {
+  if (!Array.isArray(data.werte?.[key]) ||
+      data.werte[key].some((entry) => !Object.hasOwn(entry, 'historic'))) {
+    throw new Error(`The apf2 extract is missing ${key} or its historic flags. Re-extract the source dump before generating the seed.`)
+  }
+}
 if (process.env.APF2_PUBLIC_PREVIEW === '1') {
   if (target.private) {
     throw new Error('Public preview and a private project exclude each other')
@@ -296,19 +314,30 @@ const listDefs = [
   ['massntyp', 'Massnahmen: Typ', 'massnTyp', null],
   ['massnerfbeurt', 'Massnahmen: Erfolgsbeurteilung', 'massnErfbeurt', null],
   ['zaehleinheit', 'Zaehleinheit', 'einheit', null],
+  ['methode', 'Zählmethode', 'methode', null],
+  ['zieltyp', 'Zieltyp', 'zielTyp', null],
+  ['erfkrit', 'Erfolgskriterien', 'apErfkrit', null],
+  ['erfbeurtkrit', 'Erfolgsbeurteilungskriterien', 'apErfbeurtkrit', null],
+  ['abrechnungstyp', 'EK-Abrechnungstyp', 'ekAbrechnungstyp', null],
 ]
 const listId = (key) => derivedId('list', key)
 const listValueId = (key, value) => derivedId('list_value', `${key}:${value}`)
+const addedListKeys = new Set(['methode', 'zieltyp', 'erfkrit', 'erfbeurtkrit', 'abrechnungstyp'])
+const listsToInsert = configurationOnly
+  ? listDefs.filter(([key]) => addedListKeys.has(key))
+  : listDefs
 
 // ---- units (from zaehl einheiten actually used) --------------------------
 const einheitCounts = new Map()
+const usedEinheiten = new Set()
 for (const art of data.arts) {
   for (const pop of art.pops) {
     for (const tpop of pop.tpops) {
       for (const kontr of tpop.kontrollen) {
         for (const z of kontr.zaehl) {
-          if (z.anzahl === null) continue
-          if (z.einheit === null) continue
+          if (z.einheit == null) continue
+          usedEinheiten.add(z.einheit)
+          if (z.anzahl == null) continue
           einheitCounts.set(z.einheit, (einheitCounts.get(z.einheit) ?? 0) + 1)
         }
       }
@@ -318,7 +347,7 @@ for (const art of data.arts) {
 const unitId = (einheit) => derivedId('unit', `einheit:${einheit}`)
 const defaultUnitEinheit = [...einheitCounts.entries()].sort(
   (a, b) => b[1] - a[1],
-)[0][0]
+)[0]?.[0]
 
 // ---- charts and report design of the example project (11c, 11d) ----------
 // A private project gets them too: the same statements with this project's
@@ -763,13 +792,18 @@ data.arts.forEach((art, artIndex) => {
           ]),
         })
         for (const z of kontr.zaehl) {
-          if (z.anzahl === null) continue
+          if (z.anzahl == null && z.methode == null && z.einheit == null) continue
+          const methode = werteText('methode', z.methode)
+          if (z.methode != null && methode == null) {
+            throw new Error(`Unknown counting method code: ${z.methode}`)
+          }
           const rows = checkTaxaByArt.get(artIndex) ?? []
           rows.push({
             id: checkTaxonId(z.id),
             check: checkId(kontr.id),
-            unit: z.einheit === null ? null : unitId(z.einheit),
+            unit: z.einheit == null ? null : unitId(z.einheit),
             quantity: z.anzahl,
+            data: buildData([['methode', methode]]),
           })
           checkTaxaByArt.set(artIndex, rows)
         }
@@ -787,6 +821,7 @@ data.arts.forEach((art, artIndex) => {
 // only) — hence geometry_method stays NULL
 const observationImports = []
 const observations = []
+let observationsWithoutSourceId = 0
 const place2Ids = new Set(places2.map((p) => p.id))
 const observationImportId = (apId, quelle) =>
   derivedId('observation_import', `${apId}:${quelle}`)
@@ -801,6 +836,7 @@ const observationLabelCreation = [
 ]
 
 data.arts.forEach((art) => {
+  if (configurationOnly) return
   const byQuelle = new Map()
   for (const b of art.beobachtungen ?? []) {
     const list = byQuelle.get(b.quelle) ?? []
@@ -826,7 +862,7 @@ data.arts.forEach((art) => {
       }
       const idInSource = b.data?.[idField]
       if (idInSource === null || idInSource === undefined) {
-        throw new Error(`beob ${b.id}: no ${idField} in data`)
+        observationsWithoutSourceId++
       }
       const dataObj = { ...b.data }
       if (b.datum) dataObj.datum = b.datum
@@ -840,7 +876,7 @@ data.arts.forEach((art) => {
         absence: b.absenz === true,
         comment: b.bemerkungen ?? null,
         data: dataObj,
-        idInSource: String(idInSource),
+        idInSource: idInSource == null ? null : String(idInSource),
         geometry: b.geom_point,
         label: `${b.datum ? b.datum.replaceAll('-', '.') : '(kein Datum)'}: ${b.autor ?? '(kein Autor)'} (${quelle})`,
       })
@@ -1151,59 +1187,93 @@ for (const art of data.arts) {
 }
 
 emit('-- lists for option fields')
+const listsStart = out.length
+if (configurationOnly) {
+  emit('CREATE TEMP TABLE apflora_new_value_lists (list_id uuid PRIMARY KEY) ON COMMIT DROP;')
+  emit('WITH inserted_lists AS (')
+}
 emit(`INSERT INTO lists(list_id, project_id, name, value_type) values`)
-listDefs.forEach(([key, name], i) => {
+listsToInsert.forEach(([key, name], i) => {
   emit(
-    `  (${q(listId(key))}, ${q(PROJECT_ID)}, ${q(name)}, 'text')${i < listDefs.length - 1 ? ',' : ''}`,
+    `  (${q(listId(key))}, ${q(PROJECT_ID)}, ${q(name)}, 'text')${i < listsToInsert.length - 1 ? ',' : ''}`,
   )
 })
-emit(`  ON CONFLICT (list_id) DO NOTHING;`)
+emit(configurationOnly
+  ? `  ON CONFLICT (list_id) DO NOTHING RETURNING list_id) INSERT INTO pg_temp.apflora_new_value_lists SELECT list_id FROM inserted_lists;`
+  : `  ON CONFLICT (list_id) DO NOTHING;`)
 
 const listValuesSql = []
-for (const [key, , werteKey, only] of listDefs) {
+for (const [key, , werteKey, only] of listsToInsert) {
   let entries = data.werte[werteKey]
     .slice()
     .sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0))
   if (only) entries = entries.filter((w) => only.includes(w.text))
   for (const w of entries) {
     listValuesSql.push(
-      `  (${q(listValueId(key, w.text))}, ${q(listId(key))}, ${q(w.text)})`,
+      `  (${q(listValueId(key, w.text))}::uuid, ${q(listId(key))}::uuid, ${q(w.text)}::text, ${intOrNull(w.sort)}::integer, ${boolOrNull(w.historic)}::boolean)`,
     )
   }
 }
 emit('-- list values (labels double as the value stored in data jsonb)')
-emit(`INSERT INTO list_values(list_value_id, list_id, value_text) values`)
-emit(listValuesSql.join(',\n'))
-emit(`  ON CONFLICT (list_value_id) DO NOTHING;`)
+if (listValuesSql.length) {
+  if (configurationOnly) {
+    emit(`INSERT INTO list_values(list_value_id, list_id, value_text, sort, obsolete)`)
+    emit(`SELECT v.* FROM (VALUES\n${listValuesSql.join(',\n')}\n) v(list_value_id, list_id, value_text, sort, obsolete) JOIN pg_temp.apflora_new_value_lists i USING (list_id)`)
+  } else {
+    emit(`INSERT INTO list_values(list_value_id, list_id, value_text, sort, obsolete) values`)
+    emit(listValuesSql.join(',\n'))
+  }
+  emit(`  ON CONFLICT (list_value_id) DO NOTHING;`)
+}
+const listsEnd = out.length
 
 emit('-- units from apf2 zaehl-einheiten actually used')
 const einheitText = Object.fromEntries(
   data.werte.einheit.map((w) => [parseInt(w.code, 10), w.text]),
 )
-emit(`INSERT INTO units(unit_id, project_id, name, summable, sort, type) values`)
-const einheitEntries = [...new Set([...einheitCounts.keys(), ...companionUnitCodes])].sort((a, b) => a - b)
-einheitEntries.forEach((code, i) => {
-  const name = einheitText[code]
-  // "Art ist vorhanden" is a presence statement, not a summable quantity
-  const summable = !name?.startsWith('Art ist')
-  emit(
-    `  (${q(unitId(code))}, ${q(PROJECT_ID)}, ${q(name)}, ${summable}, ${code}, 'numeric')${i < einheitEntries.length - 1 ? ',' : ''}`,
-  )
-})
-emit(`  ON CONFLICT (unit_id) DO NOTHING;`)
-emit(`UPDATE projects SET check_taxa_default_unit_id = ${q(unitId(defaultUnitEinheit))}`)
-emit(`  WHERE project_id = ${q(PROJECT_ID)};`)
+const einheitEntries = [...new Set([...usedEinheiten, ...companionUnitCodes])].sort((a, b) => a - b)
+if (einheitEntries.length) {
+  emit(`INSERT INTO units(unit_id, project_id, name, summable, sort, type) values`)
+  einheitEntries.forEach((code, i) => {
+    const name = einheitText[code]
+    if (name == null) throw new Error(`Unknown counting unit code: ${code}`)
+    // "Art ist vorhanden" is a presence statement, not a summable quantity
+    const summable = !name.startsWith('Art ist')
+    emit(
+      `  (${q(unitId(code))}, ${q(PROJECT_ID)}, ${q(name)}, ${summable}, ${code}, 'numeric')${i < einheitEntries.length - 1 ? ',' : ''}`,
+    )
+  })
+  emit(`  ON CONFLICT (unit_id) DO NOTHING;`)
+}
+if (defaultUnitEinheit != null) {
+  emit(`UPDATE projects SET check_taxa_default_unit_id = ${q(unitId(defaultUnitEinheit))}`)
+  emit(`  WHERE project_id = ${q(PROJECT_ID)};`)
+}
 
 emit('-- fields defining the forms on checks, places and subprojects')
-emit(
-  `INSERT INTO fields(project_id, field_id, table_name, level, field_type_id, widget_type_id, name, field_label, list_id) values`,
-)
-fieldDefs.forEach(([table, level, name, label, ftype, widget, listKey], i) => {
+const fieldsStart = out.length
+if (!configurationOnly) {
   emit(
-    `  (${q(PROJECT_ID)}, ${q(fieldId(table, level, name))}, ${q(table)}, ${level === null ? 'null' : level}, ${q(FIELD_TYPE[ftype])}, ${q(WIDGET[widget])}, ${q(name)}, ${q(label)}, ${listKey ? q(listId(listKey)) : 'null'})${i < fieldDefs.length - 1 ? ',' : ''}`,
+    `INSERT INTO fields(project_id, field_id, table_name, level, field_type_id, widget_type_id, name, field_label, list_id) values`,
   )
-})
-emit(`  ON CONFLICT (field_id) DO NOTHING;`)
+  fieldDefs.forEach(([table, level, name, label, ftype, widget, listKey], i) => {
+    emit(
+      `  (${q(PROJECT_ID)}, ${q(fieldId(table, level, name))}, ${q(table)}, ${level === null ? 'null' : level}, ${q(FIELD_TYPE[ftype])}, ${q(WIDGET[widget])}, ${q(name)}, ${q(label)}, ${listKey ? q(listId(listKey)) : 'null'})${i < fieldDefs.length - 1 ? ',' : ''}`,
+    )
+  })
+  emit(`  ON CONFLICT (field_id) DO NOTHING;`)
+}
+for (const [table, level, name, label, listKey] of [
+  ['check_taxa', 2, 'methode', 'Zählmethode', 'methode'],
+  ['goals', null, 'typ', 'Typ', 'zieltyp'],
+]) {
+  emit(`INSERT INTO fields(project_id, field_id, table_name, level, field_type_id, widget_type_id, name, field_label, list_id)`)
+  emit(`  SELECT ${q(PROJECT_ID)}, ${q(fieldId(table, level, name))}, ${q(table)}, ${level === null ? 'null' : level}, ${q(FIELD_TYPE.text)}, ${q(WIDGET.optionsFew)}, ${q(name)}, ${q(label)}, ${q(listId(listKey))}`)
+  emit(`  WHERE NOT EXISTS (SELECT 1 FROM fields WHERE project_id = ${q(PROJECT_ID)} AND table_name = ${q(table)} AND level IS NOT DISTINCT FROM ${level === null ? 'null' : level} AND name = ${q(name)})`)
+  if (configurationOnly) emit(`    AND EXISTS (SELECT 1 FROM pg_temp.apflora_new_value_lists WHERE list_id = ${q(listId(listKey))})`)
+  emit(`  ON CONFLICT (field_id) DO NOTHING;`)
+}
+const fieldsEnd = out.length
 
 // chunked multi-row inserts
 const emitChunked = (label, columns, rows, chunkSize = 500) => {
@@ -1476,21 +1546,24 @@ const checkTaxaCount = [...checkTaxaByArt.values()].reduce((s, r) => s + r.lengt
 emit(`-- check taxa (apf2: tpopkontrzaehl) (${checkTaxaCount} rows)`)
 for (const [artIndex, rows] of checkTaxaByArt) {
   const art = data.arts[artIndex]
-  emit(`INSERT INTO check_taxa(check_taxon_id, check_id, taxon_id, unit_id, quantity_numeric, label)`)
+  emit(`INSERT INTO check_taxa(check_taxon_id, check_id, taxon_id, unit_id, quantity_numeric, data, label)`)
   emit(
-    `  SELECT v.check_taxon_id, v.check_id, t.taxon_id, v.unit_id, v.quantity_numeric,`,
+    `  SELECT v.check_taxon_id, v.check_id, t.taxon_id, v.unit_id, v.quantity_numeric, v.data,`,
   )
   emit(
     `    coalesce(u.name, '(keine Einheit)') || ': ' || coalesce(v.quantity_numeric::text, '(keine Anzahl)')`,
   )
   emit(
     `  FROM (VALUES ${rows
-      .map((r) => `(${q(r.id)}::uuid, ${q(r.check)}::uuid, ${r.unit ? q(r.unit) : 'null'}::uuid, ${numOrNull(r.quantity)}::double precision)`)
-      .join(', ')}) AS v(check_taxon_id, check_id, unit_id, quantity_numeric)`,
+      .map((r) => `(${q(r.id)}::uuid, ${q(r.check)}::uuid, ${r.unit ? q(r.unit) : 'null'}::uuid, ${numOrNull(r.quantity)}::double precision, ${jsonbOrNull(r.data)}::jsonb)`)
+      .join(', ')}) AS v(check_taxon_id, check_id, unit_id, quantity_numeric, data)`,
   )
   emit(
     `  CROSS JOIN (SELECT t2.taxon_id FROM taxa t2 JOIN taxonomies USING (taxonomy_id) WHERE t2.id_in_source = ${q(art.taxonomie.taxid)} AND taxonomies.name = ${q(art.taxonomie.taxonomie_name ?? TAXONOMY_NAME)} AND taxonomies.project_id = ${q(PROJECT_ID)} LIMIT 1) t`,
   )
+  emit(`  JOIN checks c ON c.check_id = v.check_id`)
+  emit(`  JOIN places p ON p.place_id = c.place_id`)
+  emit(`  JOIN subprojects s ON s.subproject_id = p.subproject_id AND s.project_id = ${q(PROJECT_ID)}`)
   emit(
     `  LEFT JOIN units u ON u.unit_id = v.unit_id AND u.project_id = ${q(PROJECT_ID)}`,
   )
@@ -1513,7 +1586,7 @@ emitChunked('observations (apf2: beob; geometry from apf2 geom_point, assignment
   pk: 'observation_id',
 }, observations.map((o) => [
   q(o.id), q(o.importId), qOrNull(o.place), boolOrNull(o.notToAssign), boolOrNull(o.absence),
-  qOrNull(o.comment), jsonbOrNull(o.data), q(o.idInSource), geomOrNull(o.geometry), qOrNull(o.label),
+  qOrNull(o.comment), jsonbOrNull(o.data), qOrNull(o.idInSource), geomOrNull(o.geometry), qOrNull(o.label),
 ]))
 
 emit('-- refresh labels of existing rows (the inserts above conflict-do-nothing,')
@@ -1663,7 +1736,64 @@ if (target.private) {
 emit('COMMIT;')
 emit('')
 
-writeFileSync(sqlPath, out.join('\n'))
+const valueUpgradeSql = []
+for (const [key, , werteKey, only] of listDefs) {
+  const entries = data.werte[werteKey].filter((w) => !only || only.includes(w.text))
+  for (const w of entries) {
+    valueUpgradeSql.push(
+      `  (${q(listValueId(key, w.text))}::uuid, ${intOrNull(w.sort)}::integer, ${boolOrNull(w.historic)}::boolean)`,
+    )
+  }
+}
+const methodUpgradeSql = [...checkTaxaByArt.values()].flat()
+  .filter((row) => row.data?.methode != null)
+  .map((row) => `  (${q(row.id)}::uuid, ${q(row.data.methode)}::text)`)
+const reportFieldId = derivedId('companion', 'c1000000-0000-4000-8000-00000000f016')
+const upgrade = [
+  ...(valueUpgradeSql.length ? [
+  '-- Upgrade only untouched imported options; leave designer edits intact.',
+  `UPDATE list_values lv SET sort = v.sort, obsolete = v.obsolete`,
+  `FROM (VALUES\n${valueUpgradeSql.join(',\n')}\n) v(id, sort, obsolete)`,
+  `WHERE lv.list_value_id = v.id AND lv.sort IS NULL AND lv.updated_at = lv.created_at`,
+  `  AND EXISTS (SELECT 1 FROM lists l WHERE l.list_id = lv.list_id AND l.project_id = ${q(PROJECT_ID)})`,
+  `  AND (lv.sort IS DISTINCT FROM v.sort OR lv.obsolete IS DISTINCT FROM v.obsolete);`,
+  ] : []),
+  ...(methodUpgradeSql.length ? [
+    '-- Restore counting methods only on untouched imported counts without one.',
+    `UPDATE check_taxa ct SET data = coalesce(ct.data, '{}'::jsonb) || jsonb_build_object('methode', v.methode)`,
+    `FROM (VALUES\n${methodUpgradeSql.join(',\n')}\n) v(id, methode)`,
+    `WHERE ct.check_taxon_id = v.id AND ct.updated_at = ct.created_at`,
+    `  AND EXISTS (SELECT 1 FROM checks c JOIN places p ON p.place_id = c.place_id JOIN subprojects s ON s.subproject_id = p.subproject_id WHERE c.check_id = ct.check_id AND s.project_id = ${q(PROJECT_ID)})`,
+    `  AND NOT coalesce(ct.data ? 'methode', false);`,
+  ] : []),
+  ...(target.private ? [
+    '-- Connect the unmodified imported report assessment field to its list.',
+    `UPDATE fields SET list_id = ${q(listId('erfkrit'))}, widget_type_id = ${q(WIDGET.optionsFew)}`,
+    `WHERE field_id = ${q(reportFieldId)} AND project_id = ${q(PROJECT_ID)}`,
+    `  AND list_id IS NULL AND widget_type_id = ${q(WIDGET.textarea)} AND updated_at = created_at;`,
+  ] : []),
+]
+const result = configurationOnly ? [
+  'BEGIN;',
+  `SET LOCAL electric.syncing TO 'true';`,
+  `DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM projects WHERE project_id = ${q(PROJECT_ID)}) THEN RAISE EXCEPTION 'apflora_migrated does not exist'; END IF; END $$;`,
+  `DO $$ BEGIN IF EXISTS (SELECT 1 FROM lists l JOIN (VALUES ${listsToInsert.map(([key, name]) => `(${q(listId(key))}::uuid, ${q(name)}::text)`).join(', ')}) v(id, name) ON l.name = v.name AND l.list_id <> v.id WHERE l.project_id = ${q(PROJECT_ID)}) THEN RAISE EXCEPTION 'apflora upgrade: a different list already uses an imported list name'; END IF; END $$;`,
+  ...[
+    ['check_taxa', 2, 'methode'],
+    ['goals', null, 'typ'],
+  ].map(([table, level, name]) =>
+    `DO $$ BEGIN IF EXISTS (SELECT 1 FROM fields WHERE project_id = ${q(PROJECT_ID)} AND table_name = ${q(table)} AND level IS NOT DISTINCT FROM ${level === null ? 'null' : level} AND name = ${q(name)} AND field_id <> ${q(fieldId(table, level, name))}) THEN RAISE EXCEPTION 'apflora upgrade: a different field already uses %.%', ${q(table)}, ${q(name)}; END IF; END $$;`,
+  ),
+  ...out.slice(listsStart, listsEnd),
+  ...out.slice(fieldsStart, fieldsEnd),
+  ...upgrade,
+  'COMMIT;',
+  '',
+] : [...out.slice(0, -2), ...upgrade, 'COMMIT;', '']
+writeFileSync(sqlPath, result.join('\n'))
+if (observationsWithoutSourceId) {
+  console.warn(`${observationsWithoutSourceId} observation${observationsWithoutSourceId === 1 ? ' has' : 's have'} no source ID; they are retained but cannot be matched by source ID on subsequent updates.`)
+}
 console.log(`Written: ${sqlPath}`)
 console.log(`Project: ${target.name} (${PROJECT_ID})${target.private ? ` — private, owner ${ownerEmail}` : ''}`)
 console.log(

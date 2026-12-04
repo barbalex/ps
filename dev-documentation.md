@@ -374,9 +374,7 @@ prefix.
 
 Potential missing features, surfaced by mapping apf2 data into ps:
 
-1. **Counting method lost**: apf2 `tpopkontrzaehl.methode` (geschätzt/gezählt)
-   has no counterpart on `check_taxa` / `check_quantities`.
-2. **Subset counts double-count**: apf2 einheiten like "davon blühende
+1. **Subset counts double-count**: apf2 einheiten like "davon blühende
    Pflanzen" are subsets of "Pflanzen total". ps units are flat — summing
    `check_taxa` per check mixes totals with subsets.
 3. **No person directory**: apf2 links `adresse` records (Bearbeiter,
@@ -1161,8 +1159,8 @@ Labels follow apflora.ch (`apf2/sql/apflora/createComputedLabels.sql`):
   label as fallback; fields without a value are skipped — that is how one
   config serves both levels). nr/name/flurname are real fields of the place
   forms
-- check_taxa (Zaehlungen): `einheit: anzahl` (apf2 also appends the
-  methode, which ps does not store)
+- check_taxa (Zaehlungen): `einheit: anzahl`; the counting method is stored
+  separately as the configurable `methode` field.
 
 ### Importing apflora data into the dev backend
 
@@ -1196,9 +1194,33 @@ sync shows stale remnants.
 `APF2_JSON` seeds another extract into `apflora_migrated` — `apf2-all.json`
 for every species, which then has to exist already.
 
+All 15 apf2 `_werte` tables are imported as lists, retaining their order and
+historic flags. Counting methods and goal types have configurable fields;
+the unused assessment-criteria and billing-type lists stand alone. List values
+without an order follow ordered values, using the existing label or typed-value
+ordering of each picker.
+
+Existing cached extracts must be refreshed with `extract_apflora_example.mjs`:
+older files lack some value tables and historic flags and are rejected by the
+generator. To prepare a non-destructive configuration upgrade for an existing
+`apflora_migrated`, generate a separate file with `APF2_PROJECT=migrated`,
+`APF2_CONFIGURATION_ONLY=1`, `APF2_JSON`, `APF2_OWNER_EMAIL` and `APF2_SQL`.
+Apply it only after the additive database schema and sync shape are upgraded.
+It preserves changed records and configuration, fails on conflicting list or
+field names, and updates counting methods only on untouched imported counts.
+It does not recreate missing counts (they may have been deleted intentionally);
+counts omitted by an older import therefore require a separately planned
+re-import. Existing lists and their deleted values are not recreated, but a
+missing one of the five newly introduced lists is created; review before
+re-running if one was intentionally deleted. Existing sync snapshots must be
+refreshed after a server-side seed.
+
 Manual equivalent for a single file: `APF2_APPLY_LATER=1
 npm run apflora:generate`, then psql the file with `SET electric.syncing TO
 'true'` first (the write-permission triggers otherwise reject the writes).
+If an observation lacks its configured source ID, it is retained with a null
+`id_in_source`; the generator warns how many cannot be matched by source ID
+on subsequent updates.
 
 ### Two projects: `apflora_example` and `apflora_migrated`
 
@@ -2612,6 +2634,10 @@ be published: their data is imported, not the project's to hand out.
 Design and decisions: [ogc-api-features-proposal.md](ogc-api-features-proposal.md).
 User docs: `docs/docsMd/ogc-api-features_*.md`.
 
+For a continuously synchronized local SQL database rather than an online
+feature service, see [the local PostGIS companion proposal](local-postgis-sync-proposal.md)
+(not implemented).
+
 ## Where things live
 
 | Piece | Where |
@@ -3162,10 +3188,10 @@ downloaded areas while offline. Every tile carries its URL in
 `data-tile-url` — the e2e specs find tiles by it, since `src` is an object
 URL. A tile past its cache duration is not served.
 
-Leaflet drops the tiles a zoom change leaves unfinished without
-`_removeTile` (`TileLayer._abortLoading`): the layers listen for its
-`tileabort` event and release those tiles — an earlier version leaked their
-abort controllers and object urls.
+Leaflet 2 retains old tiles during a redraw until their replacements load.
+The layers release their requests and object URLs on `tileunload`, including
+those retained tiles, and on `tileabort` for unfinished tiles dropped by a
+zoom. The listeners stay bound until layer removal has unloaded its tiles.
 
 **WMS layers take the server first while online** (`networkFirst` in the
 loader): a WMS layer's pictures change (parcels, protection zones), a

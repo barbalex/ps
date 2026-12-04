@@ -370,7 +370,7 @@ const FilterEditor = ({
 
   const resListValues = useLiveQuery(
     selectedField?.list_id
-      ? `SELECT value_text FROM list_values WHERE list_id = $1 ORDER BY value_text`
+      ? `SELECT value_text FROM list_values WHERE list_id = $1 ORDER BY sort NULLS LAST, label, list_value_id`
       : `SELECT 1 WHERE false`,
     selectedField?.list_id ? [selectedField.list_id] : [],
   )

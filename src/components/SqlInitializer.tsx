@@ -663,6 +663,7 @@ export const SqlInitializer = () => {
           numericFieldSettingsSql,
           fieldFollowupsSql,
           fieldSortItemsSql,
+          apfloraValueFieldsSql,
           projectAreaSql,
           ownVectorLayersSql,
           projectAreaLayerSql,
@@ -689,6 +690,7 @@ export const SqlInitializer = () => {
           import(`../sql/numericFieldSettings.sql?raw`).then((m) => m.default),
           import(`../sql/fieldFollowups.sql?raw`).then((m) => m.default),
           import(`../sql/fieldSortItems.sql?raw`).then((m) => m.default),
+          import(`../sql/apfloraValueFields.sql?raw`).then((m) => m.default),
           import(`../sql/projectArea.sql?raw`).then((m) => m.default),
           import(`../sql/ownVectorLayers.sql?raw`).then((m) => m.default),
           import(`../sql/projectAreaLayer.sql?raw`).then((m) => m.default),
@@ -717,6 +719,7 @@ export const SqlInitializer = () => {
             numericFieldSettingsSql,
             fieldFollowupsSql,
             fieldSortItemsSql,
+            apfloraValueFieldsSql,
             projectAreaSql,
             ownVectorLayersSql,
             projectAreaLayerSql,
@@ -820,6 +823,7 @@ export const SqlInitializer = () => {
           await exec(numericFieldSettingsSql, 'numericFieldSettings.sql')
           await exec(fieldFollowupsSql, 'fieldFollowups.sql')
           await exec(fieldSortItemsSql, 'fieldSortItems.sql')
+          await exec(apfloraValueFieldsSql, 'apfloraValueFields.sql')
           await exec(projectAreaLayerSql, 'projectAreaLayer.sql')
           await exec(mapProvidersSql, 'mapProviders.sql')
           await exec(healTableViewRenameSql, 'healTableViewRenameSql')
@@ -886,6 +890,7 @@ export const SqlInitializer = () => {
         await exec(numericFieldSettingsSql, 'numericFieldSettings.sql')
         await exec(fieldFollowupsSql, 'fieldFollowups.sql')
         await exec(fieldSortItemsSql, 'fieldSortItems.sql')
+        await exec(apfloraValueFieldsSql, 'apfloraValueFields.sql')
         await exec(projectAreaSql, 'projectArea.sql')
         await exec(ownVectorLayersSql, 'ownVectorLayers.sql')
         await exec(triggersSql, 'triggers.sql')

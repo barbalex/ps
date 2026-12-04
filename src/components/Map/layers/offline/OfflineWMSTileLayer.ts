@@ -41,9 +41,9 @@ export class OfflineWMSTileLayer extends WMSTileLayer<OfflineWMSTileLayerOptions
   }
 
   onRemove(map: LeafletMap) {
+    super.onRemove(map)
     this.unbind?.()
     this.unbind = undefined
-    super.onRemove(map)
   }
 
   _isValidTile(coords: Coords): boolean {
@@ -51,11 +51,6 @@ export class OfflineWMSTileLayer extends WMSTileLayer<OfflineWMSTileLayerOptions
       super._isValidTile(coords) &&
       tileIsWantedOffline(this.options.offline, coords)
     )
-  }
-
-  _removeTile(key: string) {
-    this.loader.forget(this._tiles[key]?.el)
-    super._removeTile(key)
   }
 
   createTile(coords: Coords, done: DoneCallback): HTMLElement {
