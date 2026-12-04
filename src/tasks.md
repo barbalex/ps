@@ -48,6 +48,8 @@ lets implement leaflet v2 beta 6: https://github.com/Leaflet/Leaflet/releases/ta
 
 I'd like to enable clients to have a synced local PostgreSQL with PostGIS, that they can access directly from their GIS. The WASM version does not work for this, correct? How about building a desktop app that can work on Windows, MacOS and Linux for this use case? Its UI could manage login and initiate syncing (maybe even a background service). It could install PostgreSQL in a local podman or docker container?
 
+Please create a proposal.
+
 ---
 
 ---

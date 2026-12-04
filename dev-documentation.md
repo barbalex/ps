@@ -2634,6 +2634,10 @@ be published: their data is imported, not the project's to hand out.
 Design and decisions: [ogc-api-features-proposal.md](ogc-api-features-proposal.md).
 User docs: `docs/docsMd/ogc-api-features_*.md`.
 
+For a continuously synchronized local SQL database rather than an online
+feature service, see [the local PostGIS companion proposal](local-postgis-sync-proposal.md)
+(not implemented).
+
 ## Where things live
 
 | Piece | Where |
