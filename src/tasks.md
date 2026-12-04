@@ -39,6 +39,9 @@
 
 order_by: implemented as by multiple fields?
 
+1. place_levels: nope. we need to be able to set order by in the place level form right below the custom row label. It is now implemented in the project configuration, further settings. that is wrong because as seen in the apflora project sorting (and label creation) can differ depending on place level. When changing this we need to also ensure that the setting is set correctly when importing from apflora
+2. Similar for table views (example: /data/projects/0195a101-0000-7000-8000-000000000101/table-views/checks/4c6d5ab9-a1cc-7dcd-85ab-49a93f755adc): Under the custom row label we should also be able to determine order_by. Not sure how sorting is determined now. Also: order_by needs to be set to what is implemented in apf2 when importing the apflora project
+
 ---
 
 ---
