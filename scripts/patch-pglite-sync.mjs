@@ -43,18 +43,21 @@ for (const file of ['index.js', 'index.cjs']) {
     source = source.replace(watermark, `$1=$2>$3||/* ps:resume-watermark */(!${called}&&$2=== $3&&$2>=0n),$4=$2>=$3&&`)
     writeFileSync(path, source)
   }
+  // the minifier's names, which differ between the two builds
+  const replaceOnce = (from, to) => {
+    if (source.split(from).length !== 2) throw new Error(`Unknown pglite-sync apply logic in ${file}: ${from}`)
+    source = source.replace(from, () => to)
+  }
+  const esm = file === 'index.js'
+  const msg = esm ? 'l' : 'p'
+  const errorHandler = esm ? 'a' : 'o'
+  const commit = esm ? 'te' : 'ae'
+  const saveState = esm ? 'V' : 'z'
+
   // 0.7.0 fires commitUpToLsn without awaiting it, then reads stream
   // readiness and offsets *inside* the async transaction. Another stream
   // can advance both while that commit is pending (or even after it fails).
   if (!source.includes('/* ps:ordered-apply */')) {
-    const replaceOnce = (from, to) => {
-      if (source.split(from).length !== 2) throw new Error(`Unknown pglite-sync apply logic in ${file}: ${from}`)
-      source = source.replace(from, () => to)
-    }
-    const esm = file === 'index.js'
-    const msg = esm ? 'l' : 'p'
-    const errorHandler = esm ? 'a' : 'o'
-    const commit = esm ? 'te' : 'ae'
     replaceOnce(`return A.subscribe(async ${msg}=>{if(y)return;`, `
       /* ps:ordered-apply */
       let queue=Promise.resolve(), failed=false;
@@ -72,7 +75,6 @@ for (const file of ['index.js', 'index.cjs']) {
           }
     `)
     replaceOnce('Object.fromEntries(Object.keys(m).map(C=>[C,{handle:A.shapes[C].shapeHandle,offset:A.shapes[C].lastOffset}]))', 'cursors')
-    const saveState = esm ? 'V' : 'z'
     replaceOnce(`f&&await ${saveState}({pg:O`, `f&&Array.from(j.values()).every(buffer=>buffer.size===0)&&await ${saveState}({pg:O`)
     replaceOnce('D&&!d&&A.isUpToDate', 'D&&!d&&!y&&caughtUp.size===Object.keys(m).length&&Array.from(j.values()).every(buffer=>buffer.size===0)')
     const end = `(${esm ? 'c' : 'l'}=>setTimeout(${esm ? 'c' : 'l'})))},${errorHandler})`
@@ -86,6 +88,32 @@ for (const file of ['index.js', 'index.cjs']) {
         });
         return queue;
       },${errorHandler})`)
+    writeFileSync(path, source)
+  }
+  // The service reports a row leaving a shape whose where selects through a
+  // subquery — deleted on the server, moved out of the user's reach, a role
+  // revoked — as a move-out event without a key, and the library applies no
+  // message without one: the row stayed locally for good. The service names
+  // the row's tag, and sends every tag with the row's own changes. Two hooks
+  // let the app keep them and turn the event into the deletes the library
+  // applies in order, with the rows: onMessages sees a batch when it arrives,
+  // and onApplied the messages a commit applied, inside that commit's
+  // transaction (src/modules/syncMoveOuts.ts).
+  if (!source.includes('/* ps:move-out-hooks */')) {
+    replaceOnce(
+      `onInitialSync:D,onError:${errorHandler}`,
+      `onInitialSync:D,onError:${errorHandler},/* ps:move-out-hooks */onMessages:psOnMessages,onApplied:psOnApplied`,
+    )
+    replaceOnce(
+      'if(y||failed)return;',
+      `if(y||failed)return;${msg}=await psOnMessages?.(${msg})??${msg};`,
+    )
+    // N is the map of the messages this commit applies; they, and the
+    // subscription state after them, share the transaction O
+    replaceOnce(
+      `f&&Array.from(j.values()).every(buffer=>buffer.size===0)&&await ${saveState}({pg:O`,
+      `await psOnApplied?.(O,N),f&&Array.from(j.values()).every(buffer=>buffer.size===0)&&await ${saveState}({pg:O`,
+    )
     writeFileSync(path, source)
   }
   if (source.includes('/* ps:json-column-list */')) continue

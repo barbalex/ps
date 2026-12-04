@@ -176,6 +176,7 @@ const companionModuleMappings = [
   ['syncShapes.ts', 'syncShapes.ts'],
   ['syncStages.ts', 'syncStages.ts'],
   ['syncRefetch.ts', 'syncRefetch.ts'],
+  ['syncMoveOuts.ts', 'syncMoveOuts.ts'],
   ['mapColumns.ts', 'mapColumns.ts'],
 ]
 

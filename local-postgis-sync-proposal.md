@@ -291,23 +291,37 @@ transaction`, its rollback destroys QGIS's cursor (a read with no rows and
   it 97 MB write-ahead log. A reset of it is a new download for synced rows,
   but pending edits are user data: export them first (§10).
 
-**A row deleted on the server does not arrive as a delete** — with either
-destination, and in the browser today. Electric reports a row that leaves one
-of the app's shapes as a `move-out` event without a key; 59 of the 69 shapes
-select through a subquery; and pglite-sync applies no message without one.
-Seen with `places` in phase A: a row deleted on the server is that event and
-nothing else, the sync reports itself up to date, and the row stays. A new
-client gets such rows too, while the shape's log keeps their inserts: a fresh
-download the same day held four places deleted on the server earlier, until
-its first reconciliation removed them. Not checked: whether a delete arrives
-for the ten other shapes. The web app asks
-the server for the ids its shapes cover (`sync_scope()`) five seconds after
-the sync has settled and then every ten minutes, and deletes the local
-projects, subprojects and places outside them
-([`src/components/SyncScopeReconciler.tsx`](src/components/SyncScopeReconciler.tsx)).
-The agent does the same (`companion/src/agent/scope.ts`). A row of another
-table deleted on the server — an action, a check, a field — is not covered
-and stays locally until the next new download.
+**A row that leaves the user's reach goes with the sync** — since 2026-12-05,
+in the browser and in the agent, in one code
+([`src/modules/syncMoveOuts.ts`](src/modules/syncMoveOuts.ts), mirrored into
+the companion). Electric reports a row that leaves one of the app's shapes —
+deleted on the server, moved out of reach, a role revoked — as a `move-out`
+event without a key; every one of the 69 shapes selects through subqueries,
+67 through one and `users` and `accounts` through two or three branches; and
+pglite-sync applied no message without a key. Until then such a row stayed
+for good, in the browser too, and the web app and the agent asked the server
+for the ids its shapes cover (`sync_scope()`) and deleted the local projects,
+subprojects and places outside them. The service tells all there is to know,
+and that is what the sync keeps now: every change of a row carries the row's
+tags — one per condition of the shape's where and the group through which
+the row satisfies it — and the event names the tag that went. The tags are
+kept in `ps_sync.shape_tags`, written in the transaction that applies the row
+they came with. A row left without a tag is deleted in the library's next
+commit, after what the library held back, with the referential triggers
+suspended: the server did not delete it, and rows still in reach may refer to
+it. A row that lost one role and keeps another stays. Two hooks hand the
+patch of the library the batch on arrival and the commit's transaction
+([`scripts/patch-pglite-sync.mjs`](scripts/patch-pglite-sync.mjs)). Measured
+against the dev stack on the final code: a rename arrives at once, a place
+deleted on the server is gone in 202 ms, one moved out of reach in 102 ms,
+and a revoked role takes the place, its subproject, its project and the role
+rows in 102 ms. A local database from before the tags is read anew, once —
+its rows have tags it can never learn —; nothing on the server changes. The
+reconciliations
+([`src/components/SyncScopeReconciler.tsx`](src/components/SyncScopeReconciler.tsx),
+`companion/src/agent/scope.ts`) stay as the safety net, five seconds after
+the sync has settled and then every ten minutes, and hand what they prune to
+the sync, which forgets it with its tags.
 
 ### Native destination: the durable apply contract (not built)
 
@@ -856,14 +870,14 @@ and the editing outcomes of §9.
 The native destination, not built, would add about 8–15 days: 4–6 for the
 destination of §4 and 4–9 to bundle and update the database for every OS.
 
-**State of phase A (2026-12-04).** Built in `companion/` and working against
+**State of phase A (2026-12-05).** Built in `companion/` and working against
 the dev stack, on PGlite — the decided destination.
 
 - **The package of §13.** Own `package.json` and lockfile with the root's
   exact versions and override; its `postinstall` patches its own
   `node_modules` (the patch script takes the directory to patch).
   `companion/src/shared/` is mirrored by `npm run sync-sql` — the shape
-  definitions, the whole of `src/sql/` and four sync modules —,
+  definitions, the whole of `src/sql/` and five sync modules —,
   `tests/companionParity.test.ts` runs in `npm run verify`, an ESLint rule
   holds the boundary, CI has a job for the package, and CLAUDE.md has the
   rule ("Desktop companion").
@@ -893,16 +907,30 @@ the dev stack, on PGlite — the decided destination.
   writes").
 - **The refusals name the app.** A change to an attribute, an insert or a
   delete through a view says that it is made in promote-species.app (§9).
-- **A row deleted on the server leaves through a reconciliation, not through
-  the sync** (`scope.ts`). The plan above asks for delete propagation; the
-  sync gives none (§4): with `places`, a row deleted on the server arrives as
-  a `move-out` event without a key and nothing else, the sync reports itself
-  up to date, and the row stays — seen while the agent ran: its view kept a
-  place that was deleted on the server. The agent now does what the web app
-  does. It asks `sync_scope()` and drops what is outside, five seconds after
-  the sync has settled and then every ten minutes, and not while an edit
-  waits for the server. It covers projects, subprojects and places, and what
-  goes with them through the local cascades.
+- **A row that leaves the user's reach leaves through the sync**
+  (`syncMoveOuts.ts`, one code for the web app and the agent; §4). The plan
+  above asks for delete propagation. The sync gave none: with `places`, a
+  row deleted on the server arrived as a `move-out` event without a key and
+  nothing else, and the row stayed — seen while the agent ran: its view kept
+  a place that was deleted on the server. The service tells all there is to
+  know, though: every change carries the row's tags, and the event names the
+  one that went. The hooks keep them, and the library's patched commit takes
+  the row out, after what the library held back. Measured against the dev
+  stack with the final code: a place deleted on the server gone in 202 ms,
+  its tags with it; one moved out of reach in 102 ms; a revoked role takes
+  the place, its subproject, its project and the role rows in 102 ms; the
+  agent started again on the same database, a departure after it in 102 ms;
+  a new database holds nothing of a row deleted before its download, whose
+  insert the shape's log still replays; two minutes over all 69 shapes with
+  no sync error and every shape holding exactly as many tag entries as rows.
+  The web app runs the same code: `e2e/offline-sync.spec.ts` has the case —
+  a population deleted on the server and one whose role is revoked leave the
+  browser's database without a reload —, and it passes against the dev stack.
+  The reconciliations (`scope.ts`, `src/modules/reconcileSyncScope.ts`) stay
+  as the safety net, five seconds after the sync has settled and then every
+  ten minutes, and not while an edit waits for the server; they hand what
+  they prune to the sync. A local database from before the tags is read anew,
+  once — in the browser and in the agent, on dev and on production alike.
 - **The gate is the spike's, with two fixes.** Each has a test that fails
   without it. (1) A statement of the connection that has just ended its
   transaction could still run inside the agent's next one: traced, it was
@@ -911,10 +939,15 @@ the dev stack, on PGlite — the decided destination.
   left a transaction open, behind which every client waited. The wait has no
   timeout: giving up after 30 s fails a sync apply, and the patched sync
   stops applying a stream whose apply has failed. A status shows the wait.
-- **Tests: 55 in the package** — the first run, the views, their triggers and
+- **Tests: 68 in the package** — the first run, the views, their triggers and
   their typed columns on the real schema, every outcome of §9 against a fake
   server, the gate with real connections, the lock, the stage order, the
-  scope reconciliation. Fifteen kinds of drift were each seen failing by name
+  scope reconciliation, and the rows that leave a shape: twelve against the
+  real, patched library with a stand-in for the service (a departure behind
+  a stream that stays behind, a row shown back before the commit, a shape
+  read anew, the database closed and opened again). In the repository,
+  eighteen on the hooks without the library, and a parity test that holds
+  the installed library to the hooks the module hands it. Fifteen kinds of drift were each seen failing by name
   in the parity test: a drifted version, a first-run file missing, a shared
   file importing a package value or the web app, the agent importing the web
   app, a view joining an account table or another table outside the five it
@@ -935,10 +968,11 @@ the dev stack, on PGlite — the decided destination.
   attribute change and a delete refused, the server's row back in 2.9 s; each
   refusal, read through the socket, carries its message; a place created and
   changed on the server shows in the view after 183 ms and 442 ms, and one
-  deleted on the server leaves at the next reconciliation, ten minutes later;
-  the first reconciliation after a start removed what earlier deletes had
-  left — on a fresh download too, four places whose inserts the shape's log
-  still held — and the local set then equalled the server's scope, id for id;
+  deleted on the server stayed until the reconciliation ten minutes later —
+  that was before the sync took these rows itself (above); the first
+  reconciliation after a start removed what earlier deletes had left — on a
+  fresh download too, four places whose inserts the shape's log still held —
+  and the local set then equalled the server's scope, id for id;
   SIGTERM ends the process in 110 ms; `--sign-out` removes the data
   directory; no sync error and no failed agent transaction in the logs; no
   client warning either, except fifteen about a 409 without a shape-handle
@@ -950,9 +984,7 @@ the dev stack, on PGlite — the decided destination.
   in its own module.
 
 Not yet: the sign-in is the dev stack's password sign-in until phase B's
-desktop sign-in. Not covered by the reconciliation: a row of another table
-deleted on the server — an action, a check, a field, a list value — stays
-locally until the next new download, as it does in the browser (§4).
+desktop sign-in.
 
 ### B. Electron pilot (12–15 days)
 
@@ -991,11 +1023,9 @@ the agent (the owner, 2026-12-04, after step 0); Electron; QGIS as the first
 client; personal profiles; the code lives in this repository under
 `companion/`; the releases are the one download.
 
-Still open: whether PGlite's two limits matter to the pilot's users; what to
-do about deletes the sync does not deliver, beyond projects, subprojects and
-places (§4); which architectures the first release covers; which datasets and
-offline retention policies are needed; whether organizations want one shared
-instance.
+Still open: whether PGlite's two limits matter to the pilot's users; which
+architectures the first release covers; which datasets and offline retention
+policies are needed; whether organizations want one shared instance.
 
 ## 13. Where the code lives and how it stays current
 
@@ -1287,6 +1317,13 @@ with acceptance gates, not a claimed result. The estimates are judgments.
 
 ## History
 
+- **2026-12-05, the sync takes the rows that leave.** The web app and the
+  agent share `syncMoveOuts.ts`: the tags of every row are kept, a `move-out`
+  leaves its row without one, and the library's patched commit takes the row
+  out (§4). A row deleted on the server, moved out of the user's reach or
+  losing a role goes in a tenth of a second, where it stayed for good. The
+  scope reconciliation of the day before stays as the safety net.
+  `e2e/offline-sync.spec.ts` has the case.
 - **2026-12-04, the direction decided, phase A completed.** The owner chose
   PGlite with the gate; the native destination is not built (§12). The agent
   got what phase A still lacked: the configurable fields as typed columns in

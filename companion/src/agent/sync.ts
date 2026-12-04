@@ -7,6 +7,7 @@ import type {
 import { shapeDefinitions } from '../shared/shapeDefinitions.mjs'
 import { buildSyncShapes } from '../shared/syncShapes.ts'
 import { dependencyLevels, untilApplied } from '../shared/syncStages.ts'
+import { stageKey, startMoveOuts } from '../shared/syncMoveOuts.ts'
 
 // pglite-sync registers syncShapesToTables under the `electric` namespace;
 // PGlite's type does not know the extension, so the namespace is declared here
@@ -93,6 +94,12 @@ export const startSync = async (
       Authorization: async () => `Bearer ${await token()}`,
     } as unknown as Record<string, string>,
   })
+  // A row that leaves one of these shapes — deleted on the server, moved out
+  // of the user's reach, a role revoked — arrives as an event the library
+  // drops. The hooks keep the rows' tags and turn the event into deletes;
+  // and once, a database from before them is read anew, as on a first run.
+  // The agent signed in to come here: the stack answered.
+  const moveOuts = await startMoveOuts(db, all)
   const shapes =
     tables.length > 0 ?
       Object.fromEntries(
@@ -129,9 +136,13 @@ export const startSync = async (
         ),
       ),
       // one persistent key per level, as in the browser
-      key: `ps-sync-stage-${index + 1}`,
+      key: stageKey(index),
       // fresh subscriptions bulk-load the snapshot through json_to_recordset
       initialInsertMethod: 'json',
+      // the repository's patch of the library calls them
+      // (scripts/patch-pglite-sync.mjs)
+      onMessages: moveOuts.onMessages,
+      onApplied: moveOuts.onApplied,
       onInitialSync: () => {
         // called again on every expired handle that was read anew
         if (stageApplied[index]) return
@@ -152,7 +163,7 @@ export const startSync = async (
         lastError = message
         options.onError?.(message, error)
       },
-    })
+    } as SyncShapesToTablesOptions)
     if (stopped) {
       sync.unsubscribe()
       return
@@ -164,6 +175,9 @@ export const startSync = async (
     syncs = []
     stageApplied.length = 0
     try {
+      // the tags as last committed: the attempt before may have stopped
+      // with a commit that did not go through
+      await moveOuts.reload()
       // the levels chain in the background, each gated on its parents' level
       await startStage(0)
       if (!announced) {

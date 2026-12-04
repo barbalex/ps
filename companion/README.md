@@ -98,21 +98,25 @@ promote-species.app.
   client waits — for milliseconds when a layer is drawn, for as long as a
   large attribute table loads. A read nested in another read hangs, as some
   tools and scripts do (proposal, §4).
-- **A row deleted on the server does not arrive as a delete.** The sync sends
-  none for the app's shapes (proposal, §4), and a new download gets such rows
-  while the shape's log keeps their inserts. Projects, subprojects and places
-  that leave the user's scope — a role revoked, a place deleted in the web
-  app — are removed by a reconciliation with the server, as the web app does
-  it: five seconds after the sync has settled, and then every ten minutes. A
-  row of another table deleted on the server, an action for instance, stays
-  until the next new download.
+- **A row that leaves the user's reach goes with the sync.** Deleted on the
+  server, moved out of reach, a role revoked — a place deleted in the web
+  app, for instance: the service reports it as a `move-out` event, and the
+  sync keeps what it needs to act on it, the tags of every row
+  (`ps_sync.shape_tags`, `src/shared/syncMoveOuts.ts`, proposal, §4). A row
+  left without a tag goes in the sync's next commit, in a tenth of a second
+  on the dev stack. A database from before the tags is read anew, once, on
+  its first start with this version. A safety net stays on top: projects,
+  subprojects and places outside the server's scope are removed by a
+  reconciliation, five seconds after the sync has settled and then every ten
+  minutes.
 
 ## What it does
 
 1. Sets a PGlite database on disk up the way the browser's first run does
    (`src/agent/database.ts`, the mirrored SQL of `src/shared/sql`).
 2. Subscribes the user's shapes in the browser's FK-safe stages, with the same
-   patched sync library (`src/agent/sync.ts`, `src/shared/syncShapes.ts`).
+   patched sync library, and takes the rows that leave them
+   (`src/agent/sync.ts`, `src/shared/syncShapes.ts`, `src/shared/syncMoveOuts.ts`).
 3. Adds the fixed part of the `gis` schema and `ps_gis` — the outbox
    `ps_gis.geometry_edits`, the trigger function, the read-only guard on every
    synced table (`src/agent/sql/gis-schema.sql`, `src/agent/gis.ts`) — anew on
@@ -124,9 +128,9 @@ promote-species.app.
 6. Every two seconds, sends pending edits to `import_own_geometries` — groups
    of 50, a refused group again row by row — and removes the sent ones whose
    row arrived (`src/agent/edits.ts`).
-7. Reconciles the scope with the server's `sync_scope` — five seconds after
-   the sync has settled, then every ten minutes — and removes the projects,
-   subprojects and places outside it (`src/agent/scope.ts`).
+7. As a safety net, reconciles the scope with the server's `sync_scope` — five
+   seconds after the sync has settled, then every ten minutes — and removes
+   the projects, subprojects and places outside it (`src/agent/scope.ts`).
 
 **The gate** (`src/agent/gate.ts`) is what makes 2 and 5 go together. PGlite has
 one connection, and a statement the agent runs through the JavaScript API does
@@ -151,10 +155,13 @@ npm run verify               # type-check + the unit tests
 npm test                     # the unit tests only
 ```
 
-They run on in-memory PGlite with the browser's real schema, and with real
-socket connections for the gate (`test/gate.test.ts`): **bump
-`@electric-sql/pglite-socket` → they have to pass**, the gate works with the
-package's internals.
+They run on in-memory PGlite with the browser's real schema, with real
+socket connections for the gate (`test/gate.test.ts`), and — for the rows
+that leave a shape — with the real, patched sync library against a stand-in
+for the service (`test/moveOuts.test.ts`): **bump
+`@electric-sql/pglite-socket` or `@electric-sql/pglite-sync`, or change
+`scripts/patch-pglite-sync.mjs` → they have to pass**, the gate and the hooks
+work with the packages' internals.
 
 What ties the agent to the app runs with the repository's tests, without this
 package's install: `tests/companionParity.test.ts` (CLAUDE.md, "Desktop
@@ -183,9 +190,6 @@ does the parity test).
 ## Open
 
 - The desktop sign-in (proposal, §8): this signs in with a password.
-- Deletes the sync does not deliver beyond projects, subprojects and places:
-  an action, a check, a field deleted on the server stays locally until the
-  next new download — in the browser too (proposal, §4).
 - A column name that outlives a renamed field (proposal, §5): the column
   follows the field's name.
 - A `sent` edit whose row never arrives stays `sent`; the status shows it.

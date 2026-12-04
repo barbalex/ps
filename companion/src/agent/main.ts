@@ -260,8 +260,8 @@ const main = async () => {
 
           // The scope is reconciled like the web app does it
           // (src/components/SyncScopeReconciler.tsx): five seconds after the
-          // sync has settled, and then every ten minutes. A row deleted on
-          // the server does not arrive as a delete (scope.ts).
+          // sync has settled, and then every ten minutes. A safety net — the
+          // sync takes a row that leaves itself (syncMoveOuts.ts).
           const settled = applied && sync.isUpToDate()
           settledAt = settled ? (settledAt ?? Date.now()) : null
           const since = reconciledAt ?? settledAt

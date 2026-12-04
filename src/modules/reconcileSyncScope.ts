@@ -8,6 +8,7 @@ import {
 import { fetchPostgrestToken } from './fetchPostgrestToken.ts'
 import { notifyAllLiveTables } from './gateLiveNotifyTriggers.ts'
 import { hasAggregatedUpdates } from './operationAggregation.ts'
+import { moveOutsOf } from './syncMoveOuts.ts'
 
 // queued or still-buffered local writes: both must reach the server before
 // pruning local rows out of the sync scope
@@ -15,14 +16,15 @@ const hasPendingWrites = () =>
   store.get(operationsQueueAtom).length > 0 || hasAggregatedUpdates()
 
 /**
- * Drops local rows that left the user's sync scope.
+ * Drops local rows that left the user's sync scope — a safety net.
  *
- * Electric reports rows leaving a subquery shape (a role was revoked) as
- * move-out events, which pglite-sync does not apply: the revoked project's
- * rows would stay in the local database. This asks the server for the ids
- * the shapes are currently scoped to (sync_scope(), mirroring the shape
- * where clauses) and deletes the local projects/subprojects/places outside
- * that scope; their children go with them through the local FK cascades.
+ * The sync takes them itself (syncMoveOuts.ts): a row deleted on the server,
+ * moved out of the user's reach, or losing a role goes with the event the
+ * service reports it by. This asks the server for the ids the shapes are
+ * currently scoped to (sync_scope(), mirroring the shape where clauses) and
+ * deletes the local projects/subprojects/places outside that scope anyway,
+ * for a row that stayed; their children go with them through the local FK
+ * cascades, and the sync forgets all of them with their tags.
  */
 
 type SyncScope = {
@@ -94,11 +96,16 @@ export const reconcileSyncScope = async (): Promise<PrunedCounts | null> => {
       `DELETE FROM places WHERE place_id <> ALL($1::uuid[])`,
       [scope.place_ids],
     )
-    return {
+    const pruned = {
       projects: projects.affectedRows ?? 0,
       subprojects: subprojects.affectedRows ?? 0,
       places: places.affectedRows ?? 0,
     }
+    // the sync keeps what it needs to take a row that leaves: it goes with the rows
+    if (pruned.projects + pruned.subprojects + pruned.places > 0) {
+      await moveOutsOf(db)?.forget(tx)
+    }
+    return pruned
   })
 
   if (counts.projects + counts.subprojects + counts.places > 0) {

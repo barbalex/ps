@@ -10,6 +10,7 @@ import {
 } from 'vitest'
 
 import { reconcileScope, type ReconcileOptions } from '../src/agent/scope.ts'
+import { moveOutsOf, startMoveOuts } from '../src/shared/syncMoveOuts.ts'
 import { createAgentDb, ids, resetFixture, shownIn } from './helpers.ts'
 
 let db: PGlite
@@ -138,6 +139,34 @@ describe('reconciling the sync scope', () => {
       actions: 0,
       checks: 0,
     })
+  })
+
+  it('has the sync forget what it pruned, with the tags it keeps to take a row that leaves', async () => {
+    // syncMoveOuts.ts: an entry must not outlive its row, or a row that
+    // returns would take its old tags back
+    const moveOuts = await startMoveOuts(db, {
+      places: { table: 'places', primaryKey: ['place_id'] },
+    })
+    expect(moveOutsOf(db)).toBe(moveOuts)
+    // the first start reads the table anew, as it does a database from before the tags
+    await resetFixture(db)
+    await db.exec(`
+      INSERT INTO ps_sync.shape_tags (shape, key, tags)
+      SELECT 'places', '"public"."places"/"' || place_id::text || '"', '{t}'
+      FROM public.places
+    `)
+    const entries = async () =>
+      (
+        await db.query<{ key: string }>(
+          `SELECT key FROM ps_sync.shape_tags ORDER BY key`,
+        )
+      ).rows.map((row) => row.key.slice(-5, -1))
+    expect(await entries()).toEqual(['0001', '0002', '0003', '0004'])
+
+    await reconcileScope(db, options(answering(NARROWED)))
+
+    // the point and its child stay, with their entries; the other two are gone with theirs
+    expect(await entries()).toEqual(['0001', '0003'])
   })
 
   it('asks nothing while the sync is not settled', async () => {

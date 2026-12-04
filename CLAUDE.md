@@ -137,6 +137,11 @@ Depending on what the pull changed:
   themselves on the next load (`src/components/SqlInitializer.tsx`).
 - **`@playwright/test` bumped** and you plan to run e2e: `npx playwright install`.
 - **`companion/package-lock.json` changed** and you work on the desktop companion: `cd companion && npm ci` (its postinstall re-applies the sync patch to its `node_modules`).
+- **`scripts/patch-pglite-sync.mjs` changed, or `@electric-sql/pglite-sync` bumped**: re-apply the
+  patch where it runs — in the root `node scripts/patch-pglite-sync.mjs` (`npm install` does it
+  too), in the companion `cd companion && npm ci`. Then `rm -rf node_modules/.vite` and restart the
+  dev server: it pre-bundles the library into that directory and keeps the copy it loaded in
+  memory, so pages go on running the old library (a production build reads `node_modules` fresh).
 - Generated files (`src/sql/`, `src/models/`, `docs/docs/`, `src/routeTree.gen.ts`) are committed or
   auto-generated on dev — nothing to regenerate. `npm run hooks:install` is one-time per clone (the
   git config persists) — not needed again.
@@ -223,7 +228,7 @@ For agent-driven releases, use the [release skill](.github/skills/release/SKILL.
 
 - **An own package, not a workspace:** it pins the same PGlite and Electric versions as the root, and its postinstall runs `scripts/patch-pglite-sync.mjs` on its own `node_modules` (the script takes the directory to patch)
 - **It reaches the app through `companion/src/shared/` only** — generated copies, never edited by hand. `npm run sync-sql` mirrors the shape definitions, the whole of `src/sql/` and the sync modules there. A shared file imports nothing but shared files and types, and the agent imports nothing from outside `companion/src` (ESLint, on the import path as written)
-- **Change any of these → `npm run sync-sql`, then `npx vitest run tests/companionParity.test.ts`** (it also runs in `npm test`): a shape's column list (`backend/auth/shapeDefinitions.mjs`), a file of `src/sql/` or the browser's first-run order (`SqlInitializer.tsx`), `syncShapes.ts`, `syncStages.ts`, `syncRefetch.ts`, `mapColumns.ts`, `import_own_geometries`, `sync_scope` (the server's answer of the user's scope, which the agent's reconciliation reads), or the PGlite and Electric versions. The test fails by name: a view reading a column a shape withholds, an editable table the geometry import does not accept, a drifted version, a first-run list out of step with the browser's
+- **Change any of these → `npm run sync-sql`, then `npx vitest run tests/companionParity.test.ts`** (it also runs in `npm test`): a shape's column list (`backend/auth/shapeDefinitions.mjs`), a file of `src/sql/` or the browser's first-run order (`SqlInitializer.tsx`), `syncShapes.ts`, `syncStages.ts`, `syncRefetch.ts`, `syncMoveOuts.ts`, `mapColumns.ts`, `import_own_geometries`, `sync_scope` (the server's answer of the user's scope, which the reconciliations read), or the PGlite and Electric versions. The test fails by name: a view reading a column a shape withholds, an editable table the geometry import does not accept, a drifted version, a first-run list out of step with the browser's
 - **The gate** (`companion/src/agent/gate.ts`) keeps the agent's transactions and the GIS clients' apart, and does so through the internals of `@electric-sql/pglite-socket`. Bump that package → `companion/test/gate.test.ts` has to pass, with real connections
 - How to run it: [companion/README.md](companion/README.md)
 
@@ -337,6 +342,16 @@ Conceptually: reader (`read-*`) < writer (`write-*`) < designer (`design`) < own
   plain `DELETE` took the children of a cascading key along and blanked the references of a
   set-null key at the commit — in every browser that met the changed shape (dev-documentation.md,
   "A shape's column list").
+- A row that leaves a shape — deleted on the server, moved out of the user's
+  reach, a role revoked — arrives as a `move-out` event without a key, which
+  pglite-sync drops. `src/modules/syncMoveOuts.ts` keeps each row's tags
+  (`ps_sync.shape_tags`, written in the transaction that applies the row)
+  through two hooks the patch gives the library (`onMessages`, `onApplied`;
+  every stage gets them), and takes the row out in the library's next commit:
+  after what the library held back, with the referential triggers suspended.
+  The scope reconciliations (`src/modules/reconcileSyncScope.ts`, the agent's
+  `scope.ts`) stay as the safety net and hand what they prune to `forget`. A
+  local database from before the tags is read anew, once.
 - `src/modules/observeOperations.ts` — Operation queue & conflict handling
 
 **Offline maps** (dev-documentation.md §20): raster layers — backgrounds, tile layers, WMS

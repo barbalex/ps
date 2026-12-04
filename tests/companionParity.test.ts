@@ -64,6 +64,43 @@ describe('the companion pins what the browser runs', () => {
     )
   })
 
+  it('gives the installed sync library the hooks src/modules/syncMoveOuts.ts hands it', () => {
+    const dist = ['node_modules', '@electric-sql', 'pglite-sync', 'dist']
+    for (const file of ['index.js', 'index.cjs']) {
+      const root = read(...dist, file)
+      // the companion's install is patched by the same script — where it is
+      // installed: the continuous integration's verify job has only the root's
+      if (exists('companion', ...dist, file)) {
+        expect(read('companion', ...dist, file), `companion/${file}`).toBe(root)
+      }
+      for (const patch of [
+        // the patch points of scripts/patch-pglite-sync.mjs
+        '/* ps:ordered-apply */',
+        '/* ps:resume-watermark */',
+        '/* ps:json-column-list */',
+        // a batch when it arrives, and the messages a commit applied, in its transaction
+        '/* ps:move-out-hooks */onMessages:psOnMessages,onApplied:psOnApplied',
+        'await psOnMessages?.(',
+        'await psOnApplied?.(O,N)',
+      ]) {
+        expect(root, `${file}: ${patch}`).toContain(patch)
+      }
+    }
+    // What the module reads as the library does — a change it drops, one it
+    // holds back, what it throws away for a shape it reads anew — is these
+    // lines. pglite-sync changed them: review syncMoveOuts.ts.
+    const library = read(...dist, 'index.js')
+    expect(library).toContain(
+      'if(!(c.headers.is_move_in===!0)&&R<=p)return;let B=c.headers.last??!1;E.has(R)||E.set(R,[]),E.get(R).push(c),B&&P.set(c.shape,R)',
+    )
+    expect(library).toContain(
+      'if(E<=p)return;P.set(c.shape,E);break}case"must-refetch":{',
+    )
+    expect(library).toContain(
+      'j.get(c.shape).clear(),P.set(c.shape,BigInt(-1)),U.add(c.shape)',
+    )
+  })
+
   it('mirrors exactly the SQL the browser database runs', () => {
     const browser = list('src', 'sql').sort()
     const companion = list(...sharedDir, 'sql').sort()

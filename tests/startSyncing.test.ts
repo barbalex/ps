@@ -1,13 +1,20 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { startSyncing } from '../src/modules/startSyncing.ts'
 
-const { subscribe, set } = vi.hoisted(() => ({
+const { subscribe, set, hooks } = vi.hoisted(() => ({
   subscribe: vi.fn(async (_options: { onInitialSync: () => void }) => ({
     isUpToDate: true, streams: {}, unsubscribe: vi.fn(),
   })),
   set: vi.fn(),
+  // what startMoveOuts hands back for a database; the module has its own tests
+  hooks: { onMessages: vi.fn((messages: unknown[]) => messages), onApplied: vi.fn(async () => undefined) },
 }))
 
+// the tags of the shapes' rows need a database with transactions; this one is a mock
+vi.mock('../src/modules/syncMoveOuts.ts', () => ({
+  startMoveOuts: async () => hooks,
+  stageKey: (index: number) => `ps-sync-stage-${index + 1}`,
+}))
 vi.mock('../src/store.ts', () => ({
   store: {
     get: (key: string) => key === 'db' ? {
@@ -40,7 +47,11 @@ it.each([false, true])('waits for checks to commit before subscribing to check_t
   const sync = await startSyncing('user')
   await vi.advanceTimersByTimeAsync(2000)
   expect(subscribe).toHaveBeenCalledTimes(1)
-  expect(subscribe.mock.calls[0][0]).toMatchObject({ shapes: { checks: {} } })
+  // every stage gets the hooks: the patch of the library calls them
+  expect(subscribe.mock.calls[0][0]).toMatchObject({
+    shapes: { checks: {} }, key: 'ps-sync-stage-1',
+    onMessages: hooks.onMessages, onApplied: hooks.onApplied,
+  })
   if (stopped) sync!.unsubscribe()
   subscribe.mock.calls[0][0].onInitialSync()
   await vi.advanceTimersByTimeAsync(500)

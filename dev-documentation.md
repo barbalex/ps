@@ -221,6 +221,54 @@ since the lists exist (31 October), next to listed siblings such as
   own: it syncs with a narrower list for `checks`, loads the real one, and
   the column arrives while the check's files stay.
 
+### A row that leaves a shape
+
+A row deleted on the server, moved out of the user's reach, or losing a role
+leaves every shape whose `where` no longer holds it. Electric 1.8.1 reports
+that — for every one of the 69 shapes, all of which select through
+subqueries — as an event, `{"event":"move-out","patterns":[{"value":"<tag>",
+"pos":0}]}`, without a key and without an lsn. pglite-sync applies no
+message without a key, so until 2026-12-05 such a row stayed for good, in the
+agent as in the browser, and a new client got it too while the shape's log
+kept its insert. The apps asked the server for the scope (`sync_scope()`) and
+deleted the rest.
+
+What the service sends is enough to act on, and `src/modules/syncMoveOuts.ts`
+— shared with the companion — does:
+
+- Every change of a row carries `headers.tags` and `removed_tags`: what the
+  change gave the row and took from it. A tag names a condition of the
+  shape's `where` and the group through which the row satisfies it. Where the
+  `where` has several branches (`users`, `accounts`), a tag has one part per
+  branch with `/` between them, and `active_conditions` says which branches
+  hold the row: it is in the shape while one of its tags has every branch it
+  takes part in active.
+- `move-out` takes a branch from every row whose tag names the value at that
+  position; `move-in` gives it back, followed by an insert with
+  `is_move_in: true` and no lsn.
+- The hooks keep the tags in `ps_sync.shape_tags`, written in the transaction
+  that applies the row they came with, and delete a row left without a tag in
+  the library's next commit: after every change of its shape that came before
+  it, and with the referential triggers suspended, as `clearForRefetch`
+  suspends them — the server did not delete the row, and rows still in reach
+  may refer to it.
+- `scripts/patch-pglite-sync.mjs` gives the library the two hooks,
+  `onMessages` and `onApplied`. `tests/companionParity.test.ts` holds the
+  installed library to them, and to the lines the module reads the same way
+  the library does.
+- Measured on the dev stack with the final code: such a row is gone in
+  100–200 ms. A local database from before the tags is read anew, once: its
+  rows have tags it can never learn.
+- The scope reconciliations (`src/modules/reconcileSyncScope.ts`, the agent's
+  `scope.ts`) stay as the safety net and hand what they prune to the sync, so
+  no entry outlives its row.
+
+After a change to the patch or the library: `rm -rf node_modules/.vite` and
+restart the dev server — it pre-bundles the library and keeps the copy it
+loaded in memory. Seen on 2026-12-04: the dev server also served a stale
+transform of `startSyncing.ts` after an edit, so a page ran the new module
+without the hooks being handed to the library.
+
 ## What A Reload Costs (measured 2026-12-02)
 
 Dev build, headless Chromium, on a fast machine: production loads sooner

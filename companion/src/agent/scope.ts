@@ -1,4 +1,5 @@
 import type { AgentDb } from './database.ts'
+import { moveOutsOf } from '../shared/syncMoveOuts.ts'
 
 /** what sync_scope() answers: the ids the user's shapes are scoped to */
 type Scope = {
@@ -31,19 +32,14 @@ const isIdArray = (value: unknown): value is string[] =>
 /**
  * Drops the local projects, subprojects and places the user's shapes no
  * longer deliver — a role revoked, or a row deleted on the server — and what
- * goes with them through the local foreign keys' cascades.
+ * goes with them through the local foreign keys' cascades. A safety net.
  *
- * The sync does not: Electric reports a row that leaves one of the app's
- * shapes — every one of them selects through subqueries — as a move-out
- * event without a key, and pglite-sync applies no message without one. A row
- * deleted on the server is that event and nothing else, so it would stay
- * locally for good. The web app asks the server which ids its shapes cover
- * (sync_scope, backend/db/init/17_syncScope.sql) and deletes the rest
- * (src/modules/reconcileSyncScope.ts); the agent does the same.
- *
- * It covers projects, subprojects and places. A row of another table deleted
- * on the server — an action, a check, a field — stays until the next new
- * download.
+ * The sync takes these rows itself (syncMoveOuts.ts): a row that leaves one
+ * of the app's shapes goes with the event the service reports it by. This
+ * asks the server which ids its shapes cover (sync_scope,
+ * backend/db/init/17_syncScope.sql) and deletes the rest anyway, for a row
+ * that stayed; the web app does the same (src/modules/reconcileSyncScope.ts).
+ * The sync forgets what went, with the tags it keeps for it.
  *
  * Returns how many rows are gone from each table — those outside the scope,
  * and what went with them — or null when it was not safe to: the sync not
@@ -116,10 +112,15 @@ export const reconcileScope = async (
       [scope.place_ids],
     )
     const after = await count()
-    return {
+    const pruned = {
       projects: before.projects - after.projects,
       subprojects: before.subprojects - after.subprojects,
       places: before.places - after.places,
     }
+    // the sync keeps what it needs to take a row that leaves: it goes with the rows
+    if (pruned.projects + pruned.subprojects + pruned.places > 0) {
+      await moveOutsOf(db)?.forget(tx)
+    }
+    return pruned
   })
 }
