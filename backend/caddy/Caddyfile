@@ -8,15 +8,20 @@
 
 # Baseline for every public host; a new site block imports it. Set up front so
 # the headers also reach responses Caddy generates itself (a 502 while an
-# upstream is down) — deferred ('?') headers do not. None of the upstreams
-# sends these; should one start to, switch that header to '?' to avoid a
-# duplicate. The app on Netlify sends the same set, see netlify.toml.
+# upstream is down) — deferred ('?') headers do not. Should an upstream start
+# to send one, switch that header to '?' to avoid a duplicate. Two are
+# deferred since the desktop sign-in (backend/auth/desktopSignInCore.mjs):
+# its pages and redirects send their own Referrer-Policy, its pages their own
+# X-Content-Type-Options. What that costs, seen with Caddy 2.11: Caddy's own
+# answers go without those two, and so does a redirect the upstream answers
+# without a body — nothing to sniff there. The app on Netlify sends the same
+# set, see netlify.toml.
 (security_headers) {
   header {
     Strict-Transport-Security "max-age=31536000"
-    X-Content-Type-Options "nosniff"
+    ?X-Content-Type-Options "nosniff"
     X-Frame-Options "DENY"
-    Referrer-Policy "strict-origin-when-cross-origin"
+    ?Referrer-Policy "strict-origin-when-cross-origin"
   }
 }
 
