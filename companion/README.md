@@ -5,10 +5,11 @@ user's data, served on loopback for a GIS — with views through which the user
 edits geometries in QGIS or another GIS, under their own roles. The proposal
 is [local-postgis-sync-proposal.md](../local-postgis-sync-proposal.md); this
 package is its §12 so far: phase A, the headless agent, as a script against
-the development stack, and the first two parts of phase B — the Electron
-shell around it (a tray, a window, and the agent in a process of its own)
-and the desktop sign-in, made in the browser. The installers are still to
-come.
+the development stack, and the first three parts of phase B — the Electron
+shell around it (a tray, a window, and the agent in a process of its own),
+the desktop sign-in, made in the browser, and the window that says what it is
+for, lists the edits one by one, and shows and removes the local data. The
+installers are still to come.
 
 ## Status
 
@@ -36,6 +37,20 @@ not (Open). The server's side is on production since 5 December 2026 — the
 table applied by hand, in one transaction, before the image that reads it was
 deployed (dev-documentation.md, chapter 23, "Production"); the companion
 itself still reaches the development stack only.
+
+**Phase B, part 3: the window.** It says what the companion is for and, under
+the connection values, the way from QGIS in five steps — a card across the
+window, open at first and then as it was left — with each layer's key
+included, since a view has none and QGIS takes it by itself. The Edits card
+lists the edits one by one, newest first: what was changed and where, since
+when, the server's words for a refused one; a pending or refused geometry can
+be copied, a refused edit discarded. A card of the local data — its size, the
+projects and their places — names whose data it is where that is not the
+signed-in user's, and removes it, asked about, signed in or out (The
+shell). ArcGIS Pro has not been tried: its maker supports a PostgreSQL older
+than this database reports to be (Connect a GIS). Not by hand yet: the
+window's QGIS steps in QGIS's own dialogs, and a removal clicked once by a
+person (Open).
 
 Not for users yet: the addresses are the development stack's, and it is
 started by hand.
@@ -70,6 +85,8 @@ the browser and needs neither (The shell). Options:
 | `--fresh`         | removes the local database first: a new download. Refused while edits wait, unless `--discard-edits` |
 | `--sign-out`      | removes the local database: synced rows, the workspace, and the edits not accepted yet               |
 | `--discard-edits` | with one of the two above: drop pending and refused edits too                                        |
+| `--inspect-data`  | prints what the data directory holds as one JSON line and exits — the window's own run               |
+| `--remove-data`   | the same as `--sign-out`, then prints what is left                                                   |
 | `--status`        | prints the status file and exits                                                                     |
 | `--data-dir DIR`  | where the database lives — `companion/data` by default (not committed)                               |
 | `--port N`        | the port for GIS clients — 55432 by default, remembered; a free one if that is taken                 |
@@ -83,7 +100,17 @@ The addresses default to the development stack; `PS_ELECTRIC_URL`,
 Only one agent serves a data directory (`agent.lock` in it, with the pid). The
 database is served on `127.0.0.1` only. Stop the agent with Ctrl-C or SIGTERM.
 The script's `--sign-out` removes the local database; the shell's Sign out
-keeps it (The shell).
+keeps it, and its window removes it under its own choice (The shell).
+
+`--inspect-data` and `--remove-data` are the window's: the main process
+starts the agent once more, with one of them, where no agent serves the
+directory — the agent alone opens the database (`src/agent/localData.ts`,
+`src/main/dataRemoval.ts`). By hand they print one line, the report the
+window gets:
+
+```bash
+node src/agent/main.ts --inspect-data
+```
 
 ## The shell
 
@@ -112,10 +139,11 @@ does — nothing of it is bundled, and `npm start` is unchanged.
   why nobody is, and the state and, where there is one, the agent's own
   reason; the sync's progress, errors, the service when it was not reached,
   the last scope reconciliation and whether a GIS client holds the sync back;
-  the edits; what a GIS connects with, the connection string for the
-  clipboard, and the way from QGIS beside them; the agent's last lines. It
-  signs in and out, pauses and resumes the sync, restarts the agent and opens
-  the data directory.
+  the edits, one by one; what a GIS connects with, the connection string for
+  the clipboard, and the way from QGIS under them, across the window; the
+  local data; the
+  agent's last lines. It signs in and out, pauses and resumes the sync,
+  restarts the agent, opens the data directory and removes the local data.
 - **Signed out, no agent is started.** Sign in — the window or the tray —
   opens the default browser on the auth server's consent page, and the
   window says so. Who is not signed in there signs in on the app's page
@@ -148,12 +176,39 @@ does — nothing of it is bundled, and `npm start` is unchanged.
   out, the window says why, and what was kept is gone.
 - **Sign out** — the window, the tray or the settings — ends the agent and
   the sign-in, here and on the server. The local database stays where it is;
-  removing it from the window comes with the third part of phase B (the
-  script's `--sign-out` removes it).
+  removing it is its own action in the window, which keeps the sign-in
+  (below).
 - **The data directory belongs to an account.** The agent writes whose data
   it holds on its first start (`owner.json`); started by a companion signed
   in as someone else, it refuses and says whose data it is. Nothing is
-  wiped.
+  wiped. The window names whose it is and offers the way through: remove
+  that data and sign in anew — asked about, by name.
+- **The edits, one by one.** Under the three counts of the Edits card every
+  edit is listed, the newest first and at most 200: what was changed — the
+  place, the action, the check, the project area — and the row's name (its
+  id where the row left the scope), waiting since when, sent at when, and
+  the server's words for a refused one. Pending and refused: **Copy
+  geometry**, the GeoJSON on the clipboard. Refused: **Discard**, asked
+  once more — its geometry is lost unless copied. A sent edit has no action:
+  it is on its way. The agent answers `overview`
+  through the gate like every statement, with a limit of three seconds — a
+  GIS client that keeps a transaction open cannot hold a pause or a stop
+  behind it; where the limit passes the window keeps what it had, and asks
+  again when the edits change.
+- **Local data, and its removal.** A card of its own shows what is on this
+  computer: the size of the data directory, how many projects, subprojects
+  and places, and the projects by name. Where the data is not the signed-in
+  user's — another account's, or nobody is signed in — the card says whose
+  it is. **Remove local data…** asks in the card:
+  what goes (every project and place, and the edits the server has not
+  accepted yet — the data of X, named, where the directory holds another
+  account's), what stays (the sign-in), and
+  that a GIS connected to this database loses its connection. Where edits
+  wait, the button says it discards them. Signed out, the removal works all
+  the same: the main process starts the agent once more for it, with
+  `--remove-data`, where no agent serves the directory. Signed in, the
+  agent ends first and starts anew over the empty directory — a new
+  download. The card is not shown where nothing is there.
 - **Paused, the database stays served.** The agent reads no shape and sends
   no edit until resumed; the database and the socket stay, so a GIS keeps its
   connection. Resuming subscribes the shapes anew.
@@ -167,13 +222,19 @@ does — nothing of it is bundled, and `npm start` is unchanged.
   `agent.log` under the user data directory (`~/.config/ps-companion/` on
   Linux): 5 MB at most, with one copy of what was.
 - **The window has no Node, no file system and no database.** It is sandboxed,
-  with context isolation, and reaches the main process through ten calls
+  with context isolation, and reaches the main process through thirteen calls
   and nothing else — the allowlist is `src/main/bridge.ts`, and
   `src/main/preload.ts` is the only bridge. Each call does one fixed thing;
-  none takes anything from the window but a number of log lines. The page's
-  policy fetches nothing. The main process holds no database either: the agent
-  alone opens it. ESLint and the parity test hold both lines (CLAUDE.md,
-  "Desktop companion").
+  none takes anything from the window but a number of log lines, the id of a
+  refused edit to discard, and whether a removal may discard the edits that
+  wait. The page's policy fetches nothing. It keeps one thing of its own
+  between its starts, in the storage a window has and nowhere else: whether
+  the way from QGIS stands open (`src/renderer/remember.ts`). The main
+  process holds no database either: the agent alone opens it, and the main
+  process names the
+  data directory (`PS_DATA_DIR`, else the package's `data/`) and hands it to
+  the agent on every start. ESLint and the parity test hold both lines
+  (CLAUDE.md, "Desktop companion").
 - **The preload is CommonJS, the main process ESM.** A sandboxed window takes
   no ESM preload (Electron's documentation, "Process Model: Preload Scripts"),
   and the sandbox is not given up for it.
@@ -227,7 +288,8 @@ promote-species.app.
   is `pending` until the agent sent it, `sent` until the server's row arrived,
   `rejected` when the server refused it — then the view shows the server's
   geometry again, and `ps_gis.geometry_edits.message` says why. A refused edit
-  stays for inspection; `DELETE FROM ps_gis.geometry_edits` discards it.
+  stays until it is discarded — from the window, asked about, or from a GIS:
+  `DELETE FROM ps_gis.geometry_edits`.
 - **A pending edit wins** over the synced row: a change made on the server
   meanwhile does not overwrite local work. The later write wins, as in the web
   app (proposal, §9).
@@ -246,6 +308,21 @@ promote-species.app.
   subprojects and places outside the server's scope are removed by a
   reconciliation, five seconds after the sync has settled and then every ten
   minutes.
+
+- **ArcGIS Pro has not been tried**, and the window says so. What is known
+  is from Esri's documentation (ArcGIS Pro 3.5/3.6): the connection is made
+  in the Catalog pane under Databases → New Database Connection, as
+  PostgreSQL with the instance `127.0.0.1,55432` and database authentication;
+  and Pro 3.6 supports PostgreSQL 18.4, 17.10, 16.14 and 15.18 with PostGIS
+  3.6.4. This database reports **PostgreSQL 19.0 with PostGIS 3.7** (PGlite
+  0.6.1) — newer than any version Esri supports — and its views are keyed by
+  a UUID. Whether ArcGIS Pro connects all the same, lists the layers and
+  edits a geometry is for a test to find out:
+  [testing/arcgis-pro_en.md](testing/arcgis-pro_en.md), ten steps for
+  someone who knows ArcGIS Pro and nothing of this project (German:
+  [arcgis-pro_de.md](testing/arcgis-pro_de.md)). It needs the Windows
+  installer and a test account, which exist only with the fourth part of
+  phase B.
 
 ## What it does
 
@@ -312,6 +389,15 @@ that Electron brings, as it has to — the agent runs there:
 ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron node_modules/vitest/vitest.mjs run
 ```
 
+Vitest transforms what it loads, so that run does not say whether the agent's
+files are _loadable_ there: they run unbundled, and Electron's Node — 24.23 —
+strips TypeScript's types and transforms nothing else. A parameter property
+passed every unit test on Node 26, and the agent the shell started died at
+parse time, five times over (part 3). `test/agentUnderElectron.test.ts` now
+runs the entry as the shell starts it — its one run over an empty directory
+(`--inspect-data`) — under Electron's binary, and ESLint refuses a parameter
+property and an enum in `src/agent/` by the line.
+
 What ties the companion to the app runs with the repository's tests, without
 this package's install: `tests/companionParity.test.ts` (CLAUDE.md, "Desktop
 companion"). The auth server's side of the sign-in runs there too:
@@ -345,6 +431,16 @@ anew once it is free; a signed-out shell that ends on the signal a logout
 sends. Each test ends the companion it made on the server. It opens the
 window on the desktop while it runs.
 
+Part 3 made it eight runs. The first gained what the card of the local data
+says — signed in, and signed out with the data still there, removed from
+the window — and that the way from QGIS, closed once, stays closed after the
+window was loaded anew. The run of another account's data ends by removing
+that data from the window, asked about and by whose it is, and by the agent
+coming up to date over the empty directory. Two runs are new: a refused
+edit, made through a GIS connection, is listed with the server's words, its
+geometry copied, and it is discarded only when asked; and a removal with an
+edit waiting is asked about, then made, the agent up anew.
+
 Playwright starts Electron with `--password-store=basic`, so that no test
 touches the desktop's key store — as it is, every shell would come without
 one. The check asks for Electron's own choice instead (`PS_PASSWORD_STORE`,
@@ -368,12 +464,15 @@ The second moves one place and moves it back; both go through the server.
 ## Layout
 
 ```text
-src/agent/     the agent — main.ts is the entry point; protocol.ts and control.ts speak to the shell
-src/main/      the Electron main process: the supervisor, the identity, the vault, the tray, the window, the log, the bridge
-src/renderer/  the window (React, plain CSS); texts.ts has every word
+src/agent/     the agent — main.ts is the entry point; protocol.ts and control.ts speak to the shell;
+               overview.ts reads what a data directory holds, localData.ts inspects and removes it
+src/main/      the Electron main process: the supervisor, the identity, the vault, the tray, the window, the log, the bridge;
+               dataRemoval.ts starts the agent's one run over the data directory
+src/renderer/  the window (React, plain CSS); texts.ts has every word, remember.ts the one thing it keeps between its starts
 src/shared/    generated: the files `npm run sync-sql` mirrors here. Never edited by hand
 build/         the icons, from the application's rose (scripts/icons.py)
 test/          the unit tests; test/desktop the shell's check
+testing/       the ArcGIS Pro tester's guide, in English and in German
 ```
 
 The agent imports from `src/shared/` only, never from the web app; a shared
@@ -391,8 +490,15 @@ process the state in words and the bridge (the same two hold it).
   setuid root — with the hardening, the fourth part of phase B.
 - The real browser was Chromium, driven by a script: Firefox and Safari, and
   the owner's own hand on the consent page, are still to see it.
-- Removing the local database from the window: the third part of phase B;
-  until then the script's `--sign-out` does it.
+- Removing the local database from the window is built, and was run by the
+  shell's check; not yet by a person's hand, with a GIS connected while it
+  happens.
+- The window's languages: it is English only. German, English, French and
+  Italian as the app has them come next, when the words are final.
+- The window's QGIS steps were checked against QGIS's code, not its dialogs:
+  to walk them once in QGIS's window as written is still to do.
+- ArcGIS Pro: not tried (`testing/arcgis-pro_en.md` is the guide for
+  whoever does).
 - The sign-in's hardening, with the fourth part: sleep and wake, a proxy, and
   a desktop whose secret service Electron does not find — `npm run shell --
 --password-store=<name>` names it.

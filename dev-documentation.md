@@ -3970,11 +3970,12 @@ only where the answer carries none.
 - Unit: `tests/desktopSignIn.test.ts` (35 — the whole flow on the real
   schema in PGlite, request by request, the shape of a real browser's answer
   included), `tests/whereNext.test.ts`, `tests/desktopCompanions.test.ts`,
-  and `tests/companionParity.test.ts` (the bridge's ten calls).
+  and `tests/companionParity.test.ts` (the bridge's calls — ten then,
+  thirteen since part 3).
 - E2e: `e2e/desktopCompanions.spec.ts` — a signed-in user sees a companion
   and ends it from the settings.
-- The shell: `cd companion && npm run test:desktop`, six runs
-  (companion/README.md, "Tests").
+- The shell: `cd companion && npm run test:desktop`, six runs at the time,
+  eight since part 3 (companion/README.md, "Tests").
 - Real: the built shell, started as a user starts it, and a real Chromium
   where the default browser opens — 22 checks — and QGIS's run-through
   through that agent (the proposal, §12, "State of phase B"). Firefox and

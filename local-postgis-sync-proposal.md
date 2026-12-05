@@ -481,6 +481,14 @@ As built in phase B, part 2: the agent also asks — for the session, and for a
 token — and the main process answers from the device credential it holds. The
 agent keeps the hour's access token and nothing else (§8).
 
+As built in phase B, part 3: six commands exist — `status`, `pause`, `resume`,
+`stop`, `overview` and `discardEdits` — and the main process starts the agent
+once more, with a flag, where the window is to show or remove what a data
+directory holds and no agent serves it. The window reaches the main process
+through thirteen calls, and keeps one thing of its own between its starts —
+whether the way from QGIS stands open — in the storage a window has (§12,
+"State of phase B, part 3").
+
 ### Responsibilities
 
 The window offers:
@@ -608,6 +616,12 @@ the local database: its removal is a separate action, which comes with part
 3. And an account change on a data directory is refused rather than unwound —
 the agent says whose data it holds and wipes nothing — until that removal
 exists.
+
+As built in part 3: that removal is the window's — asked about in the card,
+refused while edits wait unless it is told to discard them, keeping the
+sign-in, and working signed out. An account change is refused rather than
+unwound all the same: the window names whose data the directory holds and
+offers to remove it.
 
 ### Later: narrow the download on the server
 
@@ -1216,6 +1230,80 @@ yet: no installer.
 - **Not yet.** Firefox and Safari on the consent page. Sleep and wake, a
   proxy, and a store Electron does not find: the hardening's, part 4.
 
+**State of phase B, part 3 (2026-12-05).** The window, built and working
+from the checkout against the dev stack: it says what the companion is for
+and the way from QGIS, lists the edits one by one, and shows and removes the
+local data. Not for users yet: no installer, and English only.
+
+- **It says what it is for, and how to connect.** Two sentences above the
+  actions, signed in or out. Under the connection values, across the window,
+  the way from QGIS: five steps, and each of the ten layers with its key —
+  open at first, and then as it was left. Before the words were written, a
+  headless QGIS answered for every view of `gis` what it takes by itself
+  (`scripts/qgis-browser-check.py`, the model of QGIS's Browser panel): the
+  key is the first column, the geometry type and WGS 84 are read from the
+  view, and each layer loads with the connection's SSL mode at its default.
+  Without a key, or with a wrong one, the layer is invalid. QGIS's dialogs
+  themselves were not driven: the steps are the owner's to walk.
+- **Two more commands**, `overview` and `discardEdits { ids }`
+  (`src/agent/overview.ts`; ids are uuids, at most 200). The overview is read
+  through the gate like every statement of the agent, with a limit of three
+  seconds: a GIS client that keeps a transaction open must not hold a pause
+  or a stop behind it — where the limit passes, the window keeps what it had.
+  A discard waits for the round in flight, and deletes only what is refused
+  and named. The window reaches the main process through thirteen calls.
+- **The edits, one by one.** The newest first: what was changed — the place,
+  the action, the check, the project area — and the row's name (its id where
+  the row left the scope), waiting since when or sent at when, and the
+  server's words for a refused one. A pending or refused geometry can be
+  copied as GeoJSON; a refused edit is discarded when asked, twice.
+- **Local data, and its removal — what §8 promised.** The main process names
+  the data directory (`PS_DATA_DIR`, else the package's `data/`) and hands it
+  to the agent on every start; where no agent serves, it starts the agent
+  once more with `--inspect-data` or `--remove-data` (`src/agent/localData.ts`,
+  `src/main/dataRemoval.ts`), which prints one line and ends. The card shows
+  the size of the directory, the projects, subprojects and places, says whose
+  data it is where that is not the signed-in user's, and removes it when
+  asked: the edits the server has not accepted are named before they are
+  lost, the sign-in stays, and where someone is signed in the agent comes up
+  anew over the empty directory. Signed out it works all the same — so it is
+  the way through a directory that holds another account's data.
+- **The shell's check** (`npm run test:desktop`): eight runs over directories
+  of their own, 2.4 minutes. The six of before — the one of another account's
+  data now ends by removing it from the window and coming up to date — and
+  two new: a refused edit made through a GIS connection, listed with the
+  server's words, copied and discarded only when asked; a removal with an
+  edit waiting, asked about, then made, the agent up anew over the empty
+  directory. The first run gained what the card says signed out with data
+  there, and that the way from QGIS, closed once, stays closed over a reload.
+  The whole suite passes on the final code, after four runs that each found
+  something: the syntax below, a card that did not say whose data it was, a
+  class the stylesheet and the check were looking for, and a check that
+  reloaded the window before it had stored what was closed.
+- **QGIS's run-through passes against an agent of the final code**, started
+  as a script over a directory of its own: four layers at once in 1.2 s, a
+  move saved in 38 ms, the server's row back in 2.9 s, the place restored in
+  3.9 s.
+- **Found by the shell's check, after every unit test had passed.** A
+  parameter property in `src/agent/localData.ts` is not erasable TypeScript,
+  and the agent runs unbundled under Electron's Node — 24.23, which strips
+  types and transforms nothing else. On Node 26, where the suite runs, it had
+  passed 284 tests; the agent the shell started died at parse time, five
+  times over, and the window said "Failed". Since, the entry runs under
+  Electron's binary in the unit suite (`test/agentUnderElectron.test.ts`, a
+  quarter of a second), and ESLint refuses a parameter property and an enum
+  in `src/agent/` by the line. Neither the suite on Node 26 nor the suite
+  under Electron's Node sees such syntax: Vitest transforms what it loads.
+  The package's suite grew from 232 to 286 tests.
+- **ArcGIS Pro: not tried, and a gate written** (C, below). What is known is
+  from Esri's documentation, and one fact matters most: this database reports
+  PostgreSQL 19.0 with PostGIS 3.7, and ArcGIS Pro 3.6 supports PostgreSQL up
+  to 18.4 (D, below). The window says in one line that ArcGIS Pro has not
+  been tried.
+- **Not yet.** The window's languages; "last applied at"; the QGIS steps
+  walked in QGIS's window; a removal by a person's hand, a GIS connected
+  while it happens.
+
 ### C. Supported release (5–8 days)
 
 Startup integration of the opt-in agent, server-side narrowing of the
@@ -1223,10 +1311,25 @@ download (§8), backup and restore of `workspace` and pending edits, support
 diagnostics, the docs page and the home page tile (§14). Claim an OS and GIS
 combination only after testing it.
 
+Who can test what, as of December 2026: the owner works on Linux, macOS and
+Windows, and has no ArcGIS Pro — ArcGIS Pro is tested only through someone
+who has it. `companion/testing/arcgis-pro_en.md` (and `_de.md`) is the gate
+for claiming ArcGIS Pro: ten steps for a person who knows ArcGIS Pro and
+nothing of this project, what to write down at each, and what to send back.
+It needs the Windows installer and a test account, so it waits for part 4.
+
 ### D. Later, on demand
 
 Compare-and-swap for GIS and web app (§9), attribute edits, inserts and
 deletes, observations and uploaded layers as editable, other GIS clients.
+
+For other GIS clients, one fact to start from: the companion's database
+reports PostgreSQL 19.0 with PostGIS 3.7 (PGlite 0.6.1), and ArcGIS Pro 3.6
+supports PostgreSQL up to 18.4 with PostGIS 3.6.4 (Esri's documentation,
+December 2026); the views are keyed by a UUID. Whether ArcGIS Pro connects
+all the same is the first thing its test finds out. Where it insists on a
+version it supports, ArcGIS Pro needs the native destination (§4) rather
+than PGlite.
 
 ### Decided and still open
 
@@ -1532,15 +1635,34 @@ lists the checks and their numbers; §12 has the result.
 
 Not run: the QGIS window itself, other GIS than QGIS, any installer. The
 headless agent of phase A is built and was run against the development stack
-(§12, "State of phase A"); so are the Electron shell of phase B's first part
-and the desktop sign-in of its second, from a checkout and with Chromium's
-sandbox off (§12, "State of phase B") — the tray seen by the owner since,
-the sign-in seen in a real Chromium driven by a script. Everything else from
-phase B on is a proposed design with acceptance gates, not a claimed result.
-The estimates are judgments.
+(§12, "State of phase A"); so are the Electron shell of phase B's first part,
+the desktop sign-in of its second and the window of its third, from a
+checkout and with Chromium's sandbox off (§12, "State of phase B") — the tray
+seen by the owner since, the sign-in seen in a real Chromium driven by a
+script, the window's QGIS steps checked against QGIS's code and not yet
+walked in its dialogs. ArcGIS Pro was not run: Esri's documentation was read,
+and a tester's guide is written for whoever has it (§12, C). Everything else
+from phase B on is a proposed design with acceptance gates, not a claimed
+result. The estimates are judgments.
 
 ## History
 
+- **2026-12-05, phase B, part 3: the window.** It says what the companion is
+  for, and the way from QGIS under the connection values — each layer's key
+  named, since a view has none and QGIS takes it by itself. The edits are
+  listed one by one, with the server's words for a refused one, its geometry
+  to copy, and a refused edit to discard, asked about. A card of the local
+  data shows its size and the projects and removes it, asked about — the
+  removal §8 promised, keeping the sign-in and working signed out; the main
+  process names the data directory, hands it to the agent on every start, and
+  starts the agent once more where none serves. The window reaches the main
+  process through thirteen calls. Found by the shell's check after every unit
+  test had passed: a parameter property in the agent is refused by the Node
+  Electron brings — 24.23 strips types and transforms nothing else — and the
+  agent died at its start; the entry now runs under Electron's binary in the
+  unit suite, and ESLint refuses the syntax by the line. ArcGIS Pro remains
+  untried: its maker supports a PostgreSQL older than this database reports
+  to be, and a tester's guide in two languages is the gate (§12, C).
 - **2026-12-05, phase B, part 2: the desktop sign-in.** The user signs in in
   the browser; the companion holds a device credential of its own, encrypted
   with the operating system's key by the Electron main process, and the agent
