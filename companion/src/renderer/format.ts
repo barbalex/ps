@@ -1,3 +1,5 @@
+import type { EditView } from '../agent/protocol.ts'
+
 /**
  * The window's small calculations — without React, so that a test can check
  * them in Node.
@@ -57,6 +59,38 @@ export const gisViews = (layer: (typeof GIS_LAYERS)[number]): string[] =>
   layer.shapes.length === 0 ?
     [layer.name]
   : layer.shapes.map((shape) => `${layer.name}_${shape}`)
+
+/** a size in bytes, as a person reads it: bytes, kilobytes, megabytes, gigabytes */
+export const sizeOf = (bytes: number): string => {
+  if (bytes < 1024) return `${bytes} B`
+  const units = ['KB', 'MB', 'GB', 'TB']
+  let size = bytes / 1024
+  let unit = 0
+  while (size >= 1024 && unit < units.length - 1) {
+    size /= 1024
+    unit += 1
+  }
+  return `${size < 10 ? size.toFixed(1) : Math.round(size)} ${units[unit]}`
+}
+
+/**
+ * An edit as a GeoJSON feature, for the clipboard: the geometry the user
+ * drew, to keep where the edit is discarded. Given as it came where it is
+ * no GeoJSON — nothing of the user's is dropped for a format's sake.
+ */
+export const featureOf = (edit: EditView): string => {
+  let geometry: unknown
+  try {
+    geometry = JSON.parse(edit.geojson)
+  } catch {
+    return edit.geojson
+  }
+  return JSON.stringify({
+    type: 'Feature',
+    geometry,
+    properties: { table: edit.table, id: edit.rowId, label: edit.label },
+  })
+}
 
 /**
  * What an error says, as the window shows it. The main process's refusals

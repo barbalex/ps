@@ -5,6 +5,7 @@
  * words by the main process (src/main/state.ts), so that the tray and the
  * window say it the same way.
  */
+import type { EditTable } from '../agent/protocol.ts'
 import { GIS_SCHEMA } from './format.ts'
 
 export const texts = {
@@ -69,6 +70,45 @@ export const texts = {
   sent: (count: number) =>
     `${count} sent, waiting for the server’s ${count === 1 ? 'row' : 'rows'}`,
   rejected: (count: number) => `${count} refused by the server`,
+  /** the edits one by one (proposal, §6: "pending and refused edits") */
+  editOf: (table: EditTable) =>
+    ({
+      projects: 'the project area of',
+      places: 'the place',
+      actions: 'the action',
+      checks: 'the check',
+    })[table],
+  editSince: (at: string) => `waiting, since ${at}`,
+  editSent: (at: string) => `sent at ${at}, waiting for the app’s row`,
+  editRefused: 'refused by the server',
+  moreEdits: (count: number) => `${count} more not shown — the oldest`,
+  copyGeometry: 'Copy geometry',
+  geometryCopied: 'The geometry is on the clipboard, as GeoJSON.',
+  discard: 'Discard',
+  discardAsk: 'Its geometry is lost — copy it first to keep it.',
+  discardIt: 'Discard it',
+  keepIt: 'Keep it',
+  discarded: 'The refused edit is discarded.',
+
+  /** the local data: what is on this computer, and its removal (proposal, §6) */
+  localData: 'Local data',
+  localDataHolds: (size: string, projects: number, places: number) =>
+    `${size} on this computer — ${texts.projects(projects)}, ${texts.places(places)}`,
+  dataOf: (whose: string) => `This is the data of ${whose}.`,
+  projectCounts: (subprojects: number, places: number) =>
+    `${texts.subprojects(subprojects)}, ${texts.places(places)}`,
+  removeData: 'Remove local data…',
+  removeAsk: (whose: string | null) =>
+    `${whose === null ? 'The local data' : `The data of ${whose}`} is removed from this computer: every project and place, and the edits the server has not accepted yet.`,
+  removeLoses: (count: number) =>
+    `${count} edit${count === 1 ? '' : 's'} the server has not accepted ${count === 1 ? 'is' : 'are'} lost with it: copy ${count === 1 ? 'its' : 'their'} geometry under Edits first.`,
+  removeAnew: 'The companion then downloads your data anew.',
+  removeKeeps:
+    'You stay signed in. A GIS connected to this database loses its connection.',
+  removeIt: 'Remove it',
+  removeDiscarding: (count: number) =>
+    `Remove it, discarding ${count} edit${count === 1 ? '' : 's'}`,
+  removed: 'The local data is removed.',
 
   connections: 'Connections',
   inUse: (active: number, max: number, queued: number) =>

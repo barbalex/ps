@@ -34,6 +34,10 @@ const api: CompanionApi = {
   openDataDirectory: () => ipcRenderer.invoke(CHANNELS.openDataDirectory),
   signIn: () => ipcRenderer.invoke(CHANNELS.signIn),
   signOut: () => ipcRenderer.invoke(CHANNELS.signOut),
+  overview: () => ipcRenderer.invoke(CHANNELS.overview),
+  discardEdit: (id) => ipcRenderer.invoke(CHANNELS.discardEdit, id),
+  removeData: (discardEdits) =>
+    ipcRenderer.invoke(CHANNELS.removeData, discardEdits),
   quit: () => ipcRenderer.invoke(CHANNELS.quit),
 }
 

@@ -1,13 +1,22 @@
 import { useEffect, useState } from 'react'
 
+import type { DataReport, EditView } from '../agent/protocol.ts'
 import type { CompanionView } from '../main/bridge.ts'
 import type { IdentityState } from '../main/identity.ts'
 import type { LogLine } from '../main/logs.ts'
 import type { CompanionApi } from '../main/preload.ts'
 import type { SupervisorView } from '../main/supervisor.ts'
 import { stateKind, stateWhy, stateWord } from '../main/state.ts'
-import { clock, connectionUri, inSeconds, said } from './format.ts'
-import { Connections, Edits, Log, Sync } from './Sections.tsx'
+import { clock, connectionUri, featureOf, inSeconds, said } from './format.ts'
+import {
+  Connections,
+  Edits,
+  HowToConnect,
+  LocalData,
+  Log,
+  Sync,
+} from './Sections.tsx'
+import { howToConnectStands, kept, rememberHowToConnect } from './remember.ts'
 import { texts } from './texts.ts'
 
 /**
@@ -22,7 +31,17 @@ export const LOG_LINES = 200
 
 /** what the window waits for; one thing at a time */
 type Busy =
-  'pause' | 'resume' | 'restart' | 'open' | 'copy' | 'signIn' | 'signOut' | null
+  | 'pause'
+  | 'resume'
+  | 'restart'
+  | 'open'
+  | 'copy'
+  | 'copyGeometry'
+  | 'discard'
+  | 'remove'
+  | 'signIn'
+  | 'signOut'
+  | null
 
 /** the agent's state in the window's corner, in its colour */
 export const StateBadge = ({ supervisor }: { supervisor: SupervisorView }) => (
@@ -80,6 +99,15 @@ export const App = ({ api }: { api: CompanionApi | undefined }) => {
   const [lines, setLines] = useState<LogLine[]>([])
   const [notice, setNotice] = useState<string | null>(null)
   const [busy, setBusy] = useState<Busy>(null)
+  /** what the local data holds, as it was last told */
+  const [overview, setOverview] = useState<DataReport | null>(null)
+  /** the edit a discard is asked about; the removal, where it is asked about */
+  const [askingDiscard, setAskingDiscard] = useState<string | null>(null)
+  const [askingRemove, setAskingRemove] = useState(false)
+  /** asked again after a choice of the window's, which the status alone does not tell of */
+  const [again, setAgain] = useState(0)
+  /** the way from QGIS: open at first, and then as it was left (remember.ts) */
+  const [howOpen, setHowOpen] = useState(() => howToConnectStands(kept()))
 
   useEffect(() => {
     if (!api) return
@@ -107,6 +135,47 @@ export const App = ({ api }: { api: CompanionApi | undefined }) => {
     }
   }, [api])
 
+  // of what the overview depends: asked again whenever this changes — the
+  // edits, the sync's advance, who is signed in, whether an agent serves
+  const told = view !== null
+  const overviewKey =
+    view === null ? null : (
+      JSON.stringify([
+        view.supervisor.phase,
+        view.supervisor.status?.edits,
+        view.supervisor.status?.sync.appliedStages,
+        view.supervisor.status?.sync.upToDate,
+        view.identity.state,
+      ])
+    )
+  useEffect(() => {
+    if (!api || !told) return
+    let live = true
+    // not answered in a moment — the agent is starting — is no error to
+    // show: the next change asks again
+    api.overview().then(
+      (shown) => {
+        if (live) setOverview(shown)
+      },
+      () => undefined,
+    )
+    return () => {
+      live = false
+    }
+  }, [api, told, overviewKey, again])
+
+  // a question about an edit that is gone is asked no more
+  useEffect(() => {
+    if (askingDiscard !== null && overview !== null) {
+      if (!overview.edits.some((edit) => edit.id === askingDiscard)) {
+        setAskingDiscard(null)
+      }
+    }
+    if (askingRemove && overview !== null && !overview.present) {
+      setAskingRemove(false)
+    }
+  }, [overview, askingDiscard, askingRemove])
+
   /**
    * One of the window's choices, and what to say once it is done. What went
    * wrong is said, and outlived: nothing else in the window depends on it.
@@ -133,11 +202,19 @@ export const App = ({ api }: { api: CompanionApi | undefined }) => {
   const status = supervisor?.status ?? null
   const phase = supervisor?.phase ?? null
   const signingIn = identity?.state === 'signing-in'
+  const signedIn = identity?.state === 'signed-in'
   // pausing and resuming need an agent that serves; restarting is no use
   // while one ends or one is about to be started
   const serving = phase === 'running' || phase === 'paused'
   const atRest =
     phase !== null && phase !== 'stopping' && phase !== 'restarting'
+  const dataThere = overview !== null && overview.present
+  // whose the local data is: the signed-in user's, where an account is named
+  // and it is theirs
+  const mine =
+    overview === null ||
+    overview.owner === null ||
+    (signedIn && identity.user.id === overview.owner.userId)
 
   return (
     <main className="app">
@@ -194,7 +271,7 @@ export const App = ({ api }: { api: CompanionApi | undefined }) => {
                 </button>
                 <button
                   type="button"
-                  disabled={view?.app.dataDir == null || busy !== null}
+                  disabled={busy !== null}
                   onClick={() => void choose('open', api.openDataDirectory)}
                 >
                   {texts.openData}
@@ -232,7 +309,13 @@ export const App = ({ api }: { api: CompanionApi | undefined }) => {
                 <p className="muted">{texts.noStatus[view.supervisor.phase]}</p>
               )}
               <div
-                className={status === null ? 'board board--idling' : 'board'}
+                className={
+                  status === null ?
+                    dataThere ?
+                      'board board--idling board--with-data'
+                    : 'board board--idling'
+                  : 'board'
+                }
               >
                 {status !== null && <Sync status={status} />}
                 {status !== null && (
@@ -251,7 +334,65 @@ export const App = ({ api }: { api: CompanionApi | undefined }) => {
                     }
                   />
                 )}
-                {status !== null && <Edits status={status} />}
+                {status !== null && (
+                  <HowToConnect
+                    open={howOpen}
+                    onLeave={(open) => {
+                      rememberHowToConnect(kept(), open)
+                      setHowOpen(open)
+                    }}
+                  />
+                )}
+                {dataThere && (
+                  <LocalData
+                    overview={overview}
+                    mine={mine}
+                    signedIn={signedIn}
+                    asking={askingRemove}
+                    busy={busy !== null}
+                    onAsk={() => setAskingRemove(true)}
+                    onKeep={() => setAskingRemove(false)}
+                    onRemove={(discardEdits) =>
+                      void choose(
+                        'remove',
+                        async () => {
+                          setAskingRemove(false)
+                          await api.removeData(discardEdits)
+                          setAgain((count) => count + 1)
+                        },
+                        texts.removed,
+                      )
+                    }
+                  />
+                )}
+                {status !== null && (
+                  <Edits
+                    status={status}
+                    edits={overview?.edits ?? null}
+                    asking={askingDiscard}
+                    busy={busy !== null}
+                    onCopy={(edit) =>
+                      void choose(
+                        'copyGeometry',
+                        () => navigator.clipboard.writeText(featureOf(edit)),
+                        texts.geometryCopied,
+                      )
+                    }
+                    onAskDiscard={(edit) => setAskingDiscard(edit.id)}
+                    onKeep={() => setAskingDiscard(null)}
+                    onDiscard={(edit: EditView) =>
+                      void choose(
+                        'discard',
+                        async () => {
+                          await api.discardEdit(edit.id)
+                          setAskingDiscard(null)
+                          setAgain((count) => count + 1)
+                        },
+                        texts.discarded,
+                      )
+                    }
+                  />
+                )}
                 <Log lines={lines} />
               </div>
 
@@ -261,9 +402,7 @@ export const App = ({ api }: { api: CompanionApi | undefined }) => {
                 {status !== null && (
                   <div>{texts.agent(status.pid, clock(status.startedAt))}</div>
                 )}
-                {view.app.dataDir !== null && (
-                  <div>{texts.dataDir(view.app.dataDir)}</div>
-                )}
+                <div>{texts.dataDir(view.app.dataDir)}</div>
               </footer>
             </>
           }

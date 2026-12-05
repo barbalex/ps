@@ -1,7 +1,7 @@
 import { app, BrowserWindow, ipcMain, shell } from 'electron'
 import { spawn, type ChildProcess } from 'node:child_process'
 import { hostname } from 'node:os'
-import { dirname, join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 
@@ -10,6 +10,7 @@ import type { ToldResult } from '../agent/protocol.ts'
 import { createApp, type App } from './app.ts'
 import { CHANNELS, type CompanionView } from './bridge.ts'
 import { createIdentity, SignedOutError } from './identity.ts'
+import { createRemoval } from './dataRemoval.ts'
 import { registerIpc } from './ipc.ts'
 import { createLog, lineSplitter, type Log } from './logs.ts'
 import { APP_NAME } from './state.ts'
@@ -30,6 +31,7 @@ import { createWindow } from './window.ts'
  *   npm run desktop       from the sources, as `npm start` runs the agent
  *   PS_AUTH_URL           the auth server (the development stack's by default)
  *   PS_PASSWORD_STORE     which secret service keeps the key, on Linux (below)
+ *   PS_DATA_DIR           another data directory than the package's `data/`
  */
 
 // dist/main in a build and in development alike: electron-vite bundles there
@@ -40,6 +42,14 @@ const agentEntry = join(packageDir, 'src', 'agent', 'main.ts')
 const icon = join(packageDir, 'build', 'icon.png')
 const trayIcon = join(packageDir, 'build', 'tray.png')
 const userData = app.getPath('userData')
+/**
+ * Where the agent keeps its database — PS_DATA_DIR, else the directory the
+ * script uses too (`data/` of this package; the agent's own default, which
+ * an installer will move). The main process names it, and always hands it to
+ * the agent: so the window can show what is there, and remove it, before any
+ * agent ran (app.ts, dataRemoval.ts).
+ */
+const dataDir = resolve(process.env.PS_DATA_DIR ?? join(packageDir, 'data'))
 
 /**
  * Which secret service keeps the key of the sign-in (vault.ts), on Linux:
@@ -62,11 +72,12 @@ else if (passwordStore === 'basic')
  * The agent as the supervisor sees it: Electron's own binary as the Node it
  * brings — one runtime for both — started with a channel, its output to the
  * log. It runs from its files as the script does; nothing of it is bundled.
- * Where it keeps the database is its own choice (README) — unless
- * PS_DATA_DIR says: the development check of the shell runs against a
- * directory of its own.
+ * The main process names the data directory (`dataDir`, below) and hands it
+ * to the agent; the flags are the run's — none for the agent that serves,
+ * `--inspect-data` or `--remove-data` for its one run over the directory
+ * (dataRemoval.ts).
  */
-const spawnAgent = (log: Log): AgentProcess => {
+const spawnAgent = (log: Log, flags: string[] = []): AgentProcess => {
   const shapeUrl =
     process.env.PS_ELECTRIC_URL ?? 'https://localhost:3001/v1/shape'
   // The development stack's certificate, where it is the one spoken to. The
@@ -75,12 +86,7 @@ const spawnAgent = (log: Log): AgentProcess => {
   const cert = process.env.NODE_EXTRA_CA_CERTS ? null : caddyRootCert(shapeUrl)
   const child = spawn(
     process.execPath,
-    [
-      agentEntry,
-      ...(process.env.PS_DATA_DIR ?
-        ['--data-dir', process.env.PS_DATA_DIR]
-      : []),
-    ],
+    [agentEntry, '--data-dir', dataDir, ...flags],
     {
       env: {
         ...process.env,
@@ -179,6 +185,9 @@ const start = async () => {
   companion = createApp({
     supervisor,
     identity,
+    // the agent's one run over the data directory, started as the agent is
+    removal: createRemoval((flags) => spawnAgent(log, flags)),
+    dataDir,
     log,
     tray,
     showWindow,

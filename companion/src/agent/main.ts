@@ -17,7 +17,12 @@
  *
  *   node src/agent/main.ts [--data-dir DIR] [--port N] [--tables a,b,c]
  *                          [--fresh] [--sign-out] [--discard-edits]
+ *                          [--inspect-data] [--remove-data]
  *                          [--no-send] [--status] [--debug]
+ *
+ * `--inspect-data` and `--remove-data` are the companion's window's (phase B,
+ * part 3): one run over the data directory that says what it holds, or
+ * removes it, and ends — with one JSON line, and the same on a channel.
  *
  * Environment (the development stack's addresses by default):
  *   PS_ELECTRIC_URL   the shape endpoint
@@ -28,7 +33,7 @@
  *   PS_PASSWORD       the script's: the user's (CLAUDE.md, Dev login)
  */
 import { spawnSync } from 'node:child_process'
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { join, resolve } from 'node:path'
 import process from 'node:process'
@@ -43,14 +48,16 @@ import {
 } from './auth.ts'
 import { caddyRootCert } from './caddy.ts'
 import { attachControl, type Control } from './control.ts'
-import { hasSchema, openDatabase, setupSchema } from './database.ts'
+import { openDatabase, setupSchema } from './database.ts'
 import { dropArrivedEdits, countEdits, sendPendingEdits } from './edits.ts'
 import { syncFieldViews, type FieldViewsChange } from './fieldViews.ts'
 import { applyGisSchema } from './gis.ts'
 import { installGate } from './gate.ts'
-import { acquireLock, lockHolder } from './lock.ts'
+import { acquireLock } from './lock.ts'
+import { inspectData, removeData } from './localData.ts'
+import { discardEditsOf, overviewOf } from './overview.ts'
 import { packageDir } from './paths.ts'
-import type { AgentStatus } from './protocol.ts'
+import type { AgentStatus, DataReport, Overview, ToParent } from './protocol.ts'
 import { claimOwnership } from './ownership.ts'
 import { reconcileScope, type Pruned } from './scope.ts'
 import { startSync, type SyncOptions } from './sync.ts'
@@ -69,6 +76,8 @@ const knownFlags = new Set([
   '--fresh',
   '--sign-out',
   '--discard-edits',
+  '--inspect-data',
+  '--remove-data',
   '--no-send',
   '--status',
   '--debug',
@@ -103,6 +112,28 @@ const portIsFree = (port: number) =>
     probe.listen(port, '127.0.0.1', () => probe.close(() => resolvePort(true)))
   })
 
+/** how long the overview may wait for the gate before it is refused (below) */
+const OVERVIEW_LIMIT_MS = 3_000
+
+/**
+ * What the one run over the data directory came to (localData.ts): one line
+ * on the standard output, and the same on the channel where there is one —
+ * the companion's main process reads it there (src/main/dataRemoval.ts).
+ * A refusal goes the way every failure goes (main, below): told as fatal, and
+ * the run ends with it.
+ */
+const report = async (report: DataReport) => {
+  const message: ToParent = { event: 'report', report }
+  process.stdout.write(`${JSON.stringify(message)}\n`)
+  const send = process.send?.bind(process)
+  if (!send) return
+  await new Promise<void>((resolve, reject) =>
+    send(message, undefined, undefined, (error) =>
+      error ? reject(error) : resolve(),
+    ),
+  )
+}
+
 /** the port asked for; else the one remembered from the last start, or the default — a free one if that is taken */
 const choosePort = async () => {
   const given = Number(option('--port'))
@@ -110,35 +141,6 @@ const choosePort = async () => {
   const remembered = Number(await readFile(portFile, 'utf8').catch(() => ''))
   const wanted = remembered > 0 ? remembered : 55432
   return (await portIsFree(wanted)) ? wanted : 0
-}
-
-/**
- * Removes a data directory: synced rows, which are a new download, the
- * workspace, and the edits that were not accepted yet — which are the
- * user's work, so they are asked about unless told to discard them.
- */
-const wipe = async (dir: string, discardEdits: boolean) => {
-  const holder = await lockHolder(dir)
-  if (holder !== null) {
-    throw new Error(`stop the agent that serves ${dir} first (pid ${holder})`)
-  }
-  if (!discardEdits) {
-    const db = await openDatabase(dir)
-    try {
-      if (await hasSchema(db)) {
-        const counts = await countEdits(db)
-        const unsent = counts.pending + counts.rejected
-        if (unsent > 0) {
-          throw new Error(
-            `${unsent} edit(s) in ${dir} are not accepted by the server: connect a GIS and look at ps_gis.geometry_edits, let the agent send them — or add --discard-edits.`,
-          )
-        }
-      }
-    } finally {
-      await db.close()
-    }
-  }
-  await rm(dir, { recursive: true, force: true })
 }
 
 const main = async () => {
@@ -180,12 +182,21 @@ const run = async (control: Control | null) => {
     return
   }
 
-  if (has('--sign-out')) {
-    await wipe(dataDir, has('--discard-edits'))
-    log(`removed ${dataDir}`)
+  // the one run over the data directory: what it holds, or its removal
+  // (localData.ts). Said, and the run ends
+  if (has('--inspect-data')) {
+    await report(await inspectData(dataDir))
     return
   }
-  if (has('--fresh')) await wipe(dataDir, has('--discard-edits'))
+  if (has('--remove-data') || has('--sign-out')) {
+    await removeData(dataDir, { discardEdits: has('--discard-edits') })
+    log(`removed ${dataDir}`)
+    await report(await inspectData(dataDir))
+    return
+  }
+  if (has('--fresh')) {
+    await removeData(dataDir, { discardEdits: has('--discard-edits') })
+  }
 
   const { PS_EMAIL, PS_PASSWORD } = process.env
   // the script signs in with the development stack's password; the process
@@ -439,11 +450,43 @@ const run = async (control: Control | null) => {
         wasApplied = false
         log('resumed')
       }
+      // the overview is a read, but through the gate like every statement of
+      // the agent's — and a GIS client that keeps a read open holds it there.
+      // It has its time: the commands queue one after the other, and a pause
+      // or a stop must not wait behind it
+      const overview = async (): Promise<Overview> => {
+        let timer: ReturnType<typeof setTimeout> | undefined
+        const limit = new Promise<never>((_, reject) => {
+          timer = setTimeout(
+            () =>
+              reject(
+                new Error(
+                  'the database is busy: a GIS client keeps a read open — ask again in a moment',
+                ),
+              ),
+            OVERVIEW_LIMIT_MS,
+          )
+        })
+        try {
+          return await Promise.race([overviewOf(db, dataDir), limit])
+        } finally {
+          clearTimeout(timer)
+        }
+      }
+      const discardEdits = async (ids: string[]) => {
+        // a round that is sending now finishes that batch; it does not touch
+        // a refused edit, and one made anew is no longer refused
+        await inFlight
+        const gone = await db.transaction((tx) => discardEditsOf(tx, ids))
+        if (gone > 0) log(`${gone} refused edit(s) discarded from the window`)
+      }
       control?.serve({
         status: statusNow,
         pause,
         resume,
         stop: shutDown,
+        overview,
+        discardEdits,
       })
       void tick()
 

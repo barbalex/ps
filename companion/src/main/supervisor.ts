@@ -1,8 +1,11 @@
 import {
   askOf,
   isAgentStatus,
+  isOverview,
   type AgentStatus,
   type AskWhat,
+  type Command,
+  type Overview,
   type ToldResult,
 } from '../agent/protocol.ts'
 import { signedOutWhy } from './state.ts'
@@ -101,6 +104,10 @@ export type Supervisor = {
   stop(): Promise<void>
   /** ends what is there and starts anew — the way out of refused, failed and stopped; refused where nobody is signed in */
   restart(): Promise<void>
+  /** what the local data holds — the projects, the edits one by one, the size — as the agent lists them */
+  overview(): Promise<Overview>
+  /** has the agent discard the refused edits among these ids */
+  discardEdits(ids: string[]): Promise<void>
   /**
    * The user signed out: what is there is ended as gently as stop() ends
    * it, and nothing is started again — until a start() after the next
@@ -304,7 +311,8 @@ export const createSupervisor = (
     )
   }
 
-  const request = (command: 'pause' | 'resume' | 'stop'): Promise<unknown> =>
+  /** one command on the channel, answered under its id — or refused: nothing runs, it cannot be put on the channel, it is not answered in time */
+  const ask = (name: string, make: (id: number) => Command): Promise<unknown> =>
     new Promise((resolve, reject) => {
       const own = process
       if (own === null) {
@@ -316,19 +324,21 @@ export const createSupervisor = (
         pending.delete(id)
         reject(
           new Error(
-            `the agent did not answer "${command}" in ${ANSWER_TIMEOUT_MS / 1000} s`,
+            `the agent did not answer "${name}" in ${ANSWER_TIMEOUT_MS / 1000} s`,
           ),
         )
       }, ANSWER_TIMEOUT_MS)
       pending.set(id, { resolve, reject, timer })
       try {
-        own.send({ id, command })
+        own.send(make(id))
       } catch (error) {
         pending.delete(id)
         clearTimeout(timer)
         reject(error instanceof Error ? error : new Error(String(error)))
       }
     })
+  const request = (command: 'pause' | 'resume' | 'stop'): Promise<unknown> =>
+    ask(command, (id) => ({ id, command }))
 
   const stop = (): Promise<void> => {
     if (stopping) return stopping
@@ -396,6 +406,21 @@ export const createSupervisor = (
     },
     resume: async () => {
       await request('resume')
+    },
+    overview: async () => {
+      const answer = await ask('overview', (id) => ({
+        id,
+        command: 'overview',
+      }))
+      // shown as the agent answers it: the channel is the agent's — but only
+      // what is an overview
+      if (!isOverview(answer)) {
+        throw new Error('the agent answered something that is not an overview')
+      }
+      return answer
+    },
+    discardEdits: async (ids) => {
+      await ask('discardEdits', (id) => ({ id, command: 'discardEdits', ids }))
     },
     stop,
     restart,

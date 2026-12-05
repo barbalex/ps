@@ -9,8 +9,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { acquireLock, lockHolder } from '../../src/agent/lock.ts'
+import type { DataReport } from '../../src/agent/protocol.ts'
 import type { CompanionView } from '../../src/main/bridge.ts'
 import type { CompanionApi } from '../../src/main/preload.ts'
+import { sizeOf } from '../../src/renderer/format.ts'
 import { texts } from '../../src/renderer/texts.ts'
 
 /**
@@ -92,6 +94,12 @@ const startShell = async (
 const viewOf = (page: Page): Promise<CompanionView> =>
   page.evaluate(() =>
     (globalThis as unknown as { companion: CompanionApi }).companion.view(),
+  )
+
+/** what the main process says the local data holds right now */
+const overviewOf = (page: Page): Promise<DataReport> =>
+  page.evaluate(() =>
+    (globalThis as unknown as { companion: CompanionApi }).companion.overview(),
   )
 
 /** the window of the shell, once it is there */
@@ -279,11 +287,14 @@ test.describe('the shell as built', () => {
         process: 'undefined',
         bridge: 'object',
         calls: [
+          'discardEdit',
           'logs',
           'onView',
           'openDataDirectory',
+          'overview',
           'pause',
           'quit',
+          'removeData',
           'restart',
           'resume',
           'signIn',
@@ -336,6 +347,8 @@ test.describe('the shell as built', () => {
       expect(seen.landed).toContain('This page can be closed.')
       await page.screenshot({
         path: test.info().outputPath('window-signed-in.png'),
+        // the whole window, rolled out: to look at every card at once
+        fullPage: true,
       })
 
       // the agent runs for that account; the companion is signed in on the server
@@ -361,14 +374,31 @@ test.describe('the shell as built', () => {
       const shown = page.locator('.card--connections')
       await expect(shown).toContainText('127.0.0.1')
       await expect(shown).toContainText(String(port))
-      // and what to do with them: the way from QGIS, beside the values — open,
-      // as whoever does not know it finds it
-      await expect(shown).toContainText(texts.inQgis)
-      await expect(shown).toContainText(
+      // and what to do with them: the way from QGIS, a card of its own right
+      // under the values — open, as whoever does not know it finds it
+      const how = page.locator('details.how')
+      await expect(how).toContainText(texts.inQgis)
+      await expect(how).toContainText(
         'places_points, places_lines, places_polygons',
       )
-      await expect(shown).toContainText(texts.key('place_id'))
-      await expect(shown.locator('details.how')).toHaveJSProperty('open', true)
+      await expect(how).toContainText(texts.key('place_id'))
+      await expect(how).toHaveJSProperty('open', true)
+      // closed once, it stays closed — over a reload, in the window's storage
+      await how.locator('summary').click()
+      await expect(how).toHaveJSProperty('open', false)
+      // the window hears of it in an event of its own, a moment after: what
+      // it kept is waited for, or the reload outruns it
+      await expect
+        .poll(() => page.evaluate(() => localStorage.getItem('how-to-connect')))
+        .toBe('closed')
+      await page.reload()
+      await expect(page.locator('details.how')).toHaveJSProperty(
+        'open',
+        false,
+        { timeout: 30_000 },
+      )
+      await page.locator('details.how summary').click()
+      await expect(page.locator('details.how')).toHaveJSProperty('open', true)
       // said signed in too
       await expect(page.locator('.about')).toHaveText(texts.whatItIs)
       const { Client } = await import('pg')
@@ -377,6 +407,20 @@ test.describe('the shell as built', () => {
       })
       await gis.connect()
       expect((await gis.query('select 1 as one')).rows).toEqual([{ one: 1 }])
+
+      // what is on this computer, as the agent lists it: the account's projects
+      const held = await overviewOf(page)
+      expect(held).toMatchObject({
+        present: true,
+        owner: { email: EMAIL },
+        unsent: 0,
+      })
+      expect(held.projects.length).toBeGreaterThan(0)
+      expect(held.bytes).toBeGreaterThan(0)
+      const data = page.locator('.card--data')
+      await expect(data).toContainText(sizeOf(held.bytes))
+      await expect(data).toContainText(held.projects[0]!.name)
+      await expect(data).toContainText(texts.removeData)
 
       // pausing: the agent reads no shape and sends no edit
       await page.getByRole('button', { name: 'Pause syncing' }).click()
@@ -433,8 +477,225 @@ test.describe('the shell as built', () => {
         JSON.parse(await readFile(join(dataDir, 'owner.json'), 'utf8')),
       ).toMatchObject({ email: EMAIL })
 
+      // and the window says so without an agent — one run of the agent comes
+      // at it — and removes it when asked: by whose it is, what stays
+      await expect(data).toContainText(held.projects[0]!.name, {
+        timeout: 30_000,
+      })
+      await page.getByRole('button', { name: texts.removeData }).click()
+      const ask = data.getByRole('alertdialog')
+      await expect(ask).toContainText(texts.removeAsk(EMAIL))
+      await expect(ask).not.toContainText(texts.removeAnew)
+      await expect(ask).toContainText(texts.removeKeeps)
+      await ask.getByRole('button', { name: texts.keepIt }).click()
+      expect(await isThere(join(dataDir, 'owner.json'))).toBe(true)
+      await page.getByRole('button', { name: texts.removeData }).click()
+      await data
+        .getByRole('button', { name: texts.removeIt, exact: true })
+        .click()
+      await expect(page.getByText(texts.removed, { exact: true })).toBeVisible()
+      expect(await isThere(dataDir)).toBe(false)
+      await expect(data).toHaveCount(0)
+      // it signed nobody out, and nobody in
+      expect(await viewOf(page)).toMatchObject({
+        supervisor: { phase: 'signedOut', status: null },
+        identity: { state: 'signed-out', why: 'signed-out' },
+      })
+
       await quitShell(shell)
     } finally {
+      await app.close().catch(() => undefined)
+      await rm(scratch, { recursive: true, force: true })
+    }
+  })
+
+  test('lists a refused edit with the server’s words; its geometry can be kept, and it is discarded only when asked', async () => {
+    const scratch = await mkdtemp(join(tmpdir(), 'ps-companion-edit-'))
+    const shell = await startShell(scratch)
+    const { app } = shell
+    let seen: Awaited<ReturnType<typeof browserAllows>> | null = null
+    try {
+      const page = await itsWindow(shell)
+      await catchTheBrowser(shell)
+      seen = await signInFromTheWindow(shell, page)
+      const address = `postgresql://postgres:postgres@127.0.0.1:${
+        (await viewOf(page)).supervisor.status!.port
+      }/postgres`
+      const { Client } = await import('pg')
+      const gis = new Client({ connectionString: address })
+      await gis.connect()
+      // an edit the server refused, as the outbox keeps one — for a place of
+      // the account, found in the view a GIS loads
+      const place = (
+        await gis.query<{ place_id: string; name: string | null }>(
+          'SELECT place_id::text, name FROM gis.places_points ORDER BY place_id LIMIT 1',
+        )
+      ).rows[0]
+      expect(place, 'the account has a place with a geometry').toBeDefined()
+      const WORDS = 'permission denied for table places — as the test wrote it'
+      const edit = (
+        await gis.query<{ id: string }>(
+          `INSERT INTO ps_gis.geometry_edits
+             (table_name, row_id, geometry, base_updated_at, state, message)
+           SELECT 'places', place_id, geometry, now(), 'rejected', $1
+           FROM gis.places_points WHERE place_id = $2::uuid
+           RETURNING id::text AS id`,
+          [WORDS, place!.place_id],
+        )
+      ).rows[0]!.id
+      await gis.end()
+
+      // the clipboard is the desktop's: what the window would write is caught here
+      await page.evaluate(() => {
+        const mine = globalThis as unknown as { copied?: string }
+        mine.copied = undefined
+        ;(
+          navigator as unknown as {
+            clipboard: { writeText(text: string): Promise<void> }
+          }
+        ).clipboard.writeText = async (text: string) => {
+          mine.copied = text
+        }
+      })
+
+      const edits = page.locator('.card--edits')
+      await expect(edits).toContainText('1 refused by the server', {
+        timeout: 30_000,
+      })
+      await expect(edits).toContainText(WORDS)
+      if (place!.name !== null) await expect(edits).toContainText(place!.name)
+      await page.screenshot({
+        path: test.info().outputPath('window-refused-edit.png'),
+        // the whole window, rolled out: to look at every card at once
+        fullPage: true,
+      })
+
+      // the geometry is the user's: it can be kept, as GeoJSON
+      await edits.getByRole('button', { name: texts.copyGeometry }).click()
+      await expect(
+        page.getByText(texts.geometryCopied, { exact: true }),
+      ).toBeVisible()
+      expect(
+        await page.evaluate(() =>
+          JSON.parse((globalThis as unknown as { copied: string }).copied),
+        ),
+      ).toMatchObject({
+        type: 'Feature',
+        properties: { table: 'places', id: place!.place_id },
+      })
+
+      // discarded only when asked
+      await edits
+        .getByRole('button', { name: texts.discard, exact: true })
+        .click()
+      const ask = edits.getByRole('alertdialog')
+      await expect(ask).toContainText(texts.discardAsk)
+      await ask.getByRole('button', { name: texts.keepIt }).click()
+      await expect(edits.getByRole('alertdialog')).toHaveCount(0)
+      await edits
+        .getByRole('button', { name: texts.discard, exact: true })
+        .click()
+      await edits.getByRole('button', { name: texts.discardIt }).click()
+      await expect(
+        page.getByText(texts.discarded, { exact: true }),
+      ).toBeVisible()
+      await expect(edits).not.toContainText(WORDS)
+      await expect(edits).toContainText('0 refused by the server')
+
+      // gone from the outbox
+      const again = new Client({ connectionString: address })
+      await again.connect()
+      expect(
+        (
+          await again.query(
+            'SELECT count(*)::int AS n FROM ps_gis.geometry_edits WHERE id::text = $1',
+            [edit],
+          )
+        ).rows,
+      ).toEqual([{ n: 0 }])
+      await again.end()
+
+      await page.getByRole('button', { name: 'Sign out', exact: true }).click()
+      await expect(page.locator('.state')).toHaveText('Signed out')
+      await quitShell(shell)
+    } finally {
+      await revokeDevice(seen)
+      await app.close().catch(() => undefined)
+      await rm(scratch, { recursive: true, force: true })
+    }
+  })
+
+  test('removes the local data on request — asked about the edit that waits — and the agent comes up anew', async () => {
+    const scratch = await mkdtemp(join(tmpdir(), 'ps-companion-remove-'))
+    const shell = await startShell(scratch)
+    const { app, dataDir } = shell
+    let seen: Awaited<ReturnType<typeof browserAllows>> | null = null
+    try {
+      const page = await itsWindow(shell)
+      const state = page.locator('.state')
+      await catchTheBrowser(shell)
+      seen = await signInFromTheWindow(shell, page)
+      const address = `postgresql://postgres:postgres@127.0.0.1:${
+        (await viewOf(page)).supervisor.status!.port
+      }/postgres`
+      const first = JSON.parse(
+        await readFile(join(dataDir, 'owner.json'), 'utf8'),
+      ).since as string
+
+      // an edit that waits: the sync is paused, so nothing is sent
+      await page.getByRole('button', { name: 'Pause syncing' }).click()
+      await expect(state).toHaveText('Paused')
+      const { Client } = await import('pg')
+      const gis = new Client({ connectionString: address })
+      await gis.connect()
+      await gis.query(
+        `INSERT INTO ps_gis.geometry_edits
+           (table_name, row_id, geometry, base_updated_at)
+         SELECT 'places', place_id, geometry, now()
+         FROM gis.places_points ORDER BY place_id LIMIT 1`,
+      )
+      await gis.end()
+      await expect(page.locator('.card--edits')).toContainText(
+        '1 waiting to be sent — held while paused',
+        { timeout: 30_000 },
+      )
+
+      // asked: what goes — the edit among it —, what stays
+      const data = page.locator('.card--data')
+      await data.getByRole('button', { name: texts.removeData }).click()
+      const ask = data.getByRole('alertdialog')
+      await expect(ask).toContainText(texts.removeAsk(null))
+      await expect(ask).toContainText(texts.removeLoses(1))
+      await expect(ask).toContainText(texts.removeAnew)
+      await expect(ask).toContainText(texts.removeKeeps)
+      // not the plain removal: the button says what it discards
+      await expect(
+        page.getByRole('button', { name: texts.removeIt, exact: true }),
+      ).toHaveCount(0)
+      await page.screenshot({
+        path: test.info().outputPath('window-remove-asked.png'),
+        // the whole window, rolled out: to look at every card at once
+        fullPage: true,
+      })
+      await data
+        .getByRole('button', { name: texts.removeDiscarding(1) })
+        .click()
+      await expect(page.getByText(texts.removed, { exact: true })).toBeVisible()
+
+      // still signed in: the agent comes up over the empty directory, a new download
+      await expect(state).toHaveText('Up to date', { timeout: 180_000 })
+      const owner = JSON.parse(
+        await readFile(join(dataDir, 'owner.json'), 'utf8'),
+      )
+      expect(owner).toMatchObject({ email: EMAIL })
+      expect(Date.parse(owner.since)).toBeGreaterThan(Date.parse(first))
+      expect(await overviewOf(page)).toMatchObject({ unsent: 0, edits: [] })
+
+      await page.getByRole('button', { name: 'Sign out', exact: true }).click()
+      await expect(state).toHaveText('Signed out')
+      await quitShell(shell)
+    } finally {
+      await revokeDevice(seen)
       await app.close().catch(() => undefined)
       await rm(scratch, { recursive: true, force: true })
     }
@@ -606,7 +867,7 @@ test.describe('the shell as built', () => {
         timeout: 60_000,
       })
       await expect(page.locator('.why')).toHaveText(
-        `the data directory ${dataDir} holds the data of someone-else@example.com: sign in with that account, or use another directory (--data-dir)`,
+        `the data directory ${dataDir} holds the data of someone-else@example.com: sign in with that account, remove that data, or use another directory (--data-dir)`,
       )
       expect(await viewOf(page)).toMatchObject({
         supervisor: { phase: 'refused', status: null },
@@ -618,7 +879,37 @@ test.describe('the shell as built', () => {
       ).toEqual(owner)
       expect(await readFile(join(dataDir, 'the-data'), 'utf8')).toBe('theirs')
 
-      // the way back out: signing out here too
+      // the way through: the other account's data is removed from the window,
+      // asked — and by whose it is
+      const data = page.locator('.card--data')
+      await expect(data).toContainText('someone-else@example.com', {
+        timeout: 30_000,
+      })
+      await data.getByRole('button', { name: texts.removeData }).click()
+      const ask = data.getByRole('alertdialog')
+      await expect(ask).toContainText(
+        texts.removeAsk('someone-else@example.com'),
+      )
+      await expect(ask).toContainText(texts.removeAnew)
+      await ask.getByRole('button', { name: texts.keepIt }).click()
+      // kept: nothing went
+      expect(await readFile(join(dataDir, 'the-data'), 'utf8')).toBe('theirs')
+      await data.getByRole('button', { name: texts.removeData }).click()
+      await data
+        .getByRole('button', { name: texts.removeIt, exact: true })
+        .click()
+      await expect(page.getByText(texts.removed, { exact: true })).toBeVisible()
+      expect(await isThere(join(dataDir, 'the-data'))).toBe(false)
+
+      // the agent starts over the empty directory, as the account that is
+      // signed in — and is not refused
+      await expect(page.locator('.state')).toHaveText('Up to date', {
+        timeout: 180_000,
+      })
+      await expect(page.locator('.why')).toHaveCount(0)
+      expect(
+        JSON.parse(await readFile(join(dataDir, 'owner.json'), 'utf8')),
+      ).toMatchObject({ email: EMAIL })
       await page.getByRole('button', { name: 'Sign out', exact: true }).click()
       await expect(page.locator('.state')).toHaveText('Signed out')
       await quitShell(shell)

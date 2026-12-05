@@ -1,3 +1,5 @@
+import type { DataReport } from '../agent/protocol.ts'
+import type { Removal } from './dataRemoval.ts'
 import type { Identity } from './identity.ts'
 import type { LogLine } from './logs.ts'
 import type { MenuId } from './menu.ts'
@@ -12,7 +14,8 @@ import type { Bridge, CompanionView } from './bridge.ts'
  * index.ts binds them to the real ones (local-postgis-sync-proposal.md, §6).
  *
  * Signed out, the agent is not there: signing in is the way on. Signing out
- * ends the agent with the sign-in — what is on disk stays.
+ * ends the agent with the sign-in — what is on disk stays; removing it is
+ * the window's own choice, and keeps the sign-in.
  */
 
 export type TrayLike = {
@@ -22,6 +25,17 @@ export type TrayLike = {
 export type AppDeps = {
   supervisor: Supervisor
   identity: Identity
+  /**
+   * The agent's one run over the data directory (dataRemoval.ts): what it
+   * holds where no agent serves, and its removal.
+   */
+  removal: Removal
+  /**
+   * Where the agent keeps its database: the main process names it and hands
+   * it to the agent (index.ts) — so the window can show and remove what is
+   * there before any agent ran.
+   */
+  dataDir: string
   log: {
     line(stream: LogLine['stream'], text: string): void
     tail(count: number): LogLine[]
@@ -69,7 +83,7 @@ export const createApp = (deps: AppDeps): App => {
   const view = (): CompanionView => ({
     supervisor: supervisor.view,
     identity: identity.view,
-    app: { ...deps.info, dataDir: supervisor.view.status?.dataDir ?? null },
+    app: { ...deps.info, dataDir: deps.dataDir },
   })
   const told = () => {
     tray?.update(supervisor.view)
@@ -103,13 +117,68 @@ export const createApp = (deps: AppDeps): App => {
       restart: () => supervisor.restart(),
       logs: async (count) => log.tail(count),
       openDataDirectory: async () => {
-        // the agent says where; the window cannot name a path
-        const dir = supervisor.view.status?.dataDir
-        if (dir === undefined || dir === null) {
-          throw new Error('the agent has not said yet where its data lives')
-        }
-        const error = await deps.openPath(dir)
+        // the main process names the directory; the window cannot
+        const error = await deps.openPath(deps.dataDir)
         if (error !== '') throw new Error(error)
+      },
+      overview: async (): Promise<DataReport> => {
+        const { phase, status } = supervisor.view
+        // where the agent serves, it is asked; where none does — signed out,
+        // stopped, refused — one run of the agent comes at what is there
+        if (phase === 'running' || phase === 'paused') {
+          const shown = await supervisor.overview()
+          return {
+            ...shown,
+            owner:
+              status === null ? null : (
+                {
+                  userId: status.user.id,
+                  email: status.user.email,
+                  name: status.user.name,
+                }
+              ),
+            unsent:
+              status === null ? 0 : (
+                status.edits.pending + status.edits.rejected
+              ),
+          }
+        }
+        if (phase === 'starting' || phase === 'stopping') {
+          throw new Error(
+            `the agent is ${phase === 'starting' ? 'starting' : 'ending'} — ask again in a moment`,
+          )
+        }
+        return deps.removal.inspect()
+      },
+      discardEdit: async (id) => supervisor.discardEdits([id]),
+      removeData: async (discardEdits) => {
+        // the agent holds the database and the lock on its directory: where
+        // one is there, or about to be, it ends first, as gently as it lets
+        // itself be — and nowhere else, for a stop would turn "signed out"
+        // into "stopped", and a sign-in starts the agent from "signed out"
+        // only
+        const phase = supervisor.view.phase
+        const agentIsThere =
+          phase === 'starting' ||
+          phase === 'running' ||
+          phase === 'paused' ||
+          phase === 'stopping' ||
+          phase === 'restarting'
+        if (agentIsThere) await supervisor.stop()
+        try {
+          await deps.removal.remove(discardEdits)
+        } catch (error) {
+          // nothing was removed: the agent comes back where one was there
+          if (agentIsThere) supervisor.start()
+          throw error
+        }
+        log.line(
+          'stdout',
+          `${stamp()} removed the local data (${deps.dataDir})`,
+        )
+        // the sign-in stays: where there is one, the agent starts anew —
+        // over an empty directory, a new download
+        if (identity.view.state === 'signed-in') await supervisor.restart()
       },
       signIn,
       signOut,

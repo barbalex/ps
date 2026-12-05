@@ -7,16 +7,20 @@
  *
  * The messages are JSON, in both directions:
  *
- * - a command: `{ id, command }` — `status`, `pause`, `resume` or `stop`.
- *   Nothing else is a command, and nothing in a message is ever evaluated:
- *   the agent does what the command names, and that is all a channel can
- *   make it do.
+ * - a command: `{ id, command }` — `status`, `pause`, `resume`, `stop`,
+ *   `overview` and `discardEdits`. Nothing else is a command, and nothing in
+ *   a message is ever evaluated: the agent does what the command names, and
+ *   that is all a channel can make it do. `discardEdits` takes the ids of
+ *   edits — the one thing a command takes from the window — and discards
+ *   those that are refused.
  * - the answer: `{ id, ok: true, result }` or `{ id, ok: false, error }`.
  * - an event: `{ event: 'status', status }` whenever the status changed, and
  *   `{ event: 'fatal', error }` right before the agent dies of a failed
  *   start — so the parent knows why, and does not start it again. With
  *   `cause: 'signed-out'` when it dies because the sign-in ended: then
- *   starting again is no use either, until the user signs in.
+ *   starting again is no use either, until the user signs in. And
+ *   `{ event: 'report', report }` from the one run over a data directory
+ *   (localData.ts), before it ends.
  * - an ask: `{ ask: { id, what } }` — `session` or `token`. The parent holds
  *   the device credential (src/main/identity.ts); the agent only ever has the
  *   hour's token, and asks for a new one with this. The parent answers
@@ -164,12 +168,70 @@ export const userOf = (value: unknown): AgentUser | null => {
   return { id: value.id, email: value.email, name: is.text(value.name) ? value.name : '' }
 }
 
-/** what a parent sends: one of four commands, under an id the answer repeats */
+/** what a parent sends: a command, under an id the answer repeats */
 export type Command =
   | { id: number; command: 'status' }
   | { id: number; command: 'pause' }
   | { id: number; command: 'resume' }
   | { id: number; command: 'stop' }
+  | { id: number; command: 'overview' }
+  | { id: number; command: 'discardEdits'; ids: string[] }
+
+/** the tables an edit of a geometry is of, and its states (edits.ts) — as the window names them */
+export type EditTable = 'projects' | 'places' | 'actions' | 'checks'
+export type EditState = 'pending' | 'sent' | 'rejected'
+
+/** one edit of a row's geometry, as the outbox (ps_gis.geometry_edits) holds it */
+export type EditView = {
+  id: string
+  table: EditTable
+  rowId: string
+  /** the row's name where its synced row is still there: null where it left the scope */
+  label: string | null
+  state: EditState
+  /** the server's words, where it refused the edit */
+  message: string | null
+  createdAt: string
+  sentAt: string | null
+  /** the geometry the user drew, as GeoJSON text — to keep the work when the edit is discarded */
+  geojson: string
+}
+
+/** a project of the local data, with how much of it is there */
+export type ProjectView = {
+  id: string
+  name: string
+  subprojects: number
+  places: number
+}
+
+/** what the local data holds: answered by `overview`, and by the agent's one run over a data directory */
+export type Overview = {
+  /** whether there is a database at all */
+  present: boolean
+  /** the data directory's size, in bytes */
+  bytes: number
+  projects: ProjectView[]
+  /** the edits, the newest first; at most MAX_LISTED_EDITS */
+  edits: EditView[]
+}
+
+/** the most edits one overview lists, and one discardEdits names */
+export const MAX_LISTED_EDITS = 200
+
+/** whose data a data directory holds (ownership.ts) */
+export type OwnerView = { userId: string; email: string; name: string }
+
+/**
+ * What a data directory holds, as the agent's one run over it says
+ * (localData.ts) — an overview, with whose data it is and how many edits
+ * the server has not accepted yet: the user's work, asked about before the
+ * directory is removed.
+ */
+export type DataReport = Overview & {
+  owner: OwnerView | null
+  unsent: number
+}
 
 export type Answer =
   | { id: number; ok: true; result?: unknown }
@@ -178,11 +240,98 @@ export type Answer =
 export type Event =
   | { event: 'status'; status: AgentStatus }
   | { event: 'fatal'; error: string; cause?: 'signed-out' }
+  /** the one run over a data directory, before it ends */
+  | { event: 'report'; report: DataReport }
 
 export type ToParent = Answer | Event | Ask
 export type ToAgent = Command | Told
 
-const commands = new Set(['status', 'pause', 'resume', 'stop'])
+const commands = new Set([
+  'status',
+  'pause',
+  'resume',
+  'stop',
+  'overview',
+  'discardEdits',
+])
+
+/** the id of an edit: a uuid, as the outbox gives one */
+export const isEditId = (value: unknown): value is string =>
+  typeof value === 'string' &&
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)
+
+export const isEditIds = (value: unknown): value is string[] =>
+  Array.isArray(value) &&
+  value.length >= 1 &&
+  value.length <= MAX_LISTED_EDITS &&
+  value.every(isEditId)
+
+const isEditTable = (value: unknown): value is EditTable =>
+  value === 'projects' ||
+  value === 'places' ||
+  value === 'actions' ||
+  value === 'checks'
+
+const isEditState = (value: unknown): value is EditState =>
+  value === 'pending' || value === 'sent' || value === 'rejected'
+
+/**
+ * Whether a value is an overview as the agent answers one — checked field by
+ * field before the window renders it (isAgentStatus says why).
+ */
+export const isOverview = (value: unknown): value is Overview => {
+  if (
+    !is.object(value) ||
+    !is.boolean(value.present) ||
+    !is.number(value.bytes) ||
+    !Array.isArray(value.projects) ||
+    !Array.isArray(value.edits)
+  ) {
+    return false
+  }
+  for (const project of value.projects) {
+    if (
+      !is.object(project) ||
+      !is.text(project.id) ||
+      !is.text(project.name) ||
+      !is.number(project.subprojects) ||
+      !is.number(project.places)
+    ) {
+      return false
+    }
+  }
+  for (const edit of value.edits) {
+    if (
+      !is.object(edit) ||
+      !is.text(edit.id) ||
+      !isEditTable(edit.table) ||
+      !is.text(edit.rowId) ||
+      !is.textOrNull(edit.label) ||
+      !isEditState(edit.state) ||
+      !is.textOrNull(edit.message) ||
+      !is.text(edit.createdAt) ||
+      !is.textOrNull(edit.sentAt) ||
+      !is.text(edit.geojson)
+    ) {
+      return false
+    }
+  }
+  return true
+}
+
+/** whether a value is what the one run over a data directory reports (localData.ts) */
+export const isDataReport = (value: unknown): value is DataReport => {
+  if (!isOverview(value)) return false
+  const { owner, unsent } = value as Record<string, unknown>
+  return (
+    is.number(unsent) &&
+    (owner === null ||
+      (is.object(owner) &&
+        is.text(owner.userId) &&
+        is.text(owner.email) &&
+        is.text(owner.name)))
+  )
+}
 
 /** a value for an error message: short, and a string whatever it was — or "?" where it has none */
 const say = (value: unknown) => {
@@ -234,19 +383,28 @@ export const tellOf = (
 
 /**
  * Reads a command off the channel. Throws on anything else — a message that
- * is no object, one without a whole number for its id, a command that is
- * not one of the four. The caller answers with the id where there is one.
+ * is no object, one without a whole number for its id, a command that is not
+ * one of the six, one that names no edit to discard. The caller answers with
+ * the id where there is one.
  */
 export const parseCommand = (value: unknown): Command => {
   if (typeof value !== 'object' || value === null) {
     throw new Error(`a message that is no command: ${say(value)}`)
   }
-  const { id, command } = value as Record<string, unknown>
+  const { id, command, ids } = value as Record<string, unknown>
   if (typeof id !== 'number' || !Number.isInteger(id)) {
     throw new Error(`a command without an id: ${say(value)}`)
   }
   if (typeof command !== 'string' || !commands.has(command)) {
     throw new Error(`unknown command: ${say(command)}`)
+  }
+  if (command === 'discardEdits') {
+    if (!isEditIds(ids)) {
+      throw new Error(
+        `discardEdits names the edits by their id: at least one, at most ${MAX_LISTED_EDITS}`,
+      )
+    }
+    return { id, command, ids: [...ids] }
   }
   return { id, command } as Command
 }

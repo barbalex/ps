@@ -6,12 +6,15 @@ import {
   attachControl,
   type Handlers,
 } from '../src/agent/control.ts'
-import type { ToParent } from '../src/agent/protocol.ts'
+import type { Overview, ToParent } from '../src/agent/protocol.ts'
 import { aStatus } from './statusFixture.ts'
 
 // The agent's side of the local protocol on a channel: what a command makes
 // it do, what it answers, and what it tells on its own. The channel is the
 // Electron main process's to open (src/main/supervisor.ts).
+
+const AN_EDIT = 'a50b4c1e-0000-7000-8000-000000000001'
+const ANOTHER = 'a50b4c1e-0000-7000-8000-000000000002'
 
 /** a channel to a parent that notes everything it is told, and speaks to the agent when told to */
 const channel = (send: (message: ToParent) => void = () => undefined) => {
@@ -31,12 +34,19 @@ const channel = (send: (message: ToParent) => void = () => undefined) => {
   return { control, sent, tell: (message: unknown) => tell(message) }
 }
 
-/** the agent: four things a command can make it do */
+/** the agent: what a command can make it do */
 const agent = (changes: Partial<Handlers> = {}): Handlers => ({
   status: vi.fn(() => aStatus()),
   pause: vi.fn(),
   resume: vi.fn(),
   stop: vi.fn(),
+  overview: vi.fn((): Overview => ({
+    present: true,
+    bytes: 12,
+    projects: [],
+    edits: [],
+  })),
+  discardEdits: vi.fn(),
   ...changes,
 })
 
@@ -70,6 +80,51 @@ describe('the agent on a channel', () => {
       { id: 1, ok: true },
       { id: 2, ok: true },
     ])
+  })
+
+  it('answers the overview with what the agent lists, and discards the edits it names', async () => {
+    const listed: Overview = {
+      present: true,
+      bytes: 318,
+      projects: [{ id: AN_EDIT, name: 'A project', subprojects: 0, places: 2 }],
+      edits: [],
+    }
+    const own = agent({ overview: vi.fn(async () => listed) })
+    const { control, sent, tell } = channel()
+    control.serve(own)
+
+    tell({ id: 1, command: 'overview' })
+    tell({ id: 2, command: 'discardEdits', ids: [AN_EDIT, ANOTHER] })
+    tell({ id: 3, command: 'discardEdits', ids: [] })
+    await settled()
+
+    // the refused one is answered at once; the others in their turn
+    expect(
+      [...sent].sort((a, b) => ('id' in a && 'id' in b ? a.id - b.id : 0)),
+    ).toEqual([
+      { id: 1, ok: true, result: listed },
+      { id: 2, ok: true },
+      {
+        id: 3,
+        ok: false,
+        error: `discardEdits names the edits by their id: at least one, at most 200`,
+      },
+    ])
+    expect(own.discardEdits).toHaveBeenCalledTimes(1)
+    expect(own.discardEdits).toHaveBeenCalledWith([AN_EDIT, ANOTHER])
+    // a discard that fails is said, as every command's failure is
+    own.discardEdits = vi.fn(async () => {
+      throw new Error('the database is busy')
+    })
+    tell({ id: 4, command: 'discardEdits', ids: [AN_EDIT] })
+    await settled()
+    expect(sent.find((message) => 'id' in message && message.id === 4)).toEqual(
+      {
+        id: 4,
+        ok: false,
+        error: 'the database is busy',
+      },
+    )
   })
 
   it('answers with what went wrong when a command fails', async () => {

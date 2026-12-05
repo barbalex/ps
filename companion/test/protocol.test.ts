@@ -4,21 +4,71 @@ import {
   askOf,
   idOf,
   isAgentStatus,
+  isDataReport,
+  isEditId,
+  isOverview,
+  MAX_LISTED_EDITS,
   messageOf,
   parseCommand,
   tellOf,
   userOf,
+  type EditView,
+  type Overview,
 } from '../src/agent/protocol.ts'
 import { aStatus } from './statusFixture.ts'
 
 // The messages of the local protocol as the agent reads them. What a channel
 // makes the agent do is companion/test/control.test.ts.
 
+const AN_EDIT = 'a50b4c1e-0000-7000-8000-000000000001'
+const ANOTHER = 'a50b4c1e-0000-7000-8000-000000000002'
+
 describe('the local protocol of the agent', () => {
-  it('reads the four commands', () => {
-    for (const command of ['status', 'pause', 'resume', 'stop']) {
+  it('reads the six commands', () => {
+    for (const command of ['status', 'pause', 'resume', 'stop', 'overview']) {
       expect(parseCommand({ id: 1, command })).toEqual({ id: 1, command })
     }
+    expect(
+      parseCommand({ id: 1, command: 'discardEdits', ids: [AN_EDIT, ANOTHER] }),
+    ).toEqual({ id: 1, command: 'discardEdits', ids: [AN_EDIT, ANOTHER] })
+  })
+
+  it('names the edits a discard is told, by their id — and nothing else', () => {
+    const discard = (ids: unknown) =>
+      parseCommand({ id: 1, command: 'discardEdits', ids })
+    // a state named beside the ids changes nothing: the agent discards the refused among them
+    expect(
+      parseCommand({
+        id: 1,
+        command: 'discardEdits',
+        ids: [AN_EDIT],
+        state: 'pending',
+      }),
+    ).toEqual({ id: 1, command: 'discardEdits', ids: [AN_EDIT] })
+    for (const ids of [
+      undefined,
+      'a50b4c1e-0000-7000-8000-000000000001',
+      [],
+      ['places', ANOTHER],
+      [42],
+      [AN_EDIT, null],
+      Array.from({ length: MAX_LISTED_EDITS + 1 }, () => AN_EDIT),
+    ]) {
+      expect(() => discard(ids), JSON.stringify(ids)).toThrow(
+        `discardEdits names the edits by their id: at least one, at most ${MAX_LISTED_EDITS}`,
+      )
+    }
+    expect(() =>
+      discard(Array.from({ length: MAX_LISTED_EDITS }, () => AN_EDIT)),
+    ).not.toThrow()
+    // a uuid is one in capitals too: the database knows them both
+    expect(discard([AN_EDIT.toUpperCase()])).toEqual({
+      id: 1,
+      command: 'discardEdits',
+      ids: [AN_EDIT.toUpperCase()],
+    })
+    expect(isEditId(AN_EDIT)).toBe(true)
+    expect(isEditId('no')).toBe(false)
   })
 
   it('keeps nothing of a message but the command and its id', () => {
@@ -210,6 +260,86 @@ describe('a status as the agent reports one', () => {
     expect(fields.length).toBeGreaterThan(30)
     for (const field of fields) {
       expect(isAgentStatus(without(...field)), field.join('.')).toBe(false)
+    }
+  })
+})
+
+describe('an overview as the agent answers one', () => {
+  const edit: EditView = {
+    id: AN_EDIT,
+    table: 'places',
+    rowId: ANOTHER,
+    label: 'A point',
+    state: 'rejected',
+    message: 'permission denied',
+    createdAt: '2026-12-05T10:00:03.000Z',
+    sentAt: null,
+    geojson: '{"type":"MultiPoint","coordinates":[[8.6,47.6]]}',
+  }
+  const overview: Overview = {
+    present: true,
+    bytes: 1234,
+    projects: [{ id: AN_EDIT, name: 'A project', subprojects: 1, places: 3 }],
+    edits: [edit],
+  }
+
+  it('is one with every field in its place', () => {
+    expect(isOverview(overview)).toBe(true)
+    // nothing there yet is an overview too
+    expect(
+      isOverview({ present: false, bytes: 0, projects: [], edits: [] }),
+    ).toBe(true)
+    expect(
+      isOverview({
+        ...overview,
+        edits: [{ ...edit, state: 'sent', sentAt: edit.createdAt }],
+      }),
+    ).toBe(true)
+  })
+
+  it('is no one with a field not where it belongs', () => {
+    for (const notAnOverview of [
+      undefined,
+      null,
+      'overview',
+      [],
+      { ...overview, present: 'true' },
+      { ...overview, bytes: null },
+      { ...overview, projects: {} },
+      { ...overview, edits: [null] },
+      { ...overview, projects: [{ ...overview.projects[0], places: '3' }] },
+      { ...overview, edits: [{ ...edit, table: 'users' }] },
+      { ...overview, edits: [{ ...edit, state: 'accepted' }] },
+      { ...overview, edits: [{ ...edit, label: 7 }] },
+      { ...overview, edits: [{ ...edit, geojson: { type: 'MultiPoint' } }] },
+    ]) {
+      expect(isOverview(notAnOverview)).toBe(false)
+    }
+  })
+
+  it('is a data report with whose data it is, and how many edits the server has not accepted', () => {
+    const owner = { userId: '42', email: 'me@example.com', name: 'Me' }
+    expect(isDataReport({ ...overview, owner, unsent: 1 })).toBe(true)
+    expect(
+      isDataReport({
+        present: false,
+        bytes: 0,
+        projects: [],
+        edits: [],
+        owner: null,
+        unsent: 0,
+      }),
+    ).toBe(true)
+    for (const notAReport of [
+      null,
+      overview,
+      { ...overview, unsent: 1 },
+      { ...overview, owner },
+      { ...overview, owner, unsent: '1' },
+      { ...overview, owner: 'me', unsent: 1 },
+      { ...overview, owner: { userId: '42' }, unsent: 1 },
+    ]) {
+      expect(isDataReport(notAReport)).toBe(false)
     }
   })
 })

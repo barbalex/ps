@@ -118,8 +118,26 @@ export default [
     // the companion's package boundary, so a rule that resolves first sees
     // none of these. tests/companionParity.test.ts holds the rest — the
     // type half of the next rule
+    //
+    // And the agent runs unbundled, from its files, under the Node that
+    // Electron brings (companion/src/main/index.ts): 24.23, which strips
+    // TypeScript's types and transforms nothing else. A parameter property
+    // or an enum is refused there at parse time, and passes everywhere else
+    // — the unit suite runs on Node 26, which accepts them (a namespace is
+    // no-namespace's already). The rules name the line;
+    // companion/test/agentUnderElectron.test.ts runs the entry under
+    // Electron's binary
     files: ['companion/src/agent/**/*.ts'],
     rules: {
+      '@typescript-eslint/parameter-properties': 'error',
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: 'TSEnumDeclaration',
+          message:
+            'an enum is not erasable TypeScript: the agent runs under Electron’s Node, which strips types and transforms nothing else (src/main/index.ts)',
+        },
+      ],
       'no-restricted-imports': [
         'error',
         {

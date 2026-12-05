@@ -21,7 +21,8 @@ export type Owner = {
 
 const ownerFile = (dataDir: string) => join(dataDir, 'owner.json')
 
-const read = async (dataDir: string): Promise<Owner | null> => {
+/** whose data the directory holds, as its file says — null where it says nothing */
+export const ownerOf = async (dataDir: string): Promise<Owner | null> => {
   let text: string
   try {
     text = await readFile(ownerFile(dataDir), 'utf8')
@@ -57,11 +58,13 @@ export const claimOwnership = async (
   user: AgentUser,
   now: () => Date = () => new Date(),
 ): Promise<void> => {
-  const existing = await read(dataDir)
+  const existing = await ownerOf(dataDir)
   if (existing !== null) {
     if (existing.userId === user.id) return
+    // the companion's window can remove the data — deliberately, asked
+    // (src/main/dataRemoval.ts); the script's user names another directory
     throw new Error(
-      `the data directory ${dataDir} holds the data of ${existing.email || existing.userId}: sign in with that account, or use another directory (--data-dir)`,
+      `the data directory ${dataDir} holds the data of ${existing.email || existing.userId}: sign in with that account, remove that data, or use another directory (--data-dir)`,
     )
   }
   await mkdir(dataDir, { recursive: true })
