@@ -4002,3 +4002,89 @@ only where the answer carries none.
   JSON, its page, its redirect (no body, a `no-referrer` of its own),
   PostgREST, Electric and the OGC service. A headless Chromium showed the
   released app's sign-in page (0.1.199) without an error.
+
+# 24 Allotment Or react-resizable-panels For The Panes (Decision, 2026-12-05)
+
+**Decision: the panes stay with allotment.** The nav tree, the data and
+the map are the panes of one horizontal `<Allotment>`
+([Main.tsx](src/components/LayoutProtected/Main.tsx)). Moving them to
+[react-resizable-panels](https://github.com/bvaughn/react-resizable-panels)
+was weighed and put off: nothing hurts under allotment, and the one thing
+the other library adds that this app lacks is a splitter a keyboard can
+use. Move when that is wanted, or when the panes are to collapse or keep
+their widths over a reload — the layout and its two style files, see
+below. Until then there is no reason to.
+
+## What the layout stands on
+
+- **Which panes there are** is url state, `?panes=` (chapter 12), read
+  through `usePaneVisibility`. On mobile one pane remains, so the
+  splitter is a desktop thing.
+- **A toggle keeps the others mounted.** Allotment adds and removes a
+  pane without unmounting the rest, so the nav tree and the form keep
+  their state. On its own it splits evenly when a pane is added and hands
+  a removed pane's width to its neighbour; the layout effect in
+  `Main.tsx` applies the default layout of the new pane set instead, in
+  the same commit — the tree takes a third when it is one of two.
+- **Its DOM is reached from the styles.** The sash is restyled by
+  overriding its classes in
+  [Main.module.css](src/components/LayoutProtected/Main.module.css);
+  printing — `@media print` in [style.css](src/style.css) — hides the
+  tree and the map and gives the data pane the page's width, through
+  Allotment's `.split-view-view` and `.sash-container`. The e2e specs
+  find the panes by the app's own classes, `.allotment-tree` and
+  `.allotment-data`.
+
+## The two, read on 5 December 2026
+
+| | allotment 1.20.6 | react-resizable-panels 4.27.1 |
+| --- | --- | --- |
+| Releases in the year before | 2 | 101 |
+| Open issues, open pull requests | 60, 21 — one maintainer | 0, 1 |
+| Breaking changes | none: 1.x since 2021 | v1 in December 2023, v4 since December 2025 |
+| Runtime dependencies | 6 | none |
+| Size, minified and gzipped, React apart | 9.7 KB | 17.2 KB — `Group`, `Panel` and `Separator` only; 51 KB with its grid and its tabbed workspace |
+| Stylesheet | 6 KB, imported and overridden with `!important` | none: the separator takes `className` and `style`, and `data-separator` carries its state |
+| Splitter by keyboard | no — a `div` with pointer listeners: no tab stop, no ARIA | yes — a focusable `role="separator"` with its ARIA values; the arrow keys and Home/End resize, Enter collapses and expands |
+
+The sizes are a measurement, not a figure from either project: each
+library bundled on its own with rolldown 1.2.19, minified, `gzip -9`,
+`react` left out.
+
+## What a move would give
+
+- **A splitter a keyboard can use.** The toolbar switches the panes; a
+  keyboard user cannot size them. That is the one thing in the layout
+  out of their reach today.
+- **A library that is looked after**, and six dependencies fewer.
+- **The sash as an ordinary element**, with its class on `<Separator>`
+  and no stylesheet to override.
+- **What allotment has no answer for**, should the panes want it:
+  collapsible panes, a layout that survives a reload (`defaultLayout`,
+  `onLayoutChanged`), sizes in px, `%` or `rem`.
+
+## What a move would cost
+
+- **An API that moves.** Version 4 renamed `PanelGroup` to `Group` and
+  the resize handle to `Separator`, and removed `autoSaveId`, `order`
+  and the `onCollapse` and `onExpand` callbacks; version 3 made the
+  package ESM-only. An upgrade is now and then a small port — the exact
+  version stays pinned, as now.
+- **7.5 KB more, gzipped.**
+- **Another shape for `Main.tsx`.** Every pane is a `<Panel id="…">`, a
+  `<Separator>` is rendered next to whichever panes are visible (the
+  pattern its own release notes show for conditional panels), and the
+  layout is percentages by id — `setLayout({ tree: 33, data: 67 })` —
+  where `resize(…)` takes pixels today.
+- **Printing, verified again.** The print rules name Allotment's
+  classes; they are rewritten against `[data-panel]` and
+  `[data-separator]`, and tried in a print preview.
+- **One thing to try first.** What becomes of the widths when a panel is
+  added or removed is not written down. The group renders its children
+  in place, so the others should stay mounted: try a toggle before
+  anything is moved. The layout effect stays under either library —
+  that Allotment hands a removed pane's width to its neighbour is an
+  open request on it ("Preserve user sizes when adding/removing panes").
+
+The move was not tried in the app. This is read from both projects'
+published code, types, release notes and issue lists.
