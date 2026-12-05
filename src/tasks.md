@@ -54,7 +54,19 @@ order_by: does it allow ordering by multiple fields where custom row labels can 
 
 ---
 
+appbar: it is possible to remove the last area (tree, data, map). This makes no sense and it results in this error:
+
+react-dom_client.js?v=0b121ab8:5220 RangeError: Invalid array length
+at defaultPaneSizes (Main.tsx:33:8)
+at Main.tsx:81:7
+
+The above error occurred in the <Main> component.
+
+React will try to recreate this component tree from scratch using the error boundary you provided, CatchBoundary.
+
 ---
+
+companion icon title in task-manager: titled with 'electron', subtitle is 'PS GIS companion'. Can we skip the 'electron' part? (see image)
 
 ---
 
