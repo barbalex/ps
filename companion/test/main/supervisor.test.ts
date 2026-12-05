@@ -9,6 +9,7 @@ import {
   type Spawn,
   type SupervisorView,
 } from '../../src/main/supervisor.ts'
+import { speak } from '../../src/main/state.ts'
 import { aStatus } from '../statusFixture.ts'
 import { spawns } from './fakeAgent.ts'
 
@@ -23,6 +24,8 @@ beforeEach(() => {
 })
 afterEach(() => {
   vi.useRealTimers()
+  // whatever language a test spoke: English, as every other test here expects
+  speak('en')
 })
 
 /** starts the supervisor, as the app does */
@@ -324,6 +327,50 @@ describe('the supervisor of the agent', () => {
     })
     vi.advanceTimersByTime(10 * 60_000)
     expect(processes).toHaveLength(RESTART_DELAYS_MS.length + 1)
+  })
+
+  it('says its own reasons and refusals in the language spoken', async () => {
+    speak('de')
+    const { spawn, last } = spawns()
+    const supervisor = running(spawn)
+
+    // refused without a word: the supervisor's words, not the agent's
+    const pausing = supervisor.pause()
+    last().say({ id: 1, ok: false })
+    await expect(pausing).rejects.toThrow(
+      'abgelehnt ohne Grund anzugeben',
+    )
+    // the agent ended while a command was out
+    const again = supervisor.pause()
+    last().exit(1)
+    await expect(again).rejects.toThrow('der Agent ist beendet')
+    expect(supervisor.view).toMatchObject({
+      phase: 'restarting',
+      reason: 'mit Code 1 verschwunden',
+    })
+    await expect(supervisor.pause()).rejects.toThrow(
+      'der Agent läuft nicht',
+    )
+
+    // French from here on — until it is enough
+    speak('fr')
+    vi.advanceTimersByTime(RESTART_DELAYS_MS[0]!)
+    for (const delay of RESTART_DELAYS_MS.slice(1)) {
+      last().exit(1)
+      vi.advanceTimersByTime(delay!)
+    }
+    last().exit(1)
+    expect(supervisor.view).toMatchObject({
+      phase: 'failed',
+      reason: `a disparu ${RESTART_DELAYS_MS.length + 1} fois, la dernière avec le code 1`,
+    })
+
+    // and Italian: nothing is started again from signed out
+    speak('it')
+    await supervisor.signOut('il motivo')
+    await expect(supervisor.restart()).rejects.toThrow(
+      'disconnesso — accedi prima',
+    )
   })
 
   it('does not make the start that was due once it is told to stop', async () => {

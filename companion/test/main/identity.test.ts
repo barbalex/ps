@@ -12,7 +12,7 @@ import {
   TOKEN_MARGIN_MS,
   type User,
 } from '../../src/main/identity.ts'
-import { signedOutWhy } from '../../src/main/state.ts'
+import { firstLanguageOf, signedOutWhy, speak } from '../../src/main/state.ts'
 import type { Vault } from '../../src/main/vault.ts'
 
 // The sign-in as the companion plays it — local-postgis-sync-proposal.md, §8
@@ -198,6 +198,8 @@ beforeEach(async () => {
 afterEach(async () => {
   await auth.close()
   await rm(dir, { recursive: true, force: true })
+  // whatever language a test spoke: English, as every other test here expects
+  speak('en')
 })
 
 const identityFile = () => join(dir, 'identity.json')
@@ -264,16 +266,20 @@ const companion = ({
 
 type Companion = Awaited<ReturnType<typeof companion>>
 
-/** the browser comes back from the consent page */
+/** the browser comes back from the consent page — saying what it reads, where it says it */
 const comeBack = async (
   redirect: string,
   params: Record<string, string>,
+  acceptLanguage?: string,
 ) => {
   const url = new URL(redirect)
   for (const [name, value] of Object.entries(params)) {
     url.searchParams.set(name, value)
   }
-  const response = await fetch(url)
+  const response = await fetch(
+    url,
+    acceptLanguage === undefined ? {} : { headers: { 'accept-language': acceptLanguage } },
+  )
   return { status: response.status, page: await response.text() }
 }
 
@@ -371,6 +377,17 @@ describe('the sign-in', () => {
     expect(identity.view.state).toBe('signed-in')
   })
 
+  it('has the companion say in its own language why the sign-in did not come to be', async () => {
+    speak('de')
+    await expect(companion({ openFails: true }).identity.signIn()).rejects.toThrow(
+      'der Browser konnte nicht geöffnet werden: no browser',
+    )
+    speak('fr')
+    await expect(companion({ openFails: true }).identity.signIn()).rejects.toThrow(
+      'le navigateur n’a pas pu être ouvert: no browser',
+    )
+  })
+
   it('is over where the user did not allow it', async () => {
     const { identity, vault, states, opened } = companion()
     const signingIn = identity.signIn()
@@ -440,6 +457,111 @@ describe('the sign-in', () => {
     await gone()
     // the credential is good as long as the companion runs
     expect((await of.identity.token()).token).toBe('token-1')
+  })
+})
+
+// The pages the browser is shown on its way back speak the browser's
+// language — the first of the companion's on the list it sends with every
+// request, English otherwise —, as the consent page before them was chosen.
+describe('the pages the browser is shown', () => {
+  /** the sign-in, while the browser is out: where it comes back to */
+  const whileOut = async () => {
+    const of = companion()
+    const signingIn = of.identity.signIn()
+    const page = new URL(await of.opened())
+    return {
+      ...of,
+      signingIn,
+      redirect: page.searchParams.get('redirect_uri')!,
+      state: page.searchParams.get('state')!,
+    }
+  }
+
+  it('takes the first of its languages on the browser’s list', () => {
+    expect(firstLanguageOf('de-CH,de;q=0.9,en;q=0.8')).toBe('de')
+    expect(firstLanguageOf('fr-CH,fr;q=0.9,en;q=0.8,*;q=0.5')).toBe('fr')
+    expect(firstLanguageOf('gsw-CH, de;q=0.8')).toBe('de')
+    // not any later one, and nothing where it names none of the four
+    expect(firstLanguageOf('es, en;q=0.8, de;q=0.5')).toBe('en')
+    expect(firstLanguageOf('*')).toBe('en')
+    expect(firstLanguageOf('')).toBe('en')
+  })
+
+  it.each([
+    ['de-CH,de;q=0.9,en;q=0.8', 'de', 'Diese Seite kann geschlossen werden.'],
+    ['fr-CH,fr;q=0.9', 'fr', 'Cette page peut être fermée.'],
+    ['it', 'it', 'Questa pagina può essere chiusa.'],
+    // the first of the companion's on the list, not one further down
+    ['es, en;q=0.8, de;q=0.5', 'en', 'This page can be closed.'],
+    // what a browser that says nothing reads
+    ['*', 'en', 'This page can be closed.'],
+  ])('speaks what the browser asks for: “%s”', async (acceptLanguage, language, text) => {
+    const { signingIn, redirect, state } = await whileOut()
+    const back = await comeBack(redirect, { code: 'the-code', state }, acceptLanguage)
+    expect(back.status).toBe(200)
+    expect(back.page).toContain(`<html lang="${language}">`)
+    expect(back.page).toContain(text)
+    await expect(signingIn).resolves.toBeUndefined()
+  })
+
+  it('says in the browser’s language why it is not signed in — in German and in French', async () => {
+    const { identity, signingIn, redirect, state } = await whileOut()
+
+    // another address than the sign-in's
+    const elsewhere = new URL(redirect)
+    elsewhere.pathname = '/elsewhere'
+    const lost = await comeBack(elsewhere.toString(), {}, 'de-CH,de;q=0.9')
+    expect(lost.status).toBe(404)
+    expect(lost.page).toContain('<html lang="de">')
+    expect(lost.page).toContain('Diese Adresse dient nur der Anmeldung.')
+
+    // another sign-in's answer, or a page that put the address together
+    const stranger = await comeBack(
+      redirect,
+      { state: 'not-the-state-this-companion-made' },
+      'de',
+    )
+    expect(stranger.status).toBe(400)
+    expect(stranger.page).toContain(
+      'Das ist nicht die Anmeldung, die gestartet wurde',
+    )
+    expect(stranger.page).toContain(
+      'Schliesse diese Seite und starte im Begleiter erneut.',
+    )
+    expect(identity.view).toEqual({ state: 'signing-in' })
+
+    // not allowed: the page is the browser's French; the notice the
+    // companion keeps is its own language (English here)
+    const notAllowed = expect(signingIn).rejects.toThrow(
+      'the sign-in was not allowed',
+    )
+    const denied = await comeBack(
+      redirect,
+      { error: 'access_denied', state },
+      'fr',
+    )
+    expect(denied.status).toBe(200)
+    expect(denied.page).toContain('<html lang="fr">')
+    expect(denied.page).toContain('Pas connecté')
+    expect(denied.page).toContain(
+      'La connexion n’a pas été autorisée. Ferme cette page et reviens au compagnon.',
+    )
+    await notAllowed
+    await gone()
+  })
+
+  it('says in Italian that the browser came back without a code', async () => {
+    const { signingIn, redirect, state } = await whileOut()
+    const noCode = expect(signingIn).rejects.toThrow(
+      'the browser came back without a code',
+    )
+    const back = await comeBack(redirect, { state }, 'it-CH,it;q=0.9')
+    expect(back.status).toBe(400)
+    expect(back.page).toContain('<html lang="it">')
+    expect(back.page).toContain(
+      'Il browser è tornato senza codice. Ricomincia nel compagno.',
+    )
+    await noCode
   })
 })
 

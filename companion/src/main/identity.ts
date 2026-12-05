@@ -3,7 +3,13 @@ import { createServer, type Server, type ServerResponse } from 'node:http'
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
-import { signedOutWhy } from './state.ts'
+import {
+  firstLanguageOf,
+  inLanguage,
+  signedOutWhy,
+  type InLanguages,
+  type Language,
+} from './state.ts'
 import type { Vault } from './vault.ts'
 
 /**
@@ -123,6 +129,73 @@ const LOOPBACK = new Set(['127.0.0.1', 'localhost', '[::1]'])
 const messageOf = (error: unknown) =>
   error instanceof Error ? error.message : String(error)
 
+/**
+ * What the sign-in says when it did not come to be — the notice the window
+ * shows (App.tsx). The auth server's and the browser's own words pass as
+ * they came. Said in the language the process speaks (state.ts).
+ */
+const said = {
+  browserNotOpened: {
+    en: (why: string) => `the browser could not be opened: ${why}`,
+    de: (why: string) => `der Browser konnte nicht geöffnet werden: ${why}`,
+    fr: (why: string) => `le navigateur n’a pas pu être ouvert: ${why}`,
+    it: (why: string) => `non è stato possibile aprire il browser: ${why}`,
+  } satisfies InLanguages<(why: string) => string>,
+  notFinished: {
+    en: 'the sign-in was not finished in the browser',
+    de: 'die Anmeldung wurde im Browser nicht abgeschlossen',
+    fr: 'la connexion n’a pas été terminée dans le navigateur',
+    it: 'l’accesso non è stato completato nel browser',
+  } satisfies InLanguages,
+  notAllowed: {
+    en: 'the sign-in was not allowed',
+    de: 'die Anmeldung wurde nicht erlaubt',
+    fr: 'la connexion n’a pas été autorisée',
+    it: 'l’accesso non è stato consentito',
+  } satisfies InLanguages,
+  serverSaid: {
+    en: (what: string) => `the auth server said: ${what}`,
+    de: (what: string) => `der Authentifizierungsserver sagte: ${what}`,
+    fr: (what: string) => `le serveur d’authentification a dit: ${what}`,
+    it: (what: string) => `il server di autenticazione ha detto: ${what}`,
+  } satisfies InLanguages<(what: string) => string>,
+  noCode: {
+    en: 'the browser came back without a code',
+    de: 'der Browser kam ohne Code zurück',
+    fr: 'le navigateur est revenu sans code',
+    it: 'il browser è tornato senza codice',
+  } satisfies InLanguages,
+  notCompleted: {
+    en: (status: number) =>
+      `the sign-in was not completed: the auth server answered ${status}`,
+    de: (status: number) =>
+      `die Anmeldung wurde nicht abgeschlossen: der Authentifizierungsserver antwortete ${status}`,
+    fr: (status: number) =>
+      `la connexion n’a pas été terminée: le serveur d’authentification a répondu ${status}`,
+    it: (status: number) =>
+      `l’accesso non è stato completato: il server di autenticazione ha risposto ${status}`,
+  } satisfies InLanguages<(status: number) => string>,
+  noToken: {
+    en: 'the auth server gave no token',
+    de: 'der Authentifizierungsserver gab kein Token',
+    fr: 'le serveur d’authentification n’a pas donné de jeton',
+    it: 'il server di autenticazione non ha dato alcun token',
+  } satisfies InLanguages,
+  notWho: {
+    en: 'the auth server said not who is signed in',
+    de: 'der Authentifizierungsserver sagte nicht, wer angemeldet ist',
+    fr: 'le serveur d’authentification n’a pas dit qui est connecté',
+    it: 'il server di autenticazione non ha detto chi è connesso',
+  } satisfies InLanguages,
+  notReached: {
+    en: (why: string) => `the auth server was not reached: ${why}`,
+    de: (why: string) => `der Authentifizierungsserver wurde nicht erreicht: ${why}`,
+    fr: (why: string) => `le serveur d’authentification n’a pas été atteint: ${why}`,
+    it: (why: string) =>
+      `il server di autenticazione non è stato raggiunto: ${why}`,
+  } satisfies InLanguages<(why: string) => string>,
+}
+
 const isUser = (value: unknown): value is User => {
   if (typeof value !== 'object' || value === null) return false
   const { id, email, name } = value as Partial<User>
@@ -135,14 +208,14 @@ const isUser = (value: unknown): value is User => {
 
 const grantedOf = (body: unknown): Granted => {
   if (typeof body !== 'object' || body === null) {
-    throw new Error('the auth server gave no token')
+    throw new Error(inLanguage(said.noToken))
   }
   const { access_token, expires_in, refresh_token, user } = body as Record<
     string,
     unknown
   >
   if (typeof access_token !== 'string' || typeof refresh_token !== 'string') {
-    throw new Error('the auth server gave no token')
+    throw new Error(inLanguage(said.noToken))
   }
   return {
     access_token,
@@ -159,9 +232,9 @@ const escapeHtml = (value: string) =>
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;')
 
-/** the page the browser is left on: it carries nothing but its own style */
-const page = (title: string, text: string) => `<!doctype html>
-<html lang="en">
+/** the page the browser is left on: it carries nothing but its own style, and speaks the browser's language */
+const page = (language: Language, title: string, text: string) => `<!doctype html>
+<html lang="${language}">
   <head>
     <meta charset="utf-8" />
     <title>${escapeHtml(title)}</title>
@@ -174,13 +247,100 @@ const page = (title: string, text: string) => `<!doctype html>
   </body>
 </html>`
 
-const show = (response: ServerResponse, status: number, title: string, text: string) => {
+/** a page's words, in every language */
+type PageWords = { title: InLanguages; text: InLanguages }
+
+/**
+ * What the browser is shown on its way back — in the browser's own language,
+ * as it names it for every page (Accept-Language): the first of the
+ * companion's on its list, English otherwise, as the consent page before it
+ * was chosen (desktopSignInCore.mjs).
+ */
+const PAGES = {
+  notFound: {
+    title: {
+      en: 'Not found',
+      de: 'Nicht gefunden',
+      fr: 'Introuvable',
+      it: 'Non trovato',
+    },
+    text: {
+      en: 'This address serves the sign-in only.',
+      de: 'Diese Adresse dient nur der Anmeldung.',
+      fr: 'Cette adresse ne sert qu’à la connexion.',
+      it: 'Questo indirizzo serve solo all’accesso.',
+    },
+  },
+  notThisSignIn: {
+    title: {
+      en: 'This is not the sign-in that was started',
+      de: 'Das ist nicht die Anmeldung, die gestartet wurde',
+      fr: 'Ce n’est pas la connexion qui a été commencée',
+      it: 'Questa non è l’accesso che è stato avviato',
+    },
+    text: {
+      en: 'Close this page and start again in the companion.',
+      de: 'Schliesse diese Seite und starte im Begleiter erneut.',
+      fr: 'Ferme cette page et recommence dans le compagnon.',
+      it: 'Chiudi questa pagina e ricomincia nel compagno.',
+    },
+  },
+  notAllowed: {
+    title: {
+      en: 'Not signed in',
+      de: 'Nicht angemeldet',
+      fr: 'Pas connecté',
+      it: 'Non connesso',
+    },
+    text: {
+      en: 'The sign-in was not allowed. Close this page and go back to the companion.',
+      de: 'Die Anmeldung wurde nicht erlaubt. Schliesse diese Seite und kehre zum Begleiter zurück.',
+      fr: 'La connexion n’a pas été autorisée. Ferme cette page et reviens au compagnon.',
+      it: 'L’accesso non è stato consentito. Chiudi questa pagina e torna al compagno.',
+    },
+  },
+  noCode: {
+    title: {
+      en: 'Not signed in',
+      de: 'Nicht angemeldet',
+      fr: 'Pas connecté',
+      it: 'Non connesso',
+    },
+    text: {
+      en: 'The browser came back without a code. Start again in the companion.',
+      de: 'Der Browser kam ohne Code zurück. Starte im Begleiter erneut.',
+      fr: 'Le navigateur est revenu sans code. Recommence dans le compagnon.',
+      it: 'Il browser è tornato senza codice. Ricomincia nel compagno.',
+    },
+  },
+  done: {
+    title: {
+      en: 'The companion has what it needs',
+      de: 'Der Begleiter hat, was er braucht',
+      fr: 'Le compagnon a ce qu’il lui faut',
+      it: 'Il compagno ha ciò che gli serve',
+    },
+    text: {
+      en: 'This page can be closed.',
+      de: 'Diese Seite kann geschlossen werden.',
+      fr: 'Cette page peut être fermée.',
+      it: 'Questa pagina può essere chiusa.',
+    },
+  },
+} satisfies Record<string, PageWords>
+
+const show = (
+  response: ServerResponse,
+  status: number,
+  language: Language,
+  words: PageWords,
+) => {
   response.writeHead(status, {
     'content-type': 'text/html; charset=utf-8',
     'cache-control': 'no-store',
     'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'",
   })
-  response.end(page(title, text))
+  response.end(page(language, words.title[language], words.text[language]))
 }
 
 const close = (server: Server) => {
@@ -208,47 +368,41 @@ const waitForReply = (
       resolve(reply)
     }
     const timer = setTimeout(
-      () => finish({ problem: 'the sign-in was not finished in the browser' }),
+      () => finish({ problem: inLanguage(said.notFinished) }),
       timeoutMs,
     )
     server.on('request', (request, response) => {
+      // the browser's language, as the consent page before it took it
+      const language = firstLanguageOf(
+        String(request.headers['accept-language'] ?? ''),
+      )
       const url = new URL(request.url ?? '/', 'http://127.0.0.1')
       if (url.pathname !== '/callback') {
-        show(response, 404, 'Not found', 'This address serves the sign-in only.')
+        show(response, 404, language, PAGES.notFound)
         return
       }
       if (url.searchParams.get('state') !== expectedState) {
-        show(
-          response,
-          400,
-          'This is not the sign-in that was started',
-          'Close this page and start again in the companion.',
-        )
+        show(response, 400, language, PAGES.notThisSignIn)
         return
       }
       const error = url.searchParams.get('error')
       const code = url.searchParams.get('code')
       if (error !== null) {
-        show(response, 200, 'Not signed in', 'The sign-in was not allowed. Close this page and go back to the companion.')
+        show(response, 200, language, PAGES.notAllowed)
         finish({
           problem:
             error === 'access_denied' ?
-              'the sign-in was not allowed'
-            : `the auth server said: ${error}`,
+              inLanguage(said.notAllowed)
+            : inLanguage(said.serverSaid)(error),
         })
         return
       }
       if (code === null) {
-        show(response, 400, 'Not signed in', 'The browser came back without a code. Start again in the companion.')
-        finish({ problem: 'the browser came back without a code' })
+        show(response, 400, language, PAGES.noCode)
+        finish({ problem: inLanguage(said.noCode) })
         return
       }
-      show(
-        response,
-        200,
-        'The companion has what it needs',
-        'This page can be closed.',
-      )
+      show(response, 200, language, PAGES.done)
       finish({ code })
     })
   })
@@ -310,9 +464,12 @@ export const createIdentity = ({
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       })
     } catch (error) {
-      throw new Error(`the auth server was not reached: ${messageOf(error)}`, {
-        cause: error,
-      })
+      throw new Error(
+        inLanguage(said.notReached)(messageOf(error)),
+        {
+          cause: error,
+        },
+      )
     }
     const text = await response.text()
     return {
@@ -441,7 +598,9 @@ export const createIdentity = ({
     try {
       await openExternal(authorize.toString())
     } catch (error) {
-      return gaveUp(new Error(`the browser could not be opened: ${messageOf(error)}`))
+      return gaveUp(
+        new Error(inLanguage(said.browserNotOpened)(messageOf(error))),
+      )
     }
     const answer = await reply
     if ('problem' in answer) return gaveUp(new Error(answer.problem))
@@ -460,9 +619,7 @@ export const createIdentity = ({
     }
     if (!granted.ok) {
       return gaveUp(
-        new Error(
-          `the sign-in was not completed: the auth server answered ${granted.status}`,
-        ),
+        new Error(inLanguage(said.notCompleted)(granted.status)),
       )
     }
     let bought: Granted
@@ -472,7 +629,7 @@ export const createIdentity = ({
       return gaveUp(error)
     }
     if (bought.user === null) {
-      return gaveUp(new Error('the auth server said not who is signed in'))
+      return gaveUp(new Error(inLanguage(said.notWho)))
     }
     await keep(bought.refresh_token)
     user = bought.user

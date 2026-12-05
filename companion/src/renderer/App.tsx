@@ -6,7 +6,7 @@ import type { IdentityState } from '../main/identity.ts'
 import type { LogLine } from '../main/logs.ts'
 import type { CompanionApi } from '../main/preload.ts'
 import type { SupervisorView } from '../main/supervisor.ts'
-import { stateKind, stateWhy, stateWord } from '../main/state.ts'
+import { speak, stateKind, stateWhy, stateWord } from '../main/state.ts'
 import { clock, connectionUri, featureOf, inSeconds, said } from './format.ts'
 import {
   Connections,
@@ -23,7 +23,8 @@ import { texts } from './texts.ts'
  * The companion's window — local-postgis-sync-proposal.md, §6. It shows what
  * the main process tells it of the agent and of the sign-in, and hands it the
  * window's few choices (bridge.ts); it holds no state of the agent's own,
- * reaches nothing but `window.companion`, and says every word from texts.ts.
+ * reaches nothing but `window.companion`, and says every word from texts.ts
+ * — in the language the process speaks (src/main/state.ts).
  */
 
 /** how many lines of the agent's output the window keeps in view */
@@ -126,6 +127,10 @@ export const App = ({ api }: { api: CompanionApi | undefined }) => {
     let live = true
     /** the view as the main process tells it, with the agent's output since */
     const show = (told: CompanionView) => {
+      // the language the main process decided (index.ts): the window's words
+      // follow it before anything is drawn with them
+      speak(told.app.language)
+      document.documentElement.lang = told.app.language
       setView(told)
       api
         .logs(LOG_LINES)

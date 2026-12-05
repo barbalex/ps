@@ -13,7 +13,7 @@ import { createIdentity, SignedOutError } from './identity.ts'
 import { createRemoval } from './dataRemoval.ts'
 import { registerIpc } from './ipc.ts'
 import { createLog, lineSplitter, type Log } from './logs.ts'
-import { APP_NAME } from './state.ts'
+import { APP_NAME, languageOf, speak, speakingNow } from './state.ts'
 import { createSupervisor, type AgentProcess } from './supervisor.ts'
 import { createTray, type TrayHandle } from './tray.ts'
 import { createElectronVault } from './vault.ts'
@@ -32,6 +32,8 @@ import { createWindow } from './window.ts'
  *   PS_AUTH_URL           the auth server (the development stack's by default)
  *   PS_PASSWORD_STORE     which secret service keeps the key, on Linux (below)
  *   PS_DATA_DIR           another data directory than the package's `data/`
+ *   PS_LANGUAGE           the language the companion speaks — en, de, fr, it
+ *                         — instead of the desktop's
  */
 
 // dist/main in a build and in development alike: electron-vite bundles there
@@ -127,6 +129,9 @@ let companion: App | null = null
 let quitting: Promise<void> | null = null
 
 const start = async () => {
+  // the companion's language, before anything is made that says a word: the
+  // desktop's, as Electron knows it once it is ready — or PS_LANGUAGE
+  speak(languageOf(process.env.PS_LANGUAGE?.trim() || app.getLocale()))
   const log = createLog({ file: join(userData, 'logs', 'agent.log') })
   // the sign-in is the user's, made in the browser; the credential is kept
   // where the operating system can lock it — or not at all (vault.ts)
@@ -198,6 +203,7 @@ const start = async () => {
       electron: process.versions.electron ?? '',
       node: process.versions.node ?? '',
       platform: `${process.platform} ${process.arch}`,
+      language: speakingNow(),
     },
     tell: (view: CompanionView) => {
       if (!window.isDestroyed()) window.webContents.send(CHANNELS.view, view)

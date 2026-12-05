@@ -1,6 +1,7 @@
 import type { DataReport } from '../agent/protocol.ts'
 import type { IdentityState } from './identity.ts'
 import type { LogLine } from './logs.ts'
+import type { Language } from './state.ts'
 import type { SupervisorView } from './supervisor.ts'
 
 /**
@@ -41,6 +42,8 @@ export type CompanionView = {
     platform: string
     /** where the agent's database lives, or would be made: the main process names it (index.ts) */
     dataDir: string
+    /** the language the companion speaks — the main process decided it (index.ts), and the window follows */
+    language: Language
   }
 }
 
