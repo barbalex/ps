@@ -402,11 +402,27 @@ and its configurable fields in JSONB.
 Provide a generated, versioned `gis` schema:
 
 - Typed point, line and polygon views with readable names and the original
-  UUIDs. Keep database identifiers stable across project and layer renames.
-- One view per geometry type for a mixed source. For example, a polygon view
-  of places derives `ST_Multi(ST_CollectionExtract(geometry, 3))` with an
-  explicit 4326 type. One source UUID per row in each view; no ids invented
-  from result ordering.
+  UUIDs. _Changed in phase B, part 3 (2026-12-05), by the owner's decision:_
+  the names are for recognition, not for stability. A view is named for what
+  it holds, and renamed when the app renames it — below.
+- One view per **project, place level and geometry type**, so that a GIS user
+  recognises their data at once — where one view per table and shape mixed
+  every project and level. For example, a project's places at a level, where
+  they are polygons, derive `ST_Multi(ST_CollectionExtract(geometry, 3))`
+  with an explicit 4326 type. One source UUID per row in each view; no ids
+  invented from result ordering. The name is the project's, then the level's
+  as that project configured it, then the shape: `apflora_populations_points`,
+  `apflora_sub_populations_points`, and for actions and checks the level's
+  singular — `apflora_population_actions_points`. A view exists only where
+  rows are: made when the first row of that project, level and shape arrives,
+  and kept while the level is configured or carried by any row. The rule for
+  names lives once, in the database (`ps_gis.layer`,
+  `companion/src/agent/sql/gis-schema.sql`): the level's name in English
+  first, then German, French, Italian; lower case ASCII; at most 63
+  characters; `_2` where two projects read alike. A project or a level
+  renamed in the app renames its views in the sync's next round — a GIS
+  project saved with the old name shows that layer as missing until it is
+  added anew. That price was the owner's to choose, and was chosen.
 - The configurable fields as typed columns, with the parent and subproject
   labels (phase A). One column per field of places, actions and checks that is
   not obsolete: `f_` and the field's name, typed by the field's type —
@@ -662,7 +678,8 @@ promote-species.app (phase A); they are a later step.
 
 ### The editable views
 
-One typed view per geometry type (§5), for example `gis.places_polygons`:
+One typed view per project, place level and geometry type (§5), for example
+`gis.apflora_populations_polygons`:
 
 - The row's UUID as key, the typed geometry, `updated_at`, the labels a GIS
   user needs (project, subproject, parent place), the fields as typed columns
@@ -1237,8 +1254,9 @@ local data. Not for users yet: no installer, and English only.
 
 - **It says what it is for, and how to connect.** Two sentences above the
   actions, signed in or out. Under the connection values, across the window,
-  the way from QGIS: five steps, and each of the ten layers with its key —
-  open at first, and then as it was left. Before the words were written, a
+  the way from QGIS: five steps, open at first and then as it was left — and
+  the layers of this database, each with its key, under the rule they are
+  named by (below). Before the words were written, a
   headless QGIS answered for every view of `gis` what it takes by itself
   (`scripts/qgis-browser-check.py`, the model of QGIS's Browser panel): the
   key is the first column, the geometry type and WGS 84 are read from the
@@ -1298,8 +1316,53 @@ local data. Not for users yet: no installer, and English only.
 - **ArcGIS Pro: not tried, and a gate written** (C, below). What is known is
   from Esri's documentation, and one fact matters most: this database reports
   PostgreSQL 19.0 with PostGIS 3.7, and ArcGIS Pro 3.6 supports PostgreSQL up
-  to 18.4 (D, below). The window says in one line that ArcGIS Pro has not
-  been tried.
+  to 18.4 (D, below). The window says that ArcGIS Pro has not been tested —
+  in the owner's words: assumed to work, and whoever owns it is asked to tell
+  whether it does or how it fails — and links the tester's guide, by
+  language. That is the one link out of the window: the main process hands
+  the desktop's browser that address and no other (`src/main/outside.ts`).
+- **Seen by the owner, by hand** ("it worked beautifully"), and three
+  changes followed. The top text is the owner's, three paragraphs. The
+  connection window of QGIS is listed field by field under its step —
+  Service empty, SSL mode at `prefer`, Session role empty, the Basic tab of
+  Authentication with both Store boxes ticked — read off QGIS 3.40's own
+  window, which opens on the Configurations tab. And the line on ArcGIS Pro
+  above.
+- **The layers, one per project and place level — the owner's fourth point of
+  the day, after trying the window.** Before, one view per table and shape
+  mixed every project and every level, and nothing in a GIS reminded a user
+  of their own data. Since, a layer is named as the app names what it holds:
+  the project, then the level as that project configured it — English first,
+  the plural for places and the singular for actions and checks —, then the
+  shape: `apflora_populations_points`, `apflora_sub_populations_points`,
+  `apflora_population_actions_points` (§5, where the rule is written). A
+  layer exists only where rows are. The rule lives once, in the database
+  (`ps_gis.layer`); `fieldViews.ts` makes the views and adds nothing but `_2`
+  where two read alike; `ps_gis.gis_layers` writes down which view holds what
+  and the name it has, so a level's layers keep their name where the app no
+  longer configures the level and rows still carry it. The nine views of
+  before are dropped once — tried: a database the committed companion had
+  made, started over by the new agent, is brought in line in the round before
+  it listens. The overview carries the layers that exist, and
+  the window lists them, each with its key. Measured on the preview user's
+  35 projects: 15 layers, all of places — ten projects have rows with a
+  geometry —, no name longer than 42 characters, none numbered; one round's
+  scan of the geometries, for the shapes and the layers, is 10 ms over the
+  socket. QGIS's browser check and run-through pass against the layers, which
+  both read from the catalog now. Found by the tests on the way: a cut
+  exactly at a word's end left two underscores; and the project's part was
+  cut to 40 characters before the cut at a word's end could act.
+- **Found by the shell's check, on a later run: two runs over the data
+  directory met in it.** While no agent runs, every look the window takes is
+  a run of the agent (`--inspect-data`), and a run counted as done once it
+  reported — but it holds the directory until it ends, and takes over a
+  second to get as far as its report. A removal clicked on what the window
+  still showed from before started its own run while the look asked for at
+  the sign-out was booting; the second PGlite found the database held —
+  "PGlite failed to initialize properly" — and nothing was removed. One run
+  in nine did it. Since, the runs are one at a time, each started once the
+  one before has ended (`src/main/dataRemoval.ts`), and three tests hold it.
+  The package's suite stands at 305 tests, here and under Electron's Node.
 - **Not yet.** The window's languages; "last applied at"; the QGIS steps
   walked in QGIS's window; a removal by a person's hand, a GIS connected
   while it happens.
@@ -1647,6 +1710,19 @@ result. The estimates are judgments.
 
 ## History
 
+- **2026-12-05, phase B, part 3: the layers per project and place level.** A
+  GIS user did not recognise their data in one view per table and shape, which
+  mixed every project and level. Since, one layer per project and level,
+  named as the app names them — `apflora_populations_points`,
+  `apflora_population_actions_points` —, made where rows are and kept while
+  the level is; the rule lives once in the database, and `ps_gis.gis_layers`
+  says which view holds what. A rename in the app renames the layers: names a
+  user recognises were chosen over the stable identifiers §5 first asked for.
+  The overview carries the layers, and the window lists them. For the preview
+  user: 15 layers for 35 projects. Found by the shell's check on a later run, and
+  older than the layers: two of the agent's one-off runs over the data
+  directory could meet in it, and the removal failed — they are one at a
+  time since.
 - **2026-12-05, phase B, part 3: the window.** It says what the companion is
   for, and the way from QGIS under the connection values — each layer's key
   named, since a view has none and QGIS takes it by itself. The edits are

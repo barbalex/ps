@@ -38,19 +38,20 @@ table applied by hand, in one transaction, before the image that reads it was
 deployed (dev-documentation.md, chapter 23, "Production"); the companion
 itself still reaches the development stack only.
 
-**Phase B, part 3: the window.** It says what the companion is for and, under
-the connection values, the way from QGIS in five steps — a card across the
-window, open at first and then as it was left — with each layer's key
-included, since a view has none and QGIS takes it by itself. The Edits card
-lists the edits one by one, newest first: what was changed and where, since
-when, the server's words for a refused one; a pending or refused geometry can
-be copied, a refused edit discarded. A card of the local data — its size, the
-projects and their places — names whose data it is where that is not the
-signed-in user's, and removes it, asked about, signed in or out (The
-shell). ArcGIS Pro has not been tried: its maker supports a PostgreSQL older
-than this database reports to be (Connect a GIS). Not by hand yet: the
-window's QGIS steps in QGIS's own dialogs, and a removal clicked once by a
-person (Open).
+**Phase B, part 3: the window.** It says what the companion is for — in three
+short paragraphs above the buttons, in the owner's words — and, under the
+connection values, the way from QGIS in five steps: the connection window
+field by field, and each layer's key, since a view has none and QGIS takes it
+by itself. A card across the window, open at first and then as it was left.
+The Edits card lists the edits one by one, newest first: what was changed and
+where, since when, the server's words for a refused one; a pending or refused
+geometry can be copied, a refused edit discarded. A card of the local data —
+its size, the projects and their places — names whose data it is where that
+is not the signed-in user's, and removes it, asked about, signed in or out
+(The shell). ArcGIS Pro has not been tested: the window says so and asks
+whoever has it to tell how it fails, with a link to the tester's guide
+(Connect a GIS). Not by hand yet: the window's QGIS steps in QGIS's own
+dialogs, and a removal clicked once by a person (Open).
 
 Not for users yet: the addresses are the development stack's, and it is
 started by hand.
@@ -105,8 +106,9 @@ keeps it, and its window removes it under its own choice (The shell).
 `--inspect-data` and `--remove-data` are the window's: the main process
 starts the agent once more, with one of them, where no agent serves the
 directory — the agent alone opens the database (`src/agent/localData.ts`,
-`src/main/dataRemoval.ts`). By hand they print one line, the report the
-window gets:
+`src/main/dataRemoval.ts`). One at a time: a run holds the directory until
+it ends, so the next starts only then. By hand they print one line, the
+report the window gets:
 
 ```bash
 node src/agent/main.ts --inspect-data
@@ -227,11 +229,13 @@ does — nothing of it is bundled, and `npm start` is unchanged.
   `src/main/preload.ts` is the only bridge. Each call does one fixed thing;
   none takes anything from the window but a number of log lines, the id of a
   refused edit to discard, and whether a removal may discard the edits that
-  wait. The page's policy fetches nothing. It keeps one thing of its own
-  between its starts, in the storage a window has and nowhere else: whether
-  the way from QGIS stands open (`src/renderer/remember.ts`). The main
-  process holds no database either: the agent alone opens it, and the main
-  process names the
+  wait. The page's policy fetches nothing, and one link leads out of it: to
+  the tester's guide, in this repository — the desktop's browser opens it,
+  and the main process hands it that address and no other
+  (`src/main/outside.ts`). It keeps one thing of its own between its starts,
+  in the storage a window has and nowhere else: whether the way from QGIS
+  stands open (`src/renderer/remember.ts`). The main process holds no
+  database either: the agent alone opens it, and the main process names the
   data directory (`PS_DATA_DIR`, else the package's `data/`) and hands it to
   the agent on every start. ESLint and the parity test hold both lines
   (CLAUDE.md, "Desktop companion").
@@ -256,19 +260,52 @@ does — nothing of it is bundled, and `npm start` is unchanged.
 A PostgreSQL connection — host `127.0.0.1`, port `55432`, database `postgres`,
 user and password `postgres`. `psql` connects with its default settings.
 
-The `gis` schema holds one typed view per geometry type, in WGS 84, each row
-under its UUID:
+The `gis` schema holds one layer per **project and place level**, in WGS 84,
+each row under its UUID — so that a user recognises their data at once, and
+never sees every project and level mixed:
 
-| View                                        | Key          | Edits                       |
-| ------------------------------------------- | ------------ | --------------------------- |
-| `gis.places_points`, `_lines`, `_polygons`  | `place_id`   | the place's geometry        |
-| `gis.actions_points`, `_lines`, `_polygons` | `action_id`  | the action's geometry       |
-| `gis.checks_points`, `_lines`, `_polygons`  | `check_id`   | the check's geometry        |
-| `gis.projects`                              | `project_id` | the project area (polygons) |
+| Rows          | Level named by | Layer                                | Key          |
+| ------------- | -------------- | ------------------------------------ | ------------ |
+| places        | the plural     | `apflora_populations_points`         | `place_id`   |
+| actions       | the singular   | `apflora_population_actions_points`  | `action_id`  |
+| checks        | the singular   | `apflora_population_checks_polygons` | `check_id`   |
+| project areas | —              | `projects`                           | `project_id` |
+
+The name is the project's, then the level's **as that project configured it**
+— in English first, then German, French, Italian —, then `_actions` or
+`_checks` for those, then the shape. Two projects that name a level
+differently get layers of their own: `apflora_populations_points`,
+`project2_theirnameforplaceslevel1_points`. Where the plural or the singular
+is missing, the other is used; a level without a name yet is `level N`
+(`scope_a_level_1_points`). The name is lower case and ASCII — umlauts as
+ae, oe, ue, ß as ss, other accents dropped, anything else `_` — and at most 63
+characters, what PostgreSQL takes: the project's part is cut at a word's end
+where that leaves twelve, and two projects that read alike get `_2` on the
+second. The rule lives once, in the database (`ps_gis.layer`,
+`src/agent/sql/gis-schema.sql`).
+
+A layer is made when the first row of that project, level and shape arrives —
+a project without places of a shape has no layer — and stays while its level
+is still configured or carried by any row. A project or a level renamed in the
+app renames its layers in the sync's next round: a QGIS project saved with the
+old name shows that layer as missing until it is added anew. Which view holds
+what — its table, project, level and shape — is written down in
+`ps_gis.gis_layers`. The companion's window lists the layers of the database,
+each with its key, under "In QGIS".
 
 A view has no declared primary key, so name the key column when adding the
 layer (in QGIS: the connection dialog's "Primary key", or the layer's data
 source).
+
+**In QGIS 3.40's connection window** (Layer ▸ Add Layer ▸ Add PostGIS
+Layers… → New), field by field — read off the window's own source
+(3.40.15), and the owner connected so by hand: Service empty; Host, Port and
+Database as above; SSL mode left at `prefer`, its default — it connects so;
+Session role empty; Authentication → the tab **Basic** with `postgres` twice
+and **Store** ticked beside both — unticked, QGIS asks for them at every
+start; the checkboxes as they are, in particular "Only look in the 'public'
+schema" off, or the `gis` schema is not listed. Test Connection, then OK.
+The window of the companion lists the same under "In QGIS".
 
 The views for places, actions and checks also have one typed column per
 configurable field of the app — `f_` and the field's name, e.g. `f_bemerkung`
@@ -309,20 +346,23 @@ promote-species.app.
   reconciliation, five seconds after the sync has settled and then every ten
   minutes.
 
-- **ArcGIS Pro has not been tried**, and the window says so. What is known
-  is from Esri's documentation (ArcGIS Pro 3.5/3.6): the connection is made
-  in the Catalog pane under Databases → New Database Connection, as
-  PostgreSQL with the instance `127.0.0.1,55432` and database authentication;
-  and Pro 3.6 supports PostgreSQL 18.4, 17.10, 16.14 and 15.18 with PostGIS
-  3.6.4. This database reports **PostgreSQL 19.0 with PostGIS 3.7** (PGlite
-  0.6.1) — newer than any version Esri supports — and its views are keyed by
-  a UUID. Whether ArcGIS Pro connects all the same, lists the layers and
-  edits a geometry is for a test to find out:
+- **ArcGIS Pro has not been tested**, and the window says so — in the owner's
+  words: it is assumed to work, and whoever owns it is asked to tell whether
+  it does or how it fails. The window links the tester's guide, by language;
+  that is the one link out of the window, and the desktop's browser opens it.
+  What is known is from Esri's documentation (ArcGIS Pro 3.5/3.6): the
+  connection is made in the Catalog pane under Databases → New Database
+  Connection, as PostgreSQL with the instance `127.0.0.1,55432` and database
+  authentication; and Pro 3.6 supports PostgreSQL 18.4, 17.10, 16.14 and
+  15.18 with PostGIS 3.6.4. This database reports **PostgreSQL 19.0 with
+  PostGIS 3.7** (PGlite 0.6.1) — newer than any version Esri supports — and
+  its views are keyed by a UUID. Whether ArcGIS Pro connects all the same,
+  lists the layers and edits a geometry is for a test to find out:
   [testing/arcgis-pro_en.md](testing/arcgis-pro_en.md), ten steps for
   someone who knows ArcGIS Pro and nothing of this project (German:
   [arcgis-pro_de.md](testing/arcgis-pro_de.md)). It needs the Windows
   installer and a test account, which exist only with the fourth part of
-  phase B.
+  phase B. The window's links lead to the two files on GitHub, at `main`.
 
 ## What it does
 

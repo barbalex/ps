@@ -83,27 +83,29 @@ a screenshot.
 ### 4. Look for the layers
 
 In the Catalog pane expand the new connection. Is there a schema named
-`gis`? Does it hold these ten layers?
+`gis`? It holds one layer per project and place level, named as the app names
+them — the project, then the level, then the shape —, and the project areas:
+for example `apflora_populations_points`, `apflora_sub_populations_points`,
+`apflora_population_actions_points`, `projects`. The companion's window lists
+the layers of your database, each with its key, under **In QGIS**.
 
-`places_points`, `places_lines`, `places_polygons`, `actions_points`,
-`actions_lines`, `actions_polygons`, `checks_points`, `checks_lines`,
-`checks_polygons`, `projects`
-
-_Write down:_ what you see instead, if not this. A screenshot of the
-expanded connection.
+_Write down:_ whether the layers the window lists are the ones you see. If
+not: what you see instead. A screenshot of the expanded connection.
 
 ### 5. Put one layer on the map
 
-Drag `places_points` onto the map.
+Drag a layer of places onto the map: one whose name ends in `_points`.
 
 _Write down:_ Did a dialog open? Which one, and what did it ask? If a unique
-identifier or an ObjectID is asked for: choose `place_id`. Was the layer
-drawn, with its points? A screenshot.
+identifier or an ObjectID is asked for: choose the key the window names beside
+the layer — `place_id` for places. Was the layer drawn, with its points? A
+screenshot.
 
 ### 6. The other kinds of layers
 
-The same with `projects` (key `project_id`), and with `actions_points`
-(key `action_id`) or `checks_points` (key `check_id`).
+The same with `projects` (key `project_id`), and with a layer whose name has
+`_actions_` in it (key `action_id`) or `_checks_` (key `check_id`), where your
+database has one.
 
 _Write down:_ for each: added or not, and with which dialog.
 

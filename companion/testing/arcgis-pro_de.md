@@ -87,28 +87,31 @@ Screenshot.
 ### 4. Layer suchen
 
 Klappe im Catalog-Bereich die neue Verbindung aus. Gibt es ein Schema namens
-`gis`? Enthält es diese zehn Layer?
+`gis`? Es enthält einen Layer pro Projekt und Ort-Level, benannt wie die App
+sie nennt — das Projekt, dann das Level, dann die Form —, und die
+Projektflächen: zum Beispiel `apflora_populations_points`,
+`apflora_sub_populations_points`, `apflora_population_actions_points`,
+`projects`. Das Fenster des Begleiters listet die Layer deiner Datenbank unter
+**In QGIS**, jeden mit seinem Schlüssel.
 
-`places_points`, `places_lines`, `places_polygons`, `actions_points`,
-`actions_lines`, `actions_polygons`, `checks_points`, `checks_lines`,
-`checks_polygons`, `projects`
-
-_Notiere:_ was du stattdessen siehst, falls nicht das. Einen Screenshot der
-ausgeklappten Verbindung.
+_Notiere:_ ob das die Layer sind, die du siehst. Wenn nicht: was du stattdessen
+siehst. Einen Screenshot der ausgeklappten Verbindung.
 
 ### 5. Einen Layer auf die Karte
 
-Ziehe `places_points` auf die Karte.
+Ziehe einen Layer mit Orten auf die Karte: einen, dessen Name auf `_points`
+endet.
 
 _Notiere:_ Hat sich ein Dialog geöffnet? Welcher, und was hat er gefragt?
 Wenn nach einem eindeutigen Bezeichner oder einer ObjectID gefragt wird:
-wähle `place_id`. Wurde der Layer mit seinen Punkten gezeichnet? Einen
-Screenshot.
+wähle den Schlüssel, den das Fenster neben dem Layer nennt — bei Orten
+`place_id`. Wurde der Layer mit seinen Punkten gezeichnet? Einen Screenshot.
 
 ### 6. Die übrigen Layer-Arten
 
-Ebenso mit `projects` (Schlüssel `project_id`) und mit `actions_points`
-(Schlüssel `action_id`) oder `checks_points` (Schlüssel `check_id`).
+Ebenso mit `projects` (Schlüssel `project_id`) und mit einem Layer, in dessen
+Name `_actions_` steht (Schlüssel `action_id`) oder `_checks_` (Schlüssel
+`check_id`), wo deine Datenbank einen hat.
 
 _Notiere:_ für jeden: hinzugefügt oder nicht, und mit welchem Dialog.
 
