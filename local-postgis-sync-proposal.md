@@ -1112,7 +1112,7 @@ there is no installer.
 working from the checkout against the dev stack — on the auth server
 (`backend/auth/desktopSignIn.mjs`), in the app (the settings card), and in
 the companion (`src/main/vault.ts`, `src/main/identity.ts`). Not for users
-yet: no installer, and the production table is the owner's to apply.
+yet: no installer.
 
 - **The server's flow** is an authorization code with PKCE (S256) and state
   over loopback, with no client secret: `GET` and `POST
@@ -1149,13 +1149,13 @@ yet: no installer, and the production table is the owner's to apply.
   companion — and Chromium blocked it, holding the form to `form-action
   'self'` on the way back too. The policy now names the one loopback this
   sign-in asked for, beside itself. Both are tests now.
-- **A hole, found by hand.** A table applied by hand — as production's will
-  be — keeps the grant the API role gets on every new table, and a row
-  written through PostgREST would be a credential its writer knows, for any
-  account. The auth server withdraws the grant at its start, and the trigger
-  function's public execute with it; the recipe for production withdraws
-  both in the transaction that makes the table (dev-documentation.md, "The
-  desktop companions' sign-in").
+- **A hole, found by hand.** A table applied by hand — as production's was,
+  on 5 December 2026 — keeps the grant the API role gets on every new table,
+  and a row written through PostgREST would be a credential its writer knows,
+  for any account. The auth server withdraws the grant at its start, and the
+  trigger function's public execute with it; the recipe for production
+  withdraws both in the transaction that makes the table
+  (dev-documentation.md, "The desktop companions' sign-in").
 - **The app hands over.** Sent to the auth server by a companion that is not
   signed in, it takes the browser back to the consent page after the
   sign-in, and to no other address (`src/modules/whereNext.ts`). The settings
@@ -1206,10 +1206,15 @@ yet: no installer, and the production table is the owner's to apply.
   chooses the store when it is first asked: the check takes that switch away
   again (`PS_PASSWORD_STORE`), and the desktop's own store stands. Without
   that, every run had been the session's only.
-- **Not yet.** The production table, its trigger and its privileges, applied
-  by hand before the backend deploy. Firefox and Safari on the consent page.
-  Sleep and wake, a proxy, and a store Electron does not find: the
-  hardening's, part 4.
+- **On production since 5 December 2026.** The table, its trigger and its
+  privileges applied by hand, in one transaction, before the auth image that
+  reads them was deployed; the backend deployed; the app released as 0.1.199.
+  Answered there as designed, without an account (dev-documentation.md,
+  chapter 23). Found there after the first deploy: behind Caddy two of its
+  baseline headers arrived twice on the sign-in's pages, which send their own.
+  Caddy defers the two since, and the backend was deployed a second time.
+- **Not yet.** Firefox and Safari on the consent page. Sleep and wake, a
+  proxy, and a store Electron does not find: the hardening's, part 4.
 
 ### C. Supported release (5–8 days)
 
@@ -1550,7 +1555,10 @@ The estimates are judgments.
   way back to the companion; and a signed-out shell did not end on the
   signal a logout sends. Decided with the owner on the way: no secure place
   means the session only, said in the window; signing out keeps the local
-  database.
+  database. On production the same day: the table applied by hand before the
+  image that reads it, the backend deployed, the app released as 0.1.199 —
+  and found there, behind Caddy, two baseline headers twice on the sign-in's
+  pages; Caddy defers them since.
 - **2026-12-05, phase B begins: the shell around the agent.** Electron's
   main process starts the agent in a process of its own, under Electron's
   Node, and speaks a local protocol to it — four commands, answers under

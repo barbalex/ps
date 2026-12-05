@@ -3944,8 +3944,19 @@ lists the `updated_at` trigger; through the API, as a signed-in user,
 passes the browser's `Host` through (`backend/caddy/Caddyfile`), so the
 consent's guard holds behind it.
 
-The same was applied to the dev database on 5 December 2026, and checked as
-above.
+The same file ran on the dev database first, and was applied to production on
+5 December 2026: once, in one transaction, before the auth image that reads
+the table was deployed. Checked there after the deploys by reading the
+database: five indexes, the `updated_at` trigger, the trigger on
+`auth_accounts`, the table granted to `postgres` alone, the function closed
+to `app_user` and to PUBLIC (`has_function_privilege`), no row, the accounts
+untouched. Through the API it was not tried: that takes an account.
+
+Found on production after the first deploy, and fixed the same day: behind
+Caddy two of its baseline headers arrived twice on the sign-in's pages —
+`X-Content-Type-Options` and `Referrer-Policy`, which the pages send
+themselves. Caddy defers both since (`?`, `backend/caddy/Caddyfile`): set
+only where the answer carries none.
 
 ## Dev stack
 
@@ -3968,3 +3979,13 @@ above.
   where the default browser opens — 22 checks — and QGIS's run-through
   through that agent (the proposal, §12, "State of phase B"). Firefox and
   Safari were not run.
+- Production, on 5 December 2026, after the deploys — without an account:
+  health; the companions' list answered 401; a signed-out browser was sent
+  to the app's sign-in with the way back; the page that says no, in German;
+  behind Caddy the page's own policy and its referrer policy, each once; a
+  credential nobody has was refused with `invalid_grant` — 503 would say the
+  table is not there — and revoke answered 200 to it. Each of Caddy's four
+  baseline headers arrived once on seven answers: health, the auth server's
+  JSON, its page, its redirect (no body, a `no-referrer` of its own),
+  PostgREST, Electric and the OGC service. A headless Chromium showed the
+  released app's sign-in page (0.1.199) without an error.

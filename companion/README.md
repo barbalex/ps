@@ -32,7 +32,10 @@ only where it has none, which the window says. The app's settings list the
 companions and end their sign-in. The shell's check plays the browser's part
 with requests (Tests); the sign-in was seen once as a person makes it, with
 the real shell and a real Chromium — the run that found what requests could
-not (Open).
+not (Open). The server's side is on production since 5 December 2026 — the
+table applied by hand, in one transaction, before the image that reads it was
+deployed (dev-documentation.md, chapter 23, "Production"); the companion
+itself still reaches the development stack only.
 
 Not for users yet: the addresses are the development stack's, and it is
 started by hand.
