@@ -1,8 +1,10 @@
 # Fast feedback gate: lint, unit tests (real SQL schema in in-memory
 # PGlite — no backend needed), SQL-sync and i18n punctuation checks.
-# The companion job type-checks and tests the desktop companion on its own
-# install (companion/test); the parity tests that tie it to the app run in
-# verify. E2E stays local: it needs Caddy plus the backend-dev docker stack.
+# The companion job type-checks, builds and tests the desktop companion on
+# its own install (companion/test), without Electron's binary: nothing here
+# launches it; the parity tests that tie it to the app run in verify. E2E
+# stays local: it needs Caddy plus the backend-dev docker stack — as does the
+# shell's own check (companion/test/desktop).
 name: CI
 
 on:
@@ -30,6 +32,10 @@ jobs:
   # come from everywhere in the app
   companion:
     runs-on: ubuntu-latest
+    env:
+      # Electron's binary is downloaded by its package's install script, and
+      # is about 100 MB nothing here runs: the shell is built, not started
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
     defaults:
       run:
         working-directory: companion

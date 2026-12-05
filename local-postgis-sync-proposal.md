@@ -470,6 +470,13 @@ window exists, and the platform's service mechanism otherwise. It alone opens
 the local database and listens on loopback. The window is a client of the
 agent's small local protocol and holds no database access.
 
+As built in phase B, part 1: the agent is a child of the Electron main
+process, started with a channel, and the window is not its client directly —
+it reaches the main process, which speaks the protocol to the agent. Four
+commands exist: `status`, `pause`, `resume` and `stop`. Pausing is not
+stopping: the database and the socket stay, so a GIS keeps its connection
+(§12, "State of phase B").
+
 ### Responsibilities
 
 The window offers:
@@ -1003,6 +1010,87 @@ install on every supported system and architecture, and the installer tested
 by a non-developer GIS user. In total with steps 0 and A, roughly 21–27
 working days to the pilot.
 
+**State of phase B, part 1 (2026-12-05).** Built in `companion/src/main/`
+and `companion/src/renderer/`, and working from the checkout against the dev
+stack: the Electron shell, the tray, the agent in a process of its own, and
+the local protocol. Not for users yet — it signs in as phase A does, and
+there is no installer.
+
+- **Three programs, one runtime.** The Electron main process holds no
+  database: it starts the agent as a child with a channel, under Electron's
+  own binary as Node (`ELECTRON_RUN_AS_NODE`). Electron 45.6.1 brings Node
+  24.23, which strips types by default, so the agent runs from its files as
+  the script does — nothing of it is bundled, and the script is unchanged.
+  The whole suite of the package passes under that Node as under Node 26: 165
+  tests. Only the main process, the preload and the window are bundled.
+- **The local protocol** (`src/agent/protocol.ts`, `control.ts`): four
+  commands over the channel — `status`, `pause`, `resume` and `stop` — each
+  answered under its id; the status is pushed whenever it changed, and a
+  `fatal` event precedes the death of a failed start, so the parent knows why
+  and does not start the agent again. Nothing in a message is evaluated.
+  Measured against the dev stack through the channel: a pause answered in
+  10 ms, a resume with every stage applied again in under a second.
+- **Pausing keeps the database served.** Paused, the agent unsubscribes the
+  shapes and sends no edit; the database and the socket stay, so a GIS keeps
+  its connection. Resuming subscribes anew — the library releases its
+  per-table lock in `unsubscribe()`, read in its source. That is the
+  distinction §6 asks for, between pausing and stopping.
+- **The supervisor** (`src/main/supervisor.ts`). An agent that goes away
+  unexpectedly is started again after 1, 2, 4, 8 and 16 s, then left alone;
+  one that said why it dies, or could not be spawned, is not. A stop is asked
+  for, then SIGTERM after 15 s, SIGKILL after 5 more. Its tests found two
+  faults before anything ran outside them: a spawn failure counted as a death
+  and was retried, and a stop while a restart was due let the timer start the
+  agent anyway.
+- **The window is sandboxed**, with context isolation and without Node. It
+  reaches the main process through eight calls and nothing else
+  (`preload.ts`; the allowlist is `bridge.ts`), each doing one fixed thing
+  and none taking anything from the window but a number of log lines. The
+  page's policy fetches nothing (`connect-src 'none'`); in development the
+  reload server is allowed, and nothing else. One thing was learned: a
+  sandboxed window takes no ESM preload (Electron's documentation), so the
+  preload is built as CommonJS while the main process is ESM — the sandbox
+  was not given up for the convenience.
+- **What it shows.** The tray: show the window, the state, pause or resume,
+  restart the agent, quit. The window (React, plain CSS, every word in one
+  file): the state, and the agent's reason as a line of its own where there
+  is one; the sync's progress, errors and the service when it was not
+  reached; the last scope reconciliation; the edits; what a GIS connects
+  with; the agent's last lines, following the newest. It pauses and resumes,
+  restarts the agent and opens the data directory. Closing the window is not
+  quitting.
+- **The shell's check** (`npm run test:desktop`): Playwright on the built app
+  against the dev stack, three runs over a data directory and a profile of
+  their own, 38 s in all. From empty to "Up to date" and a GIS connected on
+  the port the window shows; paused, with the GIS's connection still working;
+  resumed; the window closed with the agent serving, and shown again; a quit
+  that ends the agent and frees the lock. A start refused for want of a
+  password, not tried again on its own, and once more when asked. One refused
+  while another agent holds the data directory — the test itself does — and
+  started anew once it lets go. The development mode (`npm run desktop`) was
+  run by hand: served by the reload server under its policy, with no
+  violation and no console error, and ended by an interrupt with the agent's
+  lock released. A shell killed with SIGTERM: the agent ended and released
+  the lock within half a second, on its channel closing.
+- **QGIS's run-through passes in full against the agent the shell started**,
+  over the default data directory: four layers at once in 1.1 s, a move saved
+  in 23 ms and pending at once, the server's row back in 3.4 s, the place
+  restored in 3.9 s; the agent still up to date afterwards, no edit left.
+- **Boundaries, held twice.** ESLint: `src/main` imports nothing from outside
+  `companion/src`, no database or sync package, and from the agent
+  `protocol.ts` and `caddy.ts` only; `src/renderer` no Node, no Electron,
+  React and nothing else, and from the main process values only from
+  `state.ts` and `bridge.ts`. The parity test holds the same on the text,
+  and that the bridge and its answers cover the allowlist whole. Each ESLint
+  rule was seen failing on a file written to break it.
+- **Not yet, and for part 4.** Chromium's sandbox. On the machine this was
+  built on (Ubuntu 26.04, which denies unprivileged user namespaces) a
+  checkout's Electron dies at start — `SIGTRAP` — because its sandbox helper
+  is not setuid root; every run here was made with `--no-sandbox`, which is
+  for development only. An installer's postinst makes the helper setuid root.
+  The tray itself was not seen: it needs a host on the desktop, and its icon,
+  tooltip and menu are the owner's to look at.
+
 ### C. Supported release (5–8 days)
 
 Startup integration of the opt-in agent, server-side narrowing of the
@@ -1100,7 +1188,12 @@ it for the companion, without the companion's install:
   and its `postinstall` runs the same
   [`scripts/patch-pglite-sync.mjs`](scripts/patch-pglite-sync.mjs), which
   takes the directory to patch since phase A;
-- what is mirrored is what the sync script names, and nothing else.
+- what is mirrored is what the sync script names, and nothing else;
+- the shell's boundaries since phase B: the main process holds no database
+  and takes from the agent its protocol and the dev stack's certificate only;
+  the window has no Node and no Electron, imports React and nothing else, and
+  takes from the main process the state in words and the bridge; its page
+  fetches nothing; the bridge and its answers are the allowlist, whole.
 
 The extracted shape construction has unit tests on the real definitions
 (`tests/syncShapes.test.ts`) in the same run. CLAUDE.md has the rule in the
@@ -1122,11 +1215,13 @@ after.
 ### CI
 
 The parity test runs in the existing `verify` job. A second job installs the
-companion and runs its type-check and unit tests. It runs always, not only on
-changes under `companion/`: its `postinstall` runs the repository's patch, and
-the files mirrored into the folder come from everywhere in the app. There is
-nothing to build yet; packaging comes with phase B, and signed installers from
-tags only (§14).
+companion and runs its type-checks, the build of its shell and its unit
+tests — without Electron's binary (`ELECTRON_SKIP_BINARY_DOWNLOAD`), which
+nothing there launches. It runs always, not only on changes under
+`companion/`: its `postinstall` runs the repository's patch, and the files
+mirrored into the folder come from everywhere in the app. The shell's own
+check stays local, as e2e does: it needs the dev stack and a desktop. Signed
+installers come from tags only (§14).
 
 ## 14. Finding the download, and the tile on the home page
 
@@ -1312,11 +1407,26 @@ lists the checks and their numbers; §12 has the result.
 
 Not run: the QGIS window itself, other GIS than QGIS, any installer. The
 headless agent of phase A is built and was run against the development stack
-(§12, "State of phase A"); everything from phase B on is a proposed design
-with acceptance gates, not a claimed result. The estimates are judgments.
+(§12, "State of phase A"); so is the Electron shell of phase B's first part,
+from a checkout and with Chromium's sandbox off (§12, "State of phase B") —
+its tray was not seen, for want of eyes on the desktop. Everything else from
+phase B on is a proposed design with acceptance gates, not a claimed result.
+The estimates are judgments.
 
 ## History
 
+- **2026-12-05, phase B begins: the shell around the agent.** Electron's
+  main process starts the agent in a process of its own, under Electron's
+  Node, and speaks a local protocol to it — four commands, answers under
+  their id, the status pushed, a `fatal` before a failed start (§6). Pausing
+  keeps the database served: a GIS keeps its connection while the sync is
+  paused, and after the window is closed. The window is sandboxed and reaches
+  the main process through eight calls; its policy fetches nothing. The
+  agent's suite passes under the Node that Electron brings, so it runs there
+  unbundled. Found on the way: a sandboxed window takes no ESM preload, and a
+  checkout's Electron cannot start its Chromium sandbox on a Linux that
+  denies unprivileged user namespaces — both written down for the hardening
+  (§12).
 - **2026-12-05, the sync takes the rows that leave.** The web app and the
   agent share `syncMoveOuts.ts`: the tags of every row are kept, a `move-out`
   leaves its row without one, and the library's patched commit takes the row

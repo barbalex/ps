@@ -1,20 +1,30 @@
-# The desktop companion's agent
+# The desktop companion
 
 A local PostGIS database on the user's own computer, synced with the signed-in
 user's data, served on loopback for a GIS — with views through which the user
 edits geometries in QGIS or another GIS, under their own roles. The proposal
 is [local-postgis-sync-proposal.md](../local-postgis-sync-proposal.md); this
-package is phase A of its §12: the headless agent, as a script against the
-development stack. The Electron window, the desktop sign-in and the installers
-are phases B and C.
+package is its §12 so far: phase A, the headless agent, as a script against
+the development stack, and the first part of phase B, the Electron shell
+around it — a tray, a window, and the agent in a process of its own. The
+desktop sign-in and the installers are still to come.
 
 ## Status
 
 **Phase A, complete, working against the development stack.** QGIS 3.40 reads
 and edits through it (see below). The local database is PGlite — decided by
 the owner on 2026-12-04, after step 0; a native PostgreSQL is not built
-(proposal, §12). Not for users yet: it signs in with e-mail and password of
-the development stack's preview user, and it is started by hand.
+(proposal, §12).
+
+**Phase B, part 1: the Electron shell**, from this checkout against the
+development stack (`npm run desktop`, below). A GIS keeps its connection
+while the sync is paused and after the window is closed; QGIS's run-through
+passes against the agent the shell started. Not seen yet: the tray itself
+(needs a host on the desktop), and an installer's Electron, whose Chromium
+sandbox starts (below).
+
+Not for users yet: it signs in with e-mail and password of the development
+stack's preview user, and it is started by hand.
 
 ## Requirements
 
@@ -22,6 +32,7 @@ the development stack's preview user, and it is started by hand.
 - The development stack running (`cd backend-dev && docker compose up -d`) and
   Caddy's local certificate where the stack is HTTPS
 - QGIS, to work with the database from a GIS
+- For the shell: a desktop, and — for the tray — a place to show one
 
 ## Run
 
@@ -52,6 +63,69 @@ The addresses default to the development stack; `PS_ELECTRIC_URL`,
 
 Only one agent serves a data directory (`agent.lock` in it, with the pid). The
 database is served on `127.0.0.1` only. Stop the agent with Ctrl-C or SIGTERM.
+
+## The shell
+
+Phase B of the proposal (§6), its first part: Electron around the agent — the
+tray, the window, and the agent in a process of its own. From this checkout:
+
+```bash
+npm run build                   # the shell: the main process, the preload and the window → dist/
+npm run shell                   # starts it, as an installer would
+npm run desktop                 # the same from the sources, rebuilt and reloaded as they change
+PS_PASSWORD=…                   # as for the agent; PS_DATA_DIR names another data directory
+```
+
+Both take Electron's arguments after a `--`. The agent takes the rest from
+the environment as `npm start` does, and runs under the Node that Electron
+brings (24.23, which strips TypeScript itself): from its files, as the script
+does — nothing of it is bundled, and `npm start` is unchanged.
+
+- **The tray** shows the state in its tooltip and has: Show window, the state,
+  Pause syncing or Resume syncing, Restart agent, Quit. Closing the window is
+  not quitting — the agent goes on serving a GIS; it ends with Quit, which
+  ends the agent first.
+- **The window** shows the state and, where there is one, the agent's own
+  reason; the sync's progress, errors, the service when it was not reached,
+  the last scope reconciliation and whether a GIS client holds the sync back;
+  the edits; what a GIS connects with, and the connection string for the
+  clipboard; the agent's last lines. It pauses and resumes the sync, restarts
+  the agent and opens the data directory.
+- **Paused, the database stays served.** The agent reads no shape and sends
+  no edit until resumed; the database and the socket stay, so a GIS keeps its
+  connection. Resuming subscribes the shapes anew.
+- **The agent is started again when it goes away unexpectedly** — after a
+  second, then two, four, eight and sixteen; after the fifth time it is left
+  alone. One that said why it dies (no password, the data directory held by
+  another agent) or could not be started is not tried again: the reason is
+  shown, and Restart agent is the way out. A stop is asked for, then SIGTERM
+  after 15 s, SIGKILL after 5 more.
+- **The agent's output** is kept in memory for the window and in
+  `agent.log` under the user data directory (`~/.config/ps-companion/` on
+  Linux): 5 MB at most, with one copy of what was.
+- **The window has no Node, no file system and no database.** It is sandboxed,
+  with context isolation, and reaches the main process through eight calls
+  and nothing else — the allowlist is `src/main/bridge.ts`, and
+  `src/main/preload.ts` is the only bridge. Each call does one fixed thing;
+  none takes anything from the window but a number of log lines. The page's
+  policy fetches nothing. The main process holds no database either: the agent
+  alone opens it. ESLint and the parity test hold both lines (CLAUDE.md,
+  "Desktop companion").
+- **The preload is CommonJS, the main process ESM.** A sandboxed window takes
+  no ESM preload (Electron's documentation, "Process Model: Preload Scripts"),
+  and the sandbox is not given up for it.
+- **Chromium's sandbox on Linux.** Electron wants it on, and an installer's
+  Electron has it: its helper is made setuid root when the package is
+  installed. A checkout's has not been, and where the kernel denies
+  unprivileged user namespaces (Ubuntu 24.04 and later) the shell then dies
+  at start. For development, start it with the sandbox off — and not on a
+  machine you do not trust:
+
+  ```bash
+  npm run desktop -- --no-sandbox
+  npm run shell -- --no-sandbox
+  PS_DESKTOP_NO_SANDBOX=1 npm run test:desktop
+  ```
 
 ## Connect a GIS
 
@@ -151,8 +225,9 @@ scope reconciliation, edits and connections.
 ## Tests
 
 ```bash
-npm run verify               # type-check + the unit tests
+npm run verify               # both type-checks + the build + the unit tests
 npm test                     # the unit tests only
+npm run test:desktop         # the shell's check, on the built app — see below
 ```
 
 They run on in-memory PGlite with the browser's real schema, with real
@@ -163,32 +238,60 @@ for the service (`test/moveOuts.test.ts`): **bump
 `scripts/patch-pglite-sync.mjs` → they have to pass**, the gate and the hooks
 work with the packages' internals.
 
-What ties the agent to the app runs with the repository's tests, without this
-package's install: `tests/companionParity.test.ts` (CLAUDE.md, "Desktop
-companion").
-
-A run-through with the real QGIS, against a running agent:
+The shell's parts are tested without Electron: the supervisor over an agent
+process of the test's, with the clock in the test's hand (`test/main/`); the
+window's cards rendered in Node (`test/renderer/`). The whole suite passes
+under the Node that Electron brings, as it has to — the agent runs there:
 
 ```bash
-python3 scripts/qgis-check.py --port 55432
+ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron node_modules/vitest/vitest.mjs run
 ```
 
-It moves one place and moves it back; both go through the server.
+What ties the companion to the app runs with the repository's tests, without
+this package's install: `tests/companionParity.test.ts` (CLAUDE.md, "Desktop
+companion").
+
+Two run-throughs against the development stack, by hand:
+
+```bash
+PS_PASSWORD=… npm run test:desktop                       # the shell as built, on your desktop
+python3 scripts/qgis-check.py --port 55432               # the real QGIS, against a running agent
+```
+
+The first is Playwright on the real Electron app. It builds first, then starts
+the shell three times over a data directory and a profile of its own: the
+state reached and a GIS connected on the port the window shows; pause and
+resume; the window closed with the agent still serving; a quit that ends the
+agent and frees the lock; a start refused for want of a password, not tried
+again on its own; one refused while another agent holds the data directory,
+and started anew when asked. It opens the window on the desktop while it runs.
+
+The second moves one place and moves it back; both go through the server.
 
 ## Layout
 
 ```text
-src/agent/   the agent — main.ts is the entry point
-src/shared/  generated: the files `npm run sync-sql` mirrors here. Never edited by hand
-test/        the unit tests
+src/agent/     the agent — main.ts is the entry point; protocol.ts and control.ts speak to the shell
+src/main/      the Electron main process: the supervisor, the tray, the window, the log, the bridge
+src/renderer/  the window (React, plain CSS); texts.ts has every word
+src/shared/    generated: the files `npm run sync-sql` mirrors here. Never edited by hand
+build/         the icons, from the application's rose (scripts/icons.py)
+test/          the unit tests; test/desktop the shell's check
 ```
 
 The agent imports from `src/shared/` only, never from the web app; a shared
 file imports nothing but shared files and types (ESLint enforces both, and so
-does the parity test).
+does the parity test). The main process takes from the agent its protocol and
+the certificate of the dev stack only, and no database package; the window
+imports React and nothing else, no Node, no Electron, and takes from the main
+process the state in words and the bridge (the same two hold it).
 
 ## Open
 
+- The tray itself was not seen: whether a desktop has a host for it decides
+  how it looks, and whether closing the window quits instead (by design).
+- Chromium's sandbox off in a checkout (above): an installer makes the helper
+  setuid root — with the hardening, the fourth part of phase B.
 - The desktop sign-in (proposal, §8): this signs in with a password.
 - A column name that outlives a renamed field (proposal, §5): the column
   follows the field's name.

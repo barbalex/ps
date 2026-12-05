@@ -19,5 +19,7 @@
     "noFallthroughCasesInSwitch": true,
     "skipLibCheck": true
   },
-  "include": ["src/**/*", "test/**/*"]
+  // the window (src/renderer) is typed against the browser's libraries — tsconfig.web.json — as are its tests
+  "include": ["src/agent/**/*", "src/main/**/*", "test/**/*"],
+  "exclude": ["test/renderer"]
 }

@@ -1,0 +1,325 @@
+import { isAgentStatus, type AgentStatus } from '../agent/protocol.ts'
+
+/**
+ * Starts the agent, speaks the local protocol to it, and decides when it is
+ * started again — local-postgis-sync-proposal.md, §6: the agent runs in a
+ * process of its own, a child of the Electron app; it alone opens the local
+ * database and listens on loopback.
+ *
+ * Without Electron, so that a test can hand it a process of its own: what it
+ * needs of the agent's process is `AgentProcess`, and `spawn` is given. The
+ * Electron side is in index.ts.
+ */
+
+/** what the supervisor needs of the agent's process — a child_process.ChildProcess does */
+export type AgentProcess = {
+  readonly pid: number | undefined
+  on(event: 'message', listener: (message: unknown) => void): unknown
+  on(
+    event: 'exit',
+    listener: (code: number | null, signal: NodeJS.Signals | null) => void,
+  ): unknown
+  /** the process could not be spawned, could not be messaged, could not be killed */
+  on(event: 'error', listener: (error: Error) => void): unknown
+  /** a command on the channel the agent was started with */
+  send(message: unknown): unknown
+  kill(signal: NodeJS.Signals): unknown
+}
+
+/** starts the agent: with the arguments and the environment the Electron side chose */
+export type Spawn = () => AgentProcess
+
+/** the pause before each new start after the agent went away unexpectedly */
+export const RESTART_DELAYS_MS = [1_000, 2_000, 4_000, 8_000, 16_000]
+/** how long the agent has to answer a command */
+export const ANSWER_TIMEOUT_MS = 30_000
+/** how long the agent has to end after it was told to stop, then after SIGTERM */
+export const GRACE_MS = { stop: 15_000, term: 5_000 }
+
+export type Phase =
+  | 'starting'
+  | 'running'
+  /** the agent reports that the sync is paused */
+  | 'paused'
+  | 'stopping'
+  /** ended as it was told to */
+  | 'stopped'
+  /** the agent would not start, and says why: it is not started again */
+  | 'refused'
+  /** went away unexpectedly; a new start is due */
+  | 'restarting'
+  /** went away unexpectedly once too often: it is not started again */
+  | 'failed'
+
+/** what the tray and the window show of the agent */
+export type SupervisorView = {
+  phase: Phase
+  /** why the agent is not started again, or why a new start is due — its own words where it said */
+  reason: string | null
+  /** when the next start is due, while one is pending */
+  retryAt: number | null
+  /** how often the agent was started again after it went away unexpectedly */
+  restarts: number
+  /** what the agent last reported; null before it did and after it ended */
+  status: AgentStatus | null
+}
+
+export type Supervisor = {
+  readonly view: SupervisorView
+  /** tells whenever the view changed */
+  onChange(listener: (view: SupervisorView) => void): () => void
+  /** starts the agent, from wherever it is */
+  start(): void
+  /** has the agent pause or resume the sync; refused when it cannot */
+  pause(): Promise<void>
+  resume(): Promise<void>
+  /** ends the agent as gently as it lets itself be: asked, then SIGTERM, then SIGKILL */
+  stop(): Promise<void>
+  /** ends what is there and starts anew — the way out of refused, failed and stopped */
+  restart(): Promise<void>
+}
+
+type Pending = {
+  resolve: (result: unknown) => void
+  reject: (error: Error) => void
+  timer: ReturnType<typeof setTimeout>
+}
+
+export const createSupervisor = (spawn: Spawn): Supervisor => {
+  let phase: Phase = 'stopped'
+  let reason: string | null = null
+  let retryAt: number | null = null
+  let restarts = 0
+  let status: AgentStatus | null = null
+  let process: AgentProcess | null = null
+  const pending = new Map<number, Pending>()
+  let nextId = 1
+  let restartTimer: ReturnType<typeof setTimeout> | null = null
+  let killTimer: ReturnType<typeof setTimeout> | null = null
+  let stopping: Promise<void> | null = null
+  /** resolves the stop under way once the agent is gone */
+  let ended: (() => void) | null = null
+  /** why the agent said it dies, before it did */
+  let dyingOf: string | null = null
+  const listeners = new Set<(view: SupervisorView) => void>()
+
+  const view = (): SupervisorView => ({
+    phase,
+    reason,
+    retryAt,
+    restarts,
+    status,
+  })
+  const changed = () => {
+    for (const listener of [...listeners]) listener(view())
+  }
+  const set = (next: Phase, why: string | null = null) => {
+    phase = next
+    reason = why
+    changed()
+  }
+
+  /** answers every command that was asked and will not be answered */
+  const abandon = (error: string) => {
+    const asked = [...pending.values()]
+    pending.clear()
+    for (const { reject, timer } of asked) {
+      clearTimeout(timer)
+      reject(new Error(error))
+    }
+  }
+
+  /** the agent is gone — or never was; nothing more is asked of it */
+  const gone = (own: AgentProcess) => {
+    if (own !== process) return
+    process = null
+    status = null
+    abandon('the agent ended')
+    if (killTimer !== null) {
+      clearTimeout(killTimer)
+      killTimer = null
+    }
+    ended?.()
+    ended = null
+  }
+
+  /** the agent went away: what that means depends on whether it was meant to */
+  const wentAway = (own: AgentProcess, withWhat: string) => {
+    if (own !== process) return
+    // a process without a pid never ran: the binary it is was not there
+    const neverWas = own.pid === undefined
+    gone(own)
+    if (phase === 'stopping') {
+      set('stopped')
+    } else if (dyingOf !== null) {
+      set('refused', dyingOf)
+    } else if (neverWas) {
+      set('refused', 'as it could not be started')
+    } else if (restarts >= RESTART_DELAYS_MS.length) {
+      set(
+        'failed',
+        `went away ${restarts + 1} times, the last of it ${withWhat}`,
+      )
+    } else {
+      const delay = RESTART_DELAYS_MS[restarts]!
+      restarts += 1
+      retryAt = Date.now() + delay
+      set('restarting', `went away ${withWhat}`)
+      restartTimer = setTimeout(() => {
+        restartTimer = null
+        retryAt = null
+        start()
+      }, delay)
+    }
+  }
+
+  const start = () => {
+    if (process !== null) return
+    if (restartTimer !== null) {
+      clearTimeout(restartTimer)
+      restartTimer = null
+    }
+    retryAt = null
+    dyingOf = null
+    set('starting')
+    let own: AgentProcess
+    try {
+      own = spawn()
+    } catch (error) {
+      set('refused', error instanceof Error ? error.message : String(error))
+      return
+    }
+    process = own
+    own.on('message', (message) => {
+      if (own !== process) return
+      if (typeof message !== 'object' || message === null) return
+      const told = message as Record<string, unknown>
+      // shown as the agent reports it: the channel is the agent's — but
+      // only what is a status
+      if (told.event === 'status') {
+        if (!isAgentStatus(told.status)) return
+        status = told.status
+        if (phase === 'starting' || phase === 'running' || phase === 'paused') {
+          set(status.paused ? 'paused' : 'running')
+        }
+        return
+      }
+      if (told.event === 'fatal') {
+        dyingOf =
+          typeof told.error === 'string' ?
+            told.error
+          : 'the agent did not say why'
+        return
+      }
+      if (typeof told.id === 'number' && typeof told.ok === 'boolean') {
+        const asked = pending.get(told.id)
+        if (!asked) return
+        pending.delete(told.id)
+        clearTimeout(asked.timer)
+        if (told.ok) asked.resolve(told.result)
+        else {
+          asked.reject(
+            new Error(
+              typeof told.error === 'string' ?
+                told.error
+              : 'refused without saying why',
+            ),
+          )
+        }
+      }
+    })
+    // could not be spawned: there is nothing, and it says why — it is not
+    // tried again. A message that could not be delivered is no death: the
+    // exit says when it is gone.
+    own.on('error', (error) => {
+      if (own.pid !== undefined || own !== process) return
+      gone(own)
+      set('refused', `as it could not be started: ${error.message}`)
+    })
+    own.on('exit', (code, signal) =>
+      wentAway(own, signal === null ? `with code ${code}` : `on ${signal}`),
+    )
+  }
+
+  const request = (command: 'pause' | 'resume' | 'stop'): Promise<unknown> =>
+    new Promise((resolve, reject) => {
+      const own = process
+      if (own === null) {
+        reject(new Error('the agent is not running'))
+        return
+      }
+      const id = nextId++
+      const timer = setTimeout(() => {
+        pending.delete(id)
+        reject(
+          new Error(
+            `the agent did not answer "${command}" in ${ANSWER_TIMEOUT_MS / 1000} s`,
+          ),
+        )
+      }, ANSWER_TIMEOUT_MS)
+      pending.set(id, { resolve, reject, timer })
+      try {
+        own.send({ id, command })
+      } catch (error) {
+        pending.delete(id)
+        clearTimeout(timer)
+        reject(error instanceof Error ? error : new Error(String(error)))
+      }
+    })
+
+  const stop = (): Promise<void> => {
+    if (stopping) return stopping
+    const own = process
+    if (own === null) {
+      // a new start that was due is not made
+      if (restartTimer !== null) {
+        clearTimeout(restartTimer)
+        restartTimer = null
+        retryAt = null
+      }
+      if (phase !== 'stopped') set('stopped')
+      return Promise.resolve()
+    }
+    set('stopping')
+    stopping = new Promise<void>((resolve) => {
+      // it ends as it was told to, or is made to; gone() resolves
+      ended = resolve
+      void request('stop').catch(() => undefined)
+      killTimer = setTimeout(() => {
+        own.kill('SIGTERM')
+        killTimer = setTimeout(() => {
+          own.kill('SIGKILL')
+          killTimer = null
+        }, GRACE_MS.term)
+      }, GRACE_MS.stop)
+    }).finally(() => {
+      stopping = null
+    })
+    return stopping
+  }
+
+  const restart = async () => {
+    restarts = 0
+    await stop()
+    start()
+  }
+
+  return {
+    get view() {
+      return view()
+    },
+    onChange(listener) {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    },
+    start,
+    pause: async () => {
+      await request('pause')
+    },
+    resume: async () => {
+      await request('resume')
+    },
+    stop,
+    restart,
+  }
+}

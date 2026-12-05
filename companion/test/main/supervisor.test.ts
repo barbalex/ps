@@ -1,0 +1,328 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import {
+  ANSWER_TIMEOUT_MS,
+  GRACE_MS,
+  RESTART_DELAYS_MS,
+  createSupervisor,
+  type Spawn,
+  type SupervisorView,
+} from '../../src/main/supervisor.ts'
+import { aStatus } from '../statusFixture.ts'
+import { spawns } from './fakeAgent.ts'
+
+// The supervisor without Electron: an agent process of the test's, and the
+// clock in the test's hand — the restarts are timed, and so is the giving up.
+
+beforeEach(() => {
+  vi.useFakeTimers()
+})
+afterEach(() => {
+  vi.useRealTimers()
+})
+
+/** starts the supervisor, as the app does */
+const running = (spawn: Spawn) => {
+  const supervisor = createSupervisor(spawn)
+  supervisor.start()
+  return supervisor
+}
+
+describe('the supervisor of the agent', () => {
+  it('starts the agent once, and follows what it reports', () => {
+    const { spawn, processes, last } = spawns()
+    const supervisor = createSupervisor(spawn)
+    expect(supervisor.view.phase).toBe('stopped')
+
+    supervisor.start()
+    supervisor.start()
+    expect(processes).toHaveLength(1)
+    expect(supervisor.view.phase).toBe('starting')
+    expect(supervisor.view.status).toBeNull()
+
+    last().report(aStatus({ sync: { ...aStatus().sync, appliedStages: 3 } }))
+    expect(supervisor.view.phase).toBe('running')
+    expect(supervisor.view.status?.sync.appliedStages).toBe(3)
+
+    last().report(aStatus({ paused: true }))
+    expect(supervisor.view.phase).toBe('paused')
+    last().report(aStatus())
+    expect(supervisor.view.phase).toBe('running')
+  })
+
+  it('shows of the channel only what is a status, and only from the agent it started', () => {
+    const { spawn, last } = spawns()
+    const supervisor = running(spawn)
+
+    for (const notAStatus of [
+      null,
+      'status',
+      { event: 'status' },
+      { event: 'status', status: { pid: 1 } },
+      { event: 'other', status: aStatus() },
+      { id: 1, ok: true },
+    ]) {
+      last().say(notAStatus)
+    }
+    expect(supervisor.view.status).toBeNull()
+
+    last().report(aStatus())
+    expect(supervisor.view.status).toEqual(aStatus())
+
+    // an agent that went away speaks for nothing
+    const gone = last()
+    gone.exit(0)
+    gone.report(aStatus())
+    expect(supervisor.view.status).toBeNull()
+  })
+
+  it('asks the agent to pause and to resume, and waits for its answer', async () => {
+    const { spawn, last } = spawns()
+    const supervisor = running(spawn)
+
+    const pausing = supervisor.pause()
+    expect(last().sent).toEqual([{ id: 1, command: 'pause' }])
+    last().answer(1, true)
+    await expect(pausing).resolves.toBeUndefined()
+
+    const resuming = supervisor.resume()
+    expect(last().sent.at(-1)).toEqual({ id: 2, command: 'resume' })
+    last().answer(2, false, 'the service cannot be reached')
+    await expect(resuming).rejects.toThrow('the service cannot be reached')
+  })
+
+  it('gives up on a command the agent does not answer', async () => {
+    const { spawn, last } = spawns()
+    const supervisor = running(spawn)
+
+    const pausing = supervisor.pause()
+    vi.advanceTimersByTime(ANSWER_TIMEOUT_MS - 1)
+    last().answer(99, true)
+    await Promise.resolve()
+    vi.advanceTimersByTime(1)
+    await expect(pausing).rejects.toThrow('did not answer "pause" in 30 s')
+  })
+
+  it('refuses a command while the agent is not running', async () => {
+    const { spawn } = spawns()
+    const supervisor = createSupervisor(spawn)
+
+    await expect(supervisor.pause()).rejects.toThrow('the agent is not running')
+    await expect(supervisor.resume()).rejects.toThrow(
+      'the agent is not running',
+    )
+    expect(supervisor.view.phase).toBe('stopped')
+  })
+
+  it('refuses at once a command that cannot be put on the channel', async () => {
+    const { spawn, last } = spawns()
+    const supervisor = running(spawn)
+    last().alive = false
+
+    await expect(supervisor.pause()).rejects.toThrow('the channel is closed')
+    // refused, and nothing left waiting for an answer
+    last().alive = true
+    const resuming = supervisor.resume()
+    expect(last().sent).toEqual([{ id: 2, command: 'resume' }])
+    last().answer(2, true)
+    await expect(resuming).resolves.toBeUndefined()
+  })
+
+  it('stops the agent as it is asked to, and ends there', async () => {
+    const { spawn, last, processes } = spawns()
+    const supervisor = running(spawn)
+
+    const stopping = supervisor.stop()
+    expect(supervisor.view.phase).toBe('stopping')
+    expect(last().sent).toEqual([{ id: 1, command: 'stop' }])
+    last().answer(1, true)
+    last().exit(0)
+    await expect(stopping).resolves.toBeUndefined()
+
+    expect(supervisor.view.phase).toBe('stopped')
+    expect(last().killed).toEqual([])
+    // ended as it was told to: not started again
+    vi.advanceTimersByTime(10 * 60_000)
+    expect(processes).toHaveLength(1)
+  })
+
+  it('makes the agent end when it does not: SIGTERM, then SIGKILL', async () => {
+    const { spawn, last, processes } = spawns()
+    const supervisor = running(spawn)
+
+    const stopping = supervisor.stop()
+    vi.advanceTimersByTime(GRACE_MS.stop - 1)
+    expect(last().killed).toEqual([])
+    vi.advanceTimersByTime(1)
+    expect(last().killed).toEqual(['SIGTERM'])
+    vi.advanceTimersByTime(GRACE_MS.term - 1)
+    expect(last().killed).toEqual(['SIGTERM'])
+    vi.advanceTimersByTime(1)
+    expect(last().killed).toEqual(['SIGTERM', 'SIGKILL'])
+
+    last().exit(null, 'SIGKILL')
+    await expect(stopping).resolves.toBeUndefined()
+    expect(supervisor.view.phase).toBe('stopped')
+    vi.advanceTimersByTime(10 * 60_000)
+    expect(processes).toHaveLength(1)
+  })
+
+  it('does not start the agent again when it said why it dies', () => {
+    const { spawn, last, processes } = spawns()
+    const supervisor = running(spawn)
+    last().report(aStatus())
+
+    last().dieOf('set PS_PASSWORD to the password of the user')
+    last().exit(1)
+
+    expect(supervisor.view).toMatchObject({
+      phase: 'refused',
+      reason: 'set PS_PASSWORD to the password of the user',
+      status: null,
+    })
+    vi.advanceTimersByTime(10 * 60_000)
+    expect(processes).toHaveLength(1)
+  })
+
+  it('refuses at once an agent that cannot be started', () => {
+    const throwing = createSupervisor(() => {
+      throw new Error('spawn EACCES')
+    })
+    throwing.start()
+    expect(throwing.view).toMatchObject({
+      phase: 'refused',
+      reason: 'spawn EACCES',
+    })
+
+    // a child_process that could not be spawned: its pid is not, its error
+    // says why — whichever of error and exit comes first, and both may
+    const toldFirst = spawns()
+    const byError = createSupervisor(toldFirst.spawn)
+    byError.start()
+    toldFirst.last().neverWas()
+    toldFirst.last().fail(new Error('spawn electron ENOENT'))
+    toldFirst.last().exit(2, null)
+    expect(byError.view).toMatchObject({
+      phase: 'refused',
+      reason: 'as it could not be started: spawn electron ENOENT',
+    })
+
+    const goneFirst = spawns()
+    const byExit = createSupervisor(goneFirst.spawn)
+    byExit.start()
+    goneFirst.last().neverWas()
+    goneFirst.last().exit(2, null)
+    goneFirst.last().fail(new Error('spawn electron ENOENT'))
+    expect(byExit.view).toMatchObject({
+      phase: 'refused',
+      reason: 'as it could not be started',
+    })
+
+    vi.advanceTimersByTime(10 * 60_000)
+    expect(toldFirst.processes).toHaveLength(1)
+    expect(goneFirst.processes).toHaveLength(1)
+  })
+
+  it('takes a message that could not be delivered as no death', () => {
+    const { spawn, last } = spawns()
+    const supervisor = running(spawn)
+    last().report(aStatus())
+
+    last().fail(new Error('channel closed'))
+
+    expect(supervisor.view.phase).toBe('running')
+    expect(supervisor.view.status).toEqual(aStatus())
+  })
+
+  it('starts the agent again after it went away, with a growing pause — until it is enough', () => {
+    const { spawn, last, processes } = spawns()
+    const supervisor = running(spawn)
+    const now = Date.now()
+
+    last().exit(null, 'SIGKILL')
+    expect(supervisor.view).toMatchObject({
+      phase: 'restarting',
+      reason: 'went away on SIGKILL',
+      restarts: 1,
+      retryAt: now + RESTART_DELAYS_MS[0],
+      status: null,
+    })
+    vi.advanceTimersByTime(RESTART_DELAYS_MS[0]! - 1)
+    expect(processes).toHaveLength(1)
+    vi.advanceTimersByTime(1)
+    expect(processes).toHaveLength(2)
+    expect(supervisor.view).toMatchObject({
+      phase: 'starting',
+      retryAt: null,
+    })
+
+    for (const [index, delay] of RESTART_DELAYS_MS.slice(1).entries()) {
+      last().exit(1)
+      expect(supervisor.view.phase).toBe('restarting')
+      vi.advanceTimersByTime(delay! - 1)
+      expect(processes).toHaveLength(index + 2)
+      vi.advanceTimersByTime(1)
+      expect(processes).toHaveLength(index + 3)
+    }
+
+    // the sixth time is one too many
+    last().exit(1)
+    expect(supervisor.view).toMatchObject({
+      phase: 'failed',
+      reason: `went away ${RESTART_DELAYS_MS.length + 1} times, the last of it with code 1`,
+      retryAt: null,
+    })
+    vi.advanceTimersByTime(10 * 60_000)
+    expect(processes).toHaveLength(RESTART_DELAYS_MS.length + 1)
+  })
+
+  it('does not make the start that was due once it is told to stop', async () => {
+    const { spawn, last, processes } = spawns()
+    const supervisor = running(spawn)
+    last().exit(1)
+    expect(supervisor.view.phase).toBe('restarting')
+
+    await expect(supervisor.stop()).resolves.toBeUndefined()
+    expect(supervisor.view).toMatchObject({
+      phase: 'stopped',
+      retryAt: null,
+    })
+    vi.advanceTimersByTime(10 * 60_000)
+    expect(processes).toHaveLength(1)
+  })
+
+  it('restarts on request from wherever the agent is', async () => {
+    const { spawn, last, processes } = spawns()
+    const supervisor = running(spawn)
+    last().dieOf('set PS_PASSWORD')
+    last().exit(1)
+    expect(supervisor.view.phase).toBe('refused')
+
+    const restarting = supervisor.restart()
+    last().exit(0)
+    await restarting
+    expect(processes).toHaveLength(2)
+    expect(supervisor.view.phase).toBe('starting')
+
+    // and counts anew
+    last().exit(1)
+    expect(supervisor.view.phase).toBe('restarting')
+  })
+
+  it('tells the view whenever it changes', () => {
+    const { spawn, last } = spawns()
+    const supervisor = createSupervisor(spawn)
+    const told: SupervisorView['phase'][] = []
+    const untell = supervisor.onChange((view) => told.push(view.phase))
+
+    supervisor.start()
+    last().report(aStatus())
+    last().exit(1)
+    expect(told).toEqual(['starting', 'running', 'restarting'])
+
+    untell()
+    vi.advanceTimersByTime(RESTART_DELAYS_MS[0]!)
+    expect(told).toEqual(['starting', 'running', 'restarting'])
+    expect(supervisor.view.phase).toBe('starting')
+  })
+})

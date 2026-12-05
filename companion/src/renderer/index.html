@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <!--
+      Electron's security recommendations, for a window that loads its own
+      files and talks to nobody: nothing is fetched, nothing is submitted, no
+      page is embedded. The two gaps are filled by the build — with nothing
+      (electron.vite.config.ts) — and in development with the Vite server,
+      which serves the window and reloads it.
+    -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'__STYLE__; img-src 'self' data:; font-src 'self'; connect-src __CONNECT__; base-uri 'none'; form-action 'none'; object-src 'none'"
+    />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0"
+    />
+    <title>PS GIS companion</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <!-- the window's entry: next to this page — the renderer's root is this directory -->
+    <script
+      type="module"
+      src="./main.tsx"
+    ></script>
+  </body>
+</html>

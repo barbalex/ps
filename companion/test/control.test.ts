@@ -1,0 +1,211 @@
+import { describe, expect, it, vi } from 'vitest'
+
+import { attachControl, type Handlers } from '../src/agent/control.ts'
+import type { ToParent } from '../src/agent/protocol.ts'
+import { aStatus } from './statusFixture.ts'
+
+// The agent's side of the local protocol on a channel: what a command makes
+// it do, what it answers, and what it tells on its own. The channel is the
+// Electron main process's to open (src/main/supervisor.ts).
+
+/** a channel to a parent that notes everything it is told, and speaks to the agent when told to */
+const channel = (send: (message: ToParent) => void = () => undefined) => {
+  const sent: ToParent[] = []
+  let tell: (message: unknown) => void = () => {
+    throw new Error('the agent listens to no channel')
+  }
+  const control = attachControl({
+    send: (message) => {
+      sent.push(message)
+      send(message)
+    },
+    receive: (handle) => {
+      tell = handle
+    },
+  })
+  return { control, sent, tell: (message: unknown) => tell(message) }
+}
+
+/** the agent: four things a command can make it do */
+const agent = (changes: Partial<Handlers> = {}): Handlers => ({
+  status: vi.fn(() => aStatus()),
+  pause: vi.fn(),
+  resume: vi.fn(),
+  stop: vi.fn(),
+  ...changes,
+})
+
+/** the answers to commands that reached the agent are written in turn: let them */
+const settled = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
+
+describe('the agent on a channel', () => {
+  it('answers a status request with the status', async () => {
+    const status = aStatus({ paused: true })
+    const { control, sent, tell } = channel()
+    control.serve(agent({ status: () => status }))
+
+    tell({ id: 1, command: 'status' })
+    await settled()
+
+    expect(sent).toEqual([{ id: 1, ok: true, result: status }])
+  })
+
+  it('does what pause and resume say, and answers them', async () => {
+    const own = agent()
+    const { control, sent, tell } = channel()
+    control.serve(own)
+
+    tell({ id: 1, command: 'pause' })
+    tell({ id: 2, command: 'resume' })
+    await settled()
+
+    expect(own.pause).toHaveBeenCalledTimes(1)
+    expect(own.resume).toHaveBeenCalledTimes(1)
+    expect(sent).toEqual([
+      { id: 1, ok: true },
+      { id: 2, ok: true },
+    ])
+  })
+
+  it('answers with what went wrong when a command fails', async () => {
+    const { control, sent, tell } = channel()
+    control.serve(
+      agent({
+        resume: vi.fn(async () => {
+          throw new Error('the service cannot be reached')
+        }),
+      }),
+    )
+
+    tell({ id: 5, command: 'resume' })
+    await settled()
+
+    expect(sent).toEqual([
+      { id: 5, ok: false, error: 'the service cannot be reached' },
+    ])
+  })
+
+  it('answers the stop before it stops — the shutdown ends the process', async () => {
+    const { control, sent, tell } = channel()
+    let answered = false
+    control.serve(
+      agent({
+        stop: vi.fn(() => {
+          answered = sent.some((message) => 'id' in message && message.id === 9)
+        }),
+      }),
+    )
+
+    tell({ id: 9, command: 'stop' })
+    await settled()
+
+    expect(answered).toBe(true)
+    expect(sent).toEqual([{ id: 9, ok: true }])
+  })
+
+  it('answers that it is still starting until it serves', async () => {
+    const own = agent()
+    const { control, sent, tell } = channel()
+
+    tell({ id: 1, command: 'status' })
+    tell({ id: 2, command: 'pause' })
+    await settled()
+    expect(sent).toEqual([
+      { id: 1, ok: false, error: 'the agent is still starting' },
+      { id: 2, ok: false, error: 'the agent is still starting' },
+    ])
+
+    control.serve(own)
+    tell({ id: 3, command: 'pause' })
+    await settled()
+    expect(own.pause).toHaveBeenCalledTimes(1)
+  })
+
+  it('refuses what is no command, by id where the message has one — and does nothing', async () => {
+    const own = agent()
+    const { control, sent, tell } = channel()
+    control.serve(own)
+
+    tell({ id: 2, command: 'wipe' })
+    tell({ id: 3 })
+    tell({ command: 'wipe' })
+    tell('pause')
+    tell(null)
+    tell({ id: 4, command: 'pause', table: 'places', sql: 'DROP TABLE places' })
+    await settled()
+
+    expect(sent).toEqual([
+      { id: 2, ok: false, error: 'unknown command: wipe' },
+      { id: 3, ok: false, error: 'unknown command: undefined' },
+      { id: 4, ok: true },
+    ])
+    expect(own.pause).toHaveBeenCalledTimes(1)
+    expect(own.status).not.toHaveBeenCalled()
+    expect(own.resume).not.toHaveBeenCalled()
+    expect(own.stop).not.toHaveBeenCalled()
+  })
+
+  it('runs the commands one after the other, in the order they came', async () => {
+    let release!: () => void
+    const { control, sent, tell } = channel()
+    control.serve(
+      agent({
+        pause: vi.fn(() => new Promise<void>((resolve) => (release = resolve))),
+      }),
+    )
+
+    tell({ id: 1, command: 'pause' })
+    tell({ id: 2, command: 'status' })
+    await settled()
+    expect(sent).toEqual([])
+
+    release()
+    await settled()
+    expect(sent.map((message) => 'id' in message && message.id)).toEqual([1, 2])
+  })
+
+  it('tells the status when it changed, and only then', async () => {
+    const { control, sent } = channel()
+    const status = aStatus()
+
+    control.statusChanged(status)
+    control.statusChanged(aStatus())
+    control.statusChanged(aStatus({ paused: true }))
+    await settled()
+
+    expect(sent).toEqual([
+      { event: 'status', status },
+      { event: 'status', status: aStatus({ paused: true }) },
+    ])
+  })
+
+  it('tells why it dies before it does', async () => {
+    const { control, sent } = channel()
+
+    await control.fatal(new Error('set PS_PASSWORD to the password'))
+
+    expect(sent).toEqual([
+      { event: 'fatal', error: 'set PS_PASSWORD to the password' },
+    ])
+  })
+
+  it('goes on speaking to a parent that is gone', async () => {
+    // an unhandled rejection would fail this run: none may come of it
+    const own = agent()
+    const { control, sent, tell } = channel(() => {
+      throw new Error('channel closed')
+    })
+
+    control.serve(own)
+    tell({ id: 1, command: 'status' })
+    control.statusChanged(aStatus())
+    await control.fatal('the end')
+    await settled()
+
+    // it tried to tell all three, each a message of the protocol
+    expect(sent).toHaveLength(3)
+    expect(sent).toContainEqual({ id: 1, ok: true, result: aStatus() })
+    expect(sent).toContainEqual({ event: 'status', status: aStatus() })
+    expect(sent).toContainEqual({ event: 'fatal', error: 'the end' })
+  })
+})

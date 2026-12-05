@@ -1,3 +1,4 @@
+import { isBuiltin } from 'node:module'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -25,6 +26,32 @@ const list = (...parts: string[]) => readdirSync(join(repoRoot, ...parts))
 const exists = (...parts: string[]) => existsSync(join(repoRoot, ...parts))
 
 const sharedDir = ['companion', 'src', 'shared']
+
+/** every file under a directory of the repository, recursively */
+const walk = (dir: string[]): string[] =>
+  list(...dir).flatMap((name) =>
+    statSync(join(repoRoot, ...dir, name)).isDirectory() ?
+      walk([...dir, name])
+    : [join(...dir, name)],
+  )
+
+/** what a source imports, and whether for types only — erased at run time */
+const importsOf = (source: string) =>
+  [...source.matchAll(/^import\s+(type\s+)?([^;]*?)\s+from\s+'([^']+)'/gm)].map(
+    ([, typeOnly, clause, target]) => {
+      const specifiers = clause!
+        .replace(/[{}]/g, '')
+        .split(',')
+        .map((specifier) => specifier.trim())
+        .filter((specifier) => specifier !== '')
+      return {
+        target: target!,
+        typesOnly:
+          typeOnly !== undefined ||
+          specifiers.every((specifier) => specifier.startsWith('type ')),
+      }
+    },
+  )
 
 describe('the companion pins what the browser runs', () => {
   const rootPackage = JSON.parse(read('package.json'))
@@ -230,12 +257,6 @@ describe('the shared files', () => {
 
 describe('the agent', () => {
   it('reaches the app through the shared files only', () => {
-    const walk = (dir: string[]): string[] =>
-      list(...dir).flatMap((name) =>
-        statSync(join(repoRoot, ...dir, name)).isDirectory() ?
-          walk([...dir, name])
-        : [join(...dir, name)],
-      )
     const sources = walk(['companion', 'src', 'agent']).filter((file) =>
       /\.ts$/.test(file),
     )
@@ -253,6 +274,132 @@ describe('the agent', () => {
         ).toBe(true)
       }
     }
+  })
+})
+
+describe('the Electron main process', () => {
+  const sources = walk(['companion', 'src', 'main']).filter((file) =>
+    /\.ts$/.test(file),
+  )
+
+  it('holds no database, and takes from the agent its protocol and the certificate only', () => {
+    // the same boundary as the ESLint rule for companion/src/main, on the
+    // text — ESLint's resolver does not reach across the companion's package
+    expect(sources.length).toBeGreaterThan(8)
+    for (const file of sources) {
+      for (const { target } of importsOf(read(file))) {
+        const what = `${file} imports ${target}`
+        if (!target.startsWith('.')) {
+          // Electron, and the Node it brings
+          expect(
+            target === 'electron' ||
+              target.startsWith('electron/') ||
+              target.startsWith('node:') ||
+              isBuiltin(target),
+            what,
+          ).toBe(true)
+          continue
+        }
+        expect(
+          target.startsWith('./') ||
+            target === '../agent/protocol.ts' ||
+            target === '../agent/caddy.ts',
+          what,
+        ).toBe(true)
+        expect(exists('companion', 'src', 'main', target), what).toBe(true)
+      }
+    }
+  })
+
+  it('is the only one that speaks to the agent: the window is given a bridge, and nothing else', () => {
+    const bridge = read('companion', 'src', 'main', 'bridge.ts')
+    const channels = [...bridge.matchAll(/(\w+): '(companion:[\w-]+)'/g)]
+    expect(channels.map(([, name]) => name)).toEqual([
+      'view',
+      'pause',
+      'resume',
+      'stop',
+      'restart',
+      'logs',
+      'openDataDirectory',
+      'quit',
+    ])
+    const names = channels.map(([, name]) => name)
+    // the window's bridge and the main process's answers each cover the
+    // allowlist whole, and ask for nothing beside it
+    for (const [file, what] of [
+      ['preload.ts', 'the window can ask'],
+      ['ipc.ts', 'the main process answers'],
+    ] as const) {
+      const asked = [
+        ...read('companion', 'src', 'main', file).matchAll(/CHANNELS\.(\w+)/g),
+      ].map(([, name]) => name)
+      expect([...new Set(asked)].sort(), what).toEqual([...names].sort())
+    }
+  })
+})
+
+describe('the window', () => {
+  const sources = walk(['companion', 'src', 'renderer']).filter((file) =>
+    /\.tsx?$/.test(file),
+  )
+
+  it('has no Node and no Electron, and takes of the main process the state’s words and the bridge', () => {
+    // the same boundary as the ESLint rule for companion/src/renderer, on
+    // the text
+    expect(sources.length).toBeGreaterThan(5)
+    for (const file of sources) {
+      for (const { target, typesOnly } of importsOf(read(file))) {
+        const what = `${file} imports ${target}`
+        if (!target.startsWith('.')) {
+          expect(['react', 'react-dom', 'react-dom/client'], what).toContain(
+            target,
+          )
+          continue
+        }
+        if (target.startsWith('./')) continue
+        expect(
+          target === '../main/state.ts' ||
+            target === '../main/bridge.ts' ||
+            (typesOnly &&
+              (target.startsWith('../main/') ||
+                target === '../agent/protocol.ts')),
+          what,
+        ).toBe(true)
+        expect(exists('companion', 'src', 'renderer', target), what).toBe(true)
+      }
+    }
+  })
+
+  it('is a page that fetches nothing: its policy has no gap, as built', () => {
+    const page = read('companion', 'src', 'renderer', 'index.html')
+    expect(page).toContain(
+      "default-src 'none'; script-src 'self'; style-src 'self'__STYLE__;",
+    )
+    expect(page).toContain('connect-src __CONNECT__;')
+    // the gaps are the build's to fill: with nothing
+    expect(read('companion', 'electron.vite.config.ts')).toContain(
+      "fill(html, '', \"'none'\")",
+    )
+    // nothing of the window runs with a privilege the policy grants
+    for (const source of sources) {
+      expect(read(source), source).not.toMatch(/unsafe-eval/)
+      expect(read(source), source).not.toMatch(/@vitejs\/plugin-react/)
+    }
+  })
+
+  it('runs sandboxed, with context isolation and without Node', () => {
+    const window = read('companion', 'src', 'main', 'window.ts')
+    for (const setting of [
+      'sandbox: true',
+      'contextIsolation: true',
+      'nodeIntegration: false',
+      'webviewTag: false',
+    ]) {
+      expect(window, setting).toContain(setting)
+    }
+    expect(window).toContain("setWindowOpenHandler(() => ({ action: 'deny' }))")
+    expect(window).toContain('will-navigate')
   })
 })
 

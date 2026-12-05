@@ -1,0 +1,160 @@
+import { describe, expect, it, vi } from 'vitest'
+
+import {
+  CHANNELS,
+  MAX_LOG_LINES,
+  isLogCount,
+  type Bridge,
+  type CompanionView,
+} from '../../src/main/bridge.ts'
+import { registerIpc, type Ipc } from '../../src/main/ipc.ts'
+import type { SupervisorView } from '../../src/main/supervisor.ts'
+
+// The window's calls: every one of them is one fixed thing, none takes
+// anything from the window but a number of lines, and none is answered to a
+// page that is not the companion's own.
+
+const view: CompanionView = {
+  supervisor: {
+    phase: 'running',
+    reason: null,
+    retryAt: null,
+    restarts: 0,
+    status: null,
+  } satisfies SupervisorView,
+  app: {
+    version: '0.1.0',
+    electron: '45.6.1',
+    node: '24.23.0',
+    platform: 'linux x64',
+    dataDir: null,
+  },
+}
+
+const harness = () => {
+  const handlers = new Map<
+    string,
+    (event: unknown, ...args: unknown[]) => unknown
+  >()
+  const ipc: Ipc = {
+    handle: (channel, listener) => {
+      handlers.set(channel, listener)
+    },
+  }
+  const bridge: Bridge = {
+    view: vi.fn(async () => view),
+    pause: vi.fn(async () => undefined),
+    resume: vi.fn(async () => undefined),
+    stop: vi.fn(async () => undefined),
+    restart: vi.fn(async () => undefined),
+    logs: vi.fn(async () => []),
+    openDataDirectory: vi.fn(async () => undefined),
+    quit: vi.fn(async () => undefined),
+  }
+  /** the companion's own window, as an event's sender */
+  const own = { sender: { id: 7 } }
+  registerIpc(ipc, bridge, (event) => event === own)
+  const handler = (channel: string) => {
+    const found = handlers.get(channel)
+    if (found === undefined) throw new Error(`nothing handles ${channel}`)
+    return found
+  }
+  return { handlers, bridge, own, handler }
+}
+
+describe('the window’s calls', () => {
+  it('are the allowlist, and no channel beside it', () => {
+    const { handlers } = harness()
+    expect([...handlers.keys()].sort()).toEqual(Object.values(CHANNELS).sort())
+    expect(Object.values(CHANNELS)).toHaveLength(8)
+    for (const channel of Object.values(CHANNELS)) {
+      expect(channel.startsWith('companion:')).toBe(true)
+    }
+    expect(CHANNELS).toEqual({
+      view: 'companion:view',
+      pause: 'companion:pause',
+      resume: 'companion:resume',
+      stop: 'companion:stop',
+      restart: 'companion:restart',
+      logs: 'companion:logs',
+      openDataDirectory: 'companion:open-data-directory',
+      quit: 'companion:quit',
+    })
+  })
+
+  it('each does its one thing, with nothing handed over from the window', async () => {
+    const { bridge, own, handler } = harness()
+    expect(await handler(CHANNELS.view)(own)).toEqual(view)
+    expect(bridge.view).toHaveBeenCalledTimes(1)
+
+    for (const [channel, done] of [
+      [CHANNELS.pause, bridge.pause],
+      [CHANNELS.resume, bridge.resume],
+      [CHANNELS.stop, bridge.stop],
+      [CHANNELS.restart, bridge.restart],
+      [CHANNELS.openDataDirectory, bridge.openDataDirectory],
+      [CHANNELS.quit, bridge.quit],
+    ] as const) {
+      await expect(
+        handler(channel)(own, 'anything', 42, { path: '/etc' }),
+      ).resolves.toBeUndefined()
+      expect(done).toHaveBeenCalledTimes(1)
+      expect(vi.mocked(done).mock.calls).toHaveLength(1)
+      expect(vi.mocked(done).mock.calls[0]).toEqual([])
+    }
+
+    expect(
+      await handler(CHANNELS.logs)(own, 25, 'anything', { count: 0 }),
+    ).toEqual([])
+    expect(bridge.logs).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(bridge.logs).mock.calls[0]).toEqual([25])
+  })
+
+  it('are refused to anything that is not the companion’s own window', async () => {
+    const { bridge, handler } = harness()
+    for (const channel of Object.values(CHANNELS)) {
+      for (const other of [
+        { sender: { id: 8 } },
+        { sender: { id: 7, origin: 'https://example.net' } },
+        {},
+        null,
+        undefined,
+      ]) {
+        await expect(handler(channel)(other, 5)).rejects.toThrow(
+          'not this window',
+        )
+      }
+    }
+    for (const done of Object.values(bridge)) {
+      expect(done).not.toHaveBeenCalled()
+    }
+  })
+
+  it('take a number of log lines, and nothing else', async () => {
+    const { bridge, own, handler } = harness()
+    for (const count of [1, 7, MAX_LOG_LINES]) {
+      await handler(CHANNELS.logs)(own, count)
+    }
+    expect(vi.mocked(bridge.logs).mock.calls).toEqual([[1], [7], [1000]])
+
+    for (const notALineCount of [
+      0,
+      -1,
+      MAX_LOG_LINES + 1,
+      1.5,
+      NaN,
+      Infinity,
+      '5',
+      null,
+      undefined,
+      { count: 5 },
+      [5],
+    ]) {
+      await expect(handler(CHANNELS.logs)(own, notALineCount)).rejects.toThrow(
+        'a number of lines, 1 to 1000',
+      )
+      expect(isLogCount(notALineCount)).toBe(false)
+    }
+    expect(bridge.logs).toHaveBeenCalledTimes(3)
+  })
+})

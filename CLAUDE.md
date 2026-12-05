@@ -40,7 +40,7 @@ npm run test:e2e     # Playwright e2e — requires the dev stack running and Cad
 ```
 
 - Unit tests (`tests/`) never touch Docker — `tests/helpers/createTestDb.ts` boots PGlite with the real schema and provides reader/writer/designer/outsider fixtures
-- The desktop companion's own tests are the exception to the root install: `cd companion && npm install && npm run verify` (type-check + `companion/test/`). The tests that tie it to the app, `tests/companionParity.test.ts`, run with the others
+- The desktop companion's own tests are the exception to the root install: `cd companion && npm install && npm run verify` (both type-checks + the build of its Electron shell + `companion/test/`). The tests that tie it to the app, `tests/companionParity.test.ts`, run with the others
 - E2e specs (`e2e/`) provision their own users and roles against the dev stack via `e2e/helpers.ts` (`ensureUser`, `grantRoles`, `ensureProjectFixture`, `login`)
 - `E2E_EMAIL` / `E2E_PASSWORD` env vars override the account a spec uses (each spec has its own default)
 - The charts spec runs on `apflora_migrated`: `npm run apflora:import:migrated` seeds it (requires the local apf2 dump; the import restarts the electric container to drop stale shape snapshots). Without that project the spec skips
@@ -201,7 +201,7 @@ For agent-driven releases, use the [release skill](.github/skills/release/SKILL.
 | `src/sql/`           | **Auto-synced** SQL files from backend (DO NOT edit)        |
 | `backend/db/init/`   | **SQL source of truth** — edit here, run `sync-sql`         |
 | `backend-dev/`       | Development backend (auth, GBIF, docker-compose)            |
-| `companion/`         | The desktop companion's agent — own package, reaches the app through `companion/src/shared/` only |
+| `companion/`         | The desktop companion — own package: the agent and its Electron shell, reaching the app through `companion/src/shared/` only |
 | `docs/`              | Documentation system (sources in `docsMd/` and `docsHtml/`) |
 
 ### Data Flow
@@ -224,12 +224,14 @@ For agent-driven releases, use the [release skill](.github/skills/release/SKILL.
 
 ### Desktop companion
 
-`companion/` is the desktop companion's headless agent ([local-postgis-sync-proposal.md](local-postgis-sync-proposal.md), §12–§13): a local PostGIS database (PGlite) set up like the browser's, synced with the signed-in user's shapes, served on loopback for a GIS, with `gis` views through which geometry edits go to `import_own_geometries`. Phase A: a script against the dev stack — no Electron, no installer yet.
+`companion/` is the desktop companion ([local-postgis-sync-proposal.md](local-postgis-sync-proposal.md), §12–§13): a local PostGIS database (PGlite) set up like the browser's, synced with the signed-in user's shapes, served on loopback for a GIS, with `gis` views through which geometry edits go to `import_own_geometries`. Phase A, the headless agent, is complete; phase B begins with the Electron shell around it (`src/main/`, `src/renderer/`) — a script and a shell against the dev stack, no installer yet.
 
 - **An own package, not a workspace:** it pins the same PGlite and Electric versions as the root, and its postinstall runs `scripts/patch-pglite-sync.mjs` on its own `node_modules` (the script takes the directory to patch)
-- **It reaches the app through `companion/src/shared/` only** — generated copies, never edited by hand. `npm run sync-sql` mirrors the shape definitions, the whole of `src/sql/` and the sync modules there. A shared file imports nothing but shared files and types, and the agent imports nothing from outside `companion/src` (ESLint, on the import path as written)
+- **It reaches the app through `companion/src/shared/` only** — generated copies, never edited by hand, nor reformatted: they have to stay byte-identical to the app's, so name the files you change when you run Prettier, never `companion/src`. `npm run sync-sql` mirrors the shape definitions, the whole of `src/sql/` and the sync modules there. A shared file imports nothing but shared files and types, and the agent imports nothing from outside `companion/src` (ESLint, on the import path as written)
+- **The shell holds the same line, and tighter** (`src/main/` is Electron's main process, `src/renderer/` the window): the main process holds no database — no database or sync package, and from the agent only `protocol.ts` and `caddy.ts`; the window has no Node and no Electron, imports React and nothing else, and takes from the main process values only from `state.ts` and `bridge.ts`. A new call the window may make is one more channel in `bridge.ts`, answered in `ipc.ts` and exposed in `preload.ts` — nothing else reaches the window. ESLint holds it, and `tests/companionParity.test.ts` on the text
 - **Change any of these → `npm run sync-sql`, then `npx vitest run tests/companionParity.test.ts`** (it also runs in `npm test`): a shape's column list (`backend/auth/shapeDefinitions.mjs`), a file of `src/sql/` or the browser's first-run order (`SqlInitializer.tsx`), `syncShapes.ts`, `syncStages.ts`, `syncRefetch.ts`, `syncMoveOuts.ts`, `mapColumns.ts`, `import_own_geometries`, `sync_scope` (the server's answer of the user's scope, which the reconciliations read), or the PGlite and Electric versions. The test fails by name: a view reading a column a shape withholds, an editable table the geometry import does not accept, a drifted version, a first-run list out of step with the browser's
 - **The gate** (`companion/src/agent/gate.ts`) keeps the agent's transactions and the GIS clients' apart, and does so through the internals of `@electric-sql/pglite-socket`. Bump that package → `companion/test/gate.test.ts` has to pass, with real connections
+- **The shell's own check** (`cd companion && npm run test:desktop`) is Playwright on the real, built Electron app: it needs the dev stack, `PS_PASSWORD` and a desktop — it opens the window there. It builds first, so it never runs a stale `dist/`. On a Linux whose Chromium sandbox cannot start, run it with `PS_DESKTOP_NO_SANDBOX=1`
 - How to run it: [companion/README.md](companion/README.md)
 
 ### Type Generation
