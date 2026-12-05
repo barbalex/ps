@@ -1898,5 +1898,19 @@
   "offlineMapsMissingParts": "{failed} tile o oggetti mancanti",
   "offlineMapsFeaturesCounting": "gli oggetti vengono contati",
   "offlineMapsFeaturesShort": "{count} oggetti",
-  "wfsInfoNeedsConnection": "Fuori dalle aree scaricate un livello WFS non mostra informazioni offline"
+  "wfsInfoNeedsConnection": "Fuori dalle aree scaricate un livello WFS non mostra informazioni offline",
+  "settings.desktopCompanions.title": "Compagni desktop",
+  "settings.desktopCompanions.description": "Le app compagno connesse con il tuo account. Conservano una copia locale dei dati sul loro computer e riscrivono le modifiche.",
+  "settings.desktopCompanions.failed": "Impossibile caricare i compagni.",
+  "settings.desktopCompanions.none": "Nessun compagno è ancora connesso.",
+  "settings.desktopCompanions.lastUsed": "Ultimo utilizzo",
+  "settings.desktopCompanions.neverUsed": "Non ancora utilizzato",
+  "settings.desktopCompanions.signOut": "Disconnetti",
+  "settings.desktopCompanions.signOutTitle": "Disconnetti il compagno",
+  "settings.desktopCompanions.signOutWarning": "«{name}» viene disconnesso. Non riceve più dati e non ne scrive più, finché non viene connesso di nuovo lì.",
+  "settings.desktopCompanions.signOutKeepsData": "Il database locale su quel computer resta dov’è.",
+  "settings.desktopCompanions.signOutFailed": "Impossibile disconnettere il compagno.",
+  "settings.desktopCompanions.cancel": "Annulla",
+  "settings.desktopCompanions.signOutConfirm": "Disconnetti il compagno",
+  "settings.desktopCompanions.pleaseWait": "Attendere..."
 }

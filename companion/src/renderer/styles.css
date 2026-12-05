@@ -1,0 +1,305 @@
+/* The companion's window: a column of cards, the agent's state in colour.
+   Plain CSS on purpose (local-postgis-sync-proposal.md, §6: the window is
+   small, and separate from the web application). It follows the desktop's
+   light or dark; every colour is a custom property. */
+
+:root {
+  color-scheme: light dark;
+  /* the progress bar's: the state's colour, not the browser's blue */
+  accent-color: var(--ok);
+  --page: #f3f4f6;
+  --card: #ffffff;
+  --ink: #1d2126;
+  --muted: #5f6772;
+  --line: #d8dce2;
+  --ok: #1b7a4a;
+  --busy: #8a5d00;
+  --paused: #5f6772;
+  --gone: #5f6772;
+  --bad: #b3261e;
+  --stderr: #b3261e;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #1a1c20;
+    --card: #24272d;
+    --ink: #e7e9ec;
+    --muted: #a0a8b3;
+    --line: #3b4049;
+    --ok: #74d6a0;
+    --busy: #e5bd5f;
+    --paused: #a0a8b3;
+    --gone: #a0a8b3;
+    --bad: #ff9389;
+    --stderr: #ff9389;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+}
+
+body {
+  background: var(--page);
+  color: var(--ink);
+  font:
+    14px/1.5 system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    'Helvetica Neue',
+    Arial,
+    sans-serif;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  min-height: 100vh;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+h1 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+h2 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+p,
+ul,
+ol,
+dl {
+  margin: 0;
+}
+
+ul {
+  padding-left: 20px;
+}
+
+/* the agent's state, in the window's corner */
+.state {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  color: var(--muted);
+  font-weight: 600;
+  white-space: nowrap;
+  max-width: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.state--ok {
+  color: var(--ok);
+}
+
+.state--busy {
+  color: var(--busy);
+}
+
+.state--paused {
+  color: var(--paused);
+}
+
+.state--gone {
+  color: var(--gone);
+}
+
+.state--bad {
+  color: var(--bad);
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px 14px;
+}
+
+/* why the agent is not there: the agent's own words, not cut short */
+.why {
+  padding: 8px 12px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--bad);
+  overflow-wrap: anywhere;
+}
+
+/* signed out is no fault of anything */
+.why--quiet {
+  color: var(--muted);
+}
+
+/* who is signed in: a line of its own under the state */
+.signed-in {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* the board: where each card stands, so that the window needs no scrolling
+   while it has its size — the sync beside what a GIS connects with, the
+   edits beside the agent's output */
+.board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-areas:
+    'sync connections'
+    'edits log';
+  gap: 12px;
+  align-items: start;
+}
+
+/* no agent to show: its output is what there is */
+.board--idling {
+  grid-template-areas: 'log log';
+}
+
+.card--sync {
+  grid-area: sync;
+}
+
+.card--connections {
+  grid-area: connections;
+}
+
+.card--edits {
+  grid-area: edits;
+}
+
+.card--log {
+  grid-area: log;
+}
+
+@media (max-width: 620px) {
+  .board {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'sync'
+      'connections'
+      'edits'
+      'log';
+  }
+
+  .board--idling {
+    grid-template-areas: 'log';
+  }
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 110px 1fr;
+  gap: 12px;
+  padding: 3px 0;
+}
+
+.row dt {
+  color: var(--muted);
+}
+
+.row dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.row progress {
+  width: 100%;
+  height: 6px;
+  margin: 7px 0;
+  display: block;
+}
+
+.row dd code {
+  font-family:
+    ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+  font-size: 13px;
+}
+
+.connection {
+  margin: 8px 0;
+}
+
+.card button {
+  font: inherit;
+}
+
+.notice {
+  padding: 8px 12px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--card);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+button {
+  padding: 6px 14px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+  border-color: var(--muted);
+}
+
+button:disabled {
+  color: var(--muted);
+  cursor: default;
+  opacity: 0.6;
+}
+
+.log {
+  list-style: none;
+  padding: 0;
+  max-height: 188px;
+  overflow-y: auto;
+  font-family:
+    ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.log-line--stderr {
+  color: var(--stderr);
+}
+
+.muted {
+  color: var(--muted);
+}
+
+footer {
+  font-size: 12px;
+}

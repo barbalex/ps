@@ -179,6 +179,47 @@ CREATE INDEX IF NOT EXISTS auth_passkeys_user_id_idx ON auth_passkeys USING btre
 CREATE UNIQUE INDEX IF NOT EXISTS auth_passkeys_credential_id_idx ON auth_passkeys USING btree(credential_id);
 
 --------------------------------------------------------------
+-- auth_desktop_devices
+--
+-- The desktop companions signed in to an account (local-postgis-sync-proposal.md, §8):
+-- one row per companion, with the hash of its device credential.
+-- A row begins as a sign-in waiting to be completed — the authorization
+-- code it was issued, for sixty seconds — and becomes the companion once the
+-- code is exchanged. Written by the auth server only (backend/auth/desktopSignIn.mjs).
+-- The API role gets no access to it, as to every auth_* table (31_rolePolicies.sql;
+-- where the table is applied by hand, the auth server withdraws the grant at its start).
+CREATE TABLE IF NOT EXISTS auth_desktop_devices(
+  device_id uuid PRIMARY KEY DEFAULT uuidv7(),
+  user_id uuid NOT NULL REFERENCES users(user_id) ON DELETE CASCADE ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+  -- what the companion says it is: shown on the page that asks for consent, and in the settings
+  name text NOT NULL,
+  -- SHA-256 of the device credential. Never the credential. Null until the sign-in is completed
+  credential_hash text DEFAULT NULL,
+  -- the credential before the last rotation, good for ten minutes more: a companion
+  -- that was handed the new one and ended before it could store it asks again with this
+  previous_hash text DEFAULT NULL,
+  rotated_at timestamptz DEFAULT NULL,
+  -- while a sign-in waits: its authorization code, hashed, and what it was issued for
+  code_hash text DEFAULT NULL,
+  code_challenge text DEFAULT NULL,
+  redirect_uri text DEFAULT NULL,
+  code_expires_at timestamptz DEFAULT NULL,
+  last_used_at timestamptz DEFAULT NULL,
+  -- set when the user ended it: from the companion, from the settings, or by a password change
+  revoked_at timestamptz DEFAULT NULL,
+  sys_period tstzrange DEFAULT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS auth_desktop_devices_user_id_idx ON auth_desktop_devices USING btree(user_id);
+CREATE UNIQUE INDEX IF NOT EXISTS auth_desktop_devices_credential_hash_idx ON auth_desktop_devices USING btree(credential_hash) WHERE credential_hash IS NOT NULL;
+CREATE INDEX IF NOT EXISTS auth_desktop_devices_previous_hash_idx ON auth_desktop_devices USING btree(previous_hash) WHERE previous_hash IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS auth_desktop_devices_code_hash_idx ON auth_desktop_devices USING btree(code_hash) WHERE code_hash IS NOT NULL;
+
+COMMENT ON TABLE auth_desktop_devices IS 'The desktop companions signed in to an account, with the hash of each one''s device credential. A changed or reset password revokes the account''s companions (revoke_desktop_devices_on_password_change)';
+
+--------------------------------------------------------------
 -- projects
 --
 CREATE TYPE project_types_enum AS ENUM ('species', 'biotope');

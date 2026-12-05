@@ -154,4 +154,107 @@ export default [
       ],
     },
   },
+  {
+    // The Electron main process (companion/src/main) holds no database and
+    // reaches no sync service: the agent does, in a process of its own
+    // (local-postgis-sync-proposal.md, §6). From the agent it takes the local
+    // protocol and the development stack's certificate — and from nowhere
+    // outside companion/src. Held on the import path as written, as for the
+    // agent above; tests/companionParity.test.ts holds the same on the text
+    files: ['companion/src/main/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['../../*', '../../../*', '../../../../*'],
+              message:
+                'the main process imports nothing from outside companion/src (local-postgis-sync-proposal.md, §13)',
+            },
+            {
+              group: [
+                '@electric-sql/*',
+                'electric-sql',
+                '@neondatabase/*',
+                'pg',
+                'postgres',
+                'pglite',
+                '@pglite/*',
+              ],
+              message:
+                'the main process holds no database and reaches no sync service: the agent does (local-postgis-sync-proposal.md, §6)',
+            },
+            {
+              group: [
+                '../agent/*',
+                '!../agent/protocol.ts',
+                '!../agent/caddy.ts',
+              ],
+              message:
+                'from the agent the main process takes protocol.ts and caddy.ts only — the database stays the agent’s',
+            },
+            {
+              group: ['../shared/*', '../renderer/*'],
+              message:
+                'the main process reaches no sync file and no file of the window: the bridge (bridge.ts) is what the window is given',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // The window (companion/src/renderer) has no Node and no Electron: it
+    // reaches the main process through `window.companion` alone
+    // (src/main/preload.ts), takes of the main process the state in words
+    // (state.ts) and the shapes of what it is told (bridge.ts), of the agent
+    // types only — and imports React and nothing else. ESLint's resolver
+    // does not reach across the companion's package boundary, so the rule
+    // reads the import path as written; tests/companionParity.test.ts holds
+    // the same on the text
+    files: ['companion/src/renderer/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['node:*', 'electron', 'electron/*'],
+              message:
+                'the window has no Node and no Electron: it reaches the main process through window.companion alone (src/main/preload.ts)',
+            },
+            {
+              group: ['../../*', '../../../*', '../../../../*'],
+              message:
+                'the window imports nothing from outside companion/src (local-postgis-sync-proposal.md, §13)',
+            },
+            {
+              group: ['../agent/*'],
+              allowTypeImports: true,
+              message:
+                'from the agent the window takes types only (protocol.ts): it is a client of the agent, through the main process',
+            },
+            {
+              group: ['../main/*', '!../main/state.ts', '!../main/bridge.ts'],
+              allowTypeImports: true,
+              message:
+                'from the main process the window takes values from state.ts and bridge.ts only — everything else as types',
+            },
+            {
+              group: ['../shared/*'],
+              message:
+                'the window reaches nothing of the sync: it is shown what the agent reports',
+            },
+            {
+              // a package that is not React (its own files, Electron and
+              // Node have their rules above)
+              regex: '^(?!\\.|react$|react-dom(?:/|$)|electron(?:/|$)|node:)',
+              message: 'the window imports React, and nothing else',
+            },
+          ],
+        },
+      ],
+    },
+  },
 ]

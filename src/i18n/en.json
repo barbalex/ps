@@ -1894,5 +1894,19 @@
   "offlineMapsMissingParts": "{failed} tiles or features missing",
   "offlineMapsFeaturesCounting": "features are being counted",
   "offlineMapsFeaturesShort": "{count} features",
-  "wfsInfoNeedsConnection": "Outside the downloaded areas a WFS layer shows no info offline"
+  "wfsInfoNeedsConnection": "Outside the downloaded areas a WFS layer shows no info offline",
+  "settings.desktopCompanions.title": "Desktop companions",
+  "settings.desktopCompanions.description": "Companion apps signed in with your account. They keep a local copy of your data on their computer and write edits back.",
+  "settings.desktopCompanions.failed": "The companions could not be loaded.",
+  "settings.desktopCompanions.none": "No companion is signed in yet.",
+  "settings.desktopCompanions.lastUsed": "Last used",
+  "settings.desktopCompanions.neverUsed": "Not used yet",
+  "settings.desktopCompanions.signOut": "Sign out",
+  "settings.desktopCompanions.signOutTitle": "Sign out the companion",
+  "settings.desktopCompanions.signOutWarning": "“{name}” is signed out. It receives no data and writes none until it is signed in again there.",
+  "settings.desktopCompanions.signOutKeepsData": "The local database on that computer stays where it is.",
+  "settings.desktopCompanions.signOutFailed": "The companion could not be signed out.",
+  "settings.desktopCompanions.cancel": "Cancel",
+  "settings.desktopCompanions.signOutConfirm": "Sign out companion",
+  "settings.desktopCompanions.pleaseWait": "Please wait..."
 }

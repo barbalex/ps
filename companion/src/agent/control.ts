@@ -1,0 +1,175 @@
+import {
+  idOf,
+  messageOf,
+  parseCommand,
+  tellOf,
+  type AgentStatus,
+  type AskWhat,
+  type Command,
+  type ToParent,
+  type ToldResult,
+} from './protocol.ts'
+
+/**
+ * The channel the agent speaks the local protocol on (protocol.ts): what
+ * reaches the parent, and where what the parent sends is handed. The agent
+ * does not know what the channel is — the Electron main process opens one
+ * (src/main/supervisor.ts); a script has none.
+ */
+export type Transport = {
+  /** carries a message to the parent; done once it left the agent */
+  send: (message: ToParent) => Promise<void> | void
+  /** the one function the parent's messages are handed */
+  receive: (handle: (message: unknown) => void) => void
+}
+
+/** what the agent does for the protocol's commands — all a channel can make it do */
+export type Handlers = {
+  status: () => AgentStatus
+  /** no shape is read and no edit sent from now on; the database and the socket stay */
+  pause: () => Promise<void> | void
+  resume: () => Promise<void> | void
+  /** the shutdown a signal starts too */
+  stop: () => void
+}
+
+export type Control = {
+  /**
+   * From now on the commands reach the agent. Before, each is answered that
+   * it is still starting.
+   */
+  serve(handlers: Handlers): void
+  /** the status as it is now: sent when it differs from the last one sent */
+  statusChanged(status: AgentStatus): void
+  /**
+   * The agent is about to die of this — told to the parent, and waited for.
+   * With the cause where a sign-in that ended is why: then the parent does
+   * not start the agent again until the user signs in.
+   */
+  fatal(error: unknown, cause?: 'signed-out'): Promise<void>
+  /**
+   * Asks the parent for the session or for a token. What the parent said —
+   * or null: it did not answer in time, or the channel is gone.
+   */
+  ask(what: AskWhat): Promise<ToldResult | null>
+}
+
+/** how long the parent has to answer an ask */
+export const ASK_TIMEOUT_MS = 30_000
+
+/**
+ * Speaks the local protocol on a channel: commands one after the other, in
+ * the order they came, each answered under its id. Asks go the other way,
+ * each under an id of its own.
+ */
+export const attachControl = (transport: Transport): Control => {
+  let handlers: Handlers | null = null
+  let lastStatus: string | null = null
+  let queue: Promise<void> = Promise.resolve()
+  /** the asks the parent did not answer yet, by the id they went out with */
+  const waiting = new Map<number, (told: ToldResult | null) => void>()
+  let nextAskId = 1
+
+  /** a message on its way: whether it left — a parent that is gone is no error here */
+  const post = (message: ToParent): Promise<boolean> =>
+    Promise.resolve()
+      .then(() => transport.send(message))
+      .then(
+        () => true,
+        () => false,
+      )
+
+  transport.receive((message) => {
+    // the parent's answer to an ask
+    const tell = tellOf(message)
+    if (tell !== null) {
+      waiting.get(tell.id)?.(tell.told)
+      waiting.delete(tell.id)
+      return
+    }
+    let command: Command
+    try {
+      command = parseCommand(message)
+    } catch (error) {
+      // refused by name, where the message has an id to answer under
+      const id = idOf(message)
+      if (id !== null) void post({ id, ok: false, error: messageOf(error) })
+      return
+    }
+    const current = handlers
+    if (current === null) {
+      void post({
+        id: command.id,
+        ok: false,
+        error: 'the agent is still starting',
+      })
+      return
+    }
+    queue = queue.then(async () => {
+      try {
+        switch (command.command) {
+          case 'status':
+            await post({
+              id: command.id,
+              ok: true,
+              result: current.status(),
+            })
+            return
+          case 'pause':
+            await current.pause()
+            break
+          case 'resume':
+            await current.resume()
+            break
+          case 'stop':
+            // answered first: the shutdown ends the process
+            await post({ id: command.id, ok: true })
+            current.stop()
+            return
+        }
+        await post({ id: command.id, ok: true })
+      } catch (error) {
+        await post({ id: command.id, ok: false, error: messageOf(error) })
+      }
+    })
+  })
+
+  return {
+    serve(own) {
+      handlers = own
+    },
+    statusChanged(status) {
+      const text = JSON.stringify(status)
+      if (text === lastStatus) return
+      lastStatus = text
+      void post({ event: 'status', status })
+    },
+    fatal(error, cause) {
+      return post({
+        event: 'fatal',
+        error: messageOf(error),
+        ...(cause ? { cause } : {}),
+      }).then(() => undefined)
+    },
+    ask(what) {
+      return new Promise((resolve) => {
+        const id = nextAskId++
+        const timer = setTimeout(() => {
+          waiting.delete(id)
+          resolve(null)
+        }, ASK_TIMEOUT_MS)
+        waiting.set(id, (told) => {
+          clearTimeout(timer)
+          resolve(told)
+        })
+        void post({ ask: { id, what } }).then((left) => {
+          // the channel is gone: nothing will answer
+          if (!left && waiting.delete(id)) {
+            clearTimeout(timer)
+            resolve(null)
+          }
+        })
+      })
+    },
+  }
+}

@@ -1,0 +1,674 @@
+import {
+  _electron as electron,
+  expect,
+  test,
+  type Page,
+} from '@playwright/test'
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+import { acquireLock, lockHolder } from '../../src/agent/lock.ts'
+import type { CompanionView } from '../../src/main/bridge.ts'
+import type { CompanionApi } from '../../src/main/preload.ts'
+
+/**
+ * The shell as built — the sign-in, the tray, the window and the agent in a
+ * process of its own — started as a user starts it, against the development
+ * stack (CLAUDE.md). It takes the window's place on the desktop while it
+ * runs.
+ *
+ *   npm run build && npm run test:desktop    the development stack must run
+ *   PS_DESKTOP_NO_SANDBOX=1                  where Chromium's sandbox cannot
+ *                                            start (README, The shell)
+ *
+ * The sign-in is the browser's (local-postgis-sync-proposal.md, §8): the
+ * tests take the browser's part. The address the shell opens is caught — its
+ * `shell.openExternal` is replaced for the run — and played with requests
+ * against the auth server: signed in as the preview user, the consent page
+ * allowed, the companion's loopback address called back.
+ *
+ * Kept for the computer: Playwright starts Electron with
+ * `--password-store=basic`, so that no test touches the desktop's key store.
+ * The shells here ask for Electron's own choice instead (PS_PASSWORD_STORE,
+ * src/main/index.ts): the sign-in is kept as a user's shell keeps it, with
+ * the desktop's store. Where the desktop has none, the test that needs it is
+ * skipped, and the session's sign-in only is a test of its own.
+ *
+ * Each test starts the shell over a data directory and a profile of its own
+ * (PS_DATA_DIR): a companion that is already running is neither met nor
+ * touched, and nothing of the desktop's own sign-in is read.
+ */
+
+const companionDir = process.cwd()
+const AUTH = process.env.PS_AUTH_URL ?? 'http://localhost:3003'
+const APP = 'http://localhost:5176'
+/** the development stack's preview user (CLAUDE.md, Dev login) */
+const EMAIL = 'test@test.ch'
+const PASSWORD = 'test-test-2026'
+
+const isAlive = (pid: number) => {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch {
+    return false
+  }
+}
+
+type Shell = Awaited<ReturnType<typeof startShell>>
+
+/**
+ * The shell over directories of its own, as `npm run shell` starts it — with
+ * the desktop's own store for the sign-in (the head of this file).
+ */
+const startShell = async (
+  scratch: string,
+  env: Record<string, string | undefined> = {},
+) => {
+  const dataDir = join(scratch, 'data')
+  const app = await electron.launch({
+    args: [
+      `--user-data-dir=${join(scratch, 'profile')}`,
+      // a development checkout's Electron: its sandbox helper is not setuid
+      ...(process.env.PS_DESKTOP_NO_SANDBOX === '1' ? ['--no-sandbox'] : []),
+      companionDir,
+    ],
+    env: Object.entries({
+      ...process.env,
+      PS_PASSWORD_STORE: 'auto',
+      ...env,
+      PS_DATA_DIR: dataDir,
+    }).reduce<Record<string, string>>((kept, [name, value]) => {
+      if (value !== undefined) kept[name] = value
+      return kept
+    }, {}),
+  })
+  return { app, dataDir, userData: join(scratch, 'profile') }
+}
+
+/** what the main process tells the window right now */
+const viewOf = (page: Page): Promise<CompanionView> =>
+  page.evaluate(() =>
+    (globalThis as unknown as { companion: CompanionApi }).companion.view(),
+  )
+
+/** the window of the shell, once it is there */
+const itsWindow = async (shell: Shell) => {
+  const page = await shell.app.firstWindow()
+  await page.waitForLoadState('domcontentloaded')
+  return page
+}
+
+const quitShell = async (shell: Shell) => {
+  const closed = shell.app.waitForEvent('close')
+  await shell.app.evaluate(({ app }) => app.quit())
+  await closed
+}
+
+const isVisible = (shell: Shell) =>
+  shell.app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()[0]!.isVisible(),
+  )
+
+/**
+ * What Electron keeps a secret with on this desktop. `basic_text` is Linux
+ * without a secret service: a key that is the same on every computer, so
+ * nothing is kept (vault.ts).
+ */
+const storeOf = (shell: Shell) =>
+  shell.app.evaluate(({ safeStorage }) =>
+    safeStorage.getSelectedStorageBackend(),
+  )
+
+/** whether a file is there */
+const isThere = (path: string) =>
+  stat(path).then(
+    () => true,
+    () => false,
+  )
+
+/**
+ * The browser is not opened: the address the shell would open is noted, in
+ * the main process, where the shell decides it.
+ */
+const catchTheBrowser = (shell: Shell) =>
+  shell.app.evaluate(({ shell }) => {
+    const mine = globalThis as unknown as { opened?: string }
+    mine.opened = undefined
+    shell.openExternal = async (url: string) => {
+      mine.opened = url
+    }
+  })
+
+/** the address the shell opened the browser on */
+const openedAddress = (shell: Shell) =>
+  expect
+    .poll(() =>
+      shell.app.evaluate(
+        () => (globalThis as unknown as { opened?: string }).opened ?? null,
+      ),
+    )
+    .toBeTruthy()
+    .then(async () =>
+      shell.app.evaluate(
+        () => (globalThis as unknown as { opened?: string }).opened ?? '',
+      ),
+    )
+
+/**
+ * The browser's part, with requests: signed in as the preview user, the
+ * consent page allowed from itself, the companion called back on its own
+ * address. What the browser saw on the way is returned.
+ */
+const browserAllows = async (address: string) => {
+  const signedIn = await fetch(`${AUTH}/auth/sign-in/email`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', origin: APP },
+    body: JSON.stringify({ email: EMAIL, password: PASSWORD }),
+  })
+  if (!signedIn.ok) throw new Error(`sign-in failed: ${signedIn.status}`)
+  // the session lives in the cookie the response sets
+  const cookie = signedIn.headers
+    .getSetCookie()
+    .map((set) => set.split(';')[0])
+    .join('; ')
+
+  const consent = await fetch(address, { headers: { cookie } })
+  const page = await consent.text()
+  const form = new URLSearchParams(
+    [...page.matchAll(/name="(device_id|code|state)" value="([^"]*)"/g)].map(
+      ([, key, value]) => [key, value],
+    ),
+  )
+  const allowed = await fetch(`${AUTH}/auth/desktop/authorize`, {
+    method: 'POST',
+    redirect: 'manual',
+    headers: {
+      cookie,
+      'content-type': 'application/x-www-form-urlencoded',
+      origin: AUTH,
+    },
+    body: new URLSearchParams([...form, ['choice', 'allow']]).toString(),
+  })
+  const back = allowed.headers.get('location') ?? ''
+  // the browser follows it to the companion, on this computer
+  const landed = await fetch(back)
+  return {
+    cookie,
+    page,
+    back,
+    landed: await landed.text(),
+    // the companion this sign-in made on the server — its own, to end later
+    deviceId: form.get('device_id'),
+  }
+}
+
+/** the companions the auth server knows of the preview user */
+const devicesOf = async (cookie: string) =>
+  (
+    (await (
+      await fetch(`${AUTH}/auth/desktop/devices`, {
+        headers: { cookie, origin: APP },
+      })
+    ).json()) as { devices: { id: string; name: string }[] }
+  ).devices
+
+/**
+ * Ends on the server the companion a test made — a test that does not sign
+ * out leaves nothing of its run in the account.
+ */
+const revokeDevice = async (
+  seen: { cookie: string; deviceId: string | null } | null,
+) => {
+  if (seen === null || seen.deviceId === null) return
+  await fetch(`${AUTH}/auth/desktop/devices/${seen.deviceId}/revoke`, {
+    method: 'POST',
+    headers: {
+      cookie: seen.cookie,
+      origin: APP,
+      'content-type': 'application/json',
+    },
+    body: '{}',
+  })
+}
+
+/** signs in from the window, and waits for the agent to come up */
+const signInFromTheWindow = async (shell: Shell, page: Page) => {
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  const address = await openedAddress(shell)
+  const seen = await browserAllows(address)
+  await expect(page.locator('.signed-in')).toContainText(
+    `Signed in as ${EMAIL}`,
+    { timeout: 30_000 },
+  )
+  await expect(page.locator('.state')).toHaveText('Up to date', {
+    timeout: 180_000,
+  })
+  return { address, ...seen }
+}
+
+test.describe('the shell as built', () => {
+  test('is signed out at first; signing in brings the agent up, and signing out ends it', async () => {
+    const scratch = await mkdtemp(join(tmpdir(), 'ps-companion-signin-'))
+    const shell = await startShell(scratch)
+    const { app, dataDir, userData } = shell
+    try {
+      const page = await itsWindow(shell)
+      const state = page.locator('.state')
+
+      // the window is what it should be: no Node in it, the bridge and
+      // nothing else, and nothing for it to fetch
+      expect(
+        await page.evaluate(() => {
+          const mine = globalThis as unknown as {
+            require?: unknown
+            process?: unknown
+            companion?: Record<string, unknown>
+          }
+          return {
+            require: typeof mine.require,
+            process: typeof mine.process,
+            bridge: typeof mine.companion,
+            calls: Object.keys(mine.companion ?? {}).sort(),
+          }
+        }),
+      ).toEqual({
+        require: 'undefined',
+        process: 'undefined',
+        bridge: 'object',
+        calls: [
+          'logs',
+          'onView',
+          'openDataDirectory',
+          'pause',
+          'quit',
+          'restart',
+          'resume',
+          'signIn',
+          'signOut',
+          'stop',
+          'view',
+        ],
+      })
+      // nothing for it to fetch: the policy as built
+      const policy = await page
+        .locator('meta[http-equiv="Content-Security-Policy"]')
+        .getAttribute('content')
+      expect(policy).toContain("connect-src 'none'")
+      expect(policy).not.toContain('unsafe')
+
+      // nobody is signed in on this computer: said so, and no agent is started
+      await expect(state).toHaveText('Signed out')
+      await expect(page.locator('.why')).toHaveText(
+        'Nobody is signed in on this computer.',
+      )
+      await expect(
+        page.getByText(
+          'Signing in opens the browser. Once it is allowed there, the companion syncs your data into a local database that a GIS can connect to.',
+        ),
+      ).toBeVisible()
+      expect(await viewOf(page)).toMatchObject({
+        supervisor: { phase: 'signedOut', status: null, restarts: 0 },
+        identity: { state: 'signed-out', why: 'never' },
+      })
+      await expect(page.getByRole('button', { name: 'Sign out' })).toHaveCount(
+        0,
+      )
+
+      await catchTheBrowser(shell)
+      const seen = await signInFromTheWindow(shell, page)
+
+      // the browser was sent to the auth server's consent page, which names
+      // this computer, and came back to the companion on its own address
+      const asked = new URL(seen.address)
+      expect(`${asked.origin}${asked.pathname}`).toBe(
+        `${AUTH}/auth/desktop/authorize`,
+      )
+      expect(asked.searchParams.get('client_id')).toBe('ps-companion')
+      expect(seen.page).toContain('asks to sign in')
+      expect(seen.page).toContain(EMAIL)
+      expect(new URL(seen.back).pathname).toBe('/callback')
+      expect(new URL(seen.back).hostname).toBe('127.0.0.1')
+      expect(seen.landed).toContain('This page can be closed.')
+      await page.screenshot({
+        path: test.info().outputPath('window-signed-in.png'),
+      })
+
+      // the agent runs for that account; the companion is signed in on the server
+      const up = await viewOf(page)
+      expect(up).toMatchObject({
+        supervisor: { phase: 'running' },
+        identity: { state: 'signed-in', user: { email: EMAIL } },
+        app: { dataDir, version: '0.0.1' },
+      })
+      expect(up.supervisor.status!.user!.email).toBe(EMAIL)
+      const agent = up.supervisor.status!.pid
+      const devices = await devicesOf(seen.cookie)
+      expect(devices.map((device) => device.name)).toContain(
+        (await import('node:os')).hostname().trim().slice(0, 60),
+      )
+      // the data is the account's
+      expect(
+        JSON.parse(await readFile(join(dataDir, 'owner.json'), 'utf8')),
+      ).toMatchObject({ email: EMAIL })
+
+      // a GIS connects with what the window shows: host and port
+      const port = up.supervisor.status!.port
+      const shown = page.locator('.card--connections')
+      await expect(shown).toContainText('127.0.0.1')
+      await expect(shown).toContainText(String(port))
+      const { Client } = await import('pg')
+      const gis = new Client({
+        connectionString: `postgresql://postgres:postgres@127.0.0.1:${port}/postgres`,
+      })
+      await gis.connect()
+      expect((await gis.query('select 1 as one')).rows).toEqual([{ one: 1 }])
+
+      // pausing: the agent reads no shape and sends no edit
+      await page.getByRole('button', { name: 'Pause syncing' }).click()
+      await expect(state).toHaveText('Paused')
+      await expect
+        .poll(
+          async () =>
+            JSON.parse(await readFile(join(dataDir, 'status.json'), 'utf8'))
+              .paused,
+        )
+        .toBe(true)
+      // the database and the socket stay: a GIS keeps its connection
+      expect((await gis.query('select 1 as one')).rows).toEqual([{ one: 1 }])
+      await gis.end()
+      await page.getByRole('button', { name: 'Resume syncing' }).click()
+      await expect(state).toHaveText('Up to date', { timeout: 60_000 })
+
+      // closing the window is not quitting: the agent goes on serving, and
+      // the window comes back, told as before
+      await app.evaluate(({ BrowserWindow }) =>
+        BrowserWindow.getAllWindows()[0]!.close(),
+      )
+      await expect.poll(() => isVisible(shell)).toBe(false)
+      expect(isAlive(agent)).toBe(true)
+      expect(await lockHolder(dataDir)).toBe(agent)
+      await app.evaluate(({ BrowserWindow }) =>
+        BrowserWindow.getAllWindows()[0]!.show(),
+      )
+      await expect.poll(() => isVisible(shell)).toBe(true)
+      await expect(state).toHaveText('Up to date')
+
+      // signing out ends the agent with the sign-in — here and on the server
+      await page.getByRole('button', { name: 'Sign out', exact: true }).click()
+      await expect(state).toHaveText('Signed out')
+      await expect(page.locator('.why')).toHaveText('You signed out here.')
+      await expect(page.locator('.signed-in')).toHaveCount(0)
+      await expect(
+        page.getByText('Signed out. The local database stays where it is.'),
+      ).toBeVisible()
+      await expect.poll(() => isAlive(agent), { timeout: 30_000 }).toBe(false)
+      expect(await lockHolder(dataDir)).toBeNull()
+      // what was kept of the sign-in is gone
+      await expect
+        .poll(() => isThere(join(userData, 'credential.bin')))
+        .toBe(false)
+      expect(await viewOf(page)).toMatchObject({
+        supervisor: { phase: 'signedOut', status: null },
+        identity: { state: 'signed-out', why: 'signed-out' },
+      })
+      // ended on the server: the companion is not among the account's any more
+      expect((await devicesOf(seen.cookie)).length).toBe(devices.length - 1)
+      // what is on disk stays: the data is the account's still
+      expect(
+        JSON.parse(await readFile(join(dataDir, 'owner.json'), 'utf8')),
+      ).toMatchObject({ email: EMAIL })
+
+      await quitShell(shell)
+    } finally {
+      await app.close().catch(() => undefined)
+      await rm(scratch, { recursive: true, force: true })
+    }
+  })
+
+  test('keeps the sign-in for the computer: it comes back signed in after a quit, and is signed out once it was ended on the server', async () => {
+    const scratch = await mkdtemp(join(tmpdir(), 'ps-companion-return-'))
+    const first = await startShell(scratch)
+    try {
+      // nothing to keep it in: the session's sign-in only, the test below
+      test.skip(
+        (await storeOf(first)) === 'basic_text',
+        'this desktop has no secret service: nothing is kept of the sign-in',
+      )
+      const page = await itsWindow(first)
+      await catchTheBrowser(first)
+      const seen = await signInFromTheWindow(first, page)
+
+      // kept for this computer: encrypted, the user's alone — and who it is,
+      // next to it
+      expect(
+        JSON.parse(
+          await readFile(join(first.userData, 'identity.json'), 'utf8'),
+        ),
+      ).toMatchObject({ user: { email: EMAIL } })
+      const kept = await stat(join(first.userData, 'credential.bin'))
+      expect(kept.mode & 0o777).toBe(0o600)
+      expect(kept.size).toBeGreaterThan(0)
+      expect(await viewOf(page)).toMatchObject({
+        identity: {
+          state: 'signed-in',
+          user: { email: EMAIL },
+          sessionOnly: false,
+        },
+      })
+
+      // quitting ends the agent first; the lock on the data directory goes
+      const agent = (await viewOf(page)).supervisor.status!.pid
+      await quitShell(first)
+      await expect.poll(() => isAlive(agent), { timeout: 30_000 }).toBe(false)
+      expect(await lockHolder(first.dataDir)).toBeNull()
+
+      // started again over the same profile: signed in without a browser
+      const second = await startShell(scratch)
+      try {
+        const again = await itsWindow(second)
+        await expect(again.locator('.signed-in')).toContainText(
+          `Signed in as ${EMAIL}`,
+        )
+        await expect(again.locator('.state')).toHaveText('Up to date', {
+          timeout: 180_000,
+        })
+        const view = await viewOf(again)
+        expect(view.identity).toMatchObject({
+          state: 'signed-in',
+          user: { email: EMAIL },
+          sessionOnly: false,
+        })
+        await quitShell(second)
+      } finally {
+        await second.app.close().catch(() => undefined)
+      }
+
+      // ended on the server — from the app's settings, for this companion
+      // alone: the next start finds the sign-in gone, and says so
+      const ended = await fetch(
+        `${AUTH}/auth/desktop/devices/${seen.deviceId}/revoke`,
+        {
+          method: 'POST',
+          headers: {
+            cookie: seen.cookie,
+            origin: APP,
+            'content-type': 'application/json',
+          },
+          body: '{}',
+        },
+      )
+      expect(ended.ok).toBe(true)
+      const third = await startShell(scratch)
+      try {
+        const back = await itsWindow(third)
+        // the credential is only refused when it is used: the agent starts,
+        // asks for a token, and is told
+        await expect(back.locator('.why')).toHaveText(
+          'The sign-in ended: it was ended in the app’s settings, the password changed, or the companion was not used for ninety days.',
+          { timeout: 60_000 },
+        )
+        await expect(back.locator('.state')).toHaveText('Signed out')
+        expect(await viewOf(back)).toMatchObject({
+          supervisor: { phase: 'signedOut', status: null },
+          identity: { state: 'signed-out', why: 'ended' },
+        })
+        // nothing is kept of it
+        await expect
+          .poll(() => isThere(join(third.userData, 'credential.bin')))
+          .toBe(false)
+        await quitShell(third)
+      } finally {
+        await third.app.close().catch(() => undefined)
+      }
+    } finally {
+      await first.app.close().catch(() => undefined)
+      await rm(scratch, { recursive: true, force: true })
+    }
+  })
+
+  test('with no secure place for the sign-in, it is kept for the session only', async () => {
+    const scratch = await mkdtemp(join(tmpdir(), 'ps-companion-session-'))
+    // Linux without a secret service: Electron's fallback key is no secret
+    const shell = await startShell(scratch, { PS_PASSWORD_STORE: 'basic' })
+    const { app, userData } = shell
+    let seen: Awaited<ReturnType<typeof signInFromTheWindow>> | null = null
+    try {
+      const page = await itsWindow(shell)
+      await catchTheBrowser(shell)
+      seen = await signInFromTheWindow(shell, page)
+
+      // said in the window, and nothing written
+      await expect(page.locator('.notice')).toHaveText(
+        'Signed in for this session only: this computer has no secure place to keep the sign-in, so none is kept. Sign in again after the companion was ended.',
+      )
+      expect(await viewOf(page)).toMatchObject({
+        identity: {
+          state: 'signed-in',
+          user: { email: EMAIL },
+          sessionOnly: true,
+        },
+      })
+      await page.screenshot({
+        path: test.info().outputPath('window-session-only.png'),
+      })
+      for (const file of ['credential.bin', 'identity.json']) {
+        await expect.poll(() => isThere(join(userData, file))).toBe(false)
+      }
+      await quitShell(shell)
+    } finally {
+      await revokeDevice(seen)
+      await app.close().catch(() => undefined)
+      await rm(scratch, { recursive: true, force: true })
+    }
+  })
+
+  test('refuses the data of another account, and wipes nothing', async () => {
+    const scratch = await mkdtemp(join(tmpdir(), 'ps-companion-foreign-'))
+    const shell = await startShell(scratch)
+    const { app, dataDir } = shell
+    try {
+      // the data directory is someone else's
+      await mkdir(dataDir, { recursive: true })
+      const owner = {
+        userId: '00000000-0000-7000-8000-000000000099',
+        email: 'someone-else@example.com',
+        name: 'Someone Else',
+        since: '2026-12-05T10:00:00.000Z',
+      }
+      await writeFile(join(dataDir, 'owner.json'), JSON.stringify(owner))
+      await writeFile(join(dataDir, 'the-data'), 'theirs')
+
+      const page = await itsWindow(shell)
+      await catchTheBrowser(shell)
+      await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+      await browserAllows(await openedAddress(shell))
+
+      // signed in, and the agent not started: it says whose data it is
+      await expect(page.locator('.signed-in')).toContainText(
+        `Signed in as ${EMAIL}`,
+      )
+      await expect(page.locator('.state')).toHaveText('Not started', {
+        timeout: 60_000,
+      })
+      await expect(page.locator('.why')).toHaveText(
+        `the data directory ${dataDir} holds the data of someone-else@example.com: sign in with that account, or use another directory (--data-dir)`,
+      )
+      expect(await viewOf(page)).toMatchObject({
+        supervisor: { phase: 'refused', status: null },
+        identity: { state: 'signed-in', user: { email: EMAIL } },
+      })
+      // nothing is wiped
+      expect(
+        JSON.parse(await readFile(join(dataDir, 'owner.json'), 'utf8')),
+      ).toEqual(owner)
+      expect(await readFile(join(dataDir, 'the-data'), 'utf8')).toBe('theirs')
+
+      // the way back out: signing out here too
+      await page.getByRole('button', { name: 'Sign out', exact: true }).click()
+      await expect(page.locator('.state')).toHaveText('Signed out')
+      await quitShell(shell)
+    } finally {
+      await app.close().catch(() => undefined)
+      await rm(scratch, { recursive: true, force: true })
+    }
+  })
+
+  test('says so while another agent holds the data directory, and starts anew once it is gone', async () => {
+    const scratch = await mkdtemp(join(tmpdir(), 'ps-companion-held-'))
+    // this test is the other agent: it holds the data directory before the
+    // shell comes
+    const release = await acquireLock(join(scratch, 'data'))
+    const shell = await startShell(scratch)
+    const { app, dataDir } = shell
+    let seen: Awaited<ReturnType<typeof browserAllows>> | null = null
+    try {
+      const page = await itsWindow(shell)
+      await catchTheBrowser(shell)
+      await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+      seen = await browserAllows(await openedAddress(shell))
+
+      const state = page.locator('.state')
+      await expect(state).toHaveText('Not started', { timeout: 60_000 })
+      await expect(page.locator('.why')).toHaveText(
+        `another agent serves ${dataDir} (pid ${process.pid}) — stop it first`,
+      )
+
+      // the way out, once what holds the directory is gone
+      await release()
+      await page.getByRole('button', { name: 'Restart agent' }).click()
+      await expect(state).toHaveText('Starting', { timeout: 30_000 })
+      await expect(page.locator('.why')).toHaveCount(0)
+      await expect(state).toHaveText('Up to date', { timeout: 180_000 })
+      await quitShell(shell)
+    } finally {
+      await release()
+      await revokeDevice(seen)
+      await app.close().catch(() => undefined)
+      await rm(scratch, { recursive: true, force: true })
+    }
+  })
+
+  test('ends on the signal a logout sends, signed out — with no agent to end first', async () => {
+    const scratch = await mkdtemp(join(tmpdir(), 'ps-companion-signal-'))
+    const shell = await startShell(scratch)
+    const pid = shell.app.process().pid!
+    try {
+      const page = await itsWindow(shell)
+      await expect(page.locator('.state')).toHaveText('Signed out')
+
+      // SIGTERM to the shell's own process, as a logout sends it: a quit the
+      // system asks for. It used to close the window and keep the app — the
+      // quit asked again from inside the one cancelled here
+      // (src/main/index.ts)
+      const closed = shell.app.waitForEvent('close', { timeout: 30_000 })
+      process.kill(pid, 'SIGTERM')
+      await closed
+      await expect.poll(() => isAlive(pid), { timeout: 30_000 }).toBe(false)
+    } finally {
+      await shell.app.close().catch(() => undefined)
+      await rm(scratch, { recursive: true, force: true })
+    }
+  })
+})

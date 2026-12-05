@@ -25,6 +25,7 @@ import { useSession } from '../../modules/authClient.ts'
 import { getValueFromChange } from '../../modules/getValueFromChange.ts'
 import { DbDump } from '../appStates/DbDump.tsx'
 import { DeleteAccountDialog } from './DeleteAccountDialog.tsx'
+import { DesktopCompanions } from './DesktopCompanions.tsx'
 import {
   addOperationAtom,
   alwaysShowTreeAtom,
@@ -340,6 +341,8 @@ export const Settings = () => {
             />
           </ul>
         </Section>
+
+        <DesktopCompanions />
 
         <Section
           title={

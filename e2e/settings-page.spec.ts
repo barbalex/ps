@@ -22,6 +22,7 @@ const ROWS: [row: RegExp, dialog: string][] = [
 
 const SECTIONS = [
   'Anmeldung & Sicherheit',
+  'Desktop-Companions',
   'App-Einstellungen',
   'Deine Daten',
   'Abmelden',

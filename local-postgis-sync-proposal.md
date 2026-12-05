@@ -470,6 +470,17 @@ window exists, and the platform's service mechanism otherwise. It alone opens
 the local database and listens on loopback. The window is a client of the
 agent's small local protocol and holds no database access.
 
+As built in phase B, part 1: the agent is a child of the Electron main
+process, started with a channel, and the window is not its client directly —
+it reaches the main process, which speaks the protocol to the agent. Four
+commands exist: `status`, `pause`, `resume` and `stop`. Pausing is not
+stopping: the database and the socket stay, so a GIS keeps its connection
+(§12, "State of phase B").
+
+As built in phase B, part 2: the agent also asks — for the session, and for a
+token — and the main process answers from the device credential it holds. The
+agent keeps the hour's access token and nothing else (§8).
+
 ### Responsibilities
 
 The window offers:
@@ -585,6 +596,18 @@ store and keep the short-lived access token in the agent — not in the window,
 the database, the logs or a QGIS project. Support device revocation, rotation
 and reauthentication. Where secure credential storage is unavailable, say so
 instead of writing plaintext secrets.
+
+As built in phase B, part 2: a small dedicated flow on the auth server
+(`backend/auth/desktopSignIn.mjs`) — better-auth has no authorization server
+to build on — and the Electron main process is what stands before the
+operating system's key, as only it can be: it keeps the device credential,
+and the agent asks it for the session and for tokens. Three things were
+decided with the owner on the way. Where the desktop has no secure store, the
+companion is signed in for the session only, and says so. Signing out keeps
+the local database: its removal is a separate action, which comes with part
+3. And an account change on a data directory is refused rather than unwound —
+the agent says whose data it holds and wipes nothing — until that removal
+exists.
 
 ### Later: narrow the download on the server
 
@@ -983,8 +1006,8 @@ the dev stack, on PGlite — the decided destination.
   the web app's `e2e/offline-sync.spec.ts` passes with the shape construction
   in its own module.
 
-Not yet: the sign-in is the dev stack's password sign-in until phase B's
-desktop sign-in.
+Not then: the sign-in was the dev stack's password sign-in — the desktop
+sign-in came with phase B's second part (below).
 
 ### B. Electron pilot (12–15 days)
 
@@ -1002,6 +1025,191 @@ disk, failed migration and account switch. Acceptance needs a clean-machine
 install on every supported system and architecture, and the installer tested
 by a non-developer GIS user. In total with steps 0 and A, roughly 21–27
 working days to the pilot.
+
+**State of phase B, part 1 (2026-12-05).** Built in `companion/src/main/`
+and `companion/src/renderer/`, and working from the checkout against the dev
+stack: the Electron shell, the tray, the agent in a process of its own, and
+the local protocol. Not for users yet — it signs in as phase A does, and
+there is no installer.
+
+- **Three programs, one runtime.** The Electron main process holds no
+  database: it starts the agent as a child with a channel, under Electron's
+  own binary as Node (`ELECTRON_RUN_AS_NODE`). Electron 45.6.1 brings Node
+  24.23, which strips types by default, so the agent runs from its files as
+  the script does — nothing of it is bundled, and the script is unchanged.
+  The whole suite of the package passes under that Node as under Node 26: 165
+  tests. Only the main process, the preload and the window are bundled.
+- **The local protocol** (`src/agent/protocol.ts`, `control.ts`): four
+  commands over the channel — `status`, `pause`, `resume` and `stop` — each
+  answered under its id; the status is pushed whenever it changed, and a
+  `fatal` event precedes the death of a failed start, so the parent knows why
+  and does not start the agent again. Nothing in a message is evaluated.
+  Measured against the dev stack through the channel: a pause answered in
+  10 ms, a resume with every stage applied again in under a second.
+- **Pausing keeps the database served.** Paused, the agent unsubscribes the
+  shapes and sends no edit; the database and the socket stay, so a GIS keeps
+  its connection. Resuming subscribes anew — the library releases its
+  per-table lock in `unsubscribe()`, read in its source. That is the
+  distinction §6 asks for, between pausing and stopping.
+- **The supervisor** (`src/main/supervisor.ts`). An agent that goes away
+  unexpectedly is started again after 1, 2, 4, 8 and 16 s, then left alone;
+  one that said why it dies, or could not be spawned, is not. A stop is asked
+  for, then SIGTERM after 15 s, SIGKILL after 5 more. Its tests found two
+  faults before anything ran outside them: a spawn failure counted as a death
+  and was retried, and a stop while a restart was due let the timer start the
+  agent anyway.
+- **The window is sandboxed**, with context isolation and without Node. It
+  reaches the main process through eight calls and nothing else
+  (`preload.ts`; the allowlist is `bridge.ts`), each doing one fixed thing
+  and none taking anything from the window but a number of log lines. The
+  page's policy fetches nothing (`connect-src 'none'`); in development the
+  reload server is allowed, and nothing else. One thing was learned: a
+  sandboxed window takes no ESM preload (Electron's documentation), so the
+  preload is built as CommonJS while the main process is ESM — the sandbox
+  was not given up for the convenience.
+- **What it shows.** The tray: show the window, the state, pause or resume,
+  restart the agent, quit. The window (React, plain CSS, every word in one
+  file): the state, and the agent's reason as a line of its own where there
+  is one; the sync's progress, errors and the service when it was not
+  reached; the last scope reconciliation; the edits; what a GIS connects
+  with; the agent's last lines, following the newest. It pauses and resumes,
+  restarts the agent and opens the data directory. Closing the window is not
+  quitting.
+- **The shell's check** (`npm run test:desktop`): Playwright on the built app
+  against the dev stack, three runs over a data directory and a profile of
+  their own, 38 s in all. From empty to "Up to date" and a GIS connected on
+  the port the window shows; paused, with the GIS's connection still working;
+  resumed; the window closed with the agent serving, and shown again; a quit
+  that ends the agent and frees the lock. A start refused for want of a
+  password, not tried again on its own, and once more when asked. One refused
+  while another agent holds the data directory — the test itself does — and
+  started anew once it lets go. The development mode (`npm run desktop`) was
+  run by hand: served by the reload server under its policy, with no
+  violation and no console error, and ended by an interrupt with the agent's
+  lock released. A shell killed with SIGTERM: the agent ended and released
+  the lock within half a second, on its channel closing.
+- **QGIS's run-through passes in full against the agent the shell started**,
+  over the default data directory: four layers at once in 1.1 s, a move saved
+  in 23 ms and pending at once, the server's row back in 3.4 s, the place
+  restored in 3.9 s; the agent still up to date afterwards, no edit left.
+- **Boundaries, held twice.** ESLint: `src/main` imports nothing from outside
+  `companion/src`, no database or sync package, and from the agent
+  `protocol.ts` and `caddy.ts` only; `src/renderer` no Node, no Electron,
+  React and nothing else, and from the main process values only from
+  `state.ts` and `bridge.ts`. The parity test holds the same on the text,
+  and that the bridge and its answers cover the allowlist whole. Each ESLint
+  rule was seen failing on a file written to break it.
+- **Not yet, and for part 4.** Chromium's sandbox. On the machine this was
+  built on (Ubuntu 26.04, which denies unprivileged user namespaces) a
+  checkout's Electron dies at start — `SIGTRAP` — because its sandbox helper
+  is not setuid root; every run here was made with `--no-sandbox`, which is
+  for development only. An installer's postinst makes the helper setuid root.
+  The tray itself was not seen: it needs a host on the desktop, and its icon,
+  tooltip and menu are the owner's to look at. Seen since, on the owner's
+  desktop (KDE Plasma).
+
+**State of phase B, part 2 (2026-12-05).** The desktop sign-in, built and
+working from the checkout against the dev stack — on the auth server
+(`backend/auth/desktopSignIn.mjs`), in the app (the settings card), and in
+the companion (`src/main/vault.ts`, `src/main/identity.ts`). Not for users
+yet: no installer, and the production table is the owner's to apply.
+
+- **The server's flow** is an authorization code with PKCE (S256) and state
+  over loopback, with no client secret: `GET` and `POST
+  /auth/desktop/authorize` (the consent page, and its answer), `POST
+  /auth/desktop/token` (the code for the first token, the credential for
+  every next one), `POST /auth/desktop/revoke`, and for the app's settings
+  `GET /auth/desktop/devices` and `POST /auth/desktop/devices/:id/revoke`.
+  The access token is the one the browser's requests carry
+  (`signPostgrestToken`, an hour): nothing changes for PostgREST, Electric or
+  the shapes. The flow is Express-free in `desktopSignInCore.mjs`, as the OGC
+  service's is, so the tests run it against PGlite: 35 tests
+  (`tests/desktopSignIn.test.ts`).
+- **The device credential** is 32 random bytes, of which the server keeps a
+  hash (`auth_desktop_devices`). Every refresh hands a new one, and the one
+  before stays good for ten minutes: a companion that dies between issuing
+  and storing asks again with it. Ninety days without a use end it; a
+  password change ends the account's companions, by a trigger; the user ends
+  it from the companion or from the app's settings. A code lives sixty
+  seconds, hashed too.
+- **The consent page** is a page of the auth server's own, as its error pages
+  are: no script, a policy of `default-src 'none'`, Cancel first in the
+  page's order, German, English, French or Italian by the browser's
+  languages. The computer is named as it says it is, and the page says so.
+  Its form carries the page's own secret, the code, which a page of another
+  site cannot know; on top of that the answer is refused unless the browser
+  says it comes from the page — by `Sec-Fetch-Site`, which every browser
+  since 2023 sends and no page can bend, or, where a browser sends none, by
+  the origin it names.
+- **Found with a real browser, after the tests on requests had passed.** The
+  consent page sent `Referrer-Policy: no-referrer` — and under it a browser
+  names no origin for a form's POST, it says `null`, which the guard took for
+  a foreign page: no browser could have answered it. The pages send the
+  browser's own default instead. Then the answer came, a redirect to the
+  companion — and Chromium blocked it, holding the form to `form-action
+  'self'` on the way back too. The policy now names the one loopback this
+  sign-in asked for, beside itself. Both are tests now.
+- **A hole, found by hand.** A table applied by hand — as production's will
+  be — keeps the grant the API role gets on every new table, and a row
+  written through PostgREST would be a credential its writer knows, for any
+  account. The auth server withdraws the grant at its start, and the trigger
+  function's public execute with it; the recipe for production withdraws
+  both in the transaction that makes the table (dev-documentation.md, "The
+  desktop companions' sign-in").
+- **The app hands over.** Sent to the auth server by a companion that is not
+  signed in, it takes the browser back to the consent page after the
+  sign-in, and to no other address (`src/modules/whereNext.ts`). The settings
+  list the account's companions — the name, the last use — and end one
+  behind a confirmation (`e2e/desktopCompanions.spec.ts`).
+- **The main process is the vault.** Electron's `safeStorage` is an
+  encryption, not a keychain: the credential lies in `credential.bin` under
+  the user data, encrypted with the operating system's key, the user's alone
+  to read. On this desktop Electron picks KWallet 6. On a Linux without a
+  secret service the key would be the same on every computer: nothing is
+  kept, the companion is signed in for the session only, and the window says
+  so. The window gained two calls for it, Sign in and Sign out: ten now.
+- **The agent keeps the hour's token and nothing else.** It asks the main
+  process for the session and for tokens over the channel (`session`,
+  `token`; thirty seconds for an answer), and gives up with `fatal` when the
+  answer is that nobody is signed in. The supervisor's phase is then
+  `signedOut`, and Sign in is the way on.
+- **The data directory belongs to an account** (`owner.json`, written on the
+  agent's first start): a companion signed in as someone else refuses it,
+  says whose data it is, and wipes nothing.
+- **The shell's check** (`npm run test:desktop`) plays the browser with
+  requests: six runs over directories of their own, 1.2 minutes. Signed out
+  at first, and no agent; signed in from the window, the agent up and a GIS
+  connected; signed out, the agent ended and the companion gone from the
+  account's list; the sign-in kept for the computer, back after a quit, gone
+  once it was ended on the server; the session's only, nothing written; the
+  data of another account refused; the directory held by another agent; a
+  signed-out shell that ends on the signal a logout sends. The package's
+  suite grew from 165 to 232 tests, and passes under Electron's Node too.
+- **Seen once as a person makes it.** The shell as `npm run shell` starts it,
+  a real Chromium where the default browser opens: the app's sign-in page,
+  the German consent page, allowed, back on the companion's own address; the
+  agent up; the credential in the desktop's KWallet (`v11`, the user's alone
+  to read); back after a quit without a browser; signed out from the window,
+  ended on the server, the database kept. Twenty-two checks. QGIS's
+  run-through passes against that agent: four layers at once in 1.2 s, a
+  move saved in 23 ms, the server's row back in 3.1 s.
+- **A third fault, from the same run: the shell did not end on SIGTERM** —
+  the signal a logout sends — while no agent ran. The quit the system asks
+  for is cancelled to end the agent first, and asked for again; with nothing
+  to end that happens at once, from inside the cancelled one, and Electron
+  then took the answer of the one cancelled: the window closed, the app
+  stayed. The second quit now waits for the first to return. A desktop that
+  quits from its own menu goes the same way. It is the check's sixth run.
+- **Found on the way: Playwright gives Electron no key store.** Its loader
+  starts Electron with `--password-store=basic`, so that no test touches the
+  desktop's — and it is the last switch on the line, so it wins. Electron
+  chooses the store when it is first asked: the check takes that switch away
+  again (`PS_PASSWORD_STORE`), and the desktop's own store stands. Without
+  that, every run had been the session's only.
+- **Not yet.** The production table, its trigger and its privileges, applied
+  by hand before the backend deploy. Firefox and Safari on the consent page.
+  Sleep and wake, a proxy, and a store Electron does not find: the
+  hardening's, part 4.
 
 ### C. Supported release (5–8 days)
 
@@ -1100,7 +1308,12 @@ it for the companion, without the companion's install:
   and its `postinstall` runs the same
   [`scripts/patch-pglite-sync.mjs`](scripts/patch-pglite-sync.mjs), which
   takes the directory to patch since phase A;
-- what is mirrored is what the sync script names, and nothing else.
+- what is mirrored is what the sync script names, and nothing else;
+- the shell's boundaries since phase B: the main process holds no database
+  and takes from the agent its protocol and the dev stack's certificate only;
+  the window has no Node and no Electron, imports React and nothing else, and
+  takes from the main process the state in words and the bridge; its page
+  fetches nothing; the bridge and its answers are the allowlist, whole.
 
 The extracted shape construction has unit tests on the real definitions
 (`tests/syncShapes.test.ts`) in the same run. CLAUDE.md has the rule in the
@@ -1122,11 +1335,13 @@ after.
 ### CI
 
 The parity test runs in the existing `verify` job. A second job installs the
-companion and runs its type-check and unit tests. It runs always, not only on
-changes under `companion/`: its `postinstall` runs the repository's patch, and
-the files mirrored into the folder come from everywhere in the app. There is
-nothing to build yet; packaging comes with phase B, and signed installers from
-tags only (§14).
+companion and runs its type-checks, the build of its shell and its unit
+tests — without Electron's binary (`ELECTRON_SKIP_BINARY_DOWNLOAD`), which
+nothing there launches. It runs always, not only on changes under
+`companion/`: its `postinstall` runs the repository's patch, and the files
+mirrored into the folder come from everywhere in the app. The shell's own
+check stays local, as e2e does: it needs the dev stack and a desktop. Signed
+installers come from tags only (§14).
 
 ## 14. Finding the download, and the tile on the home page
 
@@ -1312,11 +1527,42 @@ lists the checks and their numbers; §12 has the result.
 
 Not run: the QGIS window itself, other GIS than QGIS, any installer. The
 headless agent of phase A is built and was run against the development stack
-(§12, "State of phase A"); everything from phase B on is a proposed design
-with acceptance gates, not a claimed result. The estimates are judgments.
+(§12, "State of phase A"); so are the Electron shell of phase B's first part
+and the desktop sign-in of its second, from a checkout and with Chromium's
+sandbox off (§12, "State of phase B") — the tray seen by the owner since,
+the sign-in seen in a real Chromium driven by a script. Everything else from
+phase B on is a proposed design with acceptance gates, not a claimed result.
+The estimates are judgments.
 
 ## History
 
+- **2026-12-05, phase B, part 2: the desktop sign-in.** The user signs in in
+  the browser; the companion holds a device credential of its own, encrypted
+  with the operating system's key by the Electron main process, and the agent
+  asks it for the hour's token (§8). The server's one addition is a small
+  flow — an authorization code with PKCE over loopback, a credential that
+  changes with every refresh and is ended from the companion, from the app's
+  settings, by a password change or by ninety days of silence — and the
+  app's settings list the companions (§12, "State of phase B"). Three faults
+  were found by running the real shell with a real Chromium, after the tests
+  on requests had passed: the consent page's own no-referrer policy made
+  every browser name no origin for its answer; its `form-action` stopped the
+  way back to the companion; and a signed-out shell did not end on the
+  signal a logout sends. Decided with the owner on the way: no secure place
+  means the session only, said in the window; signing out keeps the local
+  database.
+- **2026-12-05, phase B begins: the shell around the agent.** Electron's
+  main process starts the agent in a process of its own, under Electron's
+  Node, and speaks a local protocol to it — four commands, answers under
+  their id, the status pushed, a `fatal` before a failed start (§6). Pausing
+  keeps the database served: a GIS keeps its connection while the sync is
+  paused, and after the window is closed. The window is sandboxed and reaches
+  the main process through eight calls; its policy fetches nothing. The
+  agent's suite passes under the Node that Electron brings, so it runs there
+  unbundled. Found on the way: a sandboxed window takes no ESM preload, and a
+  checkout's Electron cannot start its Chromium sandbox on a Linux that
+  denies unprivileged user namespaces — both written down for the hardening
+  (§12).
 - **2026-12-05, the sync takes the rows that leave.** The web app and the
   agent share `syncMoveOuts.ts`: the tags of every row are kept, a `move-out`
   leaves its row without one, and the library's patched commit takes the row

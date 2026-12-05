@@ -3,13 +3,18 @@
   "version": "0.0.1",
   "private": true,
   "type": "module",
+  "main": "dist/main/index.js",
   "description": "The desktop companion of arten-fördern.app: a local PostGIS database, synced with the signed-in user's shapes, for editing geometries in the user's own GIS (local-postgis-sync-proposal.md, §13).",
   "scripts": {
     "postinstall": "node ../scripts/patch-pglite-sync.mjs node_modules",
     "start": "node src/agent/main.ts",
+    "desktop": "electron-vite dev --",
+    "build": "electron-vite build",
+    "shell": "electron .",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.web.json",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit",
-    "verify": "npm run typecheck && npm test"
+    "test:desktop": "npm run build && playwright test -c playwright.config.ts",
+    "verify": "npm run typecheck && npm run build && npm test"
   },
   "dependencies": {
     "@electric-sql/client": "1.5.28",
@@ -17,13 +22,21 @@
     "@electric-sql/pglite": "0.6.1",
     "@electric-sql/pglite-postgis": "0.3.1",
     "@electric-sql/pglite-socket": "0.3.1",
-    "@electric-sql/pglite-sync": "0.7.1"
+    "@electric-sql/pglite-sync": "0.7.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.1",
     "@types/node": "26.6.11",
     "@types/pg": "8.23.1",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "electron": "45.6.1",
+    "electron-vite": "6.0.0",
     "pg": "8.23.1",
     "typescript": "7.0.2",
+    "vite": "8.3.8",
     "vitest": "5.1.2"
   },
   "overrides": {
@@ -33,6 +46,7 @@
     }
   },
   "devRemarks": {
-    "versions": "The PGlite and Electric packages are pinned to exactly the versions of the root package.json, and the override is the root's: the companion runs the sync the browser runs, with the same patches (its postinstall runs scripts/patch-pglite-sync.mjs of the repository on this package's node_modules). tests/companionParity.test.ts of the repository fails when a version drifts."
+    "versions": "The PGlite and Electric packages are pinned to exactly the versions of the root package.json, and the override is the root's: the companion runs the sync the browser runs, with the same patches (its postinstall runs scripts/patch-pglite-sync.mjs of the repository on this package's node_modules). tests/companionParity.test.ts of the repository fails when a version drifts.",
+    "desktop": "The Electron side (src/main, src/renderer) is built by electron-vite into dist/; the agent is not bundled but runs from its files under the Node that Electron brings (ELECTRON_RUN_AS_NODE), as the script does. Every dependency is pinned exactly: tests/companionParity.test.ts of the repository fails otherwise."
   }
 }

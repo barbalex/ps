@@ -2704,7 +2704,8 @@ User docs: `docs/docsMd/ogc-api-features_*.md`.
 
 For a continuously synchronized local SQL database rather than an online
 feature service, see [the local PostGIS companion proposal](local-postgis-sync-proposal.md)
-(not implemented).
+(the agent and the shell with the desktop sign-in are built, from a checkout;
+no installer yet — chapter 23).
 
 ## Where things live
 
@@ -3799,3 +3800,171 @@ shape still exists. Seen once, in dev only, on 2026-12-02
 of shape requests, fresh ones included, while other shapes got `200` at the
 same instant, and logged nothing. The same requests returned `200`
 afterwards; not reproduced since.
+
+# 23 The Desktop Companions' Sign-In
+
+## What it is
+
+A desktop companion — the local PostGIS database of
+[local-postgis-sync-proposal.md](local-postgis-sync-proposal.md), phase B's
+second part — signs a user in through the browser and holds a credential of
+its own. The auth server gained one small flow for it: an authorization code
+with PKCE (S256) and state over loopback (RFC 8252, §7.3), and no client
+secret. The access token is the one the browser's requests carry
+(`signPostgrestToken`, an hour): nothing changes for PostgREST, Electric or
+the shapes.
+
+Decided with the owner: where the desktop has no secure place, the companion
+is signed in for the session only, and says so in its window; signing out
+keeps the local database — its removal comes with part 3.
+
+How to run the companion: [companion/README.md](companion/README.md), "The
+shell".
+
+## Where things live
+
+| Piece | Where |
+| --- | --- |
+| The table | `auth_desktop_devices` (`04_createTables.sql`) — one row per companion, with the hash of its credential; a row begins as a sign-in waiting to be completed |
+| The trigger | `revoke_desktop_devices_on_password_change` (`07_triggers.sql`) — a password that changes ends the account's companions, as it ends its sessions |
+| The flow | `backend/auth/desktopSignInCore.mjs` — the paths, the consent page, the credential; no Express and no driver, so the tests run it against PGlite |
+| The wiring | `backend/auth/desktopSignIn.mjs` — Express router at `/auth/desktop`, its limits; mounted in `backend/auth/server.mjs` before better-auth's catch-all |
+| Mirrored | both files to `backend-dev/auth/` by `npm run sync-sql` (named in `scripts/sync-sql.mjs`) |
+| The hand-over | `src/modules/whereNext.ts`, used by `src/components/Auth/index.tsx` |
+| The settings card | `src/formsAndLists/settings/DesktopCompanions.tsx`, `src/modules/desktopCompanions.ts`; its words are `settings.desktopCompanions.*` |
+| The vault | `companion/src/main/vault.ts`, `companion/src/main/identity.ts` |
+| The model | `src/models/public/AuthDesktopDevices.ts` (generated) |
+
+## The flow
+
+- `GET /auth/desktop/authorize` takes `client_id=ps-companion`, a loopback
+  `redirect_uri` (`http://127.0.0.1:<port>/callback`, or `[::1]`; any port),
+  a `state`, a `code_challenge` with `code_challenge_method=S256`, and a
+  `device_name` of at most 60 characters. Signed out: 302 to
+  `<app>/auth?redirect=<this address>` — the app takes the browser back
+  after its sign-in, and to the auth server's origin only. Signed in: a
+  pending row, with the code hashed and good for sixty seconds, and the
+  consent page.
+- `POST /auth/desktop/authorize` is the form's answer. Allow: 302 to the
+  `redirect_uri` with `code` and `state`. Cancel: 302 with
+  `error=access_denied`. While the sign-in is open, allowing again gives the
+  same code; once the code is exchanged, nothing.
+- `POST /auth/desktop/token`: `authorization_code` with the verifier makes the
+  code the hour's token and the device credential; `refresh_token` makes the
+  credential a new token and a **new credential**, the one before staying
+  good for ten minutes — a companion that dies between issuing and storing
+  asks again with it. Ninety days without a use: `invalid_grant`. Both
+  answers carry `user`, so the companion learns of a renamed account.
+- `POST /auth/desktop/revoke`, with the credential; it is idempotent.
+- `GET /auth/desktop/devices` and `POST /auth/desktop/devices/:id/revoke` are
+  the app's settings': the session's companions, and ending one; `Origin`
+  has to be trusted.
+- Where the table is missing: 503 `NOT_CONFIGURED`, said in the log once.
+
+## Two things a real browser taught
+
+Both were found by running the real shell with a real Chromium, after the
+tests on requests made by hand had passed. **A page the auth server serves
+is seen in a real browser before a change to it is called done.**
+
+- **A page with `Referrer-Policy: no-referrer` gets `Origin: null` for a
+  form's POST.** The consent's guard took that for a page of another site,
+  and answered 403 to every browser. The pages send
+  `strict-origin-when-cross-origin` now — the browser's own default, said —
+  and the guard reads `Sec-Fetch-Site` where the browser sends it (every
+  browser since 2023, and no page can bend it), and the origin only where it
+  sends none (`isSameSite`).
+- **Chromium holds a form to `form-action` on the way back, too.** The
+  consent's answer is a redirect to the companion, which is another origin;
+  under `form-action 'self'` Chromium blocked it. The consent page's policy
+  names the one loopback this sign-in asked for beside itself:
+  `form-action 'self' http://127.0.0.1:<port>` (`pagePolicy`).
+- Behind both stands the page's own secret: the code is in its form, and a
+  page of another site cannot know it.
+
+## Rules for changes
+
+- **The table is the auth server's alone.** `app_user` is granted its share
+  of every new table (`00_roles.sql`), and `31_rolePolicies.sql` withdraws
+  it from every `auth_*` table on a fresh build only. A row written through
+  PostgREST would be a credential its writer knows — for any account. The
+  auth server withdraws the grant at its start, and the trigger function's
+  public execute with it (`closeDesktopDevicesToApi`): that is what a
+  database gets whose table was applied by hand.
+- A new file of `backend/auth` reaches the dev stack only once
+  `scripts/sync-sql.mjs` names it.
+- The agent never sees the credential. It asks the main process for the
+  session and for tokens over the channel (`session`, `token`), and keeps
+  the hour's token only.
+
+## Production
+
+The init scripts do not run on the existing volume. Apply by hand as
+`postgres`, **before the auth image that reads the table is deployed**, and
+**in one transaction**. Before, because the new image finds the table at its
+start: the sign-in answers from the first moment, and nothing is logged as
+missing. In one transaction, because the table's default grant is withdrawn
+in the same transaction that makes the table — not from the moment the new
+image starts:
+
+1. The block `auth_desktop_devices` of `backend/db/init/04_createTables.sql`,
+   as it is: the table, its four indexes, its comment.
+2. The block `desktop companions` at the end of `backend/db/init/07_triggers.sql`,
+   as it is: the function, and its trigger on `auth_accounts`.
+3. What `06_triggersUpdatedAt.sql` gives a table made in the init's course —
+   its loop ran before this table was, and the flow does not maintain
+   `updated_at` itself:
+
+   ```sql
+   CREATE TRIGGER update_auth_desktop_devices_updated_at
+   BEFORE UPDATE ON public.auth_desktop_devices
+   FOR EACH ROW
+   EXECUTE FUNCTION update_updated_at_column();
+   ```
+
+4. What `18_hardenFunctionPrivileges.sql` gives a function made before it —
+   a database initialised earlier has not its default:
+
+   ```sql
+   REVOKE EXECUTE ON FUNCTION public.revoke_desktop_devices_on_password_change() FROM PUBLIC;
+   ```
+
+5. What `31_rolePolicies.sql` gives every `auth_*` table:
+
+   ```sql
+   REVOKE ALL ON TABLE public.auth_desktop_devices FROM app_user;
+   NOTIFY pgrst, 'reload schema';
+   ```
+
+Put into one file and applied with `psql -X -v ON_ERROR_STOP=1 -1`, as the
+policies are (chapter 19). To check what it came to: `\d auth_desktop_devices`
+lists the `updated_at` trigger; through the API, as a signed-in user,
+`GET /auth_desktop_devices` is refused with `42501`, and
+`POST /rpc/revoke_desktop_devices_on_password_change` is not found. Caddy
+passes the browser's `Host` through (`backend/caddy/Caddyfile`), so the
+consent's guard holds behind it.
+
+The same was applied to the dev database on 5 December 2026, and checked as
+above.
+
+## Dev stack
+
+- Rebuild the auth server with `docker compose up -d --build --no-deps auth`
+  (chapter 18).
+- The consent page is at `http://localhost:3003/auth/desktop/authorize`; the
+  app is handed back to `http://localhost:5176`.
+
+## Verified with
+
+- Unit: `tests/desktopSignIn.test.ts` (35 — the whole flow on the real
+  schema in PGlite, request by request, the shape of a real browser's answer
+  included), `tests/whereNext.test.ts`, `tests/desktopCompanions.test.ts`,
+  and `tests/companionParity.test.ts` (the bridge's ten calls).
+- E2e: `e2e/desktopCompanions.spec.ts` — a signed-in user sees a companion
+  and ends it from the settings.
+- The shell: `cd companion && npm run test:desktop`, six runs
+  (companion/README.md, "Tests").
+- Real: the built shell, started as a user starts it, and a real Chromium
+  where the default browser opens — 22 checks — and QGIS's run-through
+  through that agent (the proposal, §12, "State of phase B"). Firefox and
+  Safari were not run.
