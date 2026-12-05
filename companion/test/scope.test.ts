@@ -11,7 +11,7 @@ import {
 
 import { reconcileScope, type ReconcileOptions } from '../src/agent/scope.ts'
 import { moveOutsOf, startMoveOuts } from '../src/shared/syncMoveOuts.ts'
-import { createAgentDb, ids, resetFixture, shownIn } from './helpers.ts'
+import { createAgentDb, ids, resetFixture, shownIn, views } from './helpers.ts'
 
 let db: PGlite
 
@@ -89,16 +89,16 @@ describe('reconciling the sync scope', () => {
     })
     // the views follow
     expect(
-      await shownIn(db, 'places_points', 'place_id', ids.point),
+      await shownIn(db, `${views.placesPoints}`, 'place_id', ids.point),
     ).not.toBeNull()
     expect(
-      await shownIn(db, 'places_points', 'place_id', ids.child),
+      await shownIn(db, `${views.childPoints}`, 'place_id', ids.child),
     ).not.toBeNull()
     expect(
-      await shownIn(db, 'places_polygons', 'place_id', ids.polygon),
+      await shownIn(db, `${views.placesPolygons}`, 'place_id', ids.polygon),
     ).toBeNull()
     expect(
-      await shownIn(db, 'checks_polygons', 'check_id', ids.check),
+      await shownIn(db, `${views.checksPolygons}`, 'check_id', ids.check),
     ).toBeNull()
   })
 
@@ -208,7 +208,7 @@ describe('reconciling the sync scope', () => {
   })
 
   it('deletes nothing while an edit waits for the server — one made during the round trip too', async () => {
-    const edit = `UPDATE gis.places_points SET geometry =
+    const edit = `UPDATE gis.${views.placesPoints} SET geometry =
       ST_SetSRID(ST_MakePoint(8.6, 47.6), 4326)::geometry(MultiPoint, 4326)
       WHERE place_id = '${ids.point}'`
     const scope = { project_ids: [], subproject_ids: [], place_ids: [] }

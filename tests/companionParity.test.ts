@@ -10,7 +10,7 @@ import {
   syncFieldViews,
 } from '../companion/src/agent/fieldViews.ts'
 import { applyGisSchema, editableTables } from '../companion/src/agent/gis.ts'
-import { GIS_LAYERS, gisViews } from '../companion/src/renderer/format.ts'
+import { GIS_KEYS, GIS_SHAPES } from '../companion/src/renderer/format.ts'
 import { createTestDb } from './helpers/createTestDb.ts'
 
 /**
@@ -406,8 +406,17 @@ describe('the window', () => {
     ]) {
       expect(window, setting).toContain(setting)
     }
-    expect(window).toContain("setWindowOpenHandler(() => ({ action: 'deny' }))")
     expect(window).toContain('will-navigate')
+    // Nothing opens a new window: the answer is deny, whatever came. The one
+    // way out is the tester's guide, handed to the desktop's browser — and
+    // only an address outside.ts knows for the guide's
+    expect(window).toMatch(
+      /setWindowOpenHandler\(\(\{ url \}\) => \{\s*if \(guideAddress\(url\) !== null\) \{\s*shell\.openExternal\(url\)\.catch\(\(\) => undefined\)\s*\}\s*return \{ action: 'deny' \}\s*\}\)/,
+    )
+    expect([...window.matchAll(/shell\.openExternal\(/g)]).toHaveLength(1)
+    const outside = read('companion', 'src', 'main', 'outside.ts')
+    expect(outside).toContain("protocol === 'https:'")
+    expect(outside).toContain('origin === guideOrigin')
   })
 })
 
@@ -418,8 +427,64 @@ describe('the gis views against the app', () => {
   const companionDb = async () => {
     ctx = await createTestDb()
     await applyGisSchema(ctx.db)
+    await seed(ctx)
     await ctx.db.transaction((tx) => syncFieldViews(tx))
     return ctx.db
+  }
+
+  /**
+   * The fixture's project with one place level, and its place, action and a
+   * check with geometries — as the sync delivers them
+   */
+  const seed = async (fixture: Awaited<ReturnType<typeof createTestDb>>) => {
+    const { project, place, action } = fixture.ids
+    const point = `ST_ForceCollection(ST_SetSRID(ST_GeomFromText('MULTIPOINT((8.5 47.5))'), 4326))`
+    await fixture.db.exec(`
+      BEGIN;
+      SET LOCAL electric.syncing = true;
+      INSERT INTO place_levels (project_id, level, name_singular_en, name_plural_en) VALUES
+        ('${project}', 1, 'Population', 'Populations');
+      UPDATE projects SET geometry =
+        ST_GeomFromText('SRID=4326;MULTIPOLYGON(((7.9 46.9,8.2 46.9,8.2 47.2,7.9 47.2,7.9 46.9)))')
+        WHERE project_id = '${project}';
+      UPDATE places SET geometry = ${point} WHERE place_id = '${place}';
+      UPDATE actions SET geometry = ${point} WHERE action_id = '${action}';
+      INSERT INTO checks (check_id, place_id, date, geometry) VALUES
+        ('40000000-0000-7000-8000-000000000002', '${place}', '2026-05-02', ${point});
+      COMMIT;
+    `)
+  }
+
+  /** the layers of the seed, as the database names them */
+  const seededLayers = [
+    'test_project_population_actions_points',
+    'test_project_population_checks_points',
+    'test_project_populations_points',
+  ]
+
+  /**
+   * What the names of the layers are made from: the projects' names and the
+   * levels' — ps_gis.layer and ps_gis.level_name read them, and a function's
+   * reads are not written down as a view's are.
+   */
+  const namedFrom = (): Read[] => {
+    const schema = read('companion', 'src', 'agent', 'sql', 'gis-schema.sql')
+    const levelName = schema.slice(
+      schema.indexOf('FUNCTION ps_gis.level_name'),
+      schema.indexOf('FUNCTION ps_gis.cut'),
+    )
+    expect(levelName).toContain('FROM public.place_levels pl')
+    expect(levelName).toContain('ORDER BY pl.place_level_id')
+    expect(schema).toContain('FROM public.projects pr')
+    return [
+      ...[
+        ...new Set(
+          [...levelName.matchAll(/pl\.(\w+)/g)].map(([, column]) => column!),
+        ),
+      ].map((column) => ({ table: 'place_levels', column })),
+      { table: 'projects', column: 'name' },
+      { table: 'projects', column: 'project_id' },
+    ]
   }
 
   afterEach(async () => {
@@ -501,10 +566,17 @@ describe('the gis views against the app', () => {
 
   it('read synced tables only, and no account, session or user table', async () => {
     const db = await companionDb()
-    const tables = new Set((await readsOf(db)).map(({ table }) => table))
+    const tables = new Set(
+      [
+        ...(await readsOf(db)),
+        // the layers' names: made by functions (namedFrom)
+        ...namedFrom(),
+      ].map(({ table }) => table),
+    )
     expect([...tables].sort()).toEqual([
       'actions',
       'checks',
+      'place_levels',
       'places',
       'projects',
       'subprojects',
@@ -543,6 +615,7 @@ describe('the gis views against the app', () => {
     const reads = [
       ...(await readsOf(db)),
       ...(await readsOf(db, fieldDefinitionsSql)),
+      ...namedFrom(),
     ]
     const withheld = reads.filter(({ table, column }) => {
       const delivered = shapeDefinitions[table]?.columns
@@ -563,6 +636,7 @@ describe('the gis views against the app', () => {
       created: [],
       extended: [],
       recreated: [],
+      dropped: [],
     })
 
     // what the server accepts: the case list of import_own_geometries
@@ -612,8 +686,12 @@ describe('the gis views against the app', () => {
         'UPDATE',
       ])
     }
-    // points, lines and polygons for three tables, and the project area
-    expect(eventsPerView.size).toBe(10)
+    // the layers of the seed — a place, an action and a check of one
+    // project's level, each with its points — and the project area
+    expect([...eventsPerView.keys()].sort()).toEqual([
+      'projects',
+      ...seededLayers,
+    ])
     expect([...editable].sort()).toEqual([...accepted.keys()].sort())
 
     // the agent sends for the same tables, with the same keys
@@ -633,24 +711,57 @@ describe('the gis views against the app', () => {
     `)
     // each view's UPDATE trigger says which table it edits, under which key
     const keyed = new Map<string, string>()
+    const tableOf = new Map<string, string>()
     for (const { view, definition } of rows) {
       const match = definition.match(
         /INSTEAD OF UPDATE ON gis\.(\w+) FOR EACH ROW EXECUTE FUNCTION ps_gis\.geometry_edit\('(\w+)', '(\w+)'\)/,
       )
-      if (match) keyed.set(view, match[3]!)
+      if (match) {
+        keyed.set(view, match[3]!)
+        tableOf.set(view, match[2]!)
+      }
     }
-    expect(keyed.size).toBe(10)
+    expect([...keyed.keys()].sort()).toEqual(['projects', ...seededLayers])
 
-    // every view of the schema, and no other: what the window tells a GIS to load
-    const named = new Map(
-      GIS_LAYERS.flatMap((layer) =>
-        gisViews(layer).map((view) => [view, layer.key] as const),
-      ),
-    )
-    expect([...named.keys()].sort()).toEqual([...keyed.keys()].sort())
+    // every layer of the schema, and no other, follows the rule the window
+    // states (texts.layersHow): a plain name — a project's, then its level's
+    // — that ends in one of the shapes the window knows; two that read alike
+    // differ by a number. And the key is the one the window names for the
+    // table, which the view edits
+    const shape = `(${GIS_SHAPES.join('|')})`
     for (const [view, key] of keyed) {
-      expect(named.get(view), `gis.${view}`).toBe(key)
+      if (view !== 'projects') {
+        expect(view, `gis.${view}`).toMatch(
+          new RegExp(`^[a-z0-9_]+_${shape}(_[2-9][0-9]*)?$`),
+        )
+        expect(view.length, `gis.${view}`).toBeLessThanOrEqual(63)
+      }
+      expect(key, `gis.${view}`).toBe(
+        GIS_KEYS[tableOf.get(view) as keyof typeof GIS_KEYS],
+      )
     }
+    // and the window's keys are the server's, table for table
+    const accepted = new Map(
+      [
+        ...read('backend', 'db', 'init', '23_importOwnGeometries.sql').matchAll(
+          /WHEN '(\w+)' THEN pk := '(\w+)'/g,
+        ),
+      ].map((match) => [match[1]!, match[2]!] as const),
+    )
+    expect(
+      [...accepted]
+        .map(
+          ([table, key]) =>
+            [table, GIS_KEYS[table as keyof typeof GIS_KEYS] ?? key] as const,
+        )
+        .sort(),
+    ).toEqual([...accepted].sort())
+
+    // and each is written down in the registry, by what it holds
+    const { rows: registered } = await db.query<{ view: string }>(
+      `SELECT view_name AS view FROM ps_gis.gis_layers`,
+    )
+    expect(registered.map(({ view }) => view).sort()).toEqual(seededLayers)
 
     // the key is the view's first column: that is the one QGIS takes by
     // itself. (gis.field_columns is a view too — the companion's own, no layer)

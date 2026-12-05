@@ -281,13 +281,20 @@ describe('an overview as the agent answers one', () => {
     bytes: 1234,
     projects: [{ id: AN_EDIT, name: 'A project', subprojects: 1, places: 3 }],
     edits: [edit],
+    layers: [{ name: 'apflora_populations_points', key: 'place_id' }],
   }
 
   it('is one with every field in its place', () => {
     expect(isOverview(overview)).toBe(true)
     // nothing there yet is an overview too
     expect(
-      isOverview({ present: false, bytes: 0, projects: [], edits: [] }),
+      isOverview({
+        present: false,
+        bytes: 0,
+        projects: [],
+        edits: [],
+        layers: [],
+      }),
     ).toBe(true)
     expect(
       isOverview({
@@ -312,6 +319,10 @@ describe('an overview as the agent answers one', () => {
       { ...overview, edits: [{ ...edit, state: 'accepted' }] },
       { ...overview, edits: [{ ...edit, label: 7 }] },
       { ...overview, edits: [{ ...edit, geojson: { type: 'MultiPoint' } }] },
+      // a layer is a name and a key, in a list
+      { ...overview, layers: 'apflora_populations_points' },
+      { ...overview, layers: [{ name: 'apflora_populations_points' }] },
+      { ...overview, layers: [{ name: 7, key: 'place_id' }] },
     ]) {
       expect(isOverview(notAnOverview)).toBe(false)
     }
@@ -326,6 +337,7 @@ describe('an overview as the agent answers one', () => {
         bytes: 0,
         projects: [],
         edits: [],
+        layers: [],
         owner: null,
         unsent: 0,
       }),

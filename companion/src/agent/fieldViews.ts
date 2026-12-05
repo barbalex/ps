@@ -2,9 +2,10 @@ import type { Sql } from './gis.ts'
 
 /**
  * The typed views a GIS edits: for places, actions and checks one per
- * geometry type — points, lines, polygons. Each shows a row under its UUID,
- * with its labels, `updated_at` and `edit_state`, next to one column per
- * configurable field of the app (local-postgis-sync-proposal.md, §5).
+ * project, place level and geometry type — points, lines, polygons. Each shows
+ * a row under its UUID, with its labels, `updated_at` and `edit_state`, next
+ * to one column per configurable field of the app (local-postgis-sync-proposal,
+ * §5).
  *
  * The app keeps a row's fields in `data` (jsonb), by the field's name, and
  * defines them per project — which type, which list. So these views are made
@@ -21,22 +22,40 @@ import type { Sql } from './gis.ts'
  * the column is text. A field gained is a column appended, so a GIS project
  * saved against the view keeps working; a field lost, or one that changed its
  * type, rebuilds the view.
+ *
+ * The layers are one per project and level, so that a user recognises their
+ * data in the GIS: apflora_populations_points, apflora_population_checks_points.
+ * Their names are made by the database (ps_gis.layer, sql/gis-schema.sql) from
+ * the project's name and the level's as configured; nothing is added here but
+ * a number where two read alike. A layer is made when the first row of that
+ * shape arrives, and stays while its level is still configured or carried by
+ * any row. What the database has is written down in ps_gis.gis_layers: a view
+ * is known by what it holds, not by its name, which follows the project's and
+ * the level's — a level renamed in the app renames its layers.
  */
 
 const fieldTables = [
   {
     table: 'places',
     key: 'place_id',
+    /** between the layer's name and the shape: nothing for the places themselves */
+    middle: '',
+    /** places are named by the level's plural, actions and checks by its singular */
+    plural: true,
     columns: ['name', 'label', 'level', 'project', 'subproject', 'parent'],
   },
   {
     table: 'actions',
     key: 'action_id',
+    middle: '_actions',
+    plural: false,
     columns: ['date', 'label', 'place', 'project', 'subproject'],
   },
   {
     table: 'checks',
     key: 'check_id',
+    middle: '_checks',
+    plural: false,
     columns: ['date', 'label', 'place', 'project', 'subproject'],
   },
 ] as const
@@ -49,8 +68,64 @@ const geometryTypes = [
   { suffix: 'polygons', part: 3, type: 'MultiPolygon' },
 ] as const
 
+type Shape = (typeof geometryTypes)[number]['suffix']
+
 /** which column of which view is which field */
 const lookupView = 'field_columns'
+
+/** where the layers the database has are written down */
+const registry = 'ps_gis.gis_layers'
+
+/** what a layer is known by: a project's level */
+type Level = {
+  projectId: string | null
+  level: number | null
+}
+
+/** a project's level as the rows of a table tell of it */
+type Carried = Level & {
+  /** the layer's name, as the database makes it */
+  layer: string
+} & Record<Shape, boolean>
+
+/** a project's level as its configuration tells of it */
+type Configured = Level & { layer: string }
+
+/** a view the database has, and what it holds */
+type Registered = Level & {
+  view: string
+  table: FieldTable
+  shape: Shape
+  /** the layer's name as it was given — null only for a row written before there was one */
+  layer: string | null
+}
+
+/** a view the database is to have */
+type Planned = Level & {
+  view: string
+  table: FieldTable
+  shape: Shape
+  layer: string
+}
+
+/** the same as a query gives them: the columns' names */
+type RowOf<T extends Level> = T & { project_id: string | null }
+
+const levelOf = ({ projectId, level }: Level): Level => ({
+  projectId: projectId ?? null,
+  level: level ?? null,
+})
+
+/** a query's row, with its project and level as this file names them */
+const came = <T extends RowOf<Level>>(
+  row: T,
+): Omit<T, 'project_id'> & Level => {
+  const { project_id, ...rest } = row
+  return { ...rest, ...levelOf({ projectId: project_id, level: rest.level }) }
+}
+
+const keyOf = ({ projectId, level }: Level) =>
+  `${projectId ?? ''}/${level ?? ''}`
 
 /** the SQL type a kind of field takes */
 const sqlTypeOf: Record<string, string> = {
@@ -109,6 +184,8 @@ export type FieldViewsChange = {
   extended: string[]
   /** views rebuilt: a column had to go, or changed its type */
   recreated: string[]
+  /** views that went: their level is neither configured nor carried, was renamed — or they were an earlier companion's */
+  dropped: string[]
 }
 
 /** the fields as the app defines them, one row per definition; exported for tests/companionParity.test.ts */
@@ -198,13 +275,56 @@ const coreOfView = (table: FieldTable): [string, string][] => {
   ]
 }
 
+/** a name as the database may use it in these statements: made by ps_gis.identifier, or not used */
+const plain = /^[a-z0-9_]+$/
+const uuid = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
+
+/** the view's name: the layer's, the table's word where it has one, the shape's */
+const viewName = (table: FieldTable, layer: string, shape: Shape) => {
+  if (!plain.test(layer)) {
+    throw new Error(
+      `not a layer's name as ps_gis.identifier makes it: "${layer}"`,
+    )
+  }
+  return `${layer}${coreOf(table).middle}_${shape}`
+}
+
+/** the same name with a number, as PostgreSQL still takes it: 63 characters */
+const numbered = (base: string, n: number) => {
+  const tail = `_${n}`
+  return `${base.length + tail.length > 63 ? base.slice(0, 63 - tail.length) : base}${tail}`
+}
+
+/** whether a name is the base's, with or without a number */
+const isNumberOf = (base: string, name: string) =>
+  name === base || new RegExp(`^${base}_[2-9][0-9]*$`).test(name)
+
+/**
+ * The project and the level a view filters on: a plain comparison, for every
+ * row — an equality the planner can use, where `IS NOT DISTINCT FROM` would
+ * make every read of a layer a scan of the whole table.
+ */
+const levelWhere = ({ projectId, level }: Level) => {
+  if (projectId !== null && !uuid.test(projectId)) {
+    throw new Error(`not a project's id: "${projectId}"`)
+  }
+  return [
+    projectId === null ?
+      'c.project_id IS NULL'
+    : `c.project_id = '${projectId}'::uuid`,
+    level === null ? 'c.level IS NULL' : `c.level = ${level}::integer`,
+  ].join('\n    AND ')
+}
+
 const viewSql = (
   table: FieldTable,
   geometry: (typeof geometryTypes)[number],
   columns: FieldColumn[],
   replace: boolean,
+  view: string,
+  level: Level,
 ) => `
-  CREATE ${replace ? 'OR REPLACE ' : ''}VIEW gis.${table}_${geometry.suffix} AS
+  CREATE ${replace ? 'OR REPLACE ' : ''}VIEW gis.${view} AS
   SELECT
     c.${coreOf(table).key},
     ${coreOf(table)
@@ -219,14 +339,15 @@ const viewSql = (
       )
       .join('')}
   FROM ps_gis.${table}_current c
-  WHERE NOT ST_IsEmpty(ST_CollectionExtract(c.geometry, ${geometry.part}))
+  WHERE ${levelWhere(level)}
+    AND NOT ST_IsEmpty(ST_CollectionExtract(c.geometry, ${geometry.part}))
 `
 
-const triggersSql = (table: FieldTable, suffix: string) => {
+const triggersSql = (table: FieldTable, view: string) => {
   const key = coreOf(table).key
   const trigger = (name: string, on: string) => `
-    CREATE OR REPLACE TRIGGER ${table}_${suffix}_${name}
-      INSTEAD OF ${on} ON gis.${table}_${suffix}
+    CREATE OR REPLACE TRIGGER ${name}
+      INSTEAD OF ${on} ON gis.${view}
       FOR EACH ROW EXECUTE FUNCTION ps_gis.geometry_edit('${table}', '${key}');`
   return (
     trigger('edit_update', 'UPDATE') +
@@ -235,15 +356,52 @@ const triggersSql = (table: FieldTable, suffix: string) => {
   )
 }
 
-const lookupSql = (columns: Map<FieldTable, FieldColumn[]>) => {
+/** what the rows of a table say of the project's levels: which shapes have rows, and the layer's name */
+const carriedSql = (table: FieldTable, plural: boolean) => `
+  SELECT project_id::text AS project_id, level,
+    ps_gis.layer(project_id, level, ${plural})::text AS layer,
+    bool_or(NOT ST_IsEmpty(ST_CollectionExtract(geometry, 1))) AS points,
+    bool_or(NOT ST_IsEmpty(ST_CollectionExtract(geometry, 2))) AS lines,
+    bool_or(NOT ST_IsEmpty(ST_CollectionExtract(geometry, 3))) AS polygons
+  FROM ps_gis.${table}_current
+  GROUP BY project_id, level
+`
+
+/** the project's levels as they are configured — with a project, a number and a row */
+const configuredSql = (plural: boolean) => `
+  SELECT DISTINCT project_id::text AS project_id, level,
+    ps_gis.layer(project_id, level, ${plural})::text AS layer
+  FROM public.place_levels
+  WHERE project_id IS NOT NULL
+`
+
+const registeredSql = `
+  SELECT view_name AS view, table_name AS table,
+    project_id::text AS project_id, level, shape, layer
+  FROM ${registry}
+`
+
+/** the views of ours the database has, by their triggers — the registry knows them, or an earlier companion made them */
+const oursSql = `
+  SELECT DISTINCT c.relname AS view
+  FROM pg_trigger t
+  JOIN pg_class c ON c.oid = t.tgrelid
+  JOIN pg_namespace n ON n.oid = c.relnamespace
+  JOIN pg_proc p ON p.oid = t.tgfoid
+  WHERE n.nspname = 'gis' AND p.proname = 'geometry_edit'
+    AND c.relname <> 'projects'
+`
+
+const lookupSql = (
+  views: Planned[],
+  columns: Map<FieldTable, FieldColumn[]>,
+) => {
   const rows: string[] = []
-  for (const [table, tableColumns] of columns) {
-    for (const { suffix } of geometryTypes) {
-      for (const column of tableColumns) {
-        rows.push(
-          `('gis.${table}_${suffix}'::text, '${column.name}'::text, '${quote(column.field)}'::text, '${quote(column.label)}'::text, '${column.kind}'::text, '${column.type}'::text)`,
-        )
-      }
+  for (const { view, table } of views) {
+    for (const column of columns.get(table)!) {
+      rows.push(
+        `('gis.${view}'::text, '${column.name}'::text, '${quote(column.field)}'::text, '${quote(column.label)}'::text, '${column.kind}'::text, '${column.type}'::text)`,
+      )
     }
   }
   // names that are not reserved words: a GIS lists them as they are
@@ -260,9 +418,10 @@ const lookupSql = (columns: Map<FieldTable, FieldColumn[]>) => {
 }
 
 /**
- * Brings the typed views in line with the fields the sync delivered. A
- * no-op, and quick, when they are. Runs inside one of the agent's gated
- * transactions: it changes what every client reads.
+ * Brings the typed views in line with what the sync delivered: the layers —
+ * the projects, their levels, the rows' shapes — and the fields. A no-op, and
+ * quick, when they are. Runs inside one of the agent's gated transactions: it
+ * changes what every client reads.
  */
 export const syncFieldViews = async (db: Sql): Promise<FieldViewsChange> => {
   const { rows: definitions } = await db.query<FieldDefinition>(fieldDefinitionsSql)
@@ -274,78 +433,206 @@ export const syncFieldViews = async (db: Sql): Promise<FieldViewsChange> => {
     )
   }
 
-  const viewNames = fieldTables.flatMap(({ table }) =>
-    geometryTypes.map((geometry) => `${table}_${geometry.suffix}`),
-  )
+  const { rows: registeredRows } =
+    await db.query<RowOf<Registered>>(registeredSql)
+  const registered = registeredRows.map(came)
+  const { rows: ours } = await db.query<{ view: string }>(oursSql)
+
+  // what the database is to have, by name — over every table, for two layers
+  // may read alike — and what goes before it is made
+  const planned: Planned[] = []
+  const taken = new Set<string>()
+  const dropped = new Set<string>()
+  const registeredNames = new Set(registered.map((row) => row.view))
+
+  for (const { table, plural } of fieldTables) {
+    const { rows: carriedDb } = await db.query<RowOf<Carried>>(
+      carriedSql(table, plural),
+    )
+    const { rows: configuredDb } = await db.query<RowOf<Configured>>(
+      configuredSql(plural),
+    )
+    const carriedRows = carriedDb.map(came)
+    const configuredRows = configuredDb.map(came)
+    const carried = new Map(carriedRows.map((row) => [keyOf(row), row]))
+    const configured = new Map(configuredRows.map((row) => [keyOf(row), row]))
+    const mine = registered.filter((row) => row.table === table)
+    // the name a level's layers were given, as it is written down: it stays
+    // theirs where the app no longer configures the level, and rows carry it
+    const named = new Map<string, string>()
+    for (const row of mine) {
+      if (row.layer !== null) named.set(keyOf(row), row.layer)
+    }
+    // the app's naming where it configures the level, else the one the layers
+    // have, else what the database makes of the level's number
+    const layerOf = (key: string) =>
+      configured.get(key)?.layer ??
+      named.get(key) ??
+      carried.get(key)?.layer ??
+      null
+
+    // the levels a view is wanted for, and for which shapes: those with rows
+    // of the shape — and those the database has, where the level is still
+    // configured or carried by any row. The rest goes.
+    const wanted = new Map<string, { level: Level; shapes: Set<Shape> }>()
+    const want = (level: Level, shape: Shape) => {
+      const key = keyOf(level)
+      const entry = wanted.get(key) ?? { level, shapes: new Set() }
+      entry.shapes.add(shape)
+      wanted.set(key, entry)
+    }
+    for (const row of carriedRows) {
+      for (const { suffix } of geometryTypes) if (row[suffix]) want(row, suffix)
+    }
+    for (const row of mine) {
+      const key = keyOf(row)
+      if (carried.has(key) || configured.has(key)) want(row, row.shape)
+    }
+
+    // the names, in a fixed order: the layer's, the project's id, the level's
+    // number, the shape's. A view that is there keeps a name that is still its
+    // own — its level's and shape's, with or without a number; the others take
+    // the first of theirs that is free.
+    const order = [...wanted.values()].sort((a, b) =>
+      (
+        `${layerOf(keyOf(a.level))}${a.level.projectId ?? ''}${a.level.level ?? ''}` <
+        `${layerOf(keyOf(b.level))}${b.level.projectId ?? ''}${b.level.level ?? ''}`
+      ) ?
+        -1
+      : 1,
+    )
+    const keep = new Set<string>()
+    const kept = new Set<string>()
+    for (const { level, shapes } of order) {
+      for (const shape of geometryTypes.map((it) => it.suffix)) {
+        if (!shapes.has(shape)) continue
+        const key = keyOf(level)
+        const base = viewName(table, layerOf(key)!, shape)
+        const own = mine.find(
+          (row) =>
+            keyOf(row) === key &&
+            row.shape === shape &&
+            isNumberOf(base, row.view),
+        )
+        if (own === undefined) continue
+        planned.push({
+          ...level,
+          view: own.view,
+          table,
+          shape,
+          layer: layerOf(key)!,
+        })
+        keep.add(own.view)
+        kept.add(`${key}/${shape}`)
+        taken.add(own.view)
+      }
+    }
+    for (const { level, shapes } of order) {
+      for (const shape of geometryTypes.map((it) => it.suffix)) {
+        if (!shapes.has(shape)) continue
+        const key = keyOf(level)
+        if (kept.has(`${key}/${shape}`)) continue
+        const base = viewName(table, layerOf(key)!, shape)
+        let view = base
+        for (let n = 2; taken.has(view); n++) view = numbered(base, n)
+        planned.push({ ...level, view, table, shape, layer: layerOf(key)! })
+        taken.add(view)
+      }
+    }
+    // what is there and not planned: its level went, or was renamed
+    for (const row of mine) if (!keep.has(row.view)) dropped.add(row.view)
+  }
+
+  // the views of an earlier companion — one layer for every project and level
+  // together — go, once: nothing knows them
+  for (const { view } of ours) if (!registeredNames.has(view)) dropped.add(view)
+
+  const change: FieldViewsChange = {
+    created: [],
+    extended: [],
+    recreated: [],
+    dropped: [...dropped].sort(),
+  }
+  for (const view of change.dropped) {
+    await db.exec(`DROP VIEW gis.${view}`)
+    await db.exec(`DELETE FROM ${registry} WHERE view_name = '${quote(view)}'`)
+  }
+
   const { rows: catalog } = await db.query<CatalogColumn>(
     `SELECT table_name, column_name, data_type
      FROM information_schema.columns
      WHERE table_schema = 'gis' AND table_name = ANY($1)
      ORDER BY table_name, ordinal_position`,
-    [[lookupView, ...viewNames]],
+    [[lookupView, ...planned.map(({ view }) => view)]],
   )
   const catalogTypeOf = (column: FieldColumn) => catalogType[column.type]
 
-  const change: FieldViewsChange = { created: [], extended: [], recreated: [] }
   let lookupStale = !catalog.some((column) => column.table_name === lookupView)
 
-  for (const { table } of fieldTables) {
+  for (const { view, table, shape, layer, ...level } of planned) {
     const wanted = columns.get(table)!
-    for (const geometry of geometryTypes) {
-      const view = `${table}_${geometry.suffix}`
-      const existing = catalog.filter((column) => column.table_name === view)
-      const core = coreOfView(table)
+    const geometry = geometryTypes.find((it) => it.suffix === shape)!
+    const existing = catalog.filter((column) => column.table_name === view)
+    const core = coreOfView(table)
 
-      // what to do, and the columns in the order the view gets them
-      let action: 'created' | 'extended' | 'recreated' | null = 'created'
-      let final = wanted
-      if (existing.length > 0) {
-        const existingCore = existing.slice(0, core.length)
-        const existingFields = existing.slice(core.length)
-        const coreMatches =
-          existingCore.length === core.length &&
-          existingCore.every(
-            (column, index) =>
-              column.column_name === core[index]![0] &&
-              column.data_type === core[index]![1],
-          )
-        const wantedByName = new Map(
-          wanted.map((column) => [column.name, column]),
+    // what to do, and the columns in the order the view gets them
+    let action: 'created' | 'extended' | 'recreated' | null = 'created'
+    let final = wanted
+    if (existing.length > 0) {
+      const existingCore = existing.slice(0, core.length)
+      const existingFields = existing.slice(core.length)
+      const coreMatches =
+        existingCore.length === core.length &&
+        existingCore.every(
+          (column, index) =>
+            column.column_name === core[index]![0] &&
+            column.data_type === core[index]![1],
         )
-        const fieldsKeepable = existingFields.every((column) => {
-          const field = wantedByName.get(column.column_name)
-          return (
-            field !== undefined && catalogTypeOf(field) === column.data_type
-          )
-        })
-        if (!coreMatches || !fieldsKeepable) action = 'recreated'
-        else if (existingFields.length === wanted.length) action = null
-        else {
-          // appended after the columns there are, so a saved GIS project keeps working
-          action = 'extended'
-          const kept = existingFields.map((column) =>
-            wantedByName.get(column.column_name)!,
-          )
-          final = [
-            ...kept,
-            ...wanted.filter(
-              (column) =>
-                !existingFields.some((it) => it.column_name === column.name),
-            ),
-          ]
-        }
-      }
-
-      if (action !== null) {
-        if (action === 'recreated') await db.exec(`DROP VIEW gis.${view}`)
-        await db.exec(viewSql(table, geometry, final, action === 'extended'))
-        await db.exec(triggersSql(table, geometry.suffix))
-        change[action].push(view)
-        lookupStale = true
+      const wantedByName = new Map(
+        wanted.map((column) => [column.name, column]),
+      )
+      const fieldsKeepable = existingFields.every((column) => {
+        const field = wantedByName.get(column.column_name)
+        return field !== undefined && catalogTypeOf(field) === column.data_type
+      })
+      if (!coreMatches || !fieldsKeepable) action = 'recreated'
+      else if (existingFields.length === wanted.length) action = null
+      else {
+        // appended after the columns there are, so a saved GIS project keeps working
+        action = 'extended'
+        const kept = existingFields.map((column) =>
+          wantedByName.get(column.column_name)!,
+        )
+        final = [
+          ...kept,
+          ...wanted.filter(
+            (column) =>
+              !existingFields.some((it) => it.column_name === column.name),
+          ),
+        ]
       }
     }
+
+    if (action !== null) {
+      if (action === 'recreated') await db.exec(`DROP VIEW gis.${view}`)
+      await db.exec(
+        viewSql(table, geometry, final, action === 'extended', view, level),
+      )
+      await db.exec(triggersSql(table, view))
+      change[action].push(view)
+      lookupStale = true
+    }
+    // the database has it: written down by what it holds
+    await db.query(
+      `INSERT INTO ${registry} (view_name, table_name, project_id, level, shape, layer)
+       VALUES ($1, $2, $3::uuid, $4, $5, $6)
+       ON CONFLICT (view_name) DO UPDATE SET
+         table_name = EXCLUDED.table_name, project_id = EXCLUDED.project_id,
+         level = EXCLUDED.level, shape = EXCLUDED.shape, layer = EXCLUDED.layer`,
+      [view, table, level.projectId, level.level, shape, layer],
+    )
   }
 
-  if (lookupStale) await db.exec(lookupSql(columns))
+  if (lookupStale) await db.exec(lookupSql(planned, columns))
   return change
 }

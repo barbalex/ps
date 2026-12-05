@@ -103,6 +103,7 @@ describe('the supervisor of the agent', () => {
       bytes: 318,
       projects: [],
       edits: [],
+      layers: [],
     }
 
     const asking = supervisor.overview()

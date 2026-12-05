@@ -75,6 +75,7 @@ export const inspectData = async (dir: string): Promise<DataReport> => {
     bytes: 0,
     projects: [],
     edits: [],
+    layers: [],
     owner,
     unsent: 0,
   }

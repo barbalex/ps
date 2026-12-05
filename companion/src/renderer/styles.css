@@ -326,10 +326,38 @@ button:disabled {
   color: var(--muted);
 }
 
-/* what the companion is: said first, and quiet */
+/* what the companion is: said first, and quiet — a paragraph per part */
 .about {
   color: var(--muted);
   max-width: 72ch;
+}
+
+.about p + p {
+  margin-top: 8px;
+}
+
+/* the connection window of QGIS, field by field, under the step that opens it */
+.how table.window {
+  margin: 6px 0 2px;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.how table.window th {
+  text-align: left;
+  font-weight: 500;
+  padding: 2px 16px 2px 0;
+  vertical-align: top;
+  white-space: nowrap;
+}
+
+.how table.window td {
+  padding: 2px 0;
+}
+
+/* the tester's guide: the window's one link out */
+.how a {
+  color: inherit;
 }
 
 /* how a GIS connects: a card across, open at first and then as it was left
@@ -353,28 +381,36 @@ button:disabled {
   color: var(--muted);
 }
 
-/* the layers of the gis schema, each with the key a GIS needs */
+/* the layers of the gis schema, each with the key a GIS needs — many, one per
+   project and level: in a list that scrolls. A line is 20 px — one font for
+   the name and the key, or their baselines would make the line taller — and
+   the list eight of them: no line cut in half at its end */
 .layers {
   list-style: none;
-  margin: 8px 0;
+  margin: 4px 0 8px;
   padding-left: 0;
+  max-height: 160px;
+  overflow-y: auto;
+  font:
+    12px/20px ui-monospace,
+    'SF Mono',
+    Menlo,
+    Consolas,
+    'Liberation Mono',
+    monospace;
 }
 
-@media (min-width: 621px) {
-  .layers {
-    columns: 2;
-    column-gap: 24px;
-  }
+.how p.layers-here {
+  color: var(--ink);
 }
 
+/* not the steps' margin between one item and the next (.how li) */
 .layers li {
-  break-inside: avoid;
+  margin: 0;
 }
 
 .layers code {
-  font-family:
-    ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
-  font-size: 12px;
+  font: inherit;
   overflow-wrap: anywhere;
 }
 

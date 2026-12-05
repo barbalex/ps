@@ -36,29 +36,24 @@ export const connectionUri = (port: number): string =>
 export const GIS_SCHEMA = 'gis'
 
 /**
- * The layers a GIS loads — the views of that schema
- * (src/agent/sql/gis-schema.sql, fieldViews.ts), points, lines and polygons
- * for three of them. A view declares no key, and a GIS needs one: it is the
- * view's first column, which QGIS takes by itself
- * (scripts/qgis-browser-check.py). The parity test holds this list to the
- * schema's.
+ * How the layers of that schema are named (src/agent/sql/gis-schema.sql,
+ * fieldViews.ts): one per project and place level — the project's name, then
+ * the level's as that project configured it — for each shape the rows have;
+ * `projects` is the project areas. Which exist is the agent's to say: the
+ * overview lists them. A view declares no key, and a GIS needs one: it is the
+ * view's first column, which QGIS takes by itself (scripts/qgis-browser-check.py).
+ * The parity test holds the views to this: the shape at the end of every
+ * name, and the key of its table first.
  */
-export const GIS_LAYERS = [
-  { name: 'places', shapes: ['points', 'lines', 'polygons'], key: 'place_id' },
-  {
-    name: 'actions',
-    shapes: ['points', 'lines', 'polygons'],
-    key: 'action_id',
-  },
-  { name: 'checks', shapes: ['points', 'lines', 'polygons'], key: 'check_id' },
-  { name: 'projects', shapes: [], key: 'project_id' },
-] as const
+export const GIS_SHAPES = ['points', 'lines', 'polygons'] as const
 
-/** a layer's views, as a GIS lists them */
-export const gisViews = (layer: (typeof GIS_LAYERS)[number]): string[] =>
-  layer.shapes.length === 0 ?
-    [layer.name]
-  : layer.shapes.map((shape) => `${layer.name}_${shape}`)
+/** the column that is the key of a table's layers */
+export const GIS_KEYS = {
+  projects: 'project_id',
+  places: 'place_id',
+  actions: 'action_id',
+  checks: 'check_id',
+} as const
 
 /** a size in bytes, as a person reads it: bytes, kilobytes, megabytes, gigabytes */
 export const sizeOf = (bytes: number): string => {

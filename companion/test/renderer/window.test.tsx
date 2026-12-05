@@ -5,6 +5,7 @@ import type {
   AgentStatus,
   DataReport,
   EditView,
+  LayerView,
 } from '../../src/agent/protocol.ts'
 import type { IdentityState } from '../../src/main/identity.ts'
 import type { CompanionApi } from '../../src/main/preload.ts'
@@ -17,11 +18,11 @@ import {
   Why,
 } from '../../src/renderer/App.tsx'
 import {
-  GIS_LAYERS,
+  GIS_KEYS,
+  GIS_SHAPES,
   clock,
   connectionUri,
   featureOf,
-  gisViews,
   inSeconds,
   said,
   sizeOf,
@@ -38,6 +39,7 @@ import {
   rememberHowToConnect,
   type Kept,
 } from '../../src/renderer/remember.ts'
+import { guideAddress } from '../../src/main/outside.ts'
 import { signedOutWhy } from '../../src/main/state.ts'
 import { texts } from '../../src/renderer/texts.ts'
 import { aStatus } from '../statusFixture.ts'
@@ -68,6 +70,9 @@ const words = (markup: string) =>
     .filter((word) => word !== '')
     .join('\n')
 
+/** what the companion is, as it is read: the marks of the bold word away */
+const plain = texts.whatItIs.map((part) => part.replaceAll('**', ''))
+
 /** the cards of a status, with nothing listed yet — as the board orders them */
 const cards = (status: AgentStatus) =>
   renderToStaticMarkup(
@@ -91,6 +96,7 @@ const cards = (status: AgentStatus) =>
       <HowToConnect
         open
         onLeave={() => undefined}
+        layers={null}
       />
     </>,
   )
@@ -212,7 +218,12 @@ describe('the window’s corner', () => {
   })
 
   it('says what it is, signed in or not', () => {
-    expect(words(renderToStaticMarkup(<About />))).toBe(texts.whatItIs)
+    const about = renderToStaticMarkup(<About />)
+    // a paragraph per part, and the one word that matters stands bold
+    expect(about.match(/<p>/g)).toHaveLength(texts.whatItIs.length)
+    expect(about).toContain('<strong>geometries</strong>')
+    expect(about).not.toContain('**')
+    expect(words(about.replace(/<\/?strong>/g, ''))).toBe(plain.join('\n'))
     // a bridge that was not asked yet: the window before the main process told it anything
     const silent: CompanionApi = {
       view: async () => {
@@ -234,17 +245,21 @@ describe('the window’s corner', () => {
         edits: [],
         owner: null,
         unsent: 0,
+        layers: [],
       }),
       discardEdit: async () => undefined,
       removeData: async () => undefined,
       quit: async () => undefined,
     }
-    expect(words(renderToStaticMarkup(<App api={silent} />))).toContain(
-      texts.whatItIs,
+    // said in the window before anything else
+    const said = renderToStaticMarkup(<App api={silent} />).replace(
+      /<\/?strong>/g,
+      '',
     )
+    for (const part of plain) expect(words(said)).toContain(part)
     // and nothing of it outside the companion
     expect(words(renderToStaticMarkup(<App api={undefined} />))).not.toContain(
-      'This companion keeps a copy',
+      'This companion enables you',
     )
   })
 })
@@ -256,7 +271,10 @@ describe('what the window says of a status', () => {
     expect(shown).toContain(`${texts.errors}\n${texts.none}`)
     expect(shown).toContain(texts.scopeNothingLeft('10:00:07'))
     expect(shown).toContain(texts.clientsQuiet)
-    expect(shown).not.toContain(texts.service)
+    // the service is named by the Sync card only when it was not reached
+    expect(
+      words(renderToStaticMarkup(<Sync status={aStatus()} />)),
+    ).not.toContain(texts.service)
   })
 
   it('is a sync that is behind, with what went wrong', () => {
@@ -360,30 +378,104 @@ describe('what the window says of a status', () => {
     expect(shown).not.toContain('postgresql://')
   })
 
-  it('says how QGIS connects, under the values and across the board — and what is not tried yet', () => {
+  it('says how QGIS connects, under the values and across the board — and what is not tested yet, with the way to test it', () => {
     const markup = cards(aStatus())
     // open at first: whoever does not know the way sees it
     expect(markup).toContain('<details class="card card--how how" open="">')
     const shown = words(markup)
     expect(shown).toContain(texts.inQgis)
     for (const step of texts.qgisSteps) expect(shown).toContain(step)
-    for (const [views, key] of [
-      ['places_points, places_lines, places_polygons', 'place_id'],
-      ['actions_points, actions_lines, actions_polygons', 'action_id'],
-      ['checks_points, checks_lines, checks_polygons', 'check_id'],
-      ['projects', 'project_id'],
-    ] as const) {
-      expect(shown).toContain(views)
-      expect(shown).toContain(texts.key(key))
-    }
     // after the values, and not inside their card
     expect(shown.indexOf(texts.copy)).toBeLessThan(shown.indexOf(texts.inQgis))
     expect(markup.indexOf('In QGIS')).toBeGreaterThan(
       markup.indexOf('card--connections'),
     )
-    expect(shown).toContain(texts.theProjectAreas)
+    // how the layers are named — and no list the agent has not given
+    expect(shown).toContain(texts.layersHow)
+    expect(shown).not.toContain(texts.layersHere)
+    expect(shown).not.toContain('<ul class="layers">')
     expect(shown).toContain(texts.fromGis)
     expect(shown).toContain(texts.otherGis)
+  })
+
+  it('lists the layers the agent says exist, each under its key — and nothing where it said none', () => {
+    const withLayers = (layers: LayerView[] | null) =>
+      renderToStaticMarkup(
+        <HowToConnect
+          open
+          onLeave={() => undefined}
+          layers={layers}
+        />,
+      )
+    const listed = withLayers([
+      { name: 'apflora_populations_points', key: 'place_id' },
+      { name: 'apflora_population_checks_points', key: 'check_id' },
+      { name: 'projects', key: 'project_id' },
+    ])
+    const shown = words(listed)
+    expect(shown).toContain(texts.layersHere)
+    // in the order the agent lists them, by name
+    expect(
+      [...listed.matchAll(/<code>([^<]+)<\/code>/g)].map(([, name]) => name),
+    ).toEqual([
+      'apflora_populations_points',
+      'apflora_population_checks_points',
+      'projects',
+    ])
+    expect(shown).toContain(texts.key('place_id'))
+    expect(shown).toContain(texts.key('check_id'))
+    expect(shown).toContain(texts.key('project_id'))
+    // the rule stands beside the list
+    expect(shown).toContain(texts.layersHow)
+    // no layers yet, or none made: no list, and nothing promised
+    for (const none of [[], null]) {
+      const quiet = words(withLayers(none as LayerView[] | null))
+      expect(quiet).not.toContain(texts.layersHere)
+      expect(quiet).toContain(texts.layersHow)
+    }
+  })
+
+  it('says the connection window of QGIS field by field — what to leave, what to choose', () => {
+    const markup = cards(aStatus())
+    const table = markup.slice(
+      markup.indexOf('<table class="window">'),
+      markup.indexOf('</table>'),
+    )
+    // every field with what to enter, in the window's order
+    expect(words(table)).toBe(texts.qgisWindow.flat().join('\n'))
+    // under the step that opens the window, and before the step after it
+    const shown = words(markup)
+    const opens = shown.indexOf(texts.qgisSteps[texts.qgisWindowAt]!)
+    const first = shown.indexOf(texts.qgisWindow[0]![0])
+    const after = shown.indexOf(texts.qgisSteps[texts.qgisWindowAt + 1]!)
+    expect(opens).toBeGreaterThanOrEqual(0)
+    expect(first).toBeGreaterThan(opens)
+    expect(first).toBeLessThan(after)
+    // what was left out before a user asked: no service, the SSL mode as it
+    // stands, no session role, the Basic tab with both Store boxes
+    for (const field of [
+      'Service',
+      'SSL mode',
+      'Session role',
+      'Authentication',
+    ]) {
+      expect(texts.qgisWindow.map(([name]) => name)).toContain(field)
+    }
+    expect(words(table)).toContain('leave it at prefer')
+    expect(words(table)).toContain('the tab Basic')
+  })
+
+  it('links the tester’s guide — the window’s one link out, by language, to the addresses the main process lets out', () => {
+    const markup = cards(aStatus())
+    const shown = words(markup)
+    expect(shown).toContain(texts.tryIt)
+    for (const guide of texts.testersGuide) {
+      expect(markup).toContain(`href="${guide.address}"`)
+      expect(shown).toContain(guide.language)
+      // opened by the desktop's browser, never by the window
+      expect(markup).toContain('target="_blank"')
+      expect(guideAddress(guide.address)).toBe(guide.address)
+    }
   })
 
   it('keeps the way from QGIS as it was left — in the window’s own storage, and nothing more', () => {
@@ -409,6 +501,7 @@ describe('what the window says of a status', () => {
       <HowToConnect
         open={false}
         onLeave={() => undefined}
+        layers={null}
       />,
     )
     expect(closed).toContain('<details class="card card--how how"')
@@ -542,6 +635,7 @@ const A_REPORT: DataReport = {
     },
   ],
   edits: [],
+  layers: [{ name: 'apflora_populations_points', key: 'place_id' }],
   owner: {
     userId: '00000000-0000-7000-8000-000000000042',
     email: 'me@example.com',
@@ -657,13 +751,14 @@ describe('the window’s small calculations', () => {
     )
   })
 
-  it('name the layers of the gis schema as a GIS lists them, each under its key', () => {
-    expect(GIS_LAYERS.map((layer) => [gisViews(layer), layer.key])).toEqual([
-      [['places_points', 'places_lines', 'places_polygons'], 'place_id'],
-      [['actions_points', 'actions_lines', 'actions_polygons'], 'action_id'],
-      [['checks_points', 'checks_lines', 'checks_polygons'], 'check_id'],
-      [['projects'], 'project_id'],
-    ])
+  it('name the shapes a layer comes in, and the key of each table’s layers', () => {
+    expect([...GIS_SHAPES]).toEqual(['points', 'lines', 'polygons'])
+    expect({ ...GIS_KEYS }).toEqual({
+      projects: 'project_id',
+      places: 'place_id',
+      actions: 'action_id',
+      checks: 'check_id',
+    })
   })
 
   it('say a size as a person reads it', () => {

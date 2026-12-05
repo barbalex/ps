@@ -5,11 +5,12 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 
 import { installGate, type Gate } from '../src/agent/gate.ts'
 import {
+  POINT_TEXT,
   createAgentDb,
   ids,
-  POINT_TEXT,
   resetFixture,
   shownIn,
+  views,
 } from './helpers.ts'
 
 /**
@@ -205,26 +206,27 @@ describe('the gate', () => {
       // a cursor in a read-only transaction: how QGIS reads
       await qgis.query('BEGIN READ ONLY')
       await qgis.query(
-        `DECLARE qgis_n CURSOR FOR SELECT place_id FROM gis.places_points`,
+        `DECLARE qgis_n CURSOR FOR SELECT place_id FROM gis.${views.placesPoints}`,
       )
 
       const outcome = await withFailingApply(async () => {
         // the apply waits for the read's transaction, which the read can still finish
         await until(() => gate.waitingSince !== null, 'the agent to wait')
         const fetched = await qgis.query('FETCH FORWARD 2000 FROM qgis_n')
-        // step 0: without the gate this read came back with no rows and no error
-        expect(fetched.rowCount).toBe(2)
+        // step 0: without the gate this read came back with no rows and no
+        // error (the layer holds the one point of its level)
+        expect(fetched.rowCount).toBe(1)
         await qgis.query('CLOSE qgis_n')
         await qgis.query('COMMIT')
       })
 
       expect(outcome).toBe('simulated apply failure')
-      expect(await shownIn(db, 'places_points', 'place_id', ids.point)).toEqual(
-        {
-          geometry: POINT_TEXT,
-          edit_state: null,
-        },
-      )
+      expect(
+        await shownIn(db, `${views.placesPoints}`, 'place_id', ids.point),
+      ).toEqual({
+        geometry: POINT_TEXT,
+        edit_state: null,
+      })
     } finally {
       await qgis.end()
     }
@@ -234,7 +236,7 @@ describe('the gate', () => {
     const qgis = await connect()
     try {
       await qgis.query(`
-        UPDATE gis.places_points
+        UPDATE gis.${views.placesPoints}
         SET geometry = ST_SetSRID(ST_MakePoint(8.6, 47.6), 4326)::geometry(MultiPoint, 4326)
         WHERE place_id = '${ids.point}'
       `)
@@ -242,16 +244,16 @@ describe('the gate', () => {
         geometry: 'MULTIPOINT((8.6 47.6))',
         edit_state: 'pending',
       }
-      expect(await shownIn(db, 'places_points', 'place_id', ids.point)).toEqual(
-        pending,
-      )
+      expect(
+        await shownIn(db, `${views.placesPoints}`, 'place_id', ids.point),
+      ).toEqual(pending)
 
       expect(await withFailingApply((entered) => entered)).toBe(
         'simulated apply failure',
       )
-      expect(await shownIn(db, 'places_points', 'place_id', ids.point)).toEqual(
-        pending,
-      )
+      expect(
+        await shownIn(db, `${views.placesPoints}`, 'place_id', ids.point),
+      ).toEqual(pending)
     } finally {
       await qgis.end()
     }

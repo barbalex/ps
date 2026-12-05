@@ -8,6 +8,13 @@
 import type { EditTable } from '../agent/protocol.ts'
 import { GIS_SCHEMA } from './format.ts'
 
+/**
+ * Where the tester's guide for ArcGIS Pro lies: the companion's public
+ * repository, the files of companion/testing. The main process lets the
+ * window hand exactly these to the desktop's browser (src/main/outside.ts).
+ */
+const TESTING = 'https://github.com/barbalex/ps/blob/main/companion/testing/'
+
 export const texts = {
   title: 'PS GIS companion',
   loading: 'Reading the companion’s state…',
@@ -126,16 +133,46 @@ export const texts = {
   inQgis: 'In QGIS',
   qgisSteps: [
     'Layer ▸ Add Layer ▸ Add PostGIS Layers…, then New.',
-    'Host, Port, Database, Username and Password: the five values above. OK, then Connect.',
-    `Open the schema ${GIS_SCHEMA}, tick the layers, then Add.`,
-    'QGIS takes each layer’s key by itself — the first column. Where a Primary key is asked for, it is the one named here.',
+    'In the connection window, field by field:',
+    `Test Connection, then OK. Connect, open the schema ${GIS_SCHEMA}, tick the layers, then Add.`,
+    'QGIS takes each layer’s key by itself — the first column. Where a Primary key is asked for, it is the one named beside the layer.',
     'Or in the Browser panel: PostgreSQL, the connection, the schema, double-click a layer.',
   ],
-  theProjectAreas: 'the project areas',
+  /** under the step that opens the connection window */
+  qgisWindowAt: 1,
+  /**
+   * The connection window of QGIS 3.40, field by field — read off its own
+   * (README, "Connect a GIS"): Service, SSL mode and Session role have a
+   * default that works, and the Basic tab of Authentication takes the two.
+   */
+  qgisWindow: [
+    ['Name', 'as you like'],
+    ['Service', 'leave it empty'],
+    ['Host, Port, Database', 'the three values above'],
+    ['SSL mode', 'leave it at prefer'],
+    ['Session role', 'leave it empty'],
+    [
+      'Authentication',
+      'the tab Basic: User name and Password as above, and Store ticked beside both — or QGIS asks for them at every start',
+    ],
+    ['The checkboxes', 'as they are'],
+  ] as readonly (readonly [string, string])[],
+  /** how the layers are named — one per project and place level (src/agent/fieldViews.ts) */
+  layersHow:
+    'One layer per project and place level, named as the app names them: the project, then the level, then the shape — apflora_populations_points, apflora_population_actions_points, apflora_population_checks_points. The project areas are projects.',
+  /** what the agent says exists — under it, the layers by name */
+  layersHere: 'The layers of this database:',
   key: (column: string) => `key ${column}`,
   fromGis:
     'Only geometries are edited from the GIS; each change goes to the app and shows under Edits. The other schemas are the companion’s own.',
-  otherGis: 'ArcGIS Pro has not been tried with this companion yet.',
+  otherGis:
+    'ArcGIS Pro has not been tested with this companion yet, but we assume it works. If you own ArcGIS Pro, please tell us if it works or how it fails.',
+  /** the tester's guide says how — in the companion's public repository, by language */
+  tryIt: 'The tester’s guide says how:',
+  testersGuide: [
+    { language: 'English', address: `${TESTING}arcgis-pro_en.md` },
+    { language: 'Deutsch', address: `${TESTING}arcgis-pro_de.md` },
+  ],
 
   pause: 'Pause syncing',
   resume: 'Resume syncing',
@@ -148,9 +185,15 @@ export const texts = {
   signingIn: 'Signing in…',
   waitingForBrowser:
     'The browser is open on the sign-in page. Finish the sign-in there — the companion gives up after five minutes.',
-  /** what the companion is — shown signed in and signed out */
-  whatItIs:
-    'This companion keeps a copy of your data from promote-species.app in a database on this computer, kept in step with the app. A GIS program connects to that copy: in it you edit the geometries of your places, actions, checks and project areas, with your roles, and the companion sends every change to the app. Everything else is changed in the app, as before.',
+  /**
+   * What the companion is — shown signed in and signed out, a paragraph per
+   * part; **a word** stands bold
+   */
+  whatItIs: [
+    'This companion enables you to edit geometries from promote-species.app (‘the app’) inside your own GIS program.',
+    'The companion keeps a continually synced copy of your data in a database on this computer. You can connect your GIS to that copy, then edit the **geometries** of your projects, places, actions and checks. The companion sends every change to the app.',
+    'Everything else is changed in the app (creating and deleting rows, editing non-geometry fields).',
+  ],
   signInHow:
     'Signing in opens the browser. Allow it there, and the companion makes the copy.',
   signedInAs: (user: { email: string; name: string }) =>

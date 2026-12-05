@@ -205,6 +205,14 @@ export type ProjectView = {
   places: number
 }
 
+/** a layer a GIS can load: a view of the gis schema, keyed as it says (fieldViews.ts) */
+export type LayerView = {
+  /** the view's name, in the gis schema */
+  name: string
+  /** the column that is the key — the view's first, which QGIS takes by itself */
+  key: string
+}
+
 /** what the local data holds: answered by `overview`, and by the agent's one run over a data directory */
 export type Overview = {
   /** whether there is a database at all */
@@ -214,6 +222,8 @@ export type Overview = {
   projects: ProjectView[]
   /** the edits, the newest first; at most MAX_LISTED_EDITS */
   edits: EditView[]
+  /** the layers that exist, by name */
+  layers: LayerView[]
 }
 
 /** the most edits one overview lists, and one discardEdits names */
@@ -285,9 +295,15 @@ export const isOverview = (value: unknown): value is Overview => {
     !is.boolean(value.present) ||
     !is.number(value.bytes) ||
     !Array.isArray(value.projects) ||
-    !Array.isArray(value.edits)
+    !Array.isArray(value.edits) ||
+    !Array.isArray(value.layers)
   ) {
     return false
+  }
+  for (const layer of value.layers) {
+    if (!is.object(layer) || !is.text(layer.name) || !is.text(layer.key)) {
+      return false
+    }
   }
   for (const project of value.projects) {
     if (

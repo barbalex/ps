@@ -91,8 +91,20 @@ export const SignedIn = ({
   </>
 )
 
-/** what the companion is: said first, signed in or not */
-export const About = () => <p className="about">{texts.whatItIs}</p>
+/** a text of the window's with what stands bold: **a word** */
+const emphasised = (text: string) =>
+  text
+    .split('**')
+    .map((part, at) => (at % 2 === 1 ? <strong key={at}>{part}</strong> : part))
+
+/** what the companion is: said first, signed in or not — a paragraph per part */
+export const About = () => (
+  <div className="about">
+    {texts.whatItIs.map((part) => (
+      <p key={part}>{emphasised(part)}</p>
+    ))}
+  </div>
+)
 
 export const App = ({ api }: { api: CompanionApi | undefined }) => {
   const [view, setView] = useState<CompanionView | null>(null)
@@ -341,6 +353,7 @@ export const App = ({ api }: { api: CompanionApi | undefined }) => {
                       rememberHowToConnect(kept(), open)
                       setHowOpen(open)
                     }}
+                    layers={overview?.layers ?? null}
                   />
                 )}
                 {dataThere && (
