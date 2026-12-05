@@ -150,6 +150,17 @@ ul {
   overflow-wrap: anywhere;
 }
 
+/* signed out is no fault of anything */
+.why--quiet {
+  color: var(--muted);
+}
+
+/* who is signed in: a line of its own under the state */
+.signed-in {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 /* the board: where each card stands, so that the window needs no scrolling
    while it has its size — the sync beside what a GIS connects with, the
    edits beside the agent's output */

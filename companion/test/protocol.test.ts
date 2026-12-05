@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  askOf,
   idOf,
   isAgentStatus,
   messageOf,
   parseCommand,
+  tellOf,
+  userOf,
 } from '../src/agent/protocol.ts'
 import { aStatus } from './statusFixture.ts'
 
@@ -49,6 +52,85 @@ describe('the local protocol of the agent', () => {
     expect(messageOf(new Error('no route'))).toBe('no route')
     expect(messageOf('no route')).toBe('no route')
     expect(messageOf(42)).toBe('42')
+  })
+})
+
+// What the agent asks of its parent — the session, and the hour's token
+// (src/main/identity.ts holds the credential) — and how the answer is read.
+describe('an ask, and its answer', () => {
+  it('is read off the channel with its id — and nothing else is an ask', () => {
+    expect(askOf({ ask: { id: 4, what: 'session' } })).toEqual({
+      id: 4,
+      what: 'session',
+    })
+    expect(askOf({ ask: { id: 5, what: 'token' }, extra: 1 })).toEqual({
+      id: 5,
+      what: 'token',
+    })
+    for (const notAnAsk of [
+      null,
+      'ask',
+      { ask: 'token' },
+      { ask: null },
+      { ask: { id: 1 } },
+      { ask: { id: 1, what: 'password' } },
+      { ask: { what: 'token' } },
+      { ask: { id: 1.5, what: 'token' } },
+      { ask: { id: '1', what: 'token' } },
+      { id: 1, command: 'status' },
+    ]) {
+      expect(askOf(notAnAsk)).toBeNull()
+    }
+  })
+
+  it('is taken as the parent said it — with the cause only where it is the one there is', () => {
+    const user = { id: 'u', email: 'me@example.com', name: 'Me' }
+    expect(tellOf({ told: { id: 4, ok: true, result: user } })).toEqual({
+      id: 4,
+      told: { ok: true, result: user },
+    })
+    expect(
+      tellOf({ told: { id: 4, ok: false, error: 'the auth server was not reached' } }),
+    ).toEqual({ id: 4, told: { ok: false, error: 'the auth server was not reached' } })
+    expect(
+      tellOf({
+        told: { id: 4, ok: false, error: 'You signed out here.', cause: 'signed-out' },
+      }),
+    ).toEqual({
+      id: 4,
+      told: { ok: false, error: 'You signed out here.', cause: 'signed-out' },
+    })
+    // another cause is no cause: the agent asks again later
+    expect(
+      tellOf({ told: { id: 4, ok: false, error: 'x', cause: 'revoked' } }),
+    ).toEqual({ id: 4, told: { ok: false, error: 'x' } })
+    for (const notATell of [
+      null,
+      'told',
+      { told: null },
+      { told: { ok: true } },
+      { told: { id: 1 } },
+      { told: { id: 1, ok: 'yes' } },
+      { told: { id: 1, ok: false } },
+      { told: { id: 1, ok: false, error: 7 } },
+      { id: 1, command: 'status' },
+      { id: 1, ok: true },
+    ]) {
+      expect(tellOf(notATell)).toBeNull()
+    }
+  })
+
+  it('names the user as the parent said, and nothing more', () => {
+    expect(
+      userOf({ id: 'u', email: 'me@example.com', name: 'Me', extra: 'x' }),
+    ).toEqual({ id: 'u', email: 'me@example.com', name: 'Me' })
+    expect(userOf({ id: 'u', email: 'me@example.com' })).toEqual({
+      id: 'u',
+      email: 'me@example.com',
+      name: '',
+    })
+    expect(userOf({ id: 'u' })).toBeNull()
+    expect(userOf(undefined)).toBeNull()
   })
 })
 

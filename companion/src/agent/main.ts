@@ -1,9 +1,8 @@
 #!/usr/bin/env node
 /**
- * The headless agent of the desktop companion — phase A of
- * local-postgis-sync-proposal.md, §12: a script against the development
- * stack, with the preview user's e-mail and password in place of the desktop
- * sign-in that phase B builds.
+ * The headless agent of the desktop companion — local-postgis-sync-proposal.md,
+ * §12: the process the Electron main process starts (phase B), and a script
+ * against the development stack.
  *
  * It sets a PGlite database on disk up the way the browser does, syncs the
  * user's shapes into it, adds the `gis` views, serves the database on
@@ -12,7 +11,9 @@
  *
  * Started by the Electron main process (src/main/) it speaks the local
  * protocol on the channel that opened (protocol.ts): the window's client.
- * Started by hand it runs as a script, without a channel.
+ * The sign-in is the user's, made in the browser: the session comes over the
+ * channel (auth.ts). Started by hand it runs as a script, without a channel,
+ * and signs in with the development stack's e-mail and password.
  *
  *   node src/agent/main.ts [--data-dir DIR] [--port N] [--tables a,b,c]
  *                          [--fresh] [--sign-out] [--discard-edits]
@@ -22,9 +23,9 @@
  *   PS_ELECTRIC_URL   the shape endpoint
  *   PS_POSTGREST_URL  PostgREST
  *   PS_AUTH_URL       the auth server
- *   PS_APP_ORIGIN     an Origin the auth server trusts
- *   PS_EMAIL          default test@test.ch
- *   PS_PASSWORD       required: the user's (CLAUDE.md, Dev login)
+ *   PS_APP_ORIGIN     an Origin the auth server trusts (the script's sign-in)
+ *   PS_EMAIL          default test@test.ch (the script)
+ *   PS_PASSWORD       the script's: the user's (CLAUDE.md, Dev login)
  */
 import { spawnSync } from 'node:child_process'
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
@@ -34,7 +35,12 @@ import process from 'node:process'
 
 import { PGLiteSocketServer } from '@electric-sql/pglite-socket'
 
-import { signInWithPassword } from './auth.ts'
+import {
+  sessionFromParent,
+  SignedOut,
+  signInWithPassword,
+  type Session,
+} from './auth.ts'
 import { caddyRootCert } from './caddy.ts'
 import { attachControl, type Control } from './control.ts'
 import { hasSchema, openDatabase, setupSchema } from './database.ts'
@@ -45,6 +51,7 @@ import { installGate } from './gate.ts'
 import { acquireLock, lockHolder } from './lock.ts'
 import { packageDir } from './paths.ts'
 import type { AgentStatus } from './protocol.ts'
+import { claimOwnership } from './ownership.ts'
 import { reconcileScope, type Pruned } from './scope.ts'
 import { startSync, type SyncOptions } from './sync.ts'
 
@@ -154,7 +161,7 @@ const main = async () => {
     await run(control)
   } catch (error) {
     // the parent does not start the agent again after this
-    await control?.fatal(error)
+    await control?.fatal(error, error instanceof SignedOut ? 'signed-out' : undefined)
     throw error
   }
 }
@@ -181,24 +188,31 @@ const run = async (control: Control | null) => {
   if (has('--fresh')) await wipe(dataDir, has('--discard-edits'))
 
   const { PS_EMAIL, PS_PASSWORD } = process.env
-  if (!PS_PASSWORD) {
+  // the script signs in with the development stack's password; the process
+  // the Electron main process starts takes the session from there instead
+  if (control === null && !PS_PASSWORD) {
     throw new Error(
       "set PS_PASSWORD to the password of the user PS_EMAIL names (the development stack's: CLAUDE.md, Dev login)",
     )
   }
 
+  /** the sign-in ended while the agent ran: why, in the companion's words */
+  let diedSignedOut: string | null = null
   const release = await acquireLock(dataDir)
   try {
     const startedAt = Date.now()
-    const session = await signInWithPassword({
-      authUrl: process.env.PS_AUTH_URL ?? 'http://localhost:3003',
-      appOrigin: process.env.PS_APP_ORIGIN ?? 'http://localhost:5176',
-      email: PS_EMAIL ?? 'test@test.ch',
-      password: PS_PASSWORD,
-    })
-    log(
-      `signed in as ${PS_EMAIL ?? 'test@test.ch'} (${Date.now() - startedAt} ms)`,
-    )
+    const parent = control ? await sessionFromParent(control) : null
+    const session: Session =
+      parent ??
+      (await signInWithPassword({
+        authUrl: process.env.PS_AUTH_URL ?? 'http://localhost:3003',
+        appOrigin: process.env.PS_APP_ORIGIN ?? 'http://localhost:5176',
+        email: PS_EMAIL ?? 'test@test.ch',
+        password: PS_PASSWORD ?? '',
+      }))
+    log(`signed in as ${session.user.email} (${Date.now() - startedAt} ms)`)
+    // whose data this is: refused where it is another account's — nothing is wiped
+    await claimOwnership(dataDir, session.user)
 
     const db = await openDatabase(dataDir)
     try {
@@ -282,6 +296,8 @@ const run = async (control: Control | null) => {
         dataDir,
         port,
         paused,
+        // whose data the database holds
+        user: session.user,
         sync: {
           stages: sync.levels.length,
           appliedStages: sync.appliedStages(),
@@ -399,6 +415,14 @@ const run = async (control: Control | null) => {
       process.once('SIGINT', shutDown)
       process.once('SIGTERM', shutDown)
       if (process.send) process.once('disconnect', shutDown)
+      // the sign-in ended while the agent ran: nothing can be asked for from
+      // here. It ends as a signal ends it — the socket closes with it — and
+      // says why where it ends (below)
+      parent?.onSignedOut((message) => {
+        diedSignedOut = message
+        log(`signed out — ${message}`)
+        shutDown()
+      })
 
       const pause = async () => {
         if (paused) return
@@ -433,6 +457,9 @@ const run = async (control: Control | null) => {
   } finally {
     await release()
   }
+  // ended because the sign-in ended: said as the agent dies, so the parent
+  // does not start it again until the user signs in
+  if (diedSignedOut !== null) throw new SignedOut(diedSignedOut)
 }
 
 // the typed views change when the app's fields do; on most rounds they do not

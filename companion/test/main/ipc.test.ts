@@ -22,6 +22,11 @@ const view: CompanionView = {
     restarts: 0,
     status: null,
   } satisfies SupervisorView,
+  identity: {
+    state: 'signed-in',
+    user: { id: '42', email: 'me@example.com', name: 'Me' },
+    sessionOnly: false,
+  },
   app: {
     version: '0.1.0',
     electron: '45.6.1',
@@ -49,6 +54,8 @@ const harness = () => {
     restart: vi.fn(async () => undefined),
     logs: vi.fn(async () => []),
     openDataDirectory: vi.fn(async () => undefined),
+    signIn: vi.fn(async () => undefined),
+    signOut: vi.fn(async () => undefined),
     quit: vi.fn(async () => undefined),
   }
   /** the companion's own window, as an event's sender */
@@ -66,7 +73,7 @@ describe('the window’s calls', () => {
   it('are the allowlist, and no channel beside it', () => {
     const { handlers } = harness()
     expect([...handlers.keys()].sort()).toEqual(Object.values(CHANNELS).sort())
-    expect(Object.values(CHANNELS)).toHaveLength(8)
+    expect(Object.values(CHANNELS)).toHaveLength(10)
     for (const channel of Object.values(CHANNELS)) {
       expect(channel.startsWith('companion:')).toBe(true)
     }
@@ -78,6 +85,8 @@ describe('the window’s calls', () => {
       restart: 'companion:restart',
       logs: 'companion:logs',
       openDataDirectory: 'companion:open-data-directory',
+      signIn: 'companion:sign-in',
+      signOut: 'companion:sign-out',
       quit: 'companion:quit',
     })
   })
@@ -93,6 +102,8 @@ describe('the window’s calls', () => {
       [CHANNELS.stop, bridge.stop],
       [CHANNELS.restart, bridge.restart],
       [CHANNELS.openDataDirectory, bridge.openDataDirectory],
+      [CHANNELS.signIn, bridge.signIn],
+      [CHANNELS.signOut, bridge.signOut],
       [CHANNELS.quit, bridge.quit],
     ] as const) {
       await expect(

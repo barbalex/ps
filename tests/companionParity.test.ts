@@ -322,6 +322,9 @@ describe('the Electron main process', () => {
       'restart',
       'logs',
       'openDataDirectory',
+      // the desktop sign-in (phase B, part 2): made in the browser, kept by the main process
+      'signIn',
+      'signOut',
       'quit',
     ])
     const names = channels.map(([, name]) => name)

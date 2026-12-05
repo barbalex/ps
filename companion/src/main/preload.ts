@@ -32,6 +32,8 @@ const api: CompanionApi = {
   restart: () => ipcRenderer.invoke(CHANNELS.restart),
   logs: (count) => ipcRenderer.invoke(CHANNELS.logs, count),
   openDataDirectory: () => ipcRenderer.invoke(CHANNELS.openDataDirectory),
+  signIn: () => ipcRenderer.invoke(CHANNELS.signIn),
+  signOut: () => ipcRenderer.invoke(CHANNELS.signOut),
   quit: () => ipcRenderer.invoke(CHANNELS.quit),
 }
 

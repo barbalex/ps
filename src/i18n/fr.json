@@ -1894,5 +1894,19 @@
   "offlineMapsMissingParts": "{failed} tuiles ou objets manquent",
   "offlineMapsFeaturesCounting": "les objets sont comptés",
   "offlineMapsFeaturesShort": "{count} objets",
-  "wfsInfoNeedsConnection": "Hors des zones téléchargées, une couche WFS n'affiche aucune information hors ligne"
+  "wfsInfoNeedsConnection": "Hors des zones téléchargées, une couche WFS n'affiche aucune information hors ligne",
+  "settings.desktopCompanions.title": "Compagnons de bureau",
+  "settings.desktopCompanions.description": "Les applications compagnons connectées avec ton compte. Elles gardent une copie locale de tes données sur leur ordinateur et réécrivent les modifications.",
+  "settings.desktopCompanions.failed": "Les compagnons n’ont pas pu être chargés.",
+  "settings.desktopCompanions.none": "Aucun compagnon n’est encore connecté.",
+  "settings.desktopCompanions.lastUsed": "Dernière utilisation",
+  "settings.desktopCompanions.neverUsed": "Pas encore utilisé",
+  "settings.desktopCompanions.signOut": "Déconnecter",
+  "settings.desktopCompanions.signOutTitle": "Déconnecter le compagnon",
+  "settings.desktopCompanions.signOutWarning": "« {name} » est déconnecté. Il ne reçoit plus de données et n’en écrit plus, jusqu’à ce qu’il soit reconnecté là-bas.",
+  "settings.desktopCompanions.signOutKeepsData": "La base de données locale sur cet ordinateur reste en place.",
+  "settings.desktopCompanions.signOutFailed": "Le compagnon n’a pas pu être déconnecté.",
+  "settings.desktopCompanions.cancel": "Annuler",
+  "settings.desktopCompanions.signOutConfirm": "Déconnecter le compagnon",
+  "settings.desktopCompanions.pleaseWait": "Veuillez patienter..."
 }

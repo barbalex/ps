@@ -2,13 +2,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createApp, type AppDeps } from '../../src/main/app.ts'
 import type { CompanionView } from '../../src/main/bridge.ts'
+import type { IdentityState } from '../../src/main/identity.ts'
 import type { LogLine } from '../../src/main/logs.ts'
 import { createSupervisor } from '../../src/main/supervisor.ts'
 import { aStatus } from '../statusFixture.ts'
+import { fakeIdentity } from './fakeIdentity.ts'
 import { spawns } from './fakeAgent.ts'
 
-// The companion wired together — the agent under its supervisor, the tray,
-// the window and the log — with a tray, a window and a quit of the test's.
+// The companion wired together — the sign-in, the agent under its
+// supervisor, the tray, the window and the log — with a tray, a window and a
+// quit of the test's.
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -24,9 +27,24 @@ const info = {
   platform: 'linux x64',
 }
 
-const harness = ({ tray: withTray = true } = {}) => {
+/** the signed-in user the fake identity knows */
+const signedIn: IdentityState = {
+  state: 'signed-in',
+  user: {
+    id: '00000000-0000-7000-8000-000000000042',
+    email: 'me@example.com',
+    name: 'Me',
+  },
+  sessionOnly: false,
+}
+
+const harness = ({
+  tray: withTray = true,
+  left = signedIn,
+}: { tray?: boolean; left?: IdentityState } = {}) => {
   const { spawn, last, processes } = spawns()
   const supervisor = createSupervisor(spawn)
+  const identityOf = fakeIdentity(left)
   const lines: LogLine[] = []
   const told: CompanionView[] = []
   const tray = { update: vi.fn() }
@@ -41,6 +59,7 @@ const harness = ({ tray: withTray = true } = {}) => {
   }
   const app = createApp({
     supervisor,
+    identity: identityOf.identity,
     log: {
       line: (stream, text) => {
         lines.push({ stream, text })
@@ -50,7 +69,17 @@ const harness = ({ tray: withTray = true } = {}) => {
     tray: withTray ? tray : null,
     ...deps,
   } satisfies AppDeps)
-  return { app, supervisor, last, processes, lines, told, tray, deps }
+  return {
+    app,
+    supervisor,
+    identity: identityOf,
+    last,
+    processes,
+    lines,
+    told,
+    tray,
+    deps,
+  }
 }
 
 /** lets what was set off run its course */
@@ -65,14 +94,17 @@ describe('the companion as an application', () => {
 
     app.start()
     app.start()
+    await settled()
     expect(processes).toHaveLength(1)
     expect(tray.update).toHaveBeenLastCalledWith(
       expect.objectContaining({ phase: 'starting' }),
     )
     expect(told.at(-1)).toEqual({
       supervisor: expect.objectContaining({ phase: 'starting' }),
+      identity: signedIn,
       app: { ...info, dataDir: null },
     })
+    expect(await app.bridge.view()).toEqual(told.at(-1))
 
     last().report(aStatus())
     expect(tray.update).toHaveBeenLastCalledWith(
@@ -80,14 +112,71 @@ describe('the companion as an application', () => {
     )
     expect(told.at(-1)).toEqual({
       supervisor: expect.objectContaining({ phase: 'running' }),
+      identity: signedIn,
       app: { ...info, dataDir: '/home/me/.ps-companion' },
     })
     expect(await app.bridge.view()).toEqual(told.at(-1))
   })
 
+  it('starts no agent where nobody is signed in, and says why', async () => {
+    const { app, identity, processes, told, tray } = harness({
+      left: { state: 'signed-out', why: 'never' },
+    })
+    app.start()
+    await settled()
+    expect(processes).toHaveLength(0)
+    expect(app.view()).toMatchObject({
+      supervisor: {
+        phase: 'signedOut',
+        reason: 'Nobody is signed in on this computer.',
+      },
+      identity: { state: 'signed-out', why: 'never' },
+    })
+    // the tray and the window are told, as for any other state
+    expect(tray.update).toHaveBeenLastCalledWith(
+      expect.objectContaining({ phase: 'signedOut' }),
+    )
+    expect(told.at(-1)?.supervisor.phase).toBe('signedOut')
+
+    // signing in is the way on: the agent starts once there is a session
+    await app.bridge.signIn()
+    await settled()
+    expect(identity.identity.signIn).toHaveBeenCalledTimes(1)
+    expect(processes).toHaveLength(1)
+    expect(app.view().supervisor.phase).toBe('starting')
+  })
+
+  it('signs out: the agent ends, and nothing is started again', async () => {
+    const { app, last, processes, identity } = harness()
+    app.start()
+    await settled()
+    last().report(aStatus())
+
+    const signingOut = app.bridge.signOut()
+    await settled()
+    // ended as gently as the agent lets itself be — it is asked first
+    expect(last().sent).toEqual([{ id: 1, command: 'stop' }])
+    expect(identity.identity.signOut).not.toHaveBeenCalled()
+    last().exit(0)
+    await expect(signingOut).resolves.toBeUndefined()
+    expect(identity.identity.signOut).toHaveBeenCalledTimes(1)
+    expect(app.view()).toMatchObject({
+      supervisor: { phase: 'signedOut', reason: 'You signed out here.' },
+      identity: { state: 'signed-out', why: 'signed-out' },
+    })
+    expect(processes).toHaveLength(1)
+
+    // nothing comes of restarting from here
+    await expect(app.bridge.restart()).rejects.toThrow(
+      'signed out — sign in first',
+    )
+    expect(processes).toHaveLength(1)
+  })
+
   it('goes on where the desktop has no place for a tray', async () => {
     const { app, last, told, deps } = harness({ tray: false })
     app.start()
+    await settled()
     last().report(aStatus())
 
     expect(told.at(-1)?.supervisor.phase).toBe('running')
@@ -102,6 +191,7 @@ describe('the companion as an application', () => {
   it('hands the window’s calls to the agent', async () => {
     const { app, last, lines } = harness()
     app.start()
+    await settled()
 
     const pausing = app.bridge.pause()
     expect(last().sent).toEqual([{ id: 1, command: 'pause' }])
@@ -128,6 +218,7 @@ describe('the companion as an application', () => {
   it('does what the tray’s entries say', async () => {
     const { app, last, processes, deps } = harness()
     app.start()
+    await settled()
     last().report(aStatus())
 
     app.trayAction('status')
@@ -156,6 +247,24 @@ describe('the companion as an application', () => {
     last().exit(0)
     await settled()
     expect(processes).toHaveLength(2)
+    expect(app.view().supervisor.phase).toBe('starting')
+
+    // signing out from the tray ends the agent and the sign-in
+    app.trayAction('signOut')
+    await settled()
+    expect(last().sent.at(-1)).toEqual({ id: 4, command: 'stop' })
+    last().exit(0)
+    await settled()
+    expect(app.view()).toMatchObject({
+      supervisor: { phase: 'signedOut' },
+      identity: { state: 'signed-out', why: 'signed-out' },
+    })
+
+    // and signing in from the tray shows the window and starts the agent
+    app.trayAction('signIn')
+    await settled()
+    expect(deps.showWindow).toHaveBeenCalledTimes(2)
+    expect(processes).toHaveLength(3)
     expect(app.view().supervisor.phase).toBe('starting')
 
     app.trayAction('quit')
@@ -190,10 +299,11 @@ describe('the companion as an application', () => {
   it('keeps the agent’s life in the log, and a choice that went wrong too', async () => {
     const { app, last, lines, told } = harness()
     // the app's lines carry the time, as the agent's do
-    const stamp = /^\d\d:\d\d:\d\d\.\d{3} /
+    const stamp = /^\d\d:\d\d:\d\d\.\d\d\d /
     const said = (of: { stream: string; text: string }[]) =>
       of.map((line) => [line.stream, line.text.replace(stamp, '')])
     app.start()
+    await settled()
     expect(lines).toEqual([])
 
     last().report(aStatus())
@@ -235,6 +345,7 @@ describe('the companion as an application', () => {
   it('ends the agent before the app quits, and once', async () => {
     const { app, last } = harness()
     app.start()
+    await settled()
     last().report(aStatus())
 
     const quitting = app.prepareQuit()
@@ -245,5 +356,14 @@ describe('the companion as an application', () => {
     expect(app.view().supervisor.phase).toBe('stopped')
     await expect(app.prepareQuit()).resolves.toBeUndefined()
     expect(last().sent).toHaveLength(1)
+  })
+
+  it('says in the log what restore could not read', async () => {
+    const { app, identity, lines, processes } = harness()
+    identity.restore.mockRejectedValueOnce(new Error('EACCES: permission denied'))
+    app.start()
+    await settled()
+    expect(processes).toHaveLength(0)
+    expect(lines).toEqual([{ stream: 'stderr', text: '! EACCES: permission denied' }])
   })
 })

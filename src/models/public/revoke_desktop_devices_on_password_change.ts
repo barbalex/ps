@@ -1,0 +1,2 @@
+export interface revoke_desktop_devices_on_password_change_params {
+}

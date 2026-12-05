@@ -35,6 +35,8 @@ export const registerIpc = (
   one(CHANNELS.stop, bridge.stop)
   one(CHANNELS.restart, bridge.restart)
   one(CHANNELS.openDataDirectory, bridge.openDataDirectory)
+  one(CHANNELS.signIn, bridge.signIn)
+  one(CHANNELS.signOut, bridge.signOut)
   one(CHANNELS.quit, bridge.quit)
   ipc.handle(CHANNELS.logs, async (event, count) => {
     if (!isTrusted(event)) throw new Error('not this window')

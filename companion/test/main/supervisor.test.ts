@@ -326,3 +326,204 @@ describe('the supervisor of the agent', () => {
     expect(supervisor.view.phase).toBe('starting')
   })
 })
+
+// A sign-in that ended is no failure of the agent's: there is nothing to
+// start again until the user signs in (src/main/identity.ts).
+describe('a sign-in that ended', () => {
+  it('has the agent say so, with its cause — and it is not started again', async () => {
+    const { spawn, last, processes } = spawns()
+    const supervisor = running(spawn)
+    last().report(aStatus())
+
+    last().say({
+      event: 'fatal',
+      error: 'You signed out here.',
+      cause: 'signed-out',
+    })
+    last().exit(1)
+    expect(supervisor.view).toEqual({
+      phase: 'signedOut',
+      reason: 'You signed out here.',
+      retryAt: null,
+      restarts: 0,
+      status: null,
+    })
+    vi.advanceTimersByTime(60_000)
+    expect(processes).toHaveLength(1)
+    await expect(supervisor.restart()).rejects.toThrow(
+      'signed out — sign in first',
+    )
+
+    // signed in again: started as from stopped
+    supervisor.start()
+    expect(processes).toHaveLength(2)
+    expect(supervisor.view.phase).toBe('starting')
+  })
+
+  it('is told by its cause, not by its words', () => {
+    const { spawn, last } = spawns()
+    const supervisor = running(spawn)
+    last().say({ event: 'fatal', error: 'signed out', cause: 'revoked' })
+    last().exit(1)
+    expect(supervisor.view.phase).toBe('refused')
+  })
+})
+
+describe('signing out', () => {
+  it('ends the agent as a stop does, and leaves it at that', async () => {
+    const { spawn, last } = spawns()
+    const supervisor = running(spawn)
+    last().report(aStatus())
+
+    const signingOut = supervisor.signOut('You signed out here.')
+    expect(last().sent).toEqual([{ id: 1, command: 'stop' }])
+    expect(supervisor.view.phase).toBe('stopping')
+    last().exit(0)
+    await expect(signingOut).resolves.toBeUndefined()
+    expect(supervisor.view).toMatchObject({
+      phase: 'signedOut',
+      reason: 'You signed out here.',
+    })
+
+    // where nothing runs, it is only said
+    const told: SupervisorView['phase'][] = []
+    supervisor.onChange((view) => told.push(view.phase))
+    await expect(supervisor.signOut('You signed out here.')).resolves.toBeUndefined()
+    expect(told).toEqual([])
+    expect(supervisor.view.phase).toBe('signedOut')
+  })
+
+  it('makes no start that was due', async () => {
+    const { spawn, last } = spawns()
+    const supervisor = running(spawn)
+    last().report(aStatus())
+    last().exit(1)
+    expect(supervisor.view.phase).toBe('restarting')
+
+    const signingOut = supervisor.signOut('You signed out here.')
+    await expect(signingOut).resolves.toBeUndefined()
+    vi.advanceTimersByTime(60_000)
+    expect(supervisor.view.phase).toBe('signedOut')
+  })
+})
+
+// What the agent asks for over the channel (protocol.ts): the session, and
+// the hour's token — answered from what the Electron side hands over.
+describe('what the agent asks for', () => {
+  const me = {
+    id: '00000000-0000-7000-8000-000000000042',
+    email: 'me@example.com',
+    name: 'Me',
+  }
+
+  it('is answered under the id it asked with', async () => {
+    const { spawn, last } = spawns()
+    const answer = vi.fn(async (what: 'session' | 'token') =>
+      what === 'session' ?
+        { ok: true as const, result: me }
+      : { ok: true as const, result: { token: 't', expiresAt: 1 } },
+    )
+    const supervisor = createSupervisor(spawn, { answer })
+    supervisor.start()
+
+    last().say({ ask: { id: 7, what: 'session' } })
+    await vi.waitFor(() =>
+      expect(last().sent).toEqual([{ told: { id: 7, ok: true, result: me } }]),
+    )
+    last().say({ ask: { id: 8, what: 'token' } })
+    await vi.waitFor(() =>
+      expect(last().sent.at(-1)).toEqual({
+        told: { id: 8, ok: true, result: { token: 't', expiresAt: 1 } },
+      }),
+    )
+    expect(answer).toHaveBeenCalledTimes(2)
+    // an ask is no answer to a command: nothing of the agent's life changed
+    expect(supervisor.view.phase).toBe('starting')
+  })
+
+  it('is refused by name where nobody is signed in', async () => {
+    const { spawn, last } = spawns()
+    // nothing answers: the companion was given no sign-in
+    const supervisor = createSupervisor(spawn)
+    supervisor.start()
+
+    last().say({ ask: { id: 3, what: 'token' } })
+    await vi.waitFor(() =>
+      expect(last().sent).toEqual([
+        {
+          told: {
+            id: 3,
+            ok: false,
+            error: 'Nobody is signed in on this computer.',
+            cause: 'signed-out',
+          },
+        },
+      ]),
+    )
+  })
+
+  it('is said where answering went wrong — as no sign-in that ended', async () => {
+    const { spawn, last } = spawns()
+    const supervisor = createSupervisor(spawn, {
+      answer: async () => {
+        throw new Error('the auth server was not reached')
+      },
+    })
+    supervisor.start()
+
+    last().say({ ask: { id: 1, what: 'token' } })
+    await vi.waitFor(() =>
+      expect(last().sent).toEqual([
+        { told: { id: 1, ok: false, error: 'the auth server was not reached' } },
+      ]),
+    )
+  })
+
+  it('is nobody’s where it is not an ask', async () => {
+    const { spawn, last } = spawns()
+    const answer = vi.fn()
+    const supervisor = createSupervisor(spawn, { answer })
+    supervisor.start()
+
+    for (const notAnAsk of [
+      null,
+      'ask',
+      { ask: {} },
+      { ask: { id: 1, what: 'password' } },
+      { ask: { id: 'one', what: 'token' } },
+      { ask: { id: 1.5, what: 'token' } },
+      // a command's shape is the parent's to send, not the agent's
+      { id: 1, command: 'status' },
+    ]) {
+      last().say(notAnAsk)
+    }
+    await Promise.resolve()
+    await Promise.resolve()
+    // nothing reached the channel: no answer, and no command either
+    expect(last().sent).toEqual([])
+    expect(answer).not.toHaveBeenCalled()
+  })
+
+  it('is answered only to the agent that asked', async () => {
+    const { spawn, last, processes } = spawns()
+    let answerIt: (told: { ok: true; result: unknown }) => void =
+      () => undefined
+    const supervisor = createSupervisor(spawn, {
+      answer: () =>
+        new Promise<{ ok: true; result: unknown }>((resolve) => {
+          answerIt = resolve
+        }),
+    })
+    supervisor.start()
+    last().say({ ask: { id: 1, what: 'session' } })
+
+    // the agent went away before the answer came
+    last().exit(1)
+    answerIt({ ok: true, result: me })
+    vi.advanceTimersByTime(RESTART_DELAYS_MS[0]!)
+    expect(processes).toHaveLength(2)
+    // nothing was put on the channel of either
+    expect(processes[0]?.sent).toEqual([])
+    expect(processes[1]?.sent).toEqual([])
+  })
+})

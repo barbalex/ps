@@ -1,3 +1,4 @@
+import type { SignedOutWhy } from './identity.ts'
 import type { SupervisorView } from './supervisor.ts'
 
 /**
@@ -30,6 +31,7 @@ export const stateKind = ({ phase, status }: SupervisorView): StateKind => {
     case 'paused':
       return 'paused'
     case 'stopped':
+    case 'signedOut':
       return 'gone'
     case 'refused':
     case 'failed':
@@ -48,6 +50,8 @@ export const stateWord = ({ phase, status }: SupervisorView): string => {
       return 'Stopping'
     case 'stopped':
       return 'Stopped'
+    case 'signedOut':
+      return 'Signed out'
     case 'paused':
       return 'Paused'
     case 'refused':
@@ -89,7 +93,26 @@ export const stateWhy = ({ phase, reason }: SupervisorView): string | null => {
 export const stateLine = (view: SupervisorView): string => {
   const why = stateWhy(view)
   if (why === null) return stateWord(view)
-  return view.phase === 'refused' || view.phase === 'failed' ?
-      `${stateWord(view)}: ${why}`
-    : `${stateWord(view)} — ${why}`
+  return view.phase === 'refused' ||
+    view.phase === 'failed' ||
+    view.phase === 'signedOut' ?
+    `${stateWord(view)}: ${why}`
+  : `${stateWord(view)} — ${why}`
+}
+
+/**
+ * Why nobody is signed in — the same sentence wherever it is shown, in the
+ * agent's own words where it was the one to learn it.
+ */
+export const signedOutWhy = (why: SignedOutWhy): string => {
+  switch (why) {
+    case 'never':
+      return 'Nobody is signed in on this computer.'
+    case 'signed-out':
+      return 'You signed out here.'
+    case 'ended':
+      return 'The sign-in ended: it was ended in the app’s settings, the password changed, or the companion was not used for ninety days.'
+    case 'unreadable':
+      return 'The sign-in was kept for this computer and could not be read — the operating system’s key changed. Sign in again.'
+  }
 }

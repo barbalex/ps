@@ -1,28 +1,35 @@
 import { app, BrowserWindow, ipcMain, shell } from 'electron'
 import { spawn, type ChildProcess } from 'node:child_process'
+import { hostname } from 'node:os'
 import { dirname, join } from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 
 import { caddyRootCert } from '../agent/caddy.ts'
+import type { ToldResult } from '../agent/protocol.ts'
 import { createApp, type App } from './app.ts'
 import { CHANNELS, type CompanionView } from './bridge.ts'
+import { createIdentity, SignedOutError } from './identity.ts'
 import { registerIpc } from './ipc.ts'
 import { createLog, lineSplitter, type Log } from './logs.ts'
 import { APP_NAME } from './state.ts'
 import { createSupervisor, type AgentProcess } from './supervisor.ts'
 import { createTray, type TrayHandle } from './tray.ts'
+import { createElectronVault } from './vault.ts'
 import { createWindow } from './window.ts'
 
 /**
  * The Electron main process of the desktop companion — phase B of
- * local-postgis-sync-proposal.md, §6: a tray, a window, and the agent in a
- * process of its own. It holds no database: the agent alone opens the local
- * database and listens on loopback. This starts it, speaks the local
- * protocol to it (src/agent/protocol.ts), and shows what it reports.
+ * local-postgis-sync-proposal.md, §6 and §8: a tray, a window, the sign-in,
+ * and the agent in a process of its own. It holds no database: the agent
+ * alone opens the local database and listens on loopback. It holds the
+ * device credential (vault.ts, identity.ts): the agent asks it for the
+ * session and for tokens over the channel. This starts the agent, speaks the
+ * local protocol to it (src/agent/protocol.ts), and shows what it reports.
  *
  *   npm run desktop       from the sources, as `npm start` runs the agent
- *   PS_PASSWORD=…         the development stack's sign-in (README)
+ *   PS_AUTH_URL           the auth server (the development stack's by default)
+ *   PS_PASSWORD_STORE     which secret service keeps the key, on Linux (below)
  */
 
 // dist/main in a build and in development alike: electron-vite bundles there
@@ -33,6 +40,23 @@ const agentEntry = join(packageDir, 'src', 'agent', 'main.ts')
 const icon = join(packageDir, 'build', 'icon.png')
 const trayIcon = join(packageDir, 'build', 'tray.png')
 const userData = app.getPath('userData')
+
+/**
+ * Which secret service keeps the key of the sign-in (vault.ts), on Linux:
+ * `auto` is Electron's own choice, `basic` is none — as the two runs of the
+ * shell's check need it (test/desktop/shell.spec.ts).
+ *
+ * Playwright starts Electron with `--password-store=basic` — its loader
+ * does, so that no test touches the desktop's key store — and appends it
+ * last, where it wins over one given as an argument. Electron chooses the
+ * store when it is first asked, after this process has started: `auto` takes
+ * the switch away again, and the desktop's own store stands, as it does
+ * without Playwright.
+ */
+const passwordStore = process.env.PS_PASSWORD_STORE?.trim()
+if (passwordStore === 'auto') app.commandLine.removeSwitch('password-store')
+else if (passwordStore === 'basic')
+  app.commandLine.appendSwitch('password-store', 'basic')
 
 /**
  * The agent as the supervisor sees it: Electron's own binary as the Node it
@@ -96,9 +120,37 @@ let companion: App | null = null
 /** the quit under way: the agent is ended, then the app goes */
 let quitting: Promise<void> | null = null
 
-const start = () => {
+const start = async () => {
   const log = createLog({ file: join(userData, 'logs', 'agent.log') })
-  const supervisor = createSupervisor(() => spawnAgent(log))
+  // the sign-in is the user's, made in the browser; the credential is kept
+  // where the operating system can lock it — or not at all (vault.ts)
+  const identity = createIdentity({
+    authUrl: process.env.PS_AUTH_URL ?? 'http://localhost:3003',
+    // what this computer says it is, as the consent page shows it
+    deviceName: hostname().trim().slice(0, 60) || 'companion',
+    vault: await createElectronVault(userData),
+    dir: userData,
+    openExternal: (url) => shell.openExternal(url),
+    fetch: (url, init) => fetch(url, init),
+  })
+  const supervisor = createSupervisor(() => spawnAgent(log), {
+    // what the agent asks for (protocol.ts): the session, and the hour's token
+    answer: async (what): Promise<ToldResult> => {
+      try {
+        if (what === 'session') {
+          return { ok: true, result: await identity.session() }
+        }
+        return { ok: true, result: await identity.token() }
+      } catch (error) {
+        return error instanceof SignedOutError ?
+            { ok: false, error: error.message, cause: 'signed-out' }
+          : {
+              ok: false,
+              error: error instanceof Error ? error.message : String(error),
+            }
+      }
+    },
+  })
   let tray: TrayHandle | null = null
   try {
     tray = createTray({
@@ -126,6 +178,7 @@ const start = () => {
 
   companion = createApp({
     supervisor,
+    identity,
     log,
     tray,
     showWindow,
@@ -174,6 +227,13 @@ app.on('before-quit', (event) => {
   quitting = companion
     .prepareQuit()
     .catch((error: unknown) => console.error(error))
+    // asked for again outside this quit, never inside it. A quit the system
+    // asks for — SIGTERM at logout, the desktop's own Quit — is still on the
+    // stack while this handler runs, and with no agent to end the promise is
+    // done at once: asked again right there, Electron takes the answer of
+    // the quit cancelled here — the window closed, the app stayed. Found
+    // with SIGTERM to a signed-out shell
+    .then(() => new Promise<void>((resolve) => setImmediate(resolve)))
     .then(() => app.quit())
 })
 

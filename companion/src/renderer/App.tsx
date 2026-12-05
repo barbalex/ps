@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 
 import type { CompanionView } from '../main/bridge.ts'
+import type { IdentityState } from '../main/identity.ts'
 import type { LogLine } from '../main/logs.ts'
 import type { CompanionApi } from '../main/preload.ts'
 import type { SupervisorView } from '../main/supervisor.ts'
@@ -11,16 +12,24 @@ import { texts } from './texts.ts'
 
 /**
  * The companion's window — local-postgis-sync-proposal.md, §6. It shows what
- * the main process tells it of the agent and hands it the window's few
- * choices (bridge.ts); it holds no state of the agent's own, reaches nothing
- * but `window.companion`, and says every word from texts.ts.
+ * the main process tells it of the agent and of the sign-in, and hands it the
+ * window's few choices (bridge.ts); it holds no state of the agent's own,
+ * reaches nothing but `window.companion`, and says every word from texts.ts.
  */
 
 /** how many lines of the agent's output the window keeps in view */
 export const LOG_LINES = 200
 
 /** what the window waits for; one thing at a time */
-type Busy = 'pause' | 'resume' | 'restart' | 'open' | 'copy' | null
+type Busy =
+  | 'pause'
+  | 'resume'
+  | 'restart'
+  | 'open'
+  | 'copy'
+  | 'signIn'
+  | 'signOut'
+  | null
 
 /** the agent's state in the window's corner, in its colour */
 export const StateBadge = ({ supervisor }: { supervisor: SupervisorView }) => (
@@ -32,19 +41,40 @@ export const StateBadge = ({ supervisor }: { supervisor: SupervisorView }) => (
 /**
  * Why the agent is not there, or comes again — its own words where it said
  * them, as a line of their own under the badge (a reason is a sentence, and
- * a badge is cut short).
+ * a badge is cut short). Signed out is no fault of anything: said quietly.
  */
 export const Why = ({ supervisor }: { supervisor: SupervisorView }) => {
   const why = stateWhy(supervisor)
   if (why === null) return null
   return (
-    <p className="why">
+    <p
+      className={`why${supervisor.phase === 'signedOut' ? ' why--quiet' : ''}`}
+    >
       {why}
       {supervisor.retryAt !== null &&
         ` — ${texts.againIn(inSeconds(supervisor.retryAt))}`}
     </p>
   )
 }
+
+/**
+ * Who is signed in — and, where nothing could be kept, that this lasts the
+ * session only.
+ */
+export const SignedIn = ({
+  identity,
+}: {
+  identity: Extract<IdentityState, { state: 'signed-in' }>
+}) => (
+  <>
+    <p className="signed-in">{texts.signedInAs(identity.user)}</p>
+    {identity.sessionOnly && (
+      <p className="notice" role="status">
+        {texts.sessionOnly}
+      </p>
+    )}
+  </>
+)
 
 export const App = ({ api }: { api: CompanionApi | undefined }) => {
   const [view, setView] = useState<CompanionView | null>(null)
@@ -100,8 +130,10 @@ export const App = ({ api }: { api: CompanionApi | undefined }) => {
   }
 
   const supervisor = view?.supervisor ?? null
+  const identity = view?.identity ?? null
   const status = supervisor?.status ?? null
   const phase = supervisor?.phase ?? null
+  const signingIn = identity?.state === 'signing-in'
   // pausing and resuming need an agent that serves; restarting is no use
   // while one ends or one is about to be started
   const serving = phase === 'running' || phase === 'paused'
@@ -117,6 +149,8 @@ export const App = ({ api }: { api: CompanionApi | undefined }) => {
 
       {supervisor !== null && <Why supervisor={supervisor} />}
 
+      {identity?.state === 'signed-in' && <SignedIn identity={identity} />}
+
       {notice !== null && (
         <p
           className="notice"
@@ -129,39 +163,72 @@ export const App = ({ api }: { api: CompanionApi | undefined }) => {
       {!api ?
         <p className="muted">{texts.noBridge}</p>
       : <>
+          {/* signed out, the way on is signing in; signed in, the agent's choices — and the way out */}
           <div className="actions">
-            <button
-              type="button"
-              disabled={!serving || busy !== null}
-              onClick={() =>
-                phase === 'paused' ?
-                  void choose('resume', api.resume)
-                : void choose('pause', api.pause)
-              }
-            >
-              {phase === 'paused' ? texts.resume : texts.pause}
-            </button>
-            <button
-              type="button"
-              disabled={!atRest || busy !== null}
-              onClick={() => void choose('restart', api.restart)}
-            >
-              {texts.restart}
-            </button>
-            <button
-              type="button"
-              disabled={view?.app.dataDir == null || busy !== null}
-              onClick={() => void choose('open', api.openDataDirectory)}
-            >
-              {texts.openData}
-            </button>
+            {identity?.state !== 'signed-in' ?
+              <button
+                type="button"
+                disabled={identity === null || signingIn || busy !== null}
+                onClick={() => void choose('signIn', api.signIn)}
+              >
+                {signingIn ? texts.signingIn : texts.signIn}
+              </button>
+            : <>
+                <button
+                  type="button"
+                  disabled={!serving || busy !== null}
+                  onClick={() =>
+                    phase === 'paused' ?
+                      void choose('resume', api.resume)
+                    : void choose('pause', api.pause)
+                  }
+                >
+                  {phase === 'paused' ? texts.resume : texts.pause}
+                </button>
+                <button
+                  type="button"
+                  disabled={!atRest || busy !== null}
+                  onClick={() => void choose('restart', api.restart)}
+                >
+                  {texts.restart}
+                </button>
+                <button
+                  type="button"
+                  disabled={view?.app.dataDir == null || busy !== null}
+                  onClick={() => void choose('open', api.openDataDirectory)}
+                >
+                  {texts.openData}
+                </button>
+                <button
+                  type="button"
+                  disabled={!atRest || busy !== null}
+                  onClick={() =>
+                    void choose('signOut', api.signOut, texts.signedOut)
+                  }
+                >
+                  {texts.signOut}
+                </button>
+              </>
+            }
           </div>
+          {signingIn && (
+            <p
+              className="muted"
+              role="status"
+            >
+              {texts.waitingForBrowser}
+            </p>
+          )}
+          {!signingIn && identity?.state === 'signed-out' && (
+            <p className="muted">{texts.signInHow}</p>
+          )}
 
           {view === null ?
             <p className="muted">{texts.loading}</p>
           : <>
-              {/* no agent to show: what that means, until one is */}
-              {status === null && (
+              {/* no agent to show: what that means, until one is. Signed out
+                  says why above, and how to go on */}
+              {status === null && view.supervisor.phase !== 'signedOut' && (
                 <p className="muted">{texts.noStatus[view.supervisor.phase]}</p>
               )}
               <div

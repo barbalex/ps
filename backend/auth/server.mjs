@@ -18,6 +18,8 @@ import {
   signPostgrestToken,
 } from './postgrestToken.mjs'
 import { startPdfThumbnails } from './pdfThumbnails.mjs'
+import { closeDesktopDevicesToApi } from './desktopSignInCore.mjs'
+import { createDesktopSignInRouter } from './desktopSignIn.mjs'
 import {
   createOapifRouters,
   ensureReaderPassword,
@@ -123,6 +125,24 @@ const rateLimitHandler = (_req, res) => {
 const authActionRateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 300,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: rateLimitHandler,
+})
+
+// The desktop companions' sign-in (desktopSignIn.mjs): its consent pages open
+// once per sign-in, and a companion asks for a token about once an hour.
+// The same backstop in mind — the e2e suite signs in from one address.
+const desktopPageRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 120,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: rateLimitHandler,
+})
+const desktopTokenRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 600,
   standardHeaders: true,
   legacyHeaders: false,
   handler: rateLimitHandler,
@@ -423,6 +443,47 @@ if (oapif) {
 } else {
   console.warn('OGC API – Features is off: OAPIF_READER_PASSWORD is not set')
 }
+
+// The desktop companions' sign-in (desktopSignIn.mjs): a companion sends its
+// user through the browser and is answered on its own machine; the settings
+// list and end the companions of an account. Its token is the one
+// /auth/postgrest-token hands the web app. Before better-auth's catch-all,
+// which would take /auth/*.
+app.use(
+  '/auth/desktop',
+  createDesktopSignInRouter({
+    query: (text, params) => pool.query(text, params),
+    getSession: (headers) => auth.api.getSession({ headers: fromNodeHeaders(headers) }),
+    signToken: ({ userId, email }) => {
+      const jwtSecret = process.env.PGRST_JWT_SECRET
+      if (!jwtSecret) throw new Error('PGRST_JWT_SECRET is not configured')
+      return signPostgrestToken({
+        userId,
+        secret: jwtSecret,
+        isAdmin: isAppAdminEmail(appAdminEmails, email),
+      })
+    },
+    // where a signed-out browser signs in, with the way back
+    appUrl: process.env.CLIENT_ORIGIN?.trim() || 'https://promote-species.app',
+    trustedOrigins: corsOrigins,
+    limiters: {
+      page: desktopPageRateLimiter,
+      token: desktopTokenRateLimiter,
+      settings: authActionRateLimiter,
+    },
+  }),
+)
+// The table is the auth server's alone. The API role's default grant on it is
+// withdrawn here, as 31_rolePolicies.sql does on a fresh build — which is not
+// what a database got whose table was applied by hand.
+closeDesktopDevicesToApi((text, params) =>
+  pool.query(text, params),
+).catch((error) =>
+  console.error(
+    'Desktop sign-in: could not withdraw the API role’s access to auth_desktop_devices (is the table created?)',
+    error,
+  ),
+)
 
 app.all('/auth/*splat', toNodeHandler(auth))
 

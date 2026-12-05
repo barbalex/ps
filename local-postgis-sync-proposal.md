@@ -477,6 +477,10 @@ commands exist: `status`, `pause`, `resume` and `stop`. Pausing is not
 stopping: the database and the socket stay, so a GIS keeps its connection
 (§12, "State of phase B").
 
+As built in phase B, part 2: the agent also asks — for the session, and for a
+token — and the main process answers from the device credential it holds. The
+agent keeps the hour's access token and nothing else (§8).
+
 ### Responsibilities
 
 The window offers:
@@ -592,6 +596,18 @@ store and keep the short-lived access token in the agent — not in the window,
 the database, the logs or a QGIS project. Support device revocation, rotation
 and reauthentication. Where secure credential storage is unavailable, say so
 instead of writing plaintext secrets.
+
+As built in phase B, part 2: a small dedicated flow on the auth server
+(`backend/auth/desktopSignIn.mjs`) — better-auth has no authorization server
+to build on — and the Electron main process is what stands before the
+operating system's key, as only it can be: it keeps the device credential,
+and the agent asks it for the session and for tokens. Three things were
+decided with the owner on the way. Where the desktop has no secure store, the
+companion is signed in for the session only, and says so. Signing out keeps
+the local database: its removal is a separate action, which comes with part
+3. And an account change on a data directory is refused rather than unwound —
+the agent says whose data it holds and wipes nothing — until that removal
+exists.
 
 ### Later: narrow the download on the server
 
@@ -990,8 +1006,8 @@ the dev stack, on PGlite — the decided destination.
   the web app's `e2e/offline-sync.spec.ts` passes with the shape construction
   in its own module.
 
-Not yet: the sign-in is the dev stack's password sign-in until phase B's
-desktop sign-in.
+Not then: the sign-in was the dev stack's password sign-in — the desktop
+sign-in came with phase B's second part (below).
 
 ### B. Electron pilot (12–15 days)
 
@@ -1089,7 +1105,111 @@ there is no installer.
   is not setuid root; every run here was made with `--no-sandbox`, which is
   for development only. An installer's postinst makes the helper setuid root.
   The tray itself was not seen: it needs a host on the desktop, and its icon,
-  tooltip and menu are the owner's to look at.
+  tooltip and menu are the owner's to look at. Seen since, on the owner's
+  desktop (KDE Plasma).
+
+**State of phase B, part 2 (2026-12-05).** The desktop sign-in, built and
+working from the checkout against the dev stack — on the auth server
+(`backend/auth/desktopSignIn.mjs`), in the app (the settings card), and in
+the companion (`src/main/vault.ts`, `src/main/identity.ts`). Not for users
+yet: no installer, and the production table is the owner's to apply.
+
+- **The server's flow** is an authorization code with PKCE (S256) and state
+  over loopback, with no client secret: `GET` and `POST
+  /auth/desktop/authorize` (the consent page, and its answer), `POST
+  /auth/desktop/token` (the code for the first token, the credential for
+  every next one), `POST /auth/desktop/revoke`, and for the app's settings
+  `GET /auth/desktop/devices` and `POST /auth/desktop/devices/:id/revoke`.
+  The access token is the one the browser's requests carry
+  (`signPostgrestToken`, an hour): nothing changes for PostgREST, Electric or
+  the shapes. The flow is Express-free in `desktopSignInCore.mjs`, as the OGC
+  service's is, so the tests run it against PGlite: 35 tests
+  (`tests/desktopSignIn.test.ts`).
+- **The device credential** is 32 random bytes, of which the server keeps a
+  hash (`auth_desktop_devices`). Every refresh hands a new one, and the one
+  before stays good for ten minutes: a companion that dies between issuing
+  and storing asks again with it. Ninety days without a use end it; a
+  password change ends the account's companions, by a trigger; the user ends
+  it from the companion or from the app's settings. A code lives sixty
+  seconds, hashed too.
+- **The consent page** is a page of the auth server's own, as its error pages
+  are: no script, a policy of `default-src 'none'`, Cancel first in the
+  page's order, German, English, French or Italian by the browser's
+  languages. The computer is named as it says it is, and the page says so.
+  Its form carries the page's own secret, the code, which a page of another
+  site cannot know; on top of that the answer is refused unless the browser
+  says it comes from the page — by `Sec-Fetch-Site`, which every browser
+  since 2023 sends and no page can bend, or, where a browser sends none, by
+  the origin it names.
+- **Found with a real browser, after the tests on requests had passed.** The
+  consent page sent `Referrer-Policy: no-referrer` — and under it a browser
+  names no origin for a form's POST, it says `null`, which the guard took for
+  a foreign page: no browser could have answered it. The pages send the
+  browser's own default instead. Then the answer came, a redirect to the
+  companion — and Chromium blocked it, holding the form to `form-action
+  'self'` on the way back too. The policy now names the one loopback this
+  sign-in asked for, beside itself. Both are tests now.
+- **A hole, found by hand.** A table applied by hand — as production's will
+  be — keeps the grant the API role gets on every new table, and a row
+  written through PostgREST would be a credential its writer knows, for any
+  account. The auth server withdraws the grant at its start, and the trigger
+  function's public execute with it; the recipe for production withdraws
+  both in the transaction that makes the table (dev-documentation.md, "The
+  desktop companions' sign-in").
+- **The app hands over.** Sent to the auth server by a companion that is not
+  signed in, it takes the browser back to the consent page after the
+  sign-in, and to no other address (`src/modules/whereNext.ts`). The settings
+  list the account's companions — the name, the last use — and end one
+  behind a confirmation (`e2e/desktopCompanions.spec.ts`).
+- **The main process is the vault.** Electron's `safeStorage` is an
+  encryption, not a keychain: the credential lies in `credential.bin` under
+  the user data, encrypted with the operating system's key, the user's alone
+  to read. On this desktop Electron picks KWallet 6. On a Linux without a
+  secret service the key would be the same on every computer: nothing is
+  kept, the companion is signed in for the session only, and the window says
+  so. The window gained two calls for it, Sign in and Sign out: ten now.
+- **The agent keeps the hour's token and nothing else.** It asks the main
+  process for the session and for tokens over the channel (`session`,
+  `token`; thirty seconds for an answer), and gives up with `fatal` when the
+  answer is that nobody is signed in. The supervisor's phase is then
+  `signedOut`, and Sign in is the way on.
+- **The data directory belongs to an account** (`owner.json`, written on the
+  agent's first start): a companion signed in as someone else refuses it,
+  says whose data it is, and wipes nothing.
+- **The shell's check** (`npm run test:desktop`) plays the browser with
+  requests: six runs over directories of their own, 1.2 minutes. Signed out
+  at first, and no agent; signed in from the window, the agent up and a GIS
+  connected; signed out, the agent ended and the companion gone from the
+  account's list; the sign-in kept for the computer, back after a quit, gone
+  once it was ended on the server; the session's only, nothing written; the
+  data of another account refused; the directory held by another agent; a
+  signed-out shell that ends on the signal a logout sends. The package's
+  suite grew from 165 to 232 tests, and passes under Electron's Node too.
+- **Seen once as a person makes it.** The shell as `npm run shell` starts it,
+  a real Chromium where the default browser opens: the app's sign-in page,
+  the German consent page, allowed, back on the companion's own address; the
+  agent up; the credential in the desktop's KWallet (`v11`, the user's alone
+  to read); back after a quit without a browser; signed out from the window,
+  ended on the server, the database kept. Twenty-two checks. QGIS's
+  run-through passes against that agent: four layers at once in 1.2 s, a
+  move saved in 23 ms, the server's row back in 3.1 s.
+- **A third fault, from the same run: the shell did not end on SIGTERM** —
+  the signal a logout sends — while no agent ran. The quit the system asks
+  for is cancelled to end the agent first, and asked for again; with nothing
+  to end that happens at once, from inside the cancelled one, and Electron
+  then took the answer of the one cancelled: the window closed, the app
+  stayed. The second quit now waits for the first to return. A desktop that
+  quits from its own menu goes the same way. It is the check's sixth run.
+- **Found on the way: Playwright gives Electron no key store.** Its loader
+  starts Electron with `--password-store=basic`, so that no test touches the
+  desktop's — and it is the last switch on the line, so it wins. Electron
+  chooses the store when it is first asked: the check takes that switch away
+  again (`PS_PASSWORD_STORE`), and the desktop's own store stands. Without
+  that, every run had been the session's only.
+- **Not yet.** The production table, its trigger and its privileges, applied
+  by hand before the backend deploy. Firefox and Safari on the consent page.
+  Sleep and wake, a proxy, and a store Electron does not find: the
+  hardening's, part 4.
 
 ### C. Supported release (5–8 days)
 
@@ -1407,14 +1527,30 @@ lists the checks and their numbers; §12 has the result.
 
 Not run: the QGIS window itself, other GIS than QGIS, any installer. The
 headless agent of phase A is built and was run against the development stack
-(§12, "State of phase A"); so is the Electron shell of phase B's first part,
-from a checkout and with Chromium's sandbox off (§12, "State of phase B") —
-its tray was not seen, for want of eyes on the desktop. Everything else from
+(§12, "State of phase A"); so are the Electron shell of phase B's first part
+and the desktop sign-in of its second, from a checkout and with Chromium's
+sandbox off (§12, "State of phase B") — the tray seen by the owner since,
+the sign-in seen in a real Chromium driven by a script. Everything else from
 phase B on is a proposed design with acceptance gates, not a claimed result.
 The estimates are judgments.
 
 ## History
 
+- **2026-12-05, phase B, part 2: the desktop sign-in.** The user signs in in
+  the browser; the companion holds a device credential of its own, encrypted
+  with the operating system's key by the Electron main process, and the agent
+  asks it for the hour's token (§8). The server's one addition is a small
+  flow — an authorization code with PKCE over loopback, a credential that
+  changes with every refresh and is ended from the companion, from the app's
+  settings, by a password change or by ninety days of silence — and the
+  app's settings list the companions (§12, "State of phase B"). Three faults
+  were found by running the real shell with a real Chromium, after the tests
+  on requests had passed: the consent page's own no-referrer policy made
+  every browser name no origin for its answer; its `form-action` stopped the
+  way back to the companion; and a signed-out shell did not end on the
+  signal a logout sends. Decided with the owner on the way: no secure place
+  means the session only, said in the window; signing out keeps the local
+  database.
 - **2026-12-05, phase B begins: the shell around the agent.** Electron's
   main process starts the agent in a process of its own, under Electron's
   Node, and speaks a local protocol to it — four commands, answers under

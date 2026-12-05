@@ -1,4 +1,11 @@
-import { isAgentStatus, type AgentStatus } from '../agent/protocol.ts'
+import {
+  askOf,
+  isAgentStatus,
+  type AgentStatus,
+  type AskWhat,
+  type ToldResult,
+} from '../agent/protocol.ts'
+import { signedOutWhy } from './state.ts'
 
 /**
  * Starts the agent, speaks the local protocol to it, and decides when it is
@@ -29,6 +36,18 @@ export type AgentProcess = {
 /** starts the agent: with the arguments and the environment the Electron side chose */
 export type Spawn = () => AgentProcess
 
+/**
+ * What the agent is answered when it asks for the session or for a token
+ * (protocol.ts): the main process holds the device credential, the agent
+ * only ever the hour's token (identity.ts).
+ */
+export type Answer = (what: AskWhat) => Promise<ToldResult>
+
+export type SupervisorOptions = {
+  /** left out: nobody is signed in, and every ask says so */
+  answer?: Answer
+}
+
 /** the pause before each new start after the agent went away unexpectedly */
 export const RESTART_DELAYS_MS = [1_000, 2_000, 4_000, 8_000, 16_000]
 /** how long the agent has to answer a command */
@@ -44,6 +63,11 @@ export type Phase =
   | 'stopping'
   /** ended as it was told to */
   | 'stopped'
+  /**
+   * Nobody is signed in: the agent is not started, and not started again —
+   * signing in is the way on
+   */
+  | 'signedOut'
   /** the agent would not start, and says why: it is not started again */
   | 'refused'
   /** went away unexpectedly; a new start is due */
@@ -75,8 +99,14 @@ export type Supervisor = {
   resume(): Promise<void>
   /** ends the agent as gently as it lets itself be: asked, then SIGTERM, then SIGKILL */
   stop(): Promise<void>
-  /** ends what is there and starts anew — the way out of refused, failed and stopped */
+  /** ends what is there and starts anew — the way out of refused, failed and stopped; refused where nobody is signed in */
   restart(): Promise<void>
+  /**
+   * The user signed out: what is there is ended as gently as stop() ends
+   * it, and nothing is started again — until a start() after the next
+   * sign-in. `why` is what the tray and the window say.
+   */
+  signOut(why: string): Promise<void>
 }
 
 type Pending = {
@@ -85,7 +115,16 @@ type Pending = {
   timer: ReturnType<typeof setTimeout>
 }
 
-export const createSupervisor = (spawn: Spawn): Supervisor => {
+const nobodySignedIn: ToldResult = {
+  ok: false,
+  error: signedOutWhy('never'),
+  cause: 'signed-out',
+}
+
+export const createSupervisor = (
+  spawn: Spawn,
+  { answer = async () => nobodySignedIn }: SupervisorOptions = {},
+): Supervisor => {
   let phase: Phase = 'stopped'
   let reason: string | null = null
   let retryAt: number | null = null
@@ -99,8 +138,9 @@ export const createSupervisor = (spawn: Spawn): Supervisor => {
   let stopping: Promise<void> | null = null
   /** resolves the stop under way once the agent is gone */
   let ended: (() => void) | null = null
-  /** why the agent said it dies, before it did */
+  /** why the agent said it dies, before it did — and whether that is a sign-in that ended */
   let dyingOf: string | null = null
+  let dyingSignedOut = false
   const listeners = new Set<(view: SupervisorView) => void>()
 
   const view = (): SupervisorView => ({
@@ -152,7 +192,9 @@ export const createSupervisor = (spawn: Spawn): Supervisor => {
     if (phase === 'stopping') {
       set('stopped')
     } else if (dyingOf !== null) {
-      set('refused', dyingOf)
+      // a sign-in that ended is no failure of the agent's: it is not there
+      // until the user signs in
+      set(dyingSignedOut ? 'signedOut' : 'refused', dyingOf)
     } else if (neverWas) {
       set('refused', 'as it could not be started')
     } else if (restarts >= RESTART_DELAYS_MS.length) {
@@ -181,6 +223,7 @@ export const createSupervisor = (spawn: Spawn): Supervisor => {
     }
     retryAt = null
     dyingOf = null
+    dyingSignedOut = false
     set('starting')
     let own: AgentProcess
     try {
@@ -209,6 +252,26 @@ export const createSupervisor = (spawn: Spawn): Supervisor => {
           typeof told.error === 'string' ?
             told.error
           : 'the agent did not say why'
+        dyingSignedOut = told.cause === 'signed-out'
+        return
+      }
+      // the agent asks for the session or for a token: answered under its id
+      const ask = askOf(told)
+      if (ask !== null) {
+        const tell = (result: ToldResult) => {
+          if (own !== process) return
+          try {
+            own.send({ told: { id: ask.id, ...result } })
+          } catch {
+            // it went away meanwhile: its ask ended with it
+          }
+        }
+        void answer(ask.what).then(tell, (error: unknown) =>
+          tell({
+            ok: false,
+            error: error instanceof Error ? error.message : String(error),
+          }),
+        )
         return
       }
       if (typeof told.id === 'number' && typeof told.ok === 'boolean') {
@@ -299,9 +362,24 @@ export const createSupervisor = (spawn: Spawn): Supervisor => {
   }
 
   const restart = async () => {
+    if (phase === 'signedOut') throw new Error('signed out — sign in first')
     restarts = 0
     await stop()
     start()
+  }
+
+  const signOut = async (why: string) => {
+    if (process === null) {
+      // a new start that was due is not made; nothing else is ended
+      if (restartTimer !== null) {
+        clearTimeout(restartTimer)
+        restartTimer = null
+        retryAt = null
+      }
+    } else {
+      await stop()
+    }
+    if (phase !== 'signedOut') set('signedOut', why)
   }
 
   return {
@@ -321,5 +399,6 @@ export const createSupervisor = (spawn: Spawn): Supervisor => {
     },
     stop,
     restart,
+    signOut,
   }
 }

@@ -1,14 +1,18 @@
+import type { Identity } from './identity.ts'
 import type { LogLine } from './logs.ts'
 import type { MenuId } from './menu.ts'
-import { stateLine } from './state.ts'
+import { signedOutWhy, stateLine } from './state.ts'
 import type { Supervisor, SupervisorView } from './supervisor.ts'
 import type { Bridge, CompanionView } from './bridge.ts'
 
 /**
- * The companion as an application: the agent under a supervisor, a tray, a
- * window and the log, wired together — without Electron, so that a test can
- * pass a tray, a window and a quit of its own. index.ts binds them to the
- * real ones (local-postgis-sync-proposal.md, §6).
+ * The companion as an application: the sign-in, the agent under a
+ * supervisor, a tray, a window and the log, wired together — without
+ * Electron, so that a test can pass a tray, a window and a quit of its own.
+ * index.ts binds them to the real ones (local-postgis-sync-proposal.md, §6).
+ *
+ * Signed out, the agent is not there: signing in is the way on. Signing out
+ * ends the agent with the sign-in — what is on disk stays.
  */
 
 export type TrayLike = {
@@ -17,6 +21,7 @@ export type TrayLike = {
 
 export type AppDeps = {
   supervisor: Supervisor
+  identity: Identity
   log: {
     line(stream: LogLine['stream'], text: string): void
     tail(count: number): LogLine[]
@@ -46,7 +51,7 @@ export type App = {
   bridge: Bridge
   /** a menu entry of the tray was chosen */
   trayAction(id: MenuId): void
-  /** starts the agent and keeps tray and window told */
+  /** takes what the last sign-in left, and starts the agent where there is one */
   start(): void
   /** ends the agent as gently as it lets itself be; the app may quit once this resolved */
   prepareQuit(): Promise<void>
@@ -59,22 +64,34 @@ const errorText = (error: unknown) =>
 const stamp = () => new Date().toISOString().slice(11, 23)
 
 export const createApp = (deps: AppDeps): App => {
-  const { supervisor, log, tray } = deps
+  const { supervisor, identity, log, tray } = deps
 
   const view = (): CompanionView => ({
     supervisor: supervisor.view,
+    identity: identity.view,
     app: { ...deps.info, dataDir: supervisor.view.status?.dataDir ?? null },
   })
   const told = () => {
     tray?.update(supervisor.view)
     deps.tell(view())
   }
-  /** a choice that went wrong is told in the log, and is outlived */
+  /** a choice that went wrong is told in the log, and outlived */
   const act = (what: Promise<unknown>) =>
     void what.catch((error: unknown) => {
       log.line('stderr', `! ${errorText(error)}`)
       told()
     })
+
+  /** signs in through the browser, and starts the agent where it was not there for that */
+  const signIn = async () => {
+    await identity.signIn()
+    if (supervisor.view.phase === 'signedOut') supervisor.start()
+  }
+  /** ends the agent, then the sign-in — here and on the server */
+  const signOut = async () => {
+    await supervisor.signOut(signedOutWhy('signed-out'))
+    await identity.signOut()
+  }
 
   return {
     view,
@@ -94,6 +111,8 @@ export const createApp = (deps: AppDeps): App => {
         const error = await deps.openPath(dir)
         if (error !== '') throw new Error(error)
       },
+      signIn,
+      signOut,
       quit: async () => deps.quit(),
     },
     trayAction(id) {
@@ -110,6 +129,13 @@ export const createApp = (deps: AppDeps): App => {
           return
         case 'restart':
           act(supervisor.restart())
+          return
+        case 'signIn':
+          deps.showWindow()
+          act(signIn())
+          return
+        case 'signOut':
+          act(signOut())
           return
         case 'quit':
           deps.quit()
@@ -140,7 +166,23 @@ export const createApp = (deps: AppDeps): App => {
         }
       })
       supervisor.onChange(told)
-      supervisor.start()
+      identity.onChange(told)
+      // what the vault and the last sign-in left: signed in, the agent
+      // starts; signed out, it is not there until the user signs in
+      void identity
+        .restore()
+        .then(() => {
+          const seen = identity.view
+          if (seen.state === 'signed-in') return supervisor.start()
+          // restore() leaves nobody signing in
+          return supervisor.signOut(
+            signedOutWhy(seen.state === 'signed-out' ? seen.why : 'never'),
+          )
+        })
+        .catch((error: unknown) => {
+          log.line('stderr', `! ${errorText(error)}`)
+          told()
+        })
     },
     prepareQuit: () => supervisor.stop(),
   }

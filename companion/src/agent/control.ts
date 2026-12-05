@@ -2,9 +2,12 @@ import {
   idOf,
   messageOf,
   parseCommand,
+  tellOf,
   type AgentStatus,
+  type AskWhat,
   type Command,
   type ToParent,
+  type ToldResult,
 } from './protocol.ts'
 
 /**
@@ -38,26 +41,52 @@ export type Control = {
   serve(handlers: Handlers): void
   /** the status as it is now: sent when it differs from the last one sent */
   statusChanged(status: AgentStatus): void
-  /** the agent is about to die of this — told to the parent, and waited for */
-  fatal(error: unknown): Promise<void>
+  /**
+   * The agent is about to die of this — told to the parent, and waited for.
+   * With the cause where a sign-in that ended is why: then the parent does
+   * not start the agent again until the user signs in.
+   */
+  fatal(error: unknown, cause?: 'signed-out'): Promise<void>
+  /**
+   * Asks the parent for the session or for a token. What the parent said —
+   * or null: it did not answer in time, or the channel is gone.
+   */
+  ask(what: AskWhat): Promise<ToldResult | null>
 }
+
+/** how long the parent has to answer an ask */
+export const ASK_TIMEOUT_MS = 30_000
 
 /**
  * Speaks the local protocol on a channel: commands one after the other, in
- * the order they came, each answered under its id.
+ * the order they came, each answered under its id. Asks go the other way,
+ * each under an id of its own.
  */
 export const attachControl = (transport: Transport): Control => {
   let handlers: Handlers | null = null
   let lastStatus: string | null = null
   let queue: Promise<void> = Promise.resolve()
+  /** the asks the parent did not answer yet, by the id they went out with */
+  const waiting = new Map<number, (told: ToldResult | null) => void>()
+  let nextAskId = 1
 
-  /** a message on its way; a parent that is gone is not an error here */
-  const post = (message: ToParent): Promise<void> =>
+  /** a message on its way: whether it left — a parent that is gone is no error here */
+  const post = (message: ToParent): Promise<boolean> =>
     Promise.resolve()
       .then(() => transport.send(message))
-      .catch(() => undefined)
+      .then(
+        () => true,
+        () => false,
+      )
 
   transport.receive((message) => {
+    // the parent's answer to an ask
+    const tell = tellOf(message)
+    if (tell !== null) {
+      waiting.get(tell.id)?.(tell.told)
+      waiting.delete(tell.id)
+      return
+    }
     let command: Command
     try {
       command = parseCommand(message)
@@ -115,8 +144,32 @@ export const attachControl = (transport: Transport): Control => {
       lastStatus = text
       void post({ event: 'status', status })
     },
-    fatal(error) {
-      return post({ event: 'fatal', error: messageOf(error) })
+    fatal(error, cause) {
+      return post({
+        event: 'fatal',
+        error: messageOf(error),
+        ...(cause ? { cause } : {}),
+      }).then(() => undefined)
+    },
+    ask(what) {
+      return new Promise((resolve) => {
+        const id = nextAskId++
+        const timer = setTimeout(() => {
+          waiting.delete(id)
+          resolve(null)
+        }, ASK_TIMEOUT_MS)
+        waiting.set(id, (told) => {
+          clearTimeout(timer)
+          resolve(told)
+        })
+        void post({ ask: { id, what } }).then((left) => {
+          // the channel is gone: nothing will answer
+          if (!left && waiting.delete(id)) {
+            clearTimeout(timer)
+            resolve(null)
+          }
+        })
+      })
     },
   }
 }

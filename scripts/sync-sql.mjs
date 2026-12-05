@@ -42,6 +42,11 @@ const sharedAuthMappings = [
     name,
     [path.join(backendDevAuthDir, name)],
   ]),
+  // the desktop companions' sign-in: server only, in both stacks
+  ...['desktopSignIn.mjs', 'desktopSignInCore.mjs'].map((name) => [
+    name,
+    [path.join(backendDevAuthDir, name)],
+  ]),
   [
     'shapeDefinitions.mjs',
     [

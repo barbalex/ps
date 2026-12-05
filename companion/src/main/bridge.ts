@@ -1,3 +1,4 @@
+import type { IdentityState } from './identity.ts'
 import type { LogLine } from './logs.ts'
 import type { SupervisorView } from './supervisor.ts'
 
@@ -7,7 +8,8 @@ import type { SupervisorView } from './supervisor.ts'
  * allowlist: each does one fixed thing, and none takes anything from the
  * window but the number of log lines. The window has no Node, no file system
  * and no database; the agent has the database, and the main process talks to
- * it (supervisor.ts).
+ * it (supervisor.ts). Signing in and out is the main process's too
+ * (identity.ts): the window only asks for it.
  */
 
 export const CHANNELS = {
@@ -18,12 +20,15 @@ export const CHANNELS = {
   restart: 'companion:restart',
   logs: 'companion:logs',
   openDataDirectory: 'companion:open-data-directory',
+  signIn: 'companion:sign-in',
+  signOut: 'companion:sign-out',
   quit: 'companion:quit',
 } as const
 
-/** what the window shows: the agent as the supervisor sees it, and the app itself */
+/** what the window shows: the agent as the supervisor sees it, who is signed in, and the app itself */
 export type CompanionView = {
   supervisor: SupervisorView
+  identity: IdentityState
   app: {
     version: string
     electron: string
@@ -45,6 +50,10 @@ export type Bridge = {
   logs(count: number): Promise<LogLine[]>
   /** shows the agent's data directory in the file manager */
   openDataDirectory(): Promise<void>
+  /** opens the browser for the sign-in; done once the companion is signed in */
+  signIn(): Promise<void>
+  /** ends this companion's sign-in, here and on the server; the agent ends with it */
+  signOut(): Promise<void>
   /** ends the agent and the app */
   quit(): Promise<void>
 }

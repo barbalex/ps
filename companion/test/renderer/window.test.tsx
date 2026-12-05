@@ -2,8 +2,14 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import type { AgentStatus } from '../../src/agent/protocol.ts'
+import type { IdentityState } from '../../src/main/identity.ts'
 import type { SupervisorView } from '../../src/main/supervisor.ts'
-import { App, StateBadge, Why } from '../../src/renderer/App.tsx'
+import {
+  App,
+  SignedIn,
+  StateBadge,
+  Why,
+} from '../../src/renderer/App.tsx'
 import {
   clock,
   connectionUri,
@@ -11,6 +17,7 @@ import {
   said,
 } from '../../src/renderer/format.ts'
 import { Connections, Edits, Sync } from '../../src/renderer/Sections.tsx'
+import { signedOutWhy } from '../../src/main/state.ts'
 import { texts } from '../../src/renderer/texts.ts'
 import { aStatus } from '../statusFixture.ts'
 
@@ -113,6 +120,47 @@ describe('the window’s corner', () => {
       ),
     ).toBe(
       `<p class="why">went away with code 1 — ${texts.againIn(inSeconds(retryAt))}</p>`,
+    )
+  })
+
+  it('says why nobody is signed in — quietly, for it is no fault', () => {
+    const signedOut = seen('signedOut', {
+      reason: signedOutWhy('ended'),
+    })
+    expect(
+      renderToStaticMarkup(
+        <>
+          <StateBadge supervisor={signedOut} />
+          <Why supervisor={signedOut} />
+        </>,
+      ),
+    ).toBe(
+      `<span class="state state--gone">Signed out</span><p class="why why--quiet">${signedOutWhy('ended')}</p>`,
+    )
+  })
+
+  it('says who is signed in, and when that is for this session only', () => {
+    const me = {
+      id: '00000000-0000-7000-8000-000000000042',
+      email: 'me@example.com',
+      name: 'Me',
+    }
+    const shown = (identity: Extract<IdentityState, { state: 'signed-in' }>) =>
+      renderToStaticMarkup(<SignedIn identity={identity} />)
+
+    expect(shown({ state: 'signed-in', user: me, sessionOnly: false })).toBe(
+      '<p class="signed-in">Signed in as me@example.com (Me)</p>',
+    )
+    // an account without a name of its own: the address says it
+    expect(
+      shown({ state: 'signed-in', user: { ...me, name: '' }, sessionOnly: false }),
+    ).toBe('<p class="signed-in">Signed in as me@example.com</p>')
+    // where nothing could be kept: said, as a status
+    expect(
+      words(shown({ state: 'signed-in', user: me, sessionOnly: true })),
+    ).toBe(`Signed in as me@example.com (Me)\n${texts.sessionOnly}`)
+    expect(shown({ state: 'signed-in', user: me, sessionOnly: true })).toContain(
+      'role="status"',
     )
   })
 

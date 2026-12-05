@@ -10,6 +10,7 @@ export const aStatus = (changes: Partial<AgentStatus> = {}): AgentStatus => ({
   dataDir: '/home/me/.ps-companion',
   port: 55432,
   paused: false,
+  user: { id: '00000000-0000-7000-8000-000000000042', email: 'me@example.com', name: 'Me' },
   sync: {
     stages: 7,
     appliedStages: 7,

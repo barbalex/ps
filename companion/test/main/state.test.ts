@@ -4,6 +4,7 @@ import { menuOf, tooltipOf } from '../../src/main/menu.ts'
 import type { Phase, SupervisorView } from '../../src/main/supervisor.ts'
 import {
   APP_NAME,
+  signedOutWhy,
   stateKind,
   stateLine,
   stateWhy,
@@ -31,6 +32,10 @@ describe('the agent’s state in words', () => {
     [view('starting'), 'Starting'],
     [view('stopping'), 'Stopping'],
     [view('stopped'), 'Stopped'],
+    [
+      view('signedOut', { reason: 'Nobody is signed in on this computer.' }),
+      'Signed out: Nobody is signed in on this computer.',
+    ],
     [view('paused', { status: aStatus({ paused: true }) }), 'Paused'],
     [
       view('refused', { reason: 'set PS_PASSWORD to the password' }),
@@ -83,6 +88,10 @@ describe('the agent’s state in words', () => {
     [view('starting'), 'busy'],
     [view('stopping'), 'busy'],
     [view('stopped'), 'gone'],
+    [
+      view('signedOut', { reason: 'You signed out here.' }),
+      'gone',
+    ],
     [view('paused', { status: aStatus({ paused: true }) }), 'paused'],
     [view('refused', { reason: 'no' }), 'bad'],
     [view('restarting', { reason: 'went away' }), 'bad'],
@@ -125,6 +134,11 @@ describe('the window’s badge and the tray’s line', () => {
     [view('paused', { status: aStatus({ paused: true }) }), 'Paused', null],
     [view('stopped'), 'Stopped', null],
     [
+      view('signedOut', { reason: signedOutWhy('ended') }),
+      'Signed out',
+      signedOutWhy('ended'),
+    ],
+    [
       view('refused', { reason: 'set PS_PASSWORD to the password' }),
       'Not started',
       'set PS_PASSWORD to the password',
@@ -161,6 +175,11 @@ describe('the tray', () => {
       tooltipOf(view('paused', { status: aStatus({ paused: true }) })),
     ).toBe(`${APP_NAME} — paused`)
     expect(tooltipOf(view('stopped'))).toBe(`${APP_NAME} — stopped`)
+    expect(
+      tooltipOf(
+        view('signedOut', { reason: 'Nobody is signed in on this computer.' }),
+      ),
+    ).toBe(`${APP_NAME} — signed out: nobody is signed in on this computer.`)
   })
 
   it('has the same entries whatever the state, enabled as it allows', () => {
@@ -170,6 +189,7 @@ describe('the tray', () => {
       { id: 'status', label: 'Up to date', enabled: false },
       { id: 'toggle', label: 'Pause syncing', enabled: true },
       { id: 'restart', label: 'Restart agent', enabled: true },
+      { id: 'signOut', label: 'Sign out', enabled: true },
       { id: 'quit', label: 'Quit', enabled: true },
     ])
 
@@ -191,7 +211,7 @@ describe('the tray', () => {
       expect(
         menuOf(view(phase)).map((entry) => entry.id),
         phase,
-      ).toEqual(['show', 'status', 'toggle', 'restart', 'quit'])
+      ).toEqual(['show', 'status', 'toggle', 'restart', 'signOut', 'quit'])
       expect(menuOf(view(phase))[2]?.label, phase).toBe('Pause syncing')
       expect(menuOf(view(phase))[2]?.enabled, phase).toBe(false)
     }
@@ -201,6 +221,10 @@ describe('the tray', () => {
     for (const phase of ['stopped', 'refused', 'failed'] as const) {
       expect(menuOf(view(phase))[3]?.enabled, phase).toBe(true)
     }
+    // signing out ends the agent too: not while one ends or is about to come
+    expect(menuOf(view('starting'))[4]?.enabled).toBe(true)
+    expect(menuOf(view('stopping'))[4]?.enabled).toBe(false)
+    expect(menuOf(view('restarting'))[4]?.enabled).toBe(false)
     for (const entry of menuOf(
       view('refused', { reason: 'set PS_PASSWORD' }),
     )) {
@@ -211,5 +235,37 @@ describe('the tray', () => {
     expect(
       menuOf(view('refused', { reason: 'set PS_PASSWORD' }))[1]?.label,
     ).toBe('Not started: set PS_PASSWORD')
+  })
+
+  it('offers signing in where nobody is signed in, and nothing else to run', () => {
+    expect(
+      menuOf(
+        view('signedOut', { reason: 'Nobody is signed in on this computer.' }),
+      ),
+    ).toEqual([
+      { id: 'show', label: 'Show window', enabled: true },
+      {
+        id: 'status',
+        label: 'Signed out: Nobody is signed in on this computer.',
+        enabled: false,
+      },
+      { id: 'signIn', label: 'Sign in…', enabled: true },
+      { id: 'quit', label: 'Quit', enabled: true },
+    ])
+  })
+})
+
+describe('why nobody is signed in', () => {
+  it('is said the same wherever it is shown', () => {
+    for (const why of [
+      'never',
+      'signed-out',
+      'ended',
+      'unreadable',
+    ] as const) {
+      expect(signedOutWhy(why)).toMatch(/^[A-Z].*\.$/)
+    }
+    expect(signedOutWhy('ended')).toContain('ninety days')
+    expect(signedOutWhy('unreadable')).toContain('Sign in again')
   })
 })

@@ -85,6 +85,22 @@ export const texts = {
   restart: 'Restart agent',
   openData: 'Open data directory',
 
+  /** the sign-in — local-postgis-sync-proposal.md, §8 */
+  signIn: 'Sign in',
+  /** on the button while the browser is open on the consent page */
+  signingIn: 'Signing in…',
+  waitingForBrowser:
+    'The browser is open on the sign-in page. Finish the sign-in there — the companion gives up after five minutes.',
+  signInHow:
+    'Signing in opens the browser. Once it is allowed there, the companion syncs your data into a local database that a GIS can connect to.',
+  signedInAs: (user: { email: string; name: string }) =>
+    `Signed in as ${user.email}${user.name !== '' && user.name !== user.email ? ` (${user.name})` : ''}`,
+  /** where the desktop has no secure place for the sign-in */
+  sessionOnly:
+    'Signed in for this session only: this computer has no secure place to keep the sign-in, so none is kept. Sign in again after the companion was ended.',
+  signOut: 'Sign out',
+  signedOut: 'Signed out. The local database stays where it is.',
+
   log: 'Log',
   nothingSaid: 'The agent said nothing yet.',
 

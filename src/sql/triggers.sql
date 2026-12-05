@@ -1647,3 +1647,30 @@ CREATE OR REPLACE TRIGGER project_exports_name_update_project_export_assignments
 AFTER UPDATE OF name_de ON project_exports
 FOR EACH ROW
 EXECUTE PROCEDURE project_exports_name_update_project_export_assignments_label_trigger();
+
+--------------------------------------------------------------
+-- desktop companions
+--------------------------------------------------------------
+
+-- A password that is changed or reset signs the account's desktop companions
+-- out, as it does its sessions (revokeSessionsOnPasswordReset): the device
+-- credential of a companion is as powerful as a signed-in browser session.
+CREATE OR REPLACE FUNCTION revoke_desktop_devices_on_password_change()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  UPDATE auth_desktop_devices
+  SET revoked_at = now()
+  WHERE user_id = NEW.user_id
+    AND revoked_at IS NULL;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS revoke_desktop_devices_on_password_change_trigger ON auth_accounts;
+CREATE TRIGGER revoke_desktop_devices_on_password_change_trigger
+AFTER UPDATE OF password ON auth_accounts
+FOR EACH ROW
+WHEN (OLD.password IS DISTINCT FROM NEW.password)
+EXECUTE FUNCTION revoke_desktop_devices_on_password_change();

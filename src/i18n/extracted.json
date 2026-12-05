@@ -17,9 +17,6 @@
   "04Jmk6": {
     "defaultMessage": "Daten werden laufend synchronisiert. Mehrere Mitarbeitende können effizient gleichzeitig arbeiten."
   },
-  "0kZ1wM": {
-    "defaultMessage": "Zeilen beschriften mit (zusätzlich zum Jahr)"
-  },
   "0pm66C": {
     "defaultMessage": "WMS-Dienste"
   },
@@ -28,9 +25,6 @@
   },
   "1kFtKf": {
     "defaultMessage": "Kontroll-Taxon"
-  },
-  "1lA2wN": {
-    "defaultMessage": "nur Jahr"
   },
   "1t7JV6": {
     "defaultMessage": "Publikationen"
@@ -1616,6 +1610,72 @@
   "cancel": {
     "defaultMessage": "Abbrechen"
   },
+  "changeEmailAccountHint": {
+    "defaultMessage": "Die neue Adresse darf noch zu keinem Konto gehören."
+  },
+  "changeEmailAction": {
+    "defaultMessage": "ändern"
+  },
+  "changeEmailChangeBtn": {
+    "defaultMessage": "E-Mail-Adresse ändern"
+  },
+  "changeEmailCodeLabel": {
+    "defaultMessage": "Code"
+  },
+  "changeEmailCurrentCodeSent": {
+    "defaultMessage": "Wir haben einen Code an {current} geschickt. Er bestätigt, dass du nach wie vor Zugang zu dieser Adresse hast."
+  },
+  "changeEmailDialogTitle": {
+    "defaultMessage": "E-Mail-Adresse ändern"
+  },
+  "changeEmailErrorAttempts": {
+    "defaultMessage": "Zu viele Versuche mit diesem Code. Bitte fordere einen neuen an."
+  },
+  "changeEmailErrorCode": {
+    "defaultMessage": "Dieser Code ist falsch oder abgelaufen. Bitte fordere einen neuen an."
+  },
+  "changeEmailErrorOther": {
+    "defaultMessage": "Die E-Mail-Adresse konnte nicht geändert werden. Bitte versuche es erneut."
+  },
+  "changeEmailErrorRateLimited": {
+    "defaultMessage": "Zu viele Anfragen. Warte bitte etwa eine Minute und versuche es dann erneut."
+  },
+  "changeEmailErrorSend": {
+    "defaultMessage": "Der Code konnte nicht gesendet werden."
+  },
+  "changeEmailIntro": {
+    "defaultMessage": "Du meldest dich mit {current} an. Für die Änderung schicken wir dir zwei Codes: einen an deine aktuelle Adresse, dann einen an die neue."
+  },
+  "changeEmailInvalid": {
+    "defaultMessage": "Das ist keine E-Mail-Adresse."
+  },
+  "changeEmailNewAddressLabel": {
+    "defaultMessage": "Neue E-Mail-Adresse"
+  },
+  "changeEmailNewAddressPlaceholder": {
+    "defaultMessage": "name@beispiel.ch"
+  },
+  "changeEmailNewCodeSent": {
+    "defaultMessage": "Wir haben einen Code an {address} geschickt. Mit ihm wird diese Adresse deine Anmeldeadresse."
+  },
+  "changeEmailNextBtn": {
+    "defaultMessage": "Weiter"
+  },
+  "changeEmailNoCodeHint": {
+    "defaultMessage": "Kein Code erhalten? Dann gehört die Adresse bereits zu einem Konto."
+  },
+  "changeEmailResendAllBtn": {
+    "defaultMessage": "Beide Codes erneut senden"
+  },
+  "changeEmailSame": {
+    "defaultMessage": "Das ist bereits deine E-Mail-Adresse."
+  },
+  "changeEmailSendCodeBtn": {
+    "defaultMessage": "Code senden"
+  },
+  "changeEmailSuccess": {
+    "defaultMessage": "Deine E-Mail-Adresse ist jetzt {address}. Damit meldest du dich ab jetzt an."
+  },
   "changePasswordAction": {
     "defaultMessage": "Passwort ändern"
   },
@@ -1807,9 +1867,6 @@
   },
   "dupWrn": {
     "defaultMessage": "{duplicateCount} von {totalCount} Zeilen scheinen bereits in der Datenbank zu existieren (exakte Übereinstimmung bei allen Datenfeldern)."
-  },
-  "eG9HiJ": {
-    "defaultMessage": "Orte beschriften nach"
   },
   "eJfllL": {
     "defaultMessage": "Massnahmen"
@@ -2432,6 +2489,30 @@
   "lWQzTz": {
     "defaultMessage": "Feld hinzufügen"
   },
+  "labelRecipeColumnName": {
+    "defaultMessage": "Name (Tabellenspalte)"
+  },
+  "labelRecipeDate": {
+    "defaultMessage": "Datum"
+  },
+  "labelRecipeId": {
+    "defaultMessage": "ID"
+  },
+  "labelRecipeLevel": {
+    "defaultMessage": "Stufe"
+  },
+  "labelRecipeSince": {
+    "defaultMessage": "Seit"
+  },
+  "labelRecipeTitle": {
+    "defaultMessage": "Eigene Zeilenbeschriftung"
+  },
+  "labelRecipeUntil": {
+    "defaultMessage": "Bis"
+  },
+  "labelRecipeYear": {
+    "defaultMessage": "Jahr"
+  },
   "layerDeleteBtnTitle": {
     "defaultMessage": "Layer {label} löschen"
   },
@@ -2524,6 +2605,9 @@
   },
   "mapBackgroundLayersTitle": {
     "defaultMessage": "Hintergrundkarte"
+  },
+  "mapBackgroundOutsideSource": {
+    "defaultMessage": "In der Schweiz: swisstopo. Ausserhalb: {provider}."
   },
   "mapCenterX": {
     "defaultMessage": "X-Koordinate der Kartenmitte"
@@ -2657,6 +2741,9 @@
   "mapServiceLayerSearch": {
     "defaultMessage": "Ebene suchen…"
   },
+  "mapServiceLayersNotLoaded": {
+    "defaultMessage": "Die Ebenen dieses Dienstes sind noch nicht geladen. Fähigkeiten laden, um eine Ebene zu wählen."
+  },
   "mapShowCenter": {
     "defaultMessage": "Kartenmitte anzeigen"
   },
@@ -2683,6 +2770,15 @@
   },
   "mapZoomToLayer": {
     "defaultMessage": "Auf Layer zoomen"
+  },
+  "markerCatalogRetry": {
+    "defaultMessage": "Erneut versuchen"
+  },
+  "markerCatalogUnavailable": {
+    "defaultMessage": "Die Symbolauswahl konnte nicht geladen werden. Öffne sie einmal mit Internetverbindung, um sie offline zu nutzen."
+  },
+  "markerSymbolsNotReady": {
+    "defaultMessage": "Nicht alle Kartensymbole sind offline verfügbar."
   },
   "mdBold": {
     "defaultMessage": "Fett"
@@ -2885,6 +2981,9 @@
   "offlineMapsCostFeatures": {
     "defaultMessage": "{features} Objekte · {size} · ca. {time}"
   },
+  "offlineMapsCoverNotReadable": {
+    "defaultMessage": "In der Schweiz lässt {provider} die App nicht, seine Kacheln zu lesen. Dort kann nichts heruntergeladen werden."
+  },
   "offlineMapsCumulative": {
     "defaultMessage": "alles bis hier"
   },
@@ -2902,6 +3001,9 @@
   },
   "offlineMapsIncompleteShort": {
     "defaultMessage": "unvollständig"
+  },
+  "offlineMapsInsideSwitzerland": {
+    "defaultMessage": "in der Schweiz"
   },
   "offlineMapsInterrupted": {
     "defaultMessage": "unterbrochen"
@@ -2948,6 +3050,9 @@
   "offlineMapsNoneDownloaded": {
     "defaultMessage": "Noch kein Kartenausschnitt heruntergeladen."
   },
+  "offlineMapsNotDownloadable": {
+    "defaultMessage": "nicht herunterladbar"
+  },
   "offlineMapsOffline": {
     "defaultMessage": "Offline"
   },
@@ -2962,6 +3067,15 @@
   },
   "offlineMapsOpenDownloaded": {
     "defaultMessage": "Heruntergeladene Karten"
+  },
+  "offlineMapsOutsideNotDownloadable": {
+    "defaultMessage": "Ausserhalb der Schweiz lässt sich {provider} nicht herunterladen."
+  },
+  "offlineMapsOutsideNotReadable": {
+    "defaultMessage": "Ausserhalb der Schweiz lässt {provider} die App nicht, seine Kacheln zu lesen. Dort kann nichts heruntergeladen werden."
+  },
+  "offlineMapsOutsideSwitzerland": {
+    "defaultMessage": "ausserhalb der Schweiz"
   },
   "offlineMapsOwnKey": {
     "defaultMessage": "eigener Schlüssel"
@@ -3067,6 +3181,12 @@
   },
   "offlineMapsTotalWithFeatures": {
     "defaultMessage": "Total: {tiles} Kacheln, {features} Objekte · {size} · ca. {time}"
+  },
+  "offlineMapsUnderlay": {
+    "defaultMessage": "Unterlage (auch in der Schweiz)"
+  },
+  "offlineMapsUnderlayNotDownloadable": {
+    "defaultMessage": "{provider} kann als Unterlage nicht heruntergeladen werden."
   },
   "offlineMapsUnstable": {
     "defaultMessage": "Verbindung instabil"
@@ -3749,6 +3869,48 @@
   "settings.data.title": {
     "defaultMessage": "Deine Daten"
   },
+  "settings.desktopCompanions.cancel": {
+    "defaultMessage": "Abbrechen"
+  },
+  "settings.desktopCompanions.description": {
+    "defaultMessage": "Companion-Apps, die mit deinem Konto angemeldet sind. Sie halten auf ihrem Computer eine lokale Kopie deiner Daten und schreiben Änderungen zurück."
+  },
+  "settings.desktopCompanions.failed": {
+    "defaultMessage": "Die Companions konnten nicht geladen werden."
+  },
+  "settings.desktopCompanions.lastUsed": {
+    "defaultMessage": "Zuletzt benutzt"
+  },
+  "settings.desktopCompanions.neverUsed": {
+    "defaultMessage": "Noch nicht benutzt"
+  },
+  "settings.desktopCompanions.none": {
+    "defaultMessage": "Noch kein Companion angemeldet."
+  },
+  "settings.desktopCompanions.pleaseWait": {
+    "defaultMessage": "Bitte warten..."
+  },
+  "settings.desktopCompanions.signOut": {
+    "defaultMessage": "Abmelden"
+  },
+  "settings.desktopCompanions.signOutConfirm": {
+    "defaultMessage": "Companion abmelden"
+  },
+  "settings.desktopCompanions.signOutFailed": {
+    "defaultMessage": "Das Companion konnte nicht abgemeldet werden."
+  },
+  "settings.desktopCompanions.signOutKeepsData": {
+    "defaultMessage": "Die lokale Datenbank auf diesem Computer bleibt liegen."
+  },
+  "settings.desktopCompanions.signOutTitle": {
+    "defaultMessage": "Companion abmelden"
+  },
+  "settings.desktopCompanions.signOutWarning": {
+    "defaultMessage": "«{name}» wird abgemeldet. Es erhält keine Daten mehr und schreibt keine mehr, bis es sich dort neu anmeldet."
+  },
+  "settings.desktopCompanions.title": {
+    "defaultMessage": "Desktop-Companions"
+  },
   "settings.deviceOnly": {
     "defaultMessage": "Die folgenden Einstellungen gelten nur in diesem Browser."
   },
@@ -4159,6 +4321,9 @@
   },
   "user.email.readOnly.hint": {
     "defaultMessage": "Ändern kannst du sie unter Einstellungen."
+  },
+  "user.email.readOnly.othersHint": {
+    "defaultMessage": "Die E-Mail-Adresse ändert jede Person selbst, unter Einstellungen."
   },
   "user.enforceDesktopNavigation.help": {
     "defaultMessage": "Wenn aktiviert, wird die Desktop-Navigation erzwungen."

@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { attachControl, type Handlers } from '../src/agent/control.ts'
+import { SignedOut } from '../src/agent/auth.ts'
+import {
+  ASK_TIMEOUT_MS,
+  attachControl,
+  type Handlers,
+} from '../src/agent/control.ts'
 import type { ToParent } from '../src/agent/protocol.ts'
 import { aStatus } from './statusFixture.ts'
 
@@ -207,5 +212,76 @@ describe('the agent on a channel', () => {
     expect(sent).toContainEqual({ id: 1, ok: true, result: aStatus() })
     expect(sent).toContainEqual({ event: 'status', status: aStatus() })
     expect(sent).toContainEqual({ event: 'fatal', error: 'the end' })
+  })
+
+  it('tells why it dies with its cause, where a sign-in that ended is why', async () => {
+    const { control, sent } = channel()
+
+    await control.fatal(new SignedOut('You signed out here.'), 'signed-out')
+
+    expect(sent).toEqual([
+      { event: 'fatal', error: 'You signed out here.', cause: 'signed-out' },
+    ])
+  })
+})
+
+// What the agent asks of its parent: the session, and the hour's token —
+// src/main/identity.ts holds the credential, the agent never does.
+describe('what the agent asks of its parent', () => {
+  it('goes out under an id of its own, and the answer ends the waiting', async () => {
+    const { control, sent, tell } = channel()
+
+    const session = control.ask('session')
+    await settled()
+    expect(sent).toEqual([{ ask: { id: 1, what: 'session' } }])
+    const token = control.ask('token')
+    await settled()
+    expect(sent.at(-1)).toEqual({ ask: { id: 2, what: 'token' } })
+
+    // answered in any order
+    const granted = { token: 'the hour’s token', expiresAt: 1 }
+    tell({ told: { id: 2, ok: true, result: granted } })
+    tell({
+      told: {
+        id: 1,
+        ok: false,
+        error: 'Nobody is signed in on this computer.',
+        cause: 'signed-out',
+      },
+    })
+    await expect(session).resolves.toEqual({
+      ok: false,
+      error: 'Nobody is signed in on this computer.',
+      cause: 'signed-out',
+    })
+    await expect(token).resolves.toEqual({ ok: true, result: granted })
+  })
+
+  it('is no command, and its answer is no answer to one', async () => {
+    const { sent, tell } = channel()
+    // the answer to an ask nobody waits for: dropped, and not taken for a command
+    tell({ told: { id: 9, ok: true, result: 'late' } })
+    tell({ told: { id: 9, ok: false, error: 'late' } })
+    await settled()
+    expect(sent).toEqual([])
+  })
+
+  it('waits no longer than the parent may take', async () => {
+    vi.useFakeTimers()
+    try {
+      const { control } = channel()
+      const asked = control.ask('token')
+      vi.advanceTimersByTime(ASK_TIMEOUT_MS)
+      await expect(asked).resolves.toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('is nothing where the channel is gone', async () => {
+    const { control } = channel(() => {
+      throw new Error('channel closed')
+    })
+    await expect(control.ask('session')).resolves.toBeNull()
   })
 })

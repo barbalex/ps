@@ -5,9 +5,10 @@ user's data, served on loopback for a GIS — with views through which the user
 edits geometries in QGIS or another GIS, under their own roles. The proposal
 is [local-postgis-sync-proposal.md](../local-postgis-sync-proposal.md); this
 package is its §12 so far: phase A, the headless agent, as a script against
-the development stack, and the first part of phase B, the Electron shell
-around it — a tray, a window, and the agent in a process of its own. The
-desktop sign-in and the installers are still to come.
+the development stack, and the first two parts of phase B — the Electron
+shell around it (a tray, a window, and the agent in a process of its own)
+and the desktop sign-in, made in the browser. The installers are still to
+come.
 
 ## Status
 
@@ -19,12 +20,22 @@ the owner on 2026-12-04, after step 0; a native PostgreSQL is not built
 **Phase B, part 1: the Electron shell**, from this checkout against the
 development stack (`npm run desktop`, below). A GIS keeps its connection
 while the sync is paused and after the window is closed; QGIS's run-through
-passes against the agent the shell started. Not seen yet: the tray itself
-(needs a host on the desktop), and an installer's Electron, whose Chromium
+passes against the agent the shell started. The tray was seen on the owner's
+desktop (KDE Plasma). Not seen yet: an installer's Electron, whose Chromium
 sandbox starts (below).
 
-Not for users yet: it signs in with e-mail and password of the development
-stack's preview user, and it is started by hand.
+**Phase B, part 2: the desktop sign-in**, from this checkout against the
+development stack. Sign in opens the browser on the auth server's consent
+page; allowed, the companion holds a credential of its own — kept for the
+computer where the operating system has a secure place, and for the session
+only where it has none, which the window says. The app's settings list the
+companions and end their sign-in. The shell's check plays the browser's part
+with requests (Tests); the sign-in was seen once as a person makes it, with
+the real shell and a real Chromium — the run that found what requests could
+not (Open).
+
+Not for users yet: the addresses are the development stack's, and it is
+started by hand.
 
 ## Requirements
 
@@ -33,6 +44,9 @@ stack's preview user, and it is started by hand.
   Caddy's local certificate where the stack is HTTPS
 - QGIS, to work with the database from a GIS
 - For the shell: a desktop, and — for the tray — a place to show one
+- For the shell's sign-in: a browser, and a secure place to keep it in — a
+  secret service on Linux (KWallet, GNOME Keyring); without one it is kept
+  for the session only (The shell)
 
 ## Run
 
@@ -43,8 +57,10 @@ npm install                 # its own install: the same PGlite and Electric
 PS_PASSWORD=<the preview user's password> npm start -- --fresh
 ```
 
-`npm start` runs `src/agent/main.ts`. `PS_PASSWORD` is required (the password of
-`PS_EMAIL`, `test@test.ch` by default — CLAUDE.md, "Dev login"). Options:
+`npm start` runs `src/agent/main.ts`, the agent without the shell: it signs
+in with a password, so `PS_PASSWORD` is required (of `PS_EMAIL`,
+`test@test.ch` by default — CLAUDE.md, "Dev login"). The shell signs in in
+the browser and needs neither (The shell). Options:
 
 | Option            | What it does                                                                                         |
 | ----------------- | ---------------------------------------------------------------------------------------------------- |
@@ -63,17 +79,20 @@ The addresses default to the development stack; `PS_ELECTRIC_URL`,
 
 Only one agent serves a data directory (`agent.lock` in it, with the pid). The
 database is served on `127.0.0.1` only. Stop the agent with Ctrl-C or SIGTERM.
+The script's `--sign-out` removes the local database; the shell's Sign out
+keeps it (The shell).
 
 ## The shell
 
-Phase B of the proposal (§6), its first part: Electron around the agent — the
-tray, the window, and the agent in a process of its own. From this checkout:
+Phase B of the proposal (§6 and §8): Electron around the agent — the tray,
+the window, the sign-in, and the agent in a process of its own. From this
+checkout:
 
 ```bash
 npm run build                   # the shell: the main process, the preload and the window → dist/
 npm run shell                   # starts it, as an installer would
 npm run desktop                 # the same from the sources, rebuilt and reloaded as they change
-PS_PASSWORD=…                   # as for the agent; PS_DATA_DIR names another data directory
+PS_DATA_DIR=…                   # another data directory; PS_AUTH_URL, another auth server
 ```
 
 Both take Electron's arguments after a `--`. The agent takes the rest from
@@ -82,29 +101,69 @@ brings (24.23, which strips TypeScript itself): from its files, as the script
 does — nothing of it is bundled, and `npm start` is unchanged.
 
 - **The tray** shows the state in its tooltip and has: Show window, the state,
-  Pause syncing or Resume syncing, Restart agent, Quit. Closing the window is
-  not quitting — the agent goes on serving a GIS; it ends with Quit, which
-  ends the agent first.
-- **The window** shows the state and, where there is one, the agent's own
-  reason; the sync's progress, errors, the service when it was not reached,
-  the last scope reconciliation and whether a GIS client holds the sync back;
-  the edits; what a GIS connects with, and the connection string for the
-  clipboard; the agent's last lines. It pauses and resumes the sync, restarts
-  the agent and opens the data directory.
+  Sign in… or Sign out, Pause syncing or Resume syncing, Restart agent, Quit.
+  Closing the window is not quitting — the agent goes on serving a GIS. It
+  ends with Quit — the tray's, the desktop's own, or the signal a logout
+  sends — and that ends the agent first.
+- **The window** shows who is signed in, or why nobody is, and the state and,
+  where there is one, the agent's own reason; the sync's progress, errors,
+  the service when it was not reached, the last scope reconciliation and
+  whether a GIS client holds the sync back; the edits; what a GIS connects
+  with, and the connection string for the clipboard; the agent's last lines.
+  It signs in and out, pauses and resumes the sync, restarts the agent and
+  opens the data directory.
+- **Signed out, no agent is started.** Sign in — the window or the tray —
+  opens the default browser on the auth server's consent page, and the
+  window says so. Who is not signed in there signs in on the app's page
+  first, and is taken back to the consent page; it names this computer as
+  the computer says it is, and says what the companion gets: a local copy of
+  the data it may see, with edits written back. "Sign in this computer"
+  sends the browser back to the companion on its own address, `127.0.0.1`,
+  and that page can be closed. Cancel, or five minutes without an answer,
+  leaves the companion signed out; a sign-in started from the window says
+  why there, one from the tray in the log.
+- **What is kept is a credential of this companion** (`src/main/vault.ts`,
+  `src/main/identity.ts`), 32 random bytes, encrypted with a key of the
+  operating system — Electron's safeStorage: Keychain, DPAPI, KWallet or a
+  Secret Service — in `credential.bin` under the user data directory, the
+  user's alone to read; `identity.json` next to it says whose it is. It goes
+  to the auth server for two things only: to be exchanged, and to be revoked
+  on sign-out. Exchanged, it is the hour's access token — the token the
+  browser's requests carry too — and a new credential each time, the old one
+  good for ten minutes more: one that got out is worth nothing after the next
+  exchange. The agent holds the hour's token and nothing else; it asks the
+  main process over the channel (`src/agent/protocol.ts`), and gives up when
+  the answer is that nobody is signed in.
+- **No secure place, the session only.** Linux without a secret service:
+  Electron's key would be the same on every computer, so nothing is kept —
+  the companion is signed in until it ends, and the window says so. The same
+  where the file could not be written.
+- **The sign-in can be ended from elsewhere**, and the companion learns it
+  when it next asks for a token: under Settings → Desktop companions in the
+  app, by a password change, or after ninety days without a use. It is signed
+  out, the window says why, and what was kept is gone.
+- **Sign out** — the window, the tray or the settings — ends the agent and
+  the sign-in, here and on the server. The local database stays where it is;
+  removing it from the window comes with the third part of phase B (the
+  script's `--sign-out` removes it).
+- **The data directory belongs to an account.** The agent writes whose data
+  it holds on its first start (`owner.json`); started by a companion signed
+  in as someone else, it refuses and says whose data it is. Nothing is
+  wiped.
 - **Paused, the database stays served.** The agent reads no shape and sends
   no edit until resumed; the database and the socket stay, so a GIS keeps its
   connection. Resuming subscribes the shapes anew.
 - **The agent is started again when it goes away unexpectedly** — after a
   second, then two, four, eight and sixteen; after the fifth time it is left
-  alone. One that said why it dies (no password, the data directory held by
-  another agent) or could not be started is not tried again: the reason is
-  shown, and Restart agent is the way out. A stop is asked for, then SIGTERM
-  after 15 s, SIGKILL after 5 more.
+  alone. One that said why it dies (the data directory held by another agent,
+  the data of another account) or could not be started is not tried again:
+  the reason is shown, and Restart agent is the way out. A stop is asked for,
+  then SIGTERM after 15 s, SIGKILL after 5 more.
 - **The agent's output** is kept in memory for the window and in
   `agent.log` under the user data directory (`~/.config/ps-companion/` on
   Linux): 5 MB at most, with one copy of what was.
 - **The window has no Node, no file system and no database.** It is sandboxed,
-  with context isolation, and reaches the main process through eight calls
+  with context isolation, and reaches the main process through ten calls
   and nothing else — the allowlist is `src/main/bridge.ts`, and
   `src/main/preload.ts` is the only bridge. Each call does one fixed thing;
   none takes anything from the window but a number of log lines. The page's
@@ -239,9 +298,11 @@ for the service (`test/moveOuts.test.ts`): **bump
 work with the packages' internals.
 
 The shell's parts are tested without Electron: the supervisor over an agent
-process of the test's, with the clock in the test's hand (`test/main/`); the
-window's cards rendered in Node (`test/renderer/`). The whole suite passes
-under the Node that Electron brings, as it has to — the agent runs there:
+process of the test's, with the clock in the test's hand; the sign-in over a
+vault and an auth server of the test's (`test/main/`); the agent's side of
+the channel, and whose data a directory is (`test/`); the window's cards
+rendered in Node (`test/renderer/`). The whole suite passes under the Node
+that Electron brings, as it has to — the agent runs there:
 
 ```bash
 ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron node_modules/vitest/vitest.mjs run
@@ -249,22 +310,47 @@ ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron node_modules/vitest/v
 
 What ties the companion to the app runs with the repository's tests, without
 this package's install: `tests/companionParity.test.ts` (CLAUDE.md, "Desktop
-companion").
+companion"). The auth server's side of the sign-in runs there too:
+`tests/desktopSignIn.test.ts`.
 
 Two run-throughs against the development stack, by hand:
 
 ```bash
-PS_PASSWORD=… npm run test:desktop                       # the shell as built, on your desktop
+npm run test:desktop                                     # the shell as built, on your desktop
 python3 scripts/qgis-check.py --port 55432               # the real QGIS, against a running agent
 ```
 
-The first is Playwright on the real Electron app. It builds first, then starts
-the shell three times over a data directory and a profile of its own: the
-state reached and a GIS connected on the port the window shows; pause and
-resume; the window closed with the agent still serving; a quit that ends the
-agent and frees the lock; a start refused for want of a password, not tried
-again on its own; one refused while another agent holds the data directory,
-and started anew when asked. It opens the window on the desktop while it runs.
+The first is Playwright on the real Electron app. It builds first, then
+starts the shell over data directories and profiles of its own, and plays
+the browser's part with requests as the preview user: signed out at first;
+signed in, with the agent up and a GIS connected on the port the window
+shows; pause and resume; the window closed with the agent still serving;
+signed out, the agent ended and the companion gone from the account's
+companions on the server; the sign-in kept for the computer, back after a
+quit, and gone once it was ended on the server; kept for the session only
+where there is no secure place, nothing written; the data of another account
+refused, nothing wiped; the data directory held by another agent, and started
+anew once it is free; a signed-out shell that ends on the signal a logout
+sends. Each test ends the companion it made on the server. It opens the
+window on the desktop while it runs.
+
+Playwright starts Electron with `--password-store=basic`, so that no test
+touches the desktop's key store — as it is, every shell would come without
+one. The check asks for Electron's own choice instead (`PS_PASSWORD_STORE`,
+`src/main/index.ts`): the shells write the key Electron gives them into the
+desktop's store, and read nothing of the desktop's own sign-in, which lives
+in another profile. Where the desktop has no secret service, the test that
+needs one is skipped.
+
+Once, as a person makes it: the shell as `npm run shell` starts it, and a
+real Chromium where the default browser opens — the app's sign-in page, the
+German consent page, allowed, back on the companion's own address; the
+credential in the desktop's KWallet, and the shell back after a quit without
+a browser; signed out from the window, ended on the server, the database
+kept. That run found three faults the requests had passed over: two in the
+auth server's consent page (dev-documentation.md, "The desktop companions'
+sign-in") and one in the shell — a signed-out shell did not end on the
+signal a logout sends. All three are fixed and have their tests.
 
 The second moves one place and moves it back; both go through the server.
 
@@ -272,7 +358,7 @@ The second moves one place and moves it back; both go through the server.
 
 ```text
 src/agent/     the agent — main.ts is the entry point; protocol.ts and control.ts speak to the shell
-src/main/      the Electron main process: the supervisor, the tray, the window, the log, the bridge
+src/main/      the Electron main process: the supervisor, the identity, the vault, the tray, the window, the log, the bridge
 src/renderer/  the window (React, plain CSS); texts.ts has every word
 src/shared/    generated: the files `npm run sync-sql` mirrors here. Never edited by hand
 build/         the icons, from the application's rose (scripts/icons.py)
@@ -288,11 +374,17 @@ process the state in words and the bridge (the same two hold it).
 
 ## Open
 
-- The tray itself was not seen: whether a desktop has a host for it decides
-  how it looks, and whether closing the window quits instead (by design).
+- The tray was seen on one desktop only (KDE Plasma): on one without a host
+  for it closing the window quits, by design — not seen.
 - Chromium's sandbox off in a checkout (above): an installer makes the helper
   setuid root — with the hardening, the fourth part of phase B.
-- The desktop sign-in (proposal, §8): this signs in with a password.
+- The real browser was Chromium, driven by a script: Firefox and Safari, and
+  the owner's own hand on the consent page, are still to see it.
+- Removing the local database from the window: the third part of phase B;
+  until then the script's `--sign-out` does it.
+- The sign-in's hardening, with the fourth part: sleep and wake, a proxy, and
+  a desktop whose secret service Electron does not find — `npm run shell --
+--password-store=<name>` names it.
 - A column name that outlives a renamed field (proposal, §5): the column
   follows the field's name.
 - A `sent` edit whose row never arrives stays `sent`; the status shows it.
