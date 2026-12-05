@@ -35,55 +35,89 @@ export const createRemoval = (
   spawn: (flags: string[]) => AgentProcess,
   { timeoutMs = RUN_TIMEOUT_MS }: RemovalOptions = {},
 ): Removal => {
-  /** the one run: done once it reported, refused where it ended without */
-  const run = (flags: string[]): Promise<DataReport> =>
-    new Promise((resolve, reject) => {
-      let own: AgentProcess
-      try {
-        own = spawn(flags)
-      } catch (error) {
-        reject(error instanceof Error ? error : new Error(String(error)))
-        return
-      }
-      let refused: string | null = null
-      const finish = (error: Error | null, report?: DataReport) => {
+  /**
+   * The one run: answered once it reported, refused where it ended without
+   * — and gone only once it ended. A run holds the data directory from the
+   * moment it opens it until it ends, and another run's PGlite then finds it
+   * held and fails to start: so one run at a time, each started once the one
+   * before is gone, however that ended. (Found in the shell's check: a
+   * removal clicked on what the window still showed from before started its
+   * run while the look asked for at the sign-out was booting.)
+   */
+  const once = (flags: string[]) => {
+    let own: AgentProcess
+    try {
+      own = spawn(flags)
+    } catch (error) {
+      const refused = Promise.reject(
+        error instanceof Error ? error : new Error(String(error)),
+      )
+      return { told: refused, gone: Promise.resolve() }
+    }
+    let refusal: string | null = null
+    let settle: (error: Error | null, report?: DataReport) => void = () =>
+      undefined
+    const told = new Promise<DataReport>((resolve, reject) => {
+      settle = (error, report) => {
         clearTimeout(timer)
         if (error !== null) reject(error)
         else resolve(report!)
       }
-      const timer = setTimeout(() => {
-        own.kill('SIGKILL')
-        finish(
-          new Error(
-            `the run over the data directory said nothing in ${Math.round(timeoutMs / 1000)} s`,
-          ),
-        )
-      }, timeoutMs)
-      own.on('message', (message) => {
-        if (typeof message !== 'object' || message === null) return
-        const told = message as Record<string, unknown>
-        // the channel is the agent's: only what is a report passes
-        if (told.event === 'report' && isDataReport(told.report)) {
-          finish(null, told.report)
-        } else if (told.event === 'fatal') {
-          refused =
-            typeof told.error === 'string' ?
-              told.error
-            : 'the agent did not say why'
-        }
-      })
-      own.on('error', (error) =>
-        finish(new Error(`the agent could not be started: ${error.message}`)),
-      )
-      own.on('exit', (code, signal) =>
-        finish(
-          new Error(
-            refused ??
-              `the run over the data directory ended with ${signal === null ? `code ${code}` : signal} before it said what it came to`,
-          ),
+    })
+    // ended — or never was, where it could not be spawned
+    const gone = new Promise<void>((resolve) => {
+      own.on('exit', () => resolve())
+      own.on('error', () => resolve())
+    })
+    const timer = setTimeout(() => {
+      own.kill('SIGKILL')
+      settle(
+        new Error(
+          `the run over the data directory said nothing in ${Math.round(timeoutMs / 1000)} s`,
         ),
       )
+    }, timeoutMs)
+    own.on('message', (message) => {
+      if (typeof message !== 'object' || message === null) return
+      const sent = message as Record<string, unknown>
+      // the channel is the agent's: only what is a report passes
+      if (sent.event === 'report' && isDataReport(sent.report)) {
+        settle(null, sent.report)
+      } else if (sent.event === 'fatal') {
+        refusal =
+          typeof sent.error === 'string' ?
+            sent.error
+          : 'the agent did not say why'
+      }
     })
+    own.on('error', (error) =>
+      settle(new Error(`the agent could not be started: ${error.message}`)),
+    )
+    own.on('exit', (code, signal) =>
+      settle(
+        new Error(
+          refusal ??
+            `the run over the data directory ended with ${signal === null ? `code ${code}` : signal} before it said what it came to`,
+        ),
+      ),
+    )
+    return { told, gone }
+  }
+
+  /** the run that is there, gone once it ended — null where none is */
+  let ending: Promise<void> | null = null
+  const run = (flags: string[]): Promise<DataReport> => {
+    // nothing is there: the run starts now
+    if (ending === null) {
+      const one = once(flags)
+      ending = one.gone.then(() => {
+        ending = null
+      })
+      return one.told
+    }
+    // asked for while one is there: started once that is gone, in its turn
+    return ending.then(() => run(flags))
+  }
 
   return {
     inspect: () => run(['--inspect-data']),

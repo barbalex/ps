@@ -7,7 +7,8 @@ import { FakeProcess } from './fakeAgent.ts'
 
 // The agent's one run over the data directory, as the main process waits on
 // it: what it reports passes, its refusal is said in its words, and a run
-// that ends without a word is no answer.
+// that ends without a word is no answer. And one at a time: a run holds the
+// directory until it ends.
 
 const report: DataReport = {
   present: true,
@@ -31,7 +32,12 @@ const harness = () => {
     },
     { timeoutMs: 1_000 },
   )
-  return { removal, flags, last: () => runs.at(-1)! }
+  return { removal, flags, runs, last: () => runs.at(-1)! }
+}
+
+/** lets what waits on a run that ended take its turn */
+const turn = async () => {
+  for (let at = 0; at < 4; at++) await Promise.resolve()
 }
 
 beforeEach(() => {
@@ -60,6 +66,9 @@ describe('the agent’s one run over the data directory', () => {
       report: { ...report, present: false, bytes: 0 },
     })
     await expect(removing).resolves.toBeUndefined()
+    // gone: only then is the directory the next run's
+    last().exit(0)
+    await turn()
 
     const again = removal.remove(true)
     expect(flags.at(-1)).toEqual(['--remove-data', '--discard-edits'])
@@ -149,5 +158,63 @@ describe('the agent’s one run over the data directory', () => {
     last().dieOf('too late')
     last().exit(1)
     await expect(asking).resolves.toBe(report)
+  })
+
+  it('is one at a time: the next starts when the one before ended — answered though it is', async () => {
+    const { removal, flags, runs } = harness()
+    const looking = removal.inspect()
+    const removing = removal.remove(false)
+    // the first is booting: the second does not start, for they would meet
+    // in the data directory
+    expect(flags).toEqual([['--inspect-data']])
+
+    runs[0]!.say({ event: 'report', report })
+    await expect(looking).resolves.toBe(report)
+    // answered — and holding the directory until it ends
+    expect(flags).toEqual([['--inspect-data']])
+
+    runs[0]!.exit(0)
+    await turn()
+    expect(flags).toEqual([['--inspect-data'], ['--remove-data']])
+    runs[1]!.say({
+      event: 'report',
+      report: { ...report, present: false, bytes: 0 },
+    })
+    await expect(removing).resolves.toBeUndefined()
+  })
+
+  it('lets the next come once the one before was given up on and killed', async () => {
+    const { removal, flags, last } = harness()
+    const asking = removal.inspect()
+    vi.advanceTimersByTime(1_000)
+    await expect(asking).rejects.toThrow('said nothing in 1 s')
+    expect(last().killed).toEqual(['SIGKILL'])
+    // killed, not gone yet: still one at a time
+    const next = removal.inspect()
+    expect(flags).toHaveLength(1)
+    last().exit(null, 'SIGKILL')
+    await turn()
+    expect(flags).toHaveLength(2)
+    last().say({ event: 'report', report })
+    await expect(next).resolves.toBe(report)
+  })
+
+  it('lets the next come at once where the one before could not be started', async () => {
+    let starts = 0
+    const runs: FakeProcess[] = []
+    const removal = createRemoval(
+      () => {
+        if (starts++ === 0) throw new Error('no binary')
+        const run = new FakeProcess()
+        runs.push(run)
+        return run
+      },
+      { timeoutMs: 1_000 },
+    )
+    await expect(removal.inspect()).rejects.toThrow('no binary')
+    const next = removal.inspect()
+    expect(runs).toHaveLength(1)
+    runs[0]!.say({ event: 'report', report })
+    await expect(next).resolves.toBe(report)
   })
 })
