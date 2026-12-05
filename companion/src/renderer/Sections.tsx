@@ -1,15 +1,13 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 
-import type { AgentStatus, DataReport, EditView } from '../agent/protocol.ts'
+import type {
+  AgentStatus,
+  DataReport,
+  EditView,
+  LayerView,
+} from '../agent/protocol.ts'
 import type { LogLine } from '../main/logs.ts'
-import {
-  CONNECTION,
-  GIS_LAYERS,
-  clock,
-  gisViews,
-  inSeconds,
-  sizeOf,
-} from './format.ts'
+import { CONNECTION, clock, inSeconds, sizeOf } from './format.ts'
 import { texts } from './texts.ts'
 
 /**
@@ -370,10 +368,13 @@ export const Connections = ({
 export const HowToConnect = ({
   open,
   onLeave,
+  layers,
 }: {
   open: boolean
   /** the way was opened or closed: to be remembered */
   onLeave(open: boolean): void
+  /** the layers the agent says exist; null where it has not said yet */
+  layers: LayerView[] | null
 }) => (
   <details
     className="card card--how how"
@@ -382,22 +383,54 @@ export const HowToConnect = ({
   >
     <summary>{texts.inQgis}</summary>
     <ol>
-      {texts.qgisSteps.map((step) => (
-        <li key={step}>{step}</li>
-      ))}
-    </ol>
-    <ul className="layers">
-      {GIS_LAYERS.map((layer) => (
-        <li key={layer.name}>
-          <code>{gisViews(layer).join(', ')}</code>
-          {layer.shapes.length === 0 ? ` — ${texts.theProjectAreas}` : ''}
-          {' ('}
-          {texts.key(layer.key)})
+      {texts.qgisSteps.map((step, at) => (
+        <li key={step}>
+          {step}
+          {at === texts.qgisWindowAt && (
+            <table className="window">
+              <tbody>
+                {texts.qgisWindow.map(([field, what]) => (
+                  <tr key={field}>
+                    <th scope="row">{field}</th>
+                    <td>{what}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
         </li>
       ))}
-    </ul>
+    </ol>
+    <p>{texts.layersHow}</p>
+    {layers !== null && layers.length > 0 && (
+      <>
+        <p className="layers-here">{texts.layersHere}</p>
+        <ul className="layers">
+          {layers.map((layer) => (
+            <li key={layer.name}>
+              <code>{layer.name}</code> ({texts.key(layer.key)})
+            </li>
+          ))}
+        </ul>
+      </>
+    )}
     <p>{texts.fromGis}</p>
-    <p>{texts.otherGis}</p>
+    {/* the one link out of the window: the desktop's browser opens it (src/main/outside.ts) */}
+    <p>
+      {texts.otherGis} {texts.tryIt}{' '}
+      {texts.testersGuide.map((guide, at) => (
+        <span key={guide.address}>
+          {at > 0 && ' · '}
+          <a
+            href={guide.address}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {guide.language}
+          </a>
+        </span>
+      ))}
+    </p>
   </details>
 )
 

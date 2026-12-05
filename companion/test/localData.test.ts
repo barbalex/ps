@@ -71,6 +71,7 @@ const nothing = {
   bytes: 0,
   projects: [],
   edits: [],
+  layers: [],
   owner: null,
   unsent: 0,
 }
@@ -103,6 +104,9 @@ describe('what a data directory holds', () => {
       present: true,
       bytes: expect.any(Number),
       projects: [],
+      // the project areas are the one layer: no project's rows arrived to
+      // make another
+      layers: [{ name: 'projects', key: 'project_id' }],
       owner: WHOSE,
       unsent: 3,
       edits: expect.arrayContaining([

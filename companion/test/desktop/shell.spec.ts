@@ -8,11 +8,13 @@ import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
+import type { Client } from 'pg'
+
 import { acquireLock, lockHolder } from '../../src/agent/lock.ts'
 import type { DataReport } from '../../src/agent/protocol.ts'
 import type { CompanionView } from '../../src/main/bridge.ts'
 import type { CompanionApi } from '../../src/main/preload.ts'
-import { sizeOf } from '../../src/renderer/format.ts'
+import { GIS_KEYS, GIS_SHAPES, sizeOf } from '../../src/renderer/format.ts'
 import { texts } from '../../src/renderer/texts.ts'
 
 /**
@@ -101,6 +103,36 @@ const overviewOf = (page: Page): Promise<DataReport> =>
   page.evaluate(() =>
     (globalThis as unknown as { companion: CompanionApi }).companion.overview(),
   )
+
+/**
+ * A row of the account's, from the first layer that has one — found by its
+ * key: the layers are one per project and place level, and named as the app
+ * names them, but a layer's key is always its first column.
+ */
+const aRowOf = async <T extends Record<string, unknown>>(
+  gis: Client,
+  key: string,
+  columns: string,
+): Promise<(T & { view: string }) | undefined> => {
+  const { rows: layers } = await gis.query<{ view: string }>(
+    `SELECT c.relname AS view FROM pg_class c
+     JOIN pg_namespace n ON n.oid = c.relnamespace
+     WHERE n.nspname = 'gis' AND c.relkind = 'v'
+       AND (SELECT a.attname FROM pg_attribute a
+            WHERE a.attrelid = c.oid AND a.attnum = 1 AND NOT a.attisdropped) = $1
+     ORDER BY 1`,
+    [key],
+  )
+  for (const { view } of layers) {
+    // made by ps_gis.identifier: a plain name, safe to quote as it is
+    expect(view).toMatch(/^[a-z0-9_]+$/)
+    const { rows } = await gis.query<T>(
+      `SELECT ${columns} FROM gis."${view}" ORDER BY 1 LIMIT 1`,
+    )
+    if (rows.length > 0) return { ...rows[0]!, view }
+  }
+  return undefined
+}
 
 /** the window of the shell, once it is there */
 const itsWindow = async (shell: Shell) => {
@@ -242,6 +274,9 @@ const revokeDevice = async (
   })
 }
 
+/** what the companion is, as the window says it: a paragraph per part, the bold word plain */
+const about = () => texts.whatItIs.map((part) => part.replaceAll('**', ''))
+
 /** signs in from the window, and waits for the agent to come up */
 const signInFromTheWindow = async (shell: Shell, page: Page) => {
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
@@ -321,7 +356,7 @@ test.describe('the shell as built', () => {
         ),
       ).toBeVisible()
       // what it is: said before anything is asked
-      await expect(page.locator('.about')).toHaveText(texts.whatItIs)
+      await expect(page.locator('.about p')).toHaveText(about())
       expect(await viewOf(page)).toMatchObject({
         supervisor: { phase: 'signedOut', status: null, restarts: 0 },
         identity: { state: 'signed-out', why: 'never' },
@@ -378,10 +413,8 @@ test.describe('the shell as built', () => {
       // under the values — open, as whoever does not know it finds it
       const how = page.locator('details.how')
       await expect(how).toContainText(texts.inQgis)
-      await expect(how).toContainText(
-        'places_points, places_lines, places_polygons',
-      )
-      await expect(how).toContainText(texts.key('place_id'))
+      // the rule the layers are named by, said in the card
+      await expect(how).toContainText(texts.layersHow)
       await expect(how).toHaveJSProperty('open', true)
       // closed once, it stays closed — over a reload, in the window's storage
       await how.locator('summary').click()
@@ -399,14 +432,54 @@ test.describe('the shell as built', () => {
       )
       await page.locator('details.how summary').click()
       await expect(page.locator('details.how')).toHaveJSProperty('open', true)
+
+      // the tester's guide: the window's one link out. The desktop's browser
+      // is asked for exactly the address shown; the window stays where it is
+      await catchTheBrowser(shell)
+      const guide = page.locator('details.how a', { hasText: 'English' })
+      expect(await guide.getAttribute('href')).toBe(
+        texts.testersGuide[0]!.address,
+      )
+      await guide.click()
+      expect(await openedAddress(shell)).toBe(texts.testersGuide[0]!.address)
+      await expect(page.locator('h1')).toHaveText(texts.title)
+      await expect(state).toHaveText('Up to date')
       // said signed in too
-      await expect(page.locator('.about')).toHaveText(texts.whatItIs)
+      await expect(page.locator('.about p')).toHaveText(about())
       const { Client } = await import('pg')
       const gis = new Client({
         connectionString: `postgresql://postgres:postgres@127.0.0.1:${port}/postgres`,
       })
       await gis.connect()
       expect((await gis.query('select 1 as one')).rows).toEqual([{ one: 1 }])
+
+      // the layers, as the agent reports them and the card lists them: one per
+      // project and place level, named as the app names them — a plain name
+      // that ends in its shape (a number where two read alike), 63 characters
+      // at most — each with the key a GIS asks for
+      const { layers } = await overviewOf(page)
+      expect(layers.length).toBeGreaterThan(1)
+      expect(layers.map((layer) => layer.name)).toContain('projects')
+      for (const { name, key } of layers) {
+        expect(name.length, name).toBeLessThanOrEqual(63)
+        expect(name, name).toMatch(/^[a-z0-9_]+$/)
+        if (name !== 'projects') {
+          expect(name, name).toMatch(
+            new RegExp(`_(${GIS_SHAPES.join('|')})(_[2-9][0-9]*)?$`),
+          )
+        }
+        expect(Object.values(GIS_KEYS), name).toContain(key)
+      }
+      const listed = layers.map(
+        (layer) => `${layer.name} (${texts.key(layer.key)})`,
+      )
+      await expect
+        .poll(() => page.locator('details.how .layers li').allTextContents())
+        .toEqual(listed)
+      await page.screenshot({
+        path: test.info().outputPath('window-layers.png'),
+        fullPage: true,
+      })
 
       // what is on this computer, as the agent lists it: the account's projects
       const held = await overviewOf(page)
@@ -526,11 +599,11 @@ test.describe('the shell as built', () => {
       await gis.connect()
       // an edit the server refused, as the outbox keeps one — for a place of
       // the account, found in the view a GIS loads
-      const place = (
-        await gis.query<{ place_id: string; name: string | null }>(
-          'SELECT place_id::text, name FROM gis.places_points ORDER BY place_id LIMIT 1',
-        )
-      ).rows[0]
+      const place = await aRowOf<{ place_id: string; name: string | null }>(
+        gis,
+        'place_id',
+        'place_id::text, name',
+      )
       expect(place, 'the account has a place with a geometry').toBeDefined()
       const WORDS = 'permission denied for table places — as the test wrote it'
       const edit = (
@@ -538,7 +611,7 @@ test.describe('the shell as built', () => {
           `INSERT INTO ps_gis.geometry_edits
              (table_name, row_id, geometry, base_updated_at, state, message)
            SELECT 'places', place_id, geometry, now(), 'rejected', $1
-           FROM gis.places_points WHERE place_id = $2::uuid
+           FROM gis."${place!.view}" WHERE place_id = $2::uuid
            RETURNING id::text AS id`,
           [WORDS, place!.place_id],
         )
@@ -648,11 +721,18 @@ test.describe('the shell as built', () => {
       const { Client } = await import('pg')
       const gis = new Client({ connectionString: address })
       await gis.connect()
+      const place = await aRowOf<{ place_id: string }>(
+        gis,
+        'place_id',
+        'place_id::text',
+      )
+      expect(place, 'the account has a place with a geometry').toBeDefined()
       await gis.query(
         `INSERT INTO ps_gis.geometry_edits
            (table_name, row_id, geometry, base_updated_at)
          SELECT 'places', place_id, geometry, now()
-         FROM gis.places_points ORDER BY place_id LIMIT 1`,
+         FROM gis."${place!.view}" WHERE place_id = $1::uuid`,
+        [place!.place_id],
       )
       await gis.end()
       await expect(page.locator('.card--edits')).toContainText(

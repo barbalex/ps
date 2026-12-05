@@ -505,7 +505,8 @@ const run = async (control: Control | null) => {
   if (diedSignedOut !== null) throw new SignedOut(diedSignedOut)
 }
 
-// the typed views change when the app's fields do; on most rounds they do not
+// the typed views change when the app's fields do, and when its projects and
+// levels do; on most rounds they do not
 function logFieldViews(change: FieldViewsChange) {
   const say = (verb: string, views: string[]) => {
     if (views.length > 0) log(`${views.join(', ')} ${verb}`)
@@ -513,6 +514,7 @@ function logFieldViews(change: FieldViewsChange) {
   say('created', change.created)
   say('gained columns', change.extended)
   say('rebuilt', change.recreated)
+  say('dropped', change.dropped)
 }
 
 // a stream's errors repeat while it is unreachable: the first is logged,

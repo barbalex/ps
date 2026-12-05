@@ -37,6 +37,7 @@ const report: DataReport = {
   bytes: 318,
   projects: [{ id: 'p1', name: 'A project', subprojects: 1, places: 3 }],
   edits: [],
+  layers: [],
   owner: {
     userId: '00000000-0000-7000-8000-000000000099',
     email: 'someone-else@example.com',
@@ -51,6 +52,7 @@ const overview: Overview = {
   bytes: 318,
   projects: [{ id: 'p1', name: 'A project', subprojects: 1, places: 3 }],
   edits: [],
+  layers: [],
 }
 
 /** the signed-in user the fake identity knows */

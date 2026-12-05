@@ -12,7 +12,7 @@ import {
   sizeOf,
 } from '../src/agent/overview.ts'
 import { MAX_LISTED_EDITS } from '../src/agent/protocol.ts'
-import { asSync, createAgentDb, ids, resetFixture } from './helpers.ts'
+import { asSync, createAgentDb, ids, resetFixture, views } from './helpers.ts'
 
 let db: PGlite
 
@@ -101,9 +101,9 @@ describe('the projects of the local data', () => {
 
 describe('the edits of the local data', () => {
   it('are listed with the row’s name, the server’s words and the geometry', async () => {
-    await move('places_points', 'place_id', ids.point)
-    await move('places_polygons', 'place_id', ids.polygon)
-    await move('checks_polygons', 'check_id', ids.check)
+    await move(`${views.placesPoints}`, 'place_id', ids.point)
+    await move(`${views.placesPolygons}`, 'place_id', ids.polygon)
+    await move(`${views.checksPolygons}`, 'check_id', ids.check)
     const point = await editOf('places', ids.point)
     const polygon = await editOf('places', ids.polygon)
     const check = await editOf('checks', ids.check)
@@ -162,9 +162,9 @@ describe('the edits of the local data', () => {
   })
 
   it('name an action and a check by their label, a project by its name', async () => {
-    await move('actions_points', 'action_id', ids.action)
+    await move(`${views.actionsPoints}`, 'action_id', ids.action)
     // the fixture's check is a polygon
-    await move('checks_polygons', 'check_id', ids.check)
+    await move(`${views.checksPolygons}`, 'check_id', ids.check)
     await db.query(
       `UPDATE gis.projects SET geometry = ST_MakeEnvelope(7, 46, 9, 48, 4326)::geometry(MultiPolygon, 4326)
        WHERE project_id = $1`,
@@ -206,10 +206,10 @@ describe('the edits of the local data', () => {
   })
 
   it('are discarded by id where they are refused — a pending or a sent one stays', async () => {
-    await move('places_points', 'place_id', ids.point)
-    await move('places_polygons', 'place_id', ids.polygon)
-    await move('places_points', 'place_id', ids.child)
-    await move('checks_polygons', 'check_id', ids.check)
+    await move(`${views.placesPoints}`, 'place_id', ids.point)
+    await move(`${views.placesPolygons}`, 'place_id', ids.polygon)
+    await move(`${views.childPoints}`, 'place_id', ids.child)
+    await move(`${views.checksPolygons}`, 'check_id', ids.check)
     const [pending, polygon, child, sent] = await Promise.all([
       editOf('places', ids.point),
       editOf('places', ids.polygon),
@@ -260,7 +260,7 @@ describe('the size of the data directory', () => {
   })
 
   it('is said with the projects and the edits', async () => {
-    await move('places_points', 'place_id', ids.point)
+    await move(`${views.placesPoints}`, 'place_id', ids.point)
     const dir = await mkdtemp(join(tmpdir(), 'ps-companion-overview-'))
     try {
       await writeFile(join(dir, 'a'), 'x'.repeat(50))
@@ -268,6 +268,15 @@ describe('the size of the data directory', () => {
       expect(shown).toEqual({
         present: true,
         bytes: 50,
+        // read from the catalog, by name: every layer with a geometry
+        layers: [
+          { name: 'projects', key: 'project_id' },
+          { name: views.actionsPoints, key: 'action_id' },
+          { name: views.checksPolygons, key: 'check_id' },
+          { name: views.placesPoints, key: 'place_id' },
+          { name: views.placesPolygons, key: 'place_id' },
+          { name: views.childPoints, key: 'place_id' },
+        ],
         projects: [
           {
             id: ids.otherProject,

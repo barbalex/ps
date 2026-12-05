@@ -11,7 +11,10 @@ connection's SSL mode left at its default, as a user leaves it.
     python3 scripts/qgis-browser-check.py [--port 55432]
 
 Against an agent that is running and has applied every stage. It reads only.
-Its own QGIS profile keeps the user's untouched.
+Its own QGIS profile keeps the user's untouched. The layers are one per
+project and place level, named as the app names them (src/agent/fieldViews.ts):
+which there are is read from the database's catalog, and the Browser panel's
+list is held to it.
 """
 
 import argparse
@@ -50,13 +53,28 @@ def check(name, ok, **details):
     return ok
 
 
-# what the views are: the key is each view's first column, its type is in its name
-EXPECTED = {
-    f"{table}_{shape}": (key, wkb)
-    for table, key in (("places", "place_id"), ("actions", "action_id"), ("checks", "check_id"))
-    for shape, wkb in (("points", "MultiPoint"), ("lines", "MultiLineString"), ("polygons", "MultiPolygon"))
-}
-EXPECTED["projects"] = ("project_id", "MultiPolygon")
+# what the views are, from the database's catalog: the key is each view's
+# first column, its type is its geometry column's
+import psycopg2  # noqa: E402
+
+with psycopg2.connect(
+    host="127.0.0.1", port=args.port, dbname="postgres", user="postgres", password="postgres"
+) as connection, connection.cursor() as cursor:
+    cursor.execute(
+        """
+        SELECT c.relname, a.attname,
+          (SELECT format_type(g.atttypid, g.atttypmod) FROM pg_attribute g
+             WHERE g.attrelid = c.oid AND g.attname = 'geometry') AS geometry
+        FROM pg_class c
+        JOIN pg_namespace n ON n.oid = c.relnamespace
+        JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum = 1 AND NOT a.attisdropped
+        WHERE n.nspname = 'gis' AND c.relkind = 'v' AND c.relname <> 'field_columns'
+        """
+    )
+    EXPECTED = {
+        name: (key, geometry[geometry.index("(") + 1 : geometry.index(",")])
+        for name, key, geometry in cursor.fetchall()
+    }
 
 app = QgsApplication([], False)
 app.initQgis()
@@ -131,7 +149,7 @@ if connection is not None:
                     layers[item.name()] = uri
 
 if layers:
-    check("the connection lists the ten layers of gis, and nothing else", sorted(layers) == sorted(EXPECTED),
+    check("the connection lists the layers of gis, and nothing else", sorted(layers) == sorted(EXPECTED),
           layers=sorted(layers))
     check("the other schemas are listed too, public among them", "public" in schemas, schemas=schemas)
 

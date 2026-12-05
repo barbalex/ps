@@ -7,12 +7,13 @@ import {
   sendPendingEdits,
 } from '../src/agent/edits.ts'
 import {
+  POINT_TEXT,
   asSync,
   createAgentDb,
   ids,
-  POINT_TEXT,
   resetFixture,
   shownIn,
+  views,
 } from './helpers.ts'
 
 const MOVED = `ST_SetSRID(ST_MakePoint(8.6, 47.6), 4326)::geometry(MultiPoint, 4326)`
@@ -112,8 +113,8 @@ const serverRowArrives = (id: string, geometry = MOVED_TEXT) =>
 
 describe('sending pending edits', () => {
   it('sends them to import_own_geometries, in replace mode, with the user’s token', async () => {
-    await edit('places_points', 'place_id', ids.point)
-    await edit('actions_points', 'action_id', ids.action)
+    await edit(`${views.placesPoints}`, 'place_id', ids.point)
+    await edit(`${views.actionsPoints}`, 'action_id', ids.action)
     const server = fakeServer(() => reply(200, 1))
 
     const result = await sendPendingEdits(db, server.options)
@@ -151,11 +152,13 @@ describe('sending pending edits', () => {
   })
 
   it('removes a sent edit once the server’s row has arrived', async () => {
-    await edit('places_points', 'place_id', ids.point)
+    await edit(`${views.placesPoints}`, 'place_id', ids.point)
     await sendPendingEdits(db, fakeServer(() => reply(200, 1)).options)
     // sent, but not arrived yet: the row did not change
     expect(await dropArrivedEdits(db)).toEqual([])
-    expect(await shownIn(db, 'places_points', 'place_id', ids.point)).toEqual({
+    expect(
+      await shownIn(db, `${views.placesPoints}`, 'place_id', ids.point),
+    ).toEqual({
       geometry: MOVED_TEXT,
       edit_state: 'sent',
     })
@@ -163,27 +166,31 @@ describe('sending pending edits', () => {
     await serverRowArrives(ids.point)
     expect(await dropArrivedEdits(db)).toEqual([ids.point])
     expect(await outbox()).toEqual([])
-    expect(await shownIn(db, 'places_points', 'place_id', ids.point)).toEqual({
+    expect(
+      await shownIn(db, `${views.placesPoints}`, 'place_id', ids.point),
+    ).toEqual({
       geometry: MOVED_TEXT,
       edit_state: null,
     })
   })
 
   it('removes a sent edit whose row arrived with another geometry: the later write won', async () => {
-    await edit('places_points', 'place_id', ids.point)
+    await edit(`${views.placesPoints}`, 'place_id', ids.point)
     await sendPendingEdits(db, fakeServer(() => reply(200, 1)).options)
     await serverRowArrives(ids.point, 'MULTIPOINT((9 48))')
 
     await dropArrivedEdits(db)
 
-    expect(await shownIn(db, 'places_points', 'place_id', ids.point)).toEqual({
+    expect(
+      await shownIn(db, `${views.placesPoints}`, 'place_id', ids.point),
+    ).toEqual({
       geometry: 'MULTIPOINT((9 48))',
       edit_state: null,
     })
   })
 
   it('rejects an edit the server refuses, with the server’s message', async () => {
-    await edit('places_points', 'place_id', ids.point)
+    await edit(`${views.placesPoints}`, 'place_id', ids.point)
     const server = fakeServer(() => reply(403, REFUSED))
     const logged: string[] = []
 
@@ -202,7 +209,9 @@ describe('sending pending edits', () => {
       },
     ])
     // the view shows the server's row again
-    expect(await shownIn(db, 'places_points', 'place_id', ids.point)).toEqual({
+    expect(
+      await shownIn(db, `${views.placesPoints}`, 'place_id', ids.point),
+    ).toEqual({
       geometry: POINT_TEXT,
       edit_state: 'rejected',
     })
@@ -212,7 +221,7 @@ describe('sending pending edits', () => {
   })
 
   it('rejects an edit of an invalid geometry', async () => {
-    await edit('places_points', 'place_id', ids.point)
+    await edit(`${views.placesPoints}`, 'place_id', ids.point)
     const server = fakeServer(() =>
       reply(400, { code: 'P0001', message: 'Invalid WGS84 geometry' }),
     )
@@ -227,7 +236,7 @@ describe('sending pending edits', () => {
   })
 
   it('leaves the edits pending while the server cannot be reached', async () => {
-    await edit('places_points', 'place_id', ids.point)
+    await edit(`${views.placesPoints}`, 'place_id', ids.point)
     const server = fakeServer(() => {
       throw new TypeError('fetch failed')
     })
@@ -241,7 +250,7 @@ describe('sending pending edits', () => {
   })
 
   it('leaves the edits pending and asks for a new token when the server answers 401', async () => {
-    await edit('places_points', 'place_id', ids.point)
+    await edit(`${views.placesPoints}`, 'place_id', ids.point)
     let unauthorized = 0
     const server = fakeServer(() => reply(401, { message: 'JWT expired' }))
 
@@ -260,9 +269,9 @@ describe('sending pending edits', () => {
   })
 
   it('sends a refused group again row by row, so one unwritable object does not hold the others', async () => {
-    await edit('places_points', 'place_id', ids.point)
-    await edit('places_polygons', 'place_id', ids.polygon)
-    await edit('places_points', 'place_id', ids.child)
+    await edit(`${views.placesPoints}`, 'place_id', ids.point)
+    await edit(`${views.placesPolygons}`, 'place_id', ids.polygon)
+    await edit(`${views.childPoints}`, 'place_id', ids.child)
     const unwritable = ids.polygon
     // the server refuses every call that carries the unwritable place
     const server = fakeServer((call) =>
@@ -286,9 +295,9 @@ describe('sending pending edits', () => {
   })
 
   it('does not try the rest of a group once the server cannot be reached', async () => {
-    await edit('places_points', 'place_id', ids.point)
-    await edit('places_polygons', 'place_id', ids.polygon)
-    await edit('places_points', 'place_id', ids.child)
+    await edit(`${views.placesPoints}`, 'place_id', ids.point)
+    await edit(`${views.placesPolygons}`, 'place_id', ids.polygon)
+    await edit(`${views.childPoints}`, 'place_id', ids.child)
     const server = fakeServer((call) => {
       const rows = rowsSent(call)
       if (rows.length > 1) return reply(403, REFUSED)
@@ -309,11 +318,11 @@ describe('sending pending edits', () => {
   })
 
   it('does not settle an edit that was made anew while it was being sent', async () => {
-    await edit('places_points', 'place_id', ids.point)
+    await edit(`${views.placesPoints}`, 'place_id', ids.point)
     // while the server takes the first edit, the user moves the place again
     const server = fakeServer(async () => {
       await db.exec(`
-        UPDATE gis.places_points
+        UPDATE gis.${views.placesPoints}
         SET geometry = ST_SetSRID(ST_MakePoint(8.9, 47.9), 4326)::geometry(MultiPoint, 4326)
         WHERE place_id = '${ids.point}'
       `)
@@ -342,8 +351,10 @@ describe('sending pending edits', () => {
         ST_ForceCollection(ST_SetSRID(ST_GeomFromText('${POINT_TEXT}'), 4326))
       FROM generate_series(10, 26) AS n;`,
     )
-    // 17 new places, and the two point places of the fixture
-    await db.exec(`UPDATE gis.places_points SET geometry = ${MOVED}`)
+    // 17 new places and the point of the fixture, and — in its level's own
+    // layer — the child: 19
+    await db.exec(`UPDATE gis.${views.placesPoints} SET geometry = ${MOVED}`)
+    await db.exec(`UPDATE gis.${views.childPoints} SET geometry = ${MOVED}`)
     const server = fakeServer((call) => reply(200, rowsSent(call).length))
 
     const result = await sendPendingEdits(db, {
@@ -361,8 +372,8 @@ describe('sending pending edits', () => {
 describe('counting edits', () => {
   it('counts by state', async () => {
     expect(await countEdits(db)).toEqual({ pending: 0, sent: 0, rejected: 0 })
-    await edit('places_points', 'place_id', ids.point)
-    await edit('places_polygons', 'place_id', ids.polygon)
+    await edit(`${views.placesPoints}`, 'place_id', ids.point)
+    await edit(`${views.placesPolygons}`, 'place_id', ids.polygon)
     await db.query(
       `UPDATE ps_gis.geometry_edits SET state = 'rejected' WHERE row_id = $1`,
       [ids.polygon],

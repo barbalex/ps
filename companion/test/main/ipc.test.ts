@@ -22,6 +22,7 @@ const aReport: DataReport = {
   bytes: 318,
   projects: [],
   edits: [],
+  layers: [],
   owner: null,
   unsent: 0,
 }

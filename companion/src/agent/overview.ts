@@ -6,6 +6,7 @@ import type { AgentDb } from './database.ts'
 import {
   MAX_LISTED_EDITS,
   type EditView,
+  type LayerView,
   type Overview,
   type ProjectView,
 } from './protocol.ts'
@@ -13,11 +14,31 @@ import {
 /**
  * What the local data holds, for the window (local-postgis-sync-proposal.md,
  * §6: "see the projects being synced … pending and refused edits"): the
- * projects with how much of them is there, the edits one by one, and the
- * size of the data directory. Read in one transaction, so through the gate
- * (gate.ts); the window asks for it when it shows, and again when the
- * status changed.
+ * projects with how much of them is there, the edits one by one, the layers
+ * a GIS can load, and the size of the data directory. Read in one
+ * transaction, so through the gate (gate.ts); the window asks for it when it
+ * shows, and again when the status changed.
  */
+
+/**
+ * The layers that exist: every view of the gis schema with a geometry, keyed
+ * by its first column — read from the catalog, so that the window says what
+ * is there and not what a list remembers (fieldViews.ts names them).
+ */
+export const layersOf = async (tx: Transaction): Promise<LayerView[]> => {
+  const { rows } = await tx.query<LayerView>(`
+    SELECT c.table_name AS name, k.column_name AS key
+    FROM information_schema.columns c
+    JOIN information_schema.tables t
+      ON t.table_schema = c.table_schema AND t.table_name = c.table_name
+    JOIN information_schema.columns k
+      ON k.table_schema = c.table_schema AND k.table_name = c.table_name
+      AND k.ordinal_position = 1
+    WHERE c.table_schema = 'gis' AND c.udt_name = 'geometry'
+    ORDER BY c.table_name
+  `)
+  return rows
+}
 
 /** the projects, each with its subprojects and its places — a place of the second level counts for the project its parent lies in */
 export const projectsOf = async (tx: Transaction): Promise<ProjectView[]> => {
@@ -114,9 +135,16 @@ export const overviewOf = async (
   db: AgentDb,
   dataDir: string,
 ): Promise<Overview> => {
-  const { projects, edits } = await db.transaction(async (tx) => ({
+  const { projects, edits, layers } = await db.transaction(async (tx) => ({
     projects: await projectsOf(tx),
     edits: await editsOf(tx),
+    layers: await layersOf(tx),
   }))
-  return { present: true, bytes: await sizeOf(dataDir), projects, edits }
+  return {
+    present: true,
+    bytes: await sizeOf(dataDir),
+    projects,
+    edits,
+    layers,
+  }
 }

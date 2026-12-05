@@ -45,6 +45,7 @@ const agent = (changes: Partial<Handlers> = {}): Handlers => ({
     bytes: 12,
     projects: [],
     edits: [],
+    layers: [],
   })),
   discardEdits: vi.fn(),
   ...changes,
@@ -88,6 +89,7 @@ describe('the agent on a channel', () => {
       bytes: 318,
       projects: [{ id: AN_EDIT, name: 'A project', subprojects: 0, places: 2 }],
       edits: [],
+      layers: [],
     }
     const own = agent({ overview: vi.fn(async () => listed) })
     const { control, sent, tell } = channel()
