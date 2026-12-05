@@ -2141,8 +2141,8 @@ writing them.
 
 **Decision: stay a web app (installable PWA).** A native app for
 Windows/Mac/Linux/Android/iOS was evaluated and rejected. If native ever
-becomes necessary, *wrap* the existing web app (Capacitor for mobile,
-Tauri for desktop) — never rewrite.
+becomes necessary, *wrap* the existing web app (Tauri 2 for all five
+platforms, Capacitor for mobile — see below) — never rewrite.
 
 ## Why the web wins for this app
 
@@ -2298,15 +2298,27 @@ offline.
 ## If native ever becomes necessary
 
 Wrap, don't rewrite. The whole stack (React, PGlite WASM, ElectricSQL
-JS client) runs in a webview:
+JS client) runs in a webview — on phones the same one under either
+wrapper: Android's system WebView, iOS's WKWebView. So two points are
+open for both alike: the PGlite persistence driver on native, and store
+compliance (Sign in with Apple alongside GitHub/Google OAuth, in-app
+account deletion).
 
-- **Capacitor (Android/iOS):** store presence, background sync, native
-  GPS/camera with ~all code shared. Open points: PGlite persistence
-  driver on native, store compliance (Sign in with Apple alongside
-  GitHub/Google OAuth, in-app account deletion).
-- **Tauri (Windows/Mac/Linux):** small binaries, same webview app.
-  Desktop native is unlikely to ever pay for itself — Linux users in
-  particular will use the web app.
+- **Tauri 2 (all five platforms):** one framework, small binaries, same
+  webview app. It costs a Rust toolchain this repo has no other use for
+  and, on Linux, WebKitGTK instead of Chromium. Its mobile support is
+  stable since October 2024 and younger than Capacitor's: the official
+  updater leaves Android and iOS out, and push notifications are left to
+  third-party plugins ([plugin table](https://v2.tauri.app/plugin/),
+  read on 5 December 2026).
+- **Capacitor (Android/iOS):** TypeScript throughout, and the more
+  seasoned mobile wrapper — store presence, background sync, native
+  GPS/camera with ~all code shared — with an official push plugin and a
+  live-update ecosystem. It reaches the desktop only through a
+  community Electron platform.
+
+Desktop native is unlikely to ever pay for itself — Linux users in
+particular will use the web app.
 
 # 14 Production DB Access From pgAdmin (owner-only)
 
