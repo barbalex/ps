@@ -26,6 +26,7 @@ const info = {
   electron: '45.6.1',
   node: '24.23.0',
   platform: 'linux x64',
+  language: 'en' as const,
 }
 
 const AN_EDIT = 'a50b4c1e-0000-7000-8000-000000000001'

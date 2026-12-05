@@ -42,7 +42,10 @@ import { texts } from '../../src/renderer/texts.ts'
  *
  * Each test starts the shell over a data directory and a profile of its own
  * (PS_DATA_DIR): a companion that is already running is neither met nor
- * touched, and nothing of the desktop's own sign-in is read.
+ * touched, and nothing of the desktop's own sign-in is read. And each speaks
+ * English (PS_LANGUAGE, src/main/index.ts) — the words the tests read —,
+ * whatever language the desktop speaks; the last two speak German and
+ * French on purpose.
  */
 
 const companionDir = process.cwd()
@@ -81,6 +84,7 @@ const startShell = async (
     ],
     env: Object.entries({
       ...process.env,
+      PS_LANGUAGE: 'en',
       PS_PASSWORD_STORE: 'auto',
       ...env,
       PS_DATA_DIR: dataDir,
@@ -200,9 +204,11 @@ const openedAddress = (shell: Shell) =>
 /**
  * The browser's part, with requests: signed in as the preview user, the
  * consent page allowed from itself, the companion called back on its own
- * address. What the browser saw on the way is returned.
+ * address. What the browser saw on the way is returned. `reads` is the
+ * language the browser says it reads (Accept-Language), where the test
+ * plays a browser of another language.
  */
-const browserAllows = async (address: string) => {
+const browserAllows = async (address: string, reads?: string) => {
   const signedIn = await fetch(`${AUTH}/auth/sign-in/email`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', origin: APP },
@@ -234,7 +240,9 @@ const browserAllows = async (address: string) => {
   })
   const back = allowed.headers.get('location') ?? ''
   // the browser follows it to the companion, on this computer
-  const landed = await fetch(back)
+  const landed = await fetch(back, {
+    headers: reads === undefined ? {} : { 'accept-language': reads },
+  })
   return {
     cookie,
     page,
@@ -1052,6 +1060,156 @@ test.describe('the shell as built', () => {
       await expect.poll(() => isAlive(pid), { timeout: 30_000 }).toBe(false)
     } finally {
       await shell.app.close().catch(() => undefined)
+      await rm(scratch, { recursive: true, force: true })
+    }
+  })
+
+  // The companion speaks the desktop's language (src/main/index.ts,
+  // state.ts): the window starts in what its browser says and follows what
+  // the main process decided; the pages the browser is shown follow the
+  // browser itself.
+  test('speaks German — signed out and signed in, with QGIS’s own labels', async () => {
+    const scratch = await mkdtemp(join(tmpdir(), 'ps-companion-de-'))
+    const shell = await startShell(scratch, { PS_LANGUAGE: 'de' })
+    const { app, dataDir } = shell
+    let seen: Awaited<ReturnType<typeof browserAllows>> | null = null
+    try {
+      const page = await itsWindow(shell)
+      const state = page.locator('.state')
+
+      // signed out: the badge, the reason, the way on — and English nowhere
+      await expect(state).toHaveText('Abgemeldet', { timeout: 30_000 })
+      await expect(page.locator('.why')).toHaveText(
+        'Auf diesem Computer ist niemand angemeldet.',
+      )
+      expect(await page.getAttribute('html', 'lang')).toBe('de')
+      expect(await viewOf(page)).toMatchObject({
+        supervisor: { phase: 'signedOut', status: null },
+        identity: { state: 'signed-out', why: 'never' },
+        app: { language: 'de' },
+      })
+      const shown = await page.locator('body').innerText()
+      expect(shown).not.toContain('Sign in')
+      expect(shown).not.toContain('Signed out')
+      await expect(page.locator('.about strong')).toHaveText('Geometrien')
+      // the window is shown once it is ready to be — a moment after its
+      // content is; the screenshot needs it on the desktop
+      await expect.poll(() => isVisible(shell)).toBe(true)
+      // the one line the main process wrote is in German too — the tray's
+      // line, as it logs it
+      await expect(page.locator('.card--log')).toContainText(
+        '! Abgemeldet: Auf diesem Computer ist niemand angemeldet.',
+      )
+      await page.screenshot({
+        path: test.info().outputPath('window-de-signed-out.png'),
+        fullPage: true,
+      })
+
+      // a browser that reads German comes back to a German page
+      await catchTheBrowser(shell)
+      await page.getByRole('button', { name: 'Anmelden', exact: true }).click()
+      seen = await browserAllows(await openedAddress(shell), 'de-CH,de;q=0.9')
+      expect(seen.landed).toContain('<html lang="de">')
+      expect(seen.landed).toContain('Diese Seite kann geschlossen werden.')
+      await expect(page.locator('.signed-in')).toContainText(
+        `Angemeldet als ${EMAIL}`,
+        { timeout: 30_000 },
+      )
+      await expect(state).toHaveText('Aktuell', { timeout: 180_000 })
+
+      // the way from QGIS: QGIS's own labels, as its German shows them
+      const how = page.locator('details.how')
+      await expect(how.locator('summary')).toHaveText('In QGIS')
+      await expect(how).toContainText(
+        'Layer ▸ Layer hinzufügen ▸ PostGIS-Layer hinzufügen…, dann Neu.',
+      )
+      // the buttons of the source-select window in the steps, the fields of
+      // the connection window in the table under the step that opens it
+      await expect(how).toContainText('Verbindung testen')
+      await expect(how).toContainText('Hinzufügen')
+      const fields = how.locator('table.window')
+      await expect(fields).toContainText('Sitzungsrolle')
+      await expect(fields).toContainText('der Reiter Basic')
+      for (const field of [
+        'Name',
+        'Dienst',
+        'SSL-Modus',
+        'Authentifizierung',
+      ]) {
+        await expect(fields.locator('th', { hasText: field })).toHaveCount(1)
+      }
+      // every card in German: the sync, the connections, the edits, the data
+      await expect(page.locator('.card--sync h2')).toHaveText('Synchronisation')
+      await expect(page.locator('.card--connections h2')).toHaveText(
+        'Verbindungen',
+      )
+      await expect(page.locator('.card--connections')).toContainText(
+        'Verbindungsstring kopieren',
+      )
+      await expect(page.locator('.card--edits h2')).toHaveText('Änderungen')
+      await expect(page.locator('.card--data h2')).toHaveText('Lokale Daten')
+      await expect(page.locator('.card--log h2')).toHaveText('Log')
+      await expect(
+        page.getByRole('button', {
+          name: 'Synchronisation anhalten',
+          exact: true,
+        }),
+      ).toBeEnabled()
+      await expect(
+        page.getByRole('button', { name: 'Agent neu starten', exact: true }),
+      ).toBeEnabled()
+      await expect(page.locator('footer')).toContainText(
+        `Datenverzeichnis: ${dataDir}`,
+      )
+      await page.screenshot({
+        path: test.info().outputPath('window-de-signed-in.png'),
+        fullPage: true,
+      })
+
+      // the way out, in German too
+      await page.getByRole('button', { name: 'Abmelden', exact: true }).click()
+      await expect(state).toHaveText('Abgemeldet')
+      await expect(page.locator('.why')).toHaveText(
+        'Du hast dich hier abgemeldet.',
+      )
+      await quitShell(shell)
+    } finally {
+      await revokeDevice(seen)
+      await app.close().catch(() => undefined)
+      await rm(scratch, { recursive: true, force: true })
+    }
+  })
+
+  test('speaks French where the desktop does — signed out', async () => {
+    const scratch = await mkdtemp(join(tmpdir(), 'ps-companion-fr-'))
+    const shell = await startShell(scratch, { PS_LANGUAGE: 'fr' })
+    const { app } = shell
+    try {
+      const page = await itsWindow(shell)
+      await expect(page.locator('.state')).toHaveText('Déconnecté', {
+        timeout: 30_000,
+      })
+      await expect(page.locator('.why')).toHaveText(
+        'Personne n’est connecté sur cet ordinateur.',
+      )
+      expect(await page.getAttribute('html', 'lang')).toBe('fr')
+      await expect(
+        page.getByRole('button', { name: 'Se connecter', exact: true }),
+      ).toBeEnabled()
+      await expect(page.locator('.about strong')).toHaveText('géométries')
+      await expect(page.locator('h1')).toHaveText('PS GIS companion')
+      const shown = await page.locator('body').innerText()
+      expect(shown).not.toContain('Sign in')
+      expect(shown).not.toContain('Signed out')
+      expect(shown).not.toContain('companion enables you')
+      await expect.poll(() => isVisible(shell)).toBe(true)
+      await page.screenshot({
+        path: test.info().outputPath('window-fr-signed-out.png'),
+        fullPage: true,
+      })
+      await quitShell(shell)
+    } finally {
+      await app.close().catch(() => undefined)
       await rm(scratch, { recursive: true, force: true })
     }
   })

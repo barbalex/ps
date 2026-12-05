@@ -46,6 +46,7 @@ const view: CompanionView = {
     node: '24.23.0',
     platform: 'linux x64',
     dataDir: '/home/me/.ps-companion',
+    language: 'en',
   },
 }
 

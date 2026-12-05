@@ -8,7 +8,7 @@ import {
   type Overview,
   type ToldResult,
 } from '../agent/protocol.ts'
-import { signedOutWhy } from './state.ts'
+import { inLanguage, signedOutWhy, type InLanguages } from './state.ts'
 
 /**
  * Starts the agent, speaks the local protocol to it, and decides when it is
@@ -122,15 +122,112 @@ type Pending = {
   timer: ReturnType<typeof setTimeout>
 }
 
-const nobodySignedIn: ToldResult = {
+/**
+ * What the supervisor says of the agent in its own words — the agent's words
+ * pass as they came. Said in the language the process speaks (state.ts).
+ */
+const said = {
+  /** asked of an agent that is gone, or was never there */
+  agentEnded: {
+    en: 'the agent ended',
+    de: 'der Agent ist beendet',
+    fr: 'l’agent s’est terminé',
+    it: 'l’agente è terminato',
+  } satisfies InLanguages,
+  notRunning: {
+    en: 'the agent is not running',
+    de: 'der Agent läuft nicht',
+    fr: 'l’agent n’est pas en cours d’exécution',
+    it: 'l’agente non è in esecuzione',
+  } satisfies InLanguages,
+  notAnswered: {
+    en: (name: string, seconds: number) =>
+      `the agent did not answer "${name}" in ${seconds} s`,
+    de: (name: string, seconds: number) =>
+      `der Agent hat in ${seconds} s nicht auf „${name}“ geantwortet`,
+    fr: (name: string, seconds: number) =>
+      `l’agent n’a pas répondu à « ${name} » en ${seconds} s`,
+    it: (name: string, seconds: number) =>
+      `l’agente non ha risposto a «${name}» in ${seconds} s`,
+  } satisfies InLanguages<(name: string, seconds: number) => string>,
+  notRunningSignOut: {
+    en: 'signed out — sign in first',
+    de: 'abgemeldet — melde dich zuerst an',
+    fr: 'déconnecté — connecte-toi d’abord',
+    it: 'disconnesso — accedi prima',
+  } satisfies InLanguages,
+  refusedSilently: {
+    en: 'refused without saying why',
+    de: 'abgelehnt ohne Grund anzugeben',
+    fr: 'refusé sans dire pourquoi',
+    it: 'rifiutato senza dire perché',
+  } satisfies InLanguages,
+  notStarted: {
+    en: 'as it could not be started',
+    de: 'weil er nicht gestartet werden konnte',
+    fr: 'car il n’a pas pu être démarré',
+    it: 'perché non è stato possibile avviarlo',
+  } satisfies InLanguages,
+  notStartedBecause: {
+    en: (why: string) => `as it could not be started: ${why}`,
+    de: (why: string) => `weil er nicht gestartet werden konnte: ${why}`,
+    fr: (why: string) => `car il n’a pas pu être démarré: ${why}`,
+    it: (why: string) => `perché non è stato possibile avviarlo: ${why}`,
+  } satisfies InLanguages<(why: string) => string>,
+  didNotSayWhy: {
+    en: 'the agent did not say why',
+    de: 'der Agent hat keinen Grund genannt',
+    fr: 'l’agent n’a pas dit pourquoi',
+    it: 'l’agente non ha detto perché',
+  } satisfies InLanguages,
+  /** how the agent ended: with an exit code, or on a signal */
+  endedWith: {
+    en: (code: number | null, signal: NodeJS.Signals | null) =>
+      signal === null ? `with code ${code}` : `on ${signal}`,
+    de: (code: number | null, signal: NodeJS.Signals | null) =>
+      signal === null ? `mit Code ${code}` : `durch ${signal}`,
+    fr: (code: number | null, signal: NodeJS.Signals | null) =>
+      signal === null ? `avec le code ${code}` : `sur ${signal}`,
+    it: (code: number | null, signal: NodeJS.Signals | null) =>
+      signal === null ? `con codice ${code}` : `su ${signal}`,
+  } satisfies InLanguages<
+    (code: number | null, signal: NodeJS.Signals | null) => string
+  >,
+  wentAway: {
+    en: (withWhat: string) => `went away ${withWhat}`,
+    de: (withWhat: string) => `${withWhat} verschwunden`,
+    fr: (withWhat: string) => `a disparu ${withWhat}`,
+    it: (withWhat: string) => `scomparso ${withWhat}`,
+  } satisfies InLanguages<(withWhat: string) => string>,
+  wentAwayOften: {
+    en: (times: number, withWhat: string) =>
+      `went away ${times} times, the last of it ${withWhat}`,
+    de: (times: number, withWhat: string) =>
+      `${times}-mal verschwunden, das letzte Mal ${withWhat}`,
+    fr: (times: number, withWhat: string) =>
+      `a disparu ${times} fois, la dernière ${withWhat}`,
+    it: (times: number, withWhat: string) =>
+      `scomparso ${times} volte, l’ultima ${withWhat}`,
+  } satisfies InLanguages<(times: number, withWhat: string) => string>,
+  notAnOverview: {
+    en: 'the agent answered something that is not an overview',
+    de: 'der Agent hat etwas geantwortet, das keine Übersicht ist',
+    fr: 'l’agent a répondu autre chose qu’un aperçu',
+    it: 'l’agente ha risposto qualcosa che non è una panoramica',
+  } satisfies InLanguages,
+}
+
+/** what a signed-out main process answers the agent's every ask */
+const nobodySignedIn = (): ToldResult => ({
   ok: false,
+  // said when asked, in the language spoken then
   error: signedOutWhy('never'),
   cause: 'signed-out',
-}
+})
 
 export const createSupervisor = (
   spawn: Spawn,
-  { answer = async () => nobodySignedIn }: SupervisorOptions = {},
+  { answer = async () => nobodySignedIn() }: SupervisorOptions = {},
 ): Supervisor => {
   let phase: Phase = 'stopped'
   let reason: string | null = null
@@ -181,7 +278,7 @@ export const createSupervisor = (
     if (own !== process) return
     process = null
     status = null
-    abandon('the agent ended')
+    abandon(inLanguage(said.agentEnded))
     if (killTimer !== null) {
       clearTimeout(killTimer)
       killTimer = null
@@ -203,17 +300,14 @@ export const createSupervisor = (
       // until the user signs in
       set(dyingSignedOut ? 'signedOut' : 'refused', dyingOf)
     } else if (neverWas) {
-      set('refused', 'as it could not be started')
+      set('refused', inLanguage(said.notStarted))
     } else if (restarts >= RESTART_DELAYS_MS.length) {
-      set(
-        'failed',
-        `went away ${restarts + 1} times, the last of it ${withWhat}`,
-      )
+      set('failed', inLanguage(said.wentAwayOften)(restarts + 1, withWhat))
     } else {
       const delay = RESTART_DELAYS_MS[restarts]!
       restarts += 1
       retryAt = Date.now() + delay
-      set('restarting', `went away ${withWhat}`)
+      set('restarting', inLanguage(said.wentAway)(withWhat))
       restartTimer = setTimeout(() => {
         restartTimer = null
         retryAt = null
@@ -258,7 +352,7 @@ export const createSupervisor = (
         dyingOf =
           typeof told.error === 'string' ?
             told.error
-          : 'the agent did not say why'
+          : inLanguage(said.didNotSayWhy)
         dyingSignedOut = told.cause === 'signed-out'
         return
       }
@@ -292,7 +386,7 @@ export const createSupervisor = (
             new Error(
               typeof told.error === 'string' ?
                 told.error
-              : 'refused without saying why',
+              : inLanguage(said.refusedSilently),
             ),
           )
         }
@@ -304,10 +398,10 @@ export const createSupervisor = (
     own.on('error', (error) => {
       if (own.pid !== undefined || own !== process) return
       gone(own)
-      set('refused', `as it could not be started: ${error.message}`)
+      set('refused', inLanguage(said.notStartedBecause)(error.message))
     })
     own.on('exit', (code, signal) =>
-      wentAway(own, signal === null ? `with code ${code}` : `on ${signal}`),
+      wentAway(own, inLanguage(said.endedWith)(code, signal)),
     )
   }
 
@@ -316,7 +410,7 @@ export const createSupervisor = (
     new Promise((resolve, reject) => {
       const own = process
       if (own === null) {
-        reject(new Error('the agent is not running'))
+        reject(new Error(inLanguage(said.notRunning)))
         return
       }
       const id = nextId++
@@ -324,7 +418,7 @@ export const createSupervisor = (
         pending.delete(id)
         reject(
           new Error(
-            `the agent did not answer "${name}" in ${ANSWER_TIMEOUT_MS / 1000} s`,
+            inLanguage(said.notAnswered)(name, ANSWER_TIMEOUT_MS / 1000),
           ),
         )
       }, ANSWER_TIMEOUT_MS)
@@ -372,7 +466,8 @@ export const createSupervisor = (
   }
 
   const restart = async () => {
-    if (phase === 'signedOut') throw new Error('signed out — sign in first')
+    if (phase === 'signedOut')
+      throw new Error(inLanguage(said.notRunningSignOut))
     restarts = 0
     await stop()
     start()
@@ -415,7 +510,7 @@ export const createSupervisor = (
       // shown as the agent answers it: the channel is the agent's — but only
       // what is an overview
       if (!isOverview(answer)) {
-        throw new Error('the agent answered something that is not an overview')
+        throw new Error(inLanguage(said.notAnOverview))
       }
       return answer
     },

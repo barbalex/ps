@@ -3,7 +3,7 @@ import type { Removal } from './dataRemoval.ts'
 import type { Identity } from './identity.ts'
 import type { LogLine } from './logs.ts'
 import type { MenuId } from './menu.ts'
-import { signedOutWhy, stateLine } from './state.ts'
+import { inLanguage, signedOutWhy, stateLine, type Language } from './state.ts'
 import type { Supervisor, SupervisorView } from './supervisor.ts'
 import type { Bridge, CompanionView } from './bridge.ts'
 
@@ -53,6 +53,8 @@ export type AppDeps = {
     electron: string
     node: string
     platform: string
+    /** the language the companion speaks — decided once (index.ts); the window follows it */
+    language: Language
   }
   /** tells the window the view, whenever it changes */
   tell(view: CompanionView): void
@@ -144,8 +146,14 @@ export const createApp = (deps: AppDeps): App => {
           }
         }
         if (phase === 'starting' || phase === 'stopping') {
+          const starting = phase === 'starting'
           throw new Error(
-            `the agent is ${phase === 'starting' ? 'starting' : 'ending'} — ask again in a moment`,
+            inLanguage({
+              en: `the agent is ${starting ? 'starting' : 'ending'} — ask again in a moment`,
+              de: `der Agent ${starting ? 'startet' : 'endet'} gerade — frage einen Moment später noch einmal`,
+              fr: `l’agent ${starting ? 'démarre' : 's’arrête'} — demande encore dans un instant`,
+              it: `l’agente ${starting ? 'si sta avviando' : 'si sta arrestando'} — riprova tra un istante`,
+            }),
           )
         }
         return deps.removal.inspect()

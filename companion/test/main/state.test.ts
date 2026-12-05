@@ -1,14 +1,21 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 
 import { menuOf, tooltipOf } from '../../src/main/menu.ts'
 import type { Phase, SupervisorView } from '../../src/main/supervisor.ts'
 import {
   APP_NAME,
+  LANGUAGES,
+  inLanguage,
+  languageOf,
   signedOutWhy,
+  speak,
+  speakingNow,
   stateKind,
   stateLine,
   stateWhy,
   stateWord,
+  whenSpeaking,
+  type Language,
 } from '../../src/main/state.ts'
 import { aStatus } from '../statusFixture.ts'
 
@@ -267,5 +274,307 @@ describe('why nobody is signed in', () => {
     }
     expect(signedOutWhy('ended')).toContain('ninety days')
     expect(signedOutWhy('unreadable')).toContain('Sign in again')
+  })
+})
+
+// The companion speaks four languages, one per process, set once. English is
+// said until another is spoken — every test above is English —, so each of
+// these speaks its language and says English again.
+describe('the language spoken', () => {
+  afterEach(() => speak('en'))
+
+  it.each([
+    ['de', 'de'],
+    ['de-CH', 'de'],
+    ['de_CH', 'de'],
+    ['de_DE.UTF-8', 'de'],
+    // Swiss German reads German
+    ['gsw', 'de'],
+    ['gsw-CH', 'de'],
+    ['fr', 'fr'],
+    ['fr-CH', 'fr'],
+    ['it', 'it'],
+    ['it-CH', 'it'],
+    ['en', 'en'],
+    ['en-US', 'en'],
+    [' EN-gb ', 'en'],
+    // what is none of the four reads English
+    ['rm', 'en'],
+    ['es', 'en'],
+    ['', 'en'],
+    ['und', 'en'],
+  ] as const)('reads the locale “%s” as %s', (locale, language) => {
+    expect(languageOf(locale)).toBe(language)
+    expect(LANGUAGES).toContain(language)
+  })
+
+  it('is English until another is spoken, and what follows is told', () => {
+    const told: Language[] = []
+    whenSpeaking((language) => told.push(language))
+    expect(speakingNow()).toBe('en')
+    expect(inLanguage({ en: 1, de: 2, fr: 3, it: 4 })).toBe(1)
+    speak('de')
+    expect(speakingNow()).toBe('de')
+    expect(told).toEqual(['de'])
+    expect(inLanguage({ en: 1, de: 2, fr: 3, it: 4 })).toBe(2)
+    // the same language again is no change
+    speak('de')
+    expect(told).toEqual(['de'])
+    speak('fr')
+    expect(inLanguage({ en: 1, de: 2, fr: 3, it: 4 })).toBe(3)
+    expect(told).toEqual(['de', 'fr'])
+  })
+})
+
+/** a view, and its line in German, French and Italian */
+const saying = (
+  seen: SupervisorView,
+  de: string,
+  fr: string,
+  it: string,
+): [SupervisorView, Record<Exclude<Language, 'en'>, string>] => [
+  seen,
+  { de, fr, it },
+]
+
+describe('the state in German, French and Italian', () => {
+  afterEach(() => speak('en'))
+
+  const lines = [
+    saying(view('starting'), 'Startet', 'Démarrage', 'Avvio'),
+    saying(
+      view('stopping'),
+      'Wird beendet',
+      'Arrêt en cours',
+      'Arresto in corso',
+    ),
+    saying(view('stopped'), 'Beendet', 'Arrêté', 'Arrestato'),
+    saying(view('signedOut'), 'Abgemeldet', 'Déconnecté', 'Disconnesso'),
+    saying(
+      view('paused', { status: aStatus({ paused: true }) }),
+      'Pausiert',
+      'En pause',
+      'In pausa',
+    ),
+    // the agent’s own reason stands as it came, whatever the language
+    saying(
+      view('refused', { reason: 'set PS_PASSWORD to the password' }),
+      'Nicht gestartet: set PS_PASSWORD to the password',
+      'Pas démarré: set PS_PASSWORD to the password',
+      'Non avviato: set PS_PASSWORD to the password',
+    ),
+    saying(
+      view('refused'),
+      'Nicht gestartet: ohne Grund anzugeben',
+      'Pas démarré: sans dire pourquoi',
+      'Non avviato: senza dire perché',
+    ),
+    saying(
+      view('restarting', { reason: 'mit Code 1 verschwunden' }),
+      'Wird neu gestartet — mit Code 1 verschwunden',
+      'Redémarrage — mit Code 1 verschwunden',
+      'Riavvio — mit Code 1 verschwunden',
+    ),
+    saying(
+      view('restarting'),
+      'Wird neu gestartet — es ist verschwunden',
+      'Redémarrage — il a disparu',
+      'Riavvio — è scomparso',
+    ),
+    saying(view('failed', { reason: 'x' }), 'Fehlgeschlagen: x', 'Échec: x', 'Non riuscito: x'),
+    saying(view('running'), 'Läuft', 'En cours', 'In esecuzione'),
+    saying(
+      view('running', {
+        status: aStatus({
+          sync: { ...aStatus().sync, retryAt: 1_762_700_000 },
+        }),
+      }),
+      'Wartet auf den Dienst',
+      'En attente du service',
+      'In attesa del servizio',
+    ),
+    saying(
+      view('running', {
+        status: aStatus({
+          sync: {
+            ...aStatus().sync,
+            applied: false,
+            appliedStages: 3,
+            upToDate: false,
+          },
+        }),
+      }),
+      'Synchronisiert — 3 von 7 Schritten',
+      'Synchronisation — 3 étapes sur 7',
+      'Sincronizzazione — 3 passi su 7',
+    ),
+    // one stage: the French and the Italian word is singular
+    saying(
+      view('running', {
+        status: aStatus({
+          sync: {
+            ...aStatus().sync,
+            applied: false,
+            appliedStages: 1,
+            upToDate: false,
+          },
+        }),
+      }),
+      'Synchronisiert — 1 von 7 Schritten',
+      'Synchronisation — 1 étape sur 7',
+      'Sincronizzazione — 1 passo su 7',
+    ),
+    saying(
+      view('running', { status: aStatus() }),
+      'Aktuell',
+      'À jour',
+      'Aggiornato',
+    ),
+    saying(
+      view('running', {
+        status: aStatus({ sync: { ...aStatus().sync, upToDate: false } }),
+      }),
+      'Holt auf',
+      'Rattrapage',
+      'In aggiornamento',
+    ),
+  ]
+
+  it.each(['de', 'fr', 'it'] as const)('is said in %s as the tray’s line', (language) => {
+    speak(language)
+    for (const [seen, line] of lines) {
+      expect(stateLine(seen), seen.phase).toBe(line[language])
+    }
+  })
+
+  it('keeps the badge a word, and the why a line of its own', () => {
+    speak('de')
+    expect(stateWord(view('refused'))).toBe('Nicht gestartet')
+    expect(stateWhy(view('refused'))).toBe('ohne Grund anzugeben')
+    expect(stateWhy(view('restarting'))).toBe('es ist verschwunden')
+    expect(stateWhy(view('failed', { reason: '6-mal verschwunden' }))).toBe(
+      '6-mal verschwunden',
+    )
+    expect(stateWhy(view('stopped'))).toBeNull()
+    expect(stateKind(view('refused'))).toBe('bad')
+    speak('fr')
+    expect(stateWord(view('stopped'))).toBe('Arrêté')
+    expect(stateWord(view('restarting'))).toBe('Redémarrage')
+    speak('it')
+    expect(stateWord(view('signedOut'))).toBe('Disconnesso')
+    expect(stateWhy(view('refused'))).toBe('senza dire perché')
+  })
+})
+
+describe('the tray in the other languages', () => {
+  afterEach(() => speak('en'))
+
+  const running = view('running', { status: aStatus() })
+  const paused = view('paused', { status: aStatus({ paused: true }) })
+  const signedOut = view('signedOut', { reason: 'der Grund' })
+  const names = (seen: SupervisorView) =>
+    menuOf(seen).map(({ id, label }) => [id, label])
+
+  it('names its entries and the state in German', () => {
+    speak('de')
+    expect(names(running)).toEqual([
+      ['show', 'Fenster zeigen'],
+      ['status', 'Aktuell'],
+      ['toggle', 'Synchronisation anhalten'],
+      ['restart', 'Agent neu starten'],
+      ['signOut', 'Abmelden'],
+      ['quit', 'Beenden'],
+    ])
+    expect(menuOf(paused)[2]?.label).toBe('Synchronisation fortsetzen')
+    expect(names(signedOut)).toEqual([
+      ['show', 'Fenster zeigen'],
+      ['status', 'Abgemeldet: der Grund'],
+      ['signIn', 'Anmelden…'],
+      ['quit', 'Beenden'],
+    ])
+    expect(tooltipOf(running)).toBe(`${APP_NAME} — aktuell`)
+  })
+
+  it('names them in French', () => {
+    speak('fr')
+    expect(names(running)).toEqual([
+      ['show', 'Afficher la fenêtre'],
+      ['status', 'À jour'],
+      ['toggle', 'Mettre la synchronisation en pause'],
+      ['restart', 'Redémarrer l’agent'],
+      ['signOut', 'Se déconnecter'],
+      ['quit', 'Quitter'],
+    ])
+    expect(menuOf(paused)[2]?.label).toBe('Reprendre la synchronisation')
+    expect(menuOf(signedOut)[2]?.label).toBe('Se connecter…')
+    expect(tooltipOf(paused)).toBe(`${APP_NAME} — en pause`)
+  })
+
+  it('names them in Italian', () => {
+    speak('it')
+    expect(names(running)).toEqual([
+      ['show', 'Mostra la finestra'],
+      ['status', 'Aggiornato'],
+      ['toggle', 'Metti in pausa la sincronizzazione'],
+      ['restart', 'Riavvia l’agente'],
+      ['signOut', 'Disconnetti'],
+      ['quit', 'Esci'],
+    ])
+    expect(menuOf(paused)[2]?.label).toBe('Riprendi la sincronizzazione')
+    expect(menuOf(signedOut)[2]?.label).toBe('Accedi…')
+  })
+})
+
+describe('why nobody is signed in, in the other languages', () => {
+  afterEach(() => speak('en'))
+
+  it.each([
+    [
+      'de',
+      [
+        'Auf diesem Computer ist niemand angemeldet.',
+        'Du hast dich hier abgemeldet.',
+        'neunzig Tage',
+        'Melde dich erneut an.',
+      ],
+    ],
+    [
+      'fr',
+      [
+        'Personne n’est connecté sur cet ordinateur.',
+        'Tu as choisi de te déconnecter ici.',
+        'quatre-vingt-dix jours',
+        'Connecte-toi à nouveau.',
+      ],
+    ],
+    [
+      'it',
+      [
+        'Nessuno è connesso su questo computer.',
+        'Ti sei disconnesso qui.',
+        'novanta giorni',
+        'Accedi di nuovo.',
+      ],
+    ],
+  ] as const)('is said in %s', (language, [never, signedOut, ended, unreadable]) => {
+    speak(language)
+    expect(signedOutWhy('never')).toBe(never)
+    expect(signedOutWhy('signed-out')).toBe(signedOut)
+    for (const why of ['never', 'signed-out', 'ended', 'unreadable'] as const) {
+      expect(signedOutWhy(why)).toMatch(/^[A-ZÀÈÉ].*\.$/)
+    }
+    expect(signedOutWhy('ended')).toContain(ended)
+    expect(signedOutWhy('unreadable').endsWith(unreadable)).toBe(true)
+  })
+
+  it('is English again once English is spoken', () => {
+    speak('it')
+    expect(signedOutWhy('never')).not.toBe(
+      'Nobody is signed in on this computer.',
+    )
+    speak('en')
+    expect(signedOutWhy('never')).toBe(
+      'Nobody is signed in on this computer.',
+    )
   })
 })
