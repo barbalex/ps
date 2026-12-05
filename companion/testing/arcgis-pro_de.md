@@ -17,7 +17,7 @@ Orten, Aktionen und Kontrollen. Der **GIS-Begleiter** ist ein kleines Programm
 für deinen Computer. Es hält eine Kopie deiner Daten aus der App in einer
 Datenbank auf deinem Computer von selbst auf dem neuesten Stand. Ein
 GIS-Programm kann sich mit dieser Datenbank verbinden. Du siehst deine Orte,
-Aktionen, Kontrollen und Projektflächen als Layer und kannst ihre Geometrie
+Aktionen, Kontrollen und Projektgebiete als Layer und kannst ihre Geometrie
 verschieben oder neu zeichnen. Jede Änderung geht zurück in die App.
 
 Mit QGIS funktioniert das. **Ob es mit ArcGIS Pro funktioniert, findet dieser
@@ -49,16 +49,20 @@ Test heraus.**
 
 ### 1. Begleiter starten
 
-Installiere ihn und starte ihn. Klicke auf **Sign in**. Der Browser öffnet
-sich: Melde dich mit dem Testkonto an und erlaube es. Warte im Fenster des
-Begleiters, bis oben **Up to date** steht.
+Installiere ihn und starte ihn. Das Fenster des Begleiters spricht die Sprache
+deines Computers; heisst es bei dir Englisch, heissen die Zeichen unten anders:
+**Sign in** für **Anmelden**, **Up to date** für **Aktuell**, **Connections** für
+**Verbindungen**, **Edits** für **Änderungen**.
+
+Klicke auf **Anmelden**. Der Browser öffnet sich: Melde dich mit dem Testkonto
+an und erlaube es. Warte im Fenster des Begleiters, bis oben **Aktuell** steht.
 
 _Notiere:_ wie lange der erste Download gedauert hat, und alles andere, was
 das Fenster gesagt hat.
 
 ### 2. Verbindung notieren
 
-Notiere in der Karte **Connections** den **Port** (zum Beispiel `55432`). Der
+Notiere in der Karte **Verbindungen** den **Port** (zum Beispiel `55432`). Der
 Rest ist immer gleich: Host `127.0.0.1`, Datenbank `postgres`, Benutzer
 `postgres`, Passwort `postgres`.
 
@@ -87,9 +91,9 @@ Screenshot.
 ### 4. Layer suchen
 
 Klappe im Catalog-Bereich die neue Verbindung aus. Gibt es ein Schema namens
-`gis`? Es enthält einen Layer pro Projekt und Ort-Level, benannt wie die App
-sie nennt — das Projekt, dann das Level, dann die Form —, und die
-Projektflächen: zum Beispiel `apflora_populations_points`,
+`gis`? Es enthält einen Layer pro Projekt und Ort-Stufe, benannt wie die App
+sie nennt — das Projekt, dann die Stufe, dann die Form —, und die
+Projektgebiete: zum Beispiel `apflora_populations_points`,
 `apflora_sub_populations_points`, `apflora_population_actions_points`,
 `projects`. Das Fenster des Begleiters listet die Layer deiner Datenbank unter
 **In QGIS**, jeden mit seinem Schlüssel.
@@ -125,7 +129,7 @@ _Notiere:_ Konntest du überhaupt bearbeiten? Wenn nicht, die genaue Meldung.
 ### 8. Den Begleiter ansehen
 
 Sieh ein paar Sekunden nach dem Speichern im Fenster des Begleiters die Karte
-**Edits** an.
+**Änderungen** an.
 
 _Notiere:_ was die drei Zeilen sagen. Einen Screenshot.
 

@@ -1247,10 +1247,11 @@ yet: no installer.
 - **Not yet.** Firefox and Safari on the consent page. Sleep and wake, a
   proxy, and a store Electron does not find: the hardening's, part 4.
 
-**State of phase B, part 3 (2026-12-05).** The window, built and working
-from the checkout against the dev stack: it says what the companion is for
-and the way from QGIS, lists the edits one by one, and shows and removes the
-local data. Not for users yet: no installer, and English only.
+**State of phase B, part 3 (2026-12-05; its languages on 2026-12-06).** The
+window, built and working from the checkout against the dev stack: it says
+what the companion is for and the way from QGIS, lists the edits one by one,
+and shows and removes the local data — in German, English, French and
+Italian, the desktop's language. Not for users yet: no installer.
 
 - **It says what it is for, and how to connect.** Two sentences above the
   actions, signed in or out. Under the connection values, across the window,
@@ -1363,9 +1364,43 @@ local data. Not for users yet: no installer, and English only.
   in nine did it. Since, the runs are one at a time, each started once the
   one before has ended (`src/main/dataRemoval.ts`), and three tests hold it.
   The package's suite stands at 305 tests, here and under Electron's Node.
-- **Not yet.** The window's languages; "last applied at"; the QGIS steps
-  walked in QGIS's window; a removal by a person's hand, a GIS connected
-  while it happens.
+- **The window's languages: all four — German, English, French and Italian,
+  the owner's decision of 5 December ("lets have all four").** What the
+  proposal listed first as not yet for this part. The desktop's language
+  decides — Electron's `app.getLocale()`, by its first part; Swiss German
+  reads German, and every other language reads English —, said once per
+  process before anything else is (`src/main/state.ts`), and `PS_LANGUAGE`
+  overrides it for a try and for the tests. No setting in the window, so the
+  bridge keeps its thirteen calls. One language per process, and nothing else
+  decides one: the window starts in what its own browser says
+  (`navigator.language`), so that no desktop is shown English first, and
+  follows the main process with the first view (`app.language`).
+  The English stays where it was, as the source (`src/renderer/texts.ts`);
+  `texts.de.ts`, `texts.fr.ts` and `texts.it.ts` are typed against it in
+  full, so a word missing or mistyped does not compile, and the window's
+  `texts` is a binding that follows the language, read as each card renders —
+  no card was changed. The badge and its reasons, the tray's menu and
+  tooltip, and every notice the main process writes itself are
+  four-language tables, picked by `inLanguage`. The words are the app's own
+  where it has them — looked up by message id in `src/i18n/`: Ort, Kontrolle,
+  Massnahme; lieu, contrôle; luogo, controllo — and it says du, tu, tu, as
+  the app does. The steps for QGIS name QGIS's own labels, read off its
+  translations (3.40) — even where QGIS left one untranslated, as it shows
+  it: "Session ROLE". The five pages the browser is shown after the sign-in
+  speak the browser's language (`Accept-Language`), as the consent page
+  before them does. The name stays "PS GIS companion". Not translated, shown
+  as they come: the agent's output and its own messages, the server's
+  refusals, PostgreSQL's and the sync service's. Found by the tests on the
+  way: an Italian phrase that put two words between a preposition and its
+  article ("di la riga"). The package's suite grew from 305 to 367 tests,
+  here and under Electron's Node; the shell's check from eight runs to ten
+  in 2.8 minutes — every run in English whatever the desktop speaks, and a
+  German one, signed out and signed in, and a French one. The German, French
+  and Italian words, the owner's three paragraphs included, were written for
+  this step and are the owner's to read.
+- **Not yet.** "Last applied at"; the QGIS steps walked in QGIS's window; a
+  removal by a person's hand, a GIS connected while it happens. The desktop's
+  language was read by `app.getLocale()` on Linux only.
 
 ### C. Supported release (5–8 days)
 
@@ -1710,6 +1745,13 @@ result. The estimates are judgments.
 
 ## History
 
+- **2026-12-06, phase B, part 3: the window's languages.** German, English,
+  French and Italian — all four, decided by the owner —, the desktop's
+  language and no setting: said once per process in `state.ts`; the window
+  starts in what its browser says and follows the main process. The English
+  is the source, the other three are typed against it in full; the words are
+  the app's own, the steps for QGIS name QGIS's own labels, and the pages the
+  browser is shown after the sign-in follow the browser.
 - **2026-12-05, phase B, part 3: the layers per project and place level.** A
   GIS user did not recognise their data in one view per table and shape, which
   mixed every project and level. Since, one layer per project and level,

@@ -50,7 +50,8 @@ its size, the projects and their places — names whose data it is where that
 is not the signed-in user's, and removes it, asked about, signed in or out
 (The shell). ArcGIS Pro has not been tested: the window says so and asks
 whoever has it to tell how it fails, with a link to the tester's guide
-(Connect a GIS). Not by hand yet: the window's QGIS steps in QGIS's own
+(Connect a GIS). It speaks German, English, French and Italian, the desktop's
+language (The shell). Not by hand yet: the window's QGIS steps in QGIS's own
 dialogs, and a removal clicked once by a person (Open).
 
 Not for users yet: the addresses are the development stack's, and it is
@@ -125,6 +126,7 @@ npm run build                   # the shell: the main process, the preload and t
 npm run shell                   # starts it, as an installer would
 npm run desktop                 # the same from the sources, rebuilt and reloaded as they change
 PS_DATA_DIR=…                   # another data directory; PS_AUTH_URL, another auth server
+PS_LANGUAGE=de                  # the language the companion speaks: en, de, fr or it — the desktop's by default
 ```
 
 Both take Electron's arguments after a `--`. The agent takes the rest from
@@ -146,6 +148,24 @@ does — nothing of it is bundled, and `npm start` is unchanged.
   local data; the
   agent's last lines. It signs in and out, pauses and resumes the sync,
   restarts the agent, opens the data directory and removes the local data.
+- **It speaks German, English, French and Italian**, as the app does: the
+  window, the badge and its reasons, the tray's menu and tooltip, and every
+  notice the main process writes itself. The desktop's language decides —
+  Electron's `app.getLocale()`, by its first part; Swiss German reads
+  German, and every other language reads English —, said once per process
+  before anything else (`src/main/state.ts`: `speak`), and `PS_LANGUAGE`
+  overrides it. The window starts in what its own browser says, so that no
+  desktop is shown English first, and follows the main process with the
+  first view. The words are the app's own where it has them (its message
+  catalogs), and it says _du_, _tu_, _tu_ as the app does; the English is
+  the source (`src/renderer/texts.ts`), and the other three are typed
+  against it in full — a word missing does not compile. The steps for QGIS
+  name QGIS's own labels in each language, read off its translations (3.40).
+  The name stays "PS GIS companion". Not translated, shown as they come:
+  the agent's output and its own messages, the server's refusals,
+  PostgreSQL's and the sync service's. The pages the browser is shown after
+  the sign-in speak the browser's language (`Accept-Language`), as the
+  consent page before them does.
 - **Signed out, no agent is started.** Sign in — the window or the tray —
   opens the default browser on the auth server's consent page, and the
   window says so. Who is not signed in there signs in on the app's page
@@ -507,8 +527,8 @@ The second moves one place and moves it back; both go through the server.
 src/agent/     the agent — main.ts is the entry point; protocol.ts and control.ts speak to the shell;
                overview.ts reads what a data directory holds, localData.ts inspects and removes it
 src/main/      the Electron main process: the supervisor, the identity, the vault, the tray, the window, the log, the bridge;
-               dataRemoval.ts starts the agent's one run over the data directory
-src/renderer/  the window (React, plain CSS); texts.ts has every word, remember.ts the one thing it keeps between its starts
+               dataRemoval.ts starts the agent's one run over the data directory; state.ts puts the agent's state into words, and decides the language once per process
+src/renderer/  the window (React, plain CSS); texts.ts has every word in English, texts.de.ts, texts.fr.ts and texts.it.ts the same in full; remember.ts the one thing the window keeps between its starts
 src/shared/    generated: the files `npm run sync-sql` mirrors here. Never edited by hand
 build/         the icons, from the application's rose (scripts/icons.py)
 test/          the unit tests; test/desktop the shell's check
@@ -533,8 +553,12 @@ process the state in words and the bridge (the same two hold it).
 - Removing the local database from the window is built, and was run by the
   shell's check; not yet by a person's hand, with a GIS connected while it
   happens.
-- The window's languages: it is English only. German, English, French and
-  Italian as the app has them come next, when the words are final.
+- The window's languages: German, English, French and Italian are spoken
+  (The shell), and the German, French and Italian words — the translations
+  of the owner's three paragraphs included — were written for this step and
+  are the owner's to read. The desktop's language was read by
+  `app.getLocale()` on Linux only; macOS and Windows follow with the
+  installers.
 - The window's QGIS steps were checked against QGIS's code, not its dialogs:
   to walk them once in QGIS's window as written is still to do.
 - ArcGIS Pro: not tried (`testing/arcgis-pro_en.md` is the guide for
