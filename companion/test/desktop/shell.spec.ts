@@ -11,6 +11,7 @@ import { join } from 'node:path'
 import { acquireLock, lockHolder } from '../../src/agent/lock.ts'
 import type { CompanionView } from '../../src/main/bridge.ts'
 import type { CompanionApi } from '../../src/main/preload.ts'
+import { texts } from '../../src/renderer/texts.ts'
 
 /**
  * The shell as built — the sign-in, the tray, the window and the agent in a
@@ -305,9 +306,11 @@ test.describe('the shell as built', () => {
       )
       await expect(
         page.getByText(
-          'Signing in opens the browser. Once it is allowed there, the companion syncs your data into a local database that a GIS can connect to.',
+          'Signing in opens the browser. Allow it there, and the companion makes the copy.',
         ),
       ).toBeVisible()
+      // what it is: said before anything is asked
+      await expect(page.locator('.about')).toHaveText(texts.whatItIs)
       expect(await viewOf(page)).toMatchObject({
         supervisor: { phase: 'signedOut', status: null, restarts: 0 },
         identity: { state: 'signed-out', why: 'never' },
@@ -358,6 +361,16 @@ test.describe('the shell as built', () => {
       const shown = page.locator('.card--connections')
       await expect(shown).toContainText('127.0.0.1')
       await expect(shown).toContainText(String(port))
+      // and what to do with them: the way from QGIS, beside the values — open,
+      // as whoever does not know it finds it
+      await expect(shown).toContainText(texts.inQgis)
+      await expect(shown).toContainText(
+        'places_points, places_lines, places_polygons',
+      )
+      await expect(shown).toContainText(texts.key('place_id'))
+      await expect(shown.locator('details.how')).toHaveJSProperty('open', true)
+      // said signed in too
+      await expect(page.locator('.about')).toHaveText(texts.whatItIs)
       const { Client } = await import('pg')
       const gis = new Client({
         connectionString: `postgresql://postgres:postgres@127.0.0.1:${port}/postgres`,

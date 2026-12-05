@@ -5,6 +5,8 @@
  * words by the main process (src/main/state.ts), so that the tray and the
  * window say it the same way.
  */
+import { GIS_SCHEMA } from './format.ts'
+
 export const texts = {
   title: 'PS GIS companion',
   loading: 'Reading the companion’s state…',
@@ -80,6 +82,21 @@ export const texts = {
   copied: 'The connection string is on the clipboard.',
   notCopied: 'The connection string could not be copied.',
 
+  /** how a GIS connects — QGIS 3.40 is the one that was run (README, "Connect a GIS") */
+  inQgis: 'In QGIS',
+  qgisSteps: [
+    'Layer ▸ Add Layer ▸ Add PostGIS Layers…, then New.',
+    'Host, Port, Database, Username and Password: the five values above. OK, then Connect.',
+    `Open the schema ${GIS_SCHEMA}, tick the layers, then Add.`,
+    'QGIS takes each layer’s key by itself — the first column. Where a Primary key is asked for, it is the one named here.',
+    'Or in the Browser panel: PostgreSQL, the connection, the schema, double-click a layer.',
+  ],
+  theProjectAreas: 'the project areas',
+  key: (column: string) => `key ${column}`,
+  fromGis:
+    'Only geometries are edited from the GIS; each change goes to the app and shows under Edits. The other schemas are the companion’s own.',
+  otherGis: 'ArcGIS Pro has not been tried with this companion yet.',
+
   pause: 'Pause syncing',
   resume: 'Resume syncing',
   restart: 'Restart agent',
@@ -91,8 +108,11 @@ export const texts = {
   signingIn: 'Signing in…',
   waitingForBrowser:
     'The browser is open on the sign-in page. Finish the sign-in there — the companion gives up after five minutes.',
+  /** what the companion is — shown signed in and signed out */
+  whatItIs:
+    'This companion keeps a copy of your data from promote-species.app in a database on this computer, kept in step with the app. A GIS program connects to that copy: in it you edit the geometries of your places, actions, checks and project areas, with your roles, and the companion sends every change to the app. Everything else is changed in the app, as before.',
   signInHow:
-    'Signing in opens the browser. Once it is allowed there, the companion syncs your data into a local database that a GIS can connect to.',
+    'Signing in opens the browser. Allow it there, and the companion makes the copy.',
   signedInAs: (user: { email: string; name: string }) =>
     `Signed in as ${user.email}${user.name !== '' && user.name !== user.email ? ` (${user.name})` : ''}`,
   /** where the desktop has no secure place for the sign-in */

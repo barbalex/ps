@@ -22,14 +22,7 @@ export const LOG_LINES = 200
 
 /** what the window waits for; one thing at a time */
 type Busy =
-  | 'pause'
-  | 'resume'
-  | 'restart'
-  | 'open'
-  | 'copy'
-  | 'signIn'
-  | 'signOut'
-  | null
+  'pause' | 'resume' | 'restart' | 'open' | 'copy' | 'signIn' | 'signOut' | null
 
 /** the agent's state in the window's corner, in its colour */
 export const StateBadge = ({ supervisor }: { supervisor: SupervisorView }) => (
@@ -69,12 +62,18 @@ export const SignedIn = ({
   <>
     <p className="signed-in">{texts.signedInAs(identity.user)}</p>
     {identity.sessionOnly && (
-      <p className="notice" role="status">
+      <p
+        className="notice"
+        role="status"
+      >
         {texts.sessionOnly}
       </p>
     )}
   </>
 )
+
+/** what the companion is: said first, signed in or not */
+export const About = () => <p className="about">{texts.whatItIs}</p>
 
 export const App = ({ api }: { api: CompanionApi | undefined }) => {
   const [view, setView] = useState<CompanionView | null>(null)
@@ -164,6 +163,7 @@ export const App = ({ api }: { api: CompanionApi | undefined }) => {
         <p className="muted">{texts.noBridge}</p>
       : <>
           {/* signed out, the way on is signing in; signed in, the agent's choices — and the way out */}
+          <About />
           <div className="actions">
             {identity?.state !== 'signed-in' ?
               <button

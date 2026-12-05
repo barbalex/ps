@@ -2,7 +2,7 @@ import { useEffect, useRef, type ReactNode } from 'react'
 
 import type { AgentStatus } from '../agent/protocol.ts'
 import type { LogLine } from '../main/logs.ts'
-import { CONNECTION, clock, inSeconds } from './format.ts'
+import { CONNECTION, GIS_LAYERS, clock, gisViews, inSeconds } from './format.ts'
 import { texts } from './texts.ts'
 
 /**
@@ -158,6 +158,31 @@ export const Connections = ({
       >
         {texts.copy}
       </button>
+      {/* what to do with these values: open at first, to be closed by whoever
+          knows it */}
+      <details
+        className="how"
+        open
+      >
+        <summary>{texts.inQgis}</summary>
+        <ol>
+          {texts.qgisSteps.map((step) => (
+            <li key={step}>{step}</li>
+          ))}
+        </ol>
+        <ul className="layers">
+          {GIS_LAYERS.map((layer) => (
+            <li key={layer.name}>
+              <code>{gisViews(layer).join(', ')}</code>
+              {layer.shapes.length === 0 ? ` — ${texts.theProjectAreas}` : ''}
+              {' ('}
+              {texts.key(layer.key)})
+            </li>
+          ))}
+        </ul>
+        <p>{texts.fromGis}</p>
+        <p>{texts.otherGis}</p>
+      </details>
     </Card>
   )
 }

@@ -300,6 +300,50 @@ button:disabled {
   color: var(--muted);
 }
 
+/* what the companion is: said first, and quiet */
+.about {
+  color: var(--muted);
+  max-width: 72ch;
+}
+
+/* how a GIS connects: open at first, to be closed by whoever knows it */
+.how {
+  margin-top: 12px;
+}
+
+.how summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.how ol {
+  margin-top: 6px;
+  padding-left: 22px;
+}
+
+.how li {
+  margin: 4px 0;
+}
+
+.how p {
+  margin-top: 6px;
+  color: var(--muted);
+}
+
+/* the layers of the gis schema, each with the key a GIS needs */
+.layers {
+  list-style: none;
+  margin: 8px 0;
+  padding-left: 0;
+}
+
+.layers code {
+  font-family:
+    ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
 footer {
   font-size: 12px;
 }

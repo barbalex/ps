@@ -30,6 +30,34 @@ export const CONNECTION = {
 export const connectionUri = (port: number): string =>
   `postgresql://${CONNECTION.user}:${CONNECTION.password}@${CONNECTION.host}:${port}/${CONNECTION.database}`
 
+/** the schema a GIS loads its layers from; the others are the companion's own */
+export const GIS_SCHEMA = 'gis'
+
+/**
+ * The layers a GIS loads — the views of that schema
+ * (src/agent/sql/gis-schema.sql, fieldViews.ts), points, lines and polygons
+ * for three of them. A view declares no key, and a GIS needs one: it is the
+ * view's first column, which QGIS takes by itself
+ * (scripts/qgis-browser-check.py). The parity test holds this list to the
+ * schema's.
+ */
+export const GIS_LAYERS = [
+  { name: 'places', shapes: ['points', 'lines', 'polygons'], key: 'place_id' },
+  {
+    name: 'actions',
+    shapes: ['points', 'lines', 'polygons'],
+    key: 'action_id',
+  },
+  { name: 'checks', shapes: ['points', 'lines', 'polygons'], key: 'check_id' },
+  { name: 'projects', shapes: [], key: 'project_id' },
+] as const
+
+/** a layer's views, as a GIS lists them */
+export const gisViews = (layer: (typeof GIS_LAYERS)[number]): string[] =>
+  layer.shapes.length === 0 ?
+    [layer.name]
+  : layer.shapes.map((shape) => `${layer.name}_${shape}`)
+
 /**
  * What an error says, as the window shows it. The main process's refusals
  * reach the window wrapped by Electron (`Error invoking remote method

@@ -10,6 +10,7 @@ import {
   syncFieldViews,
 } from '../companion/src/agent/fieldViews.ts'
 import { applyGisSchema, editableTables } from '../companion/src/agent/gis.ts'
+import { GIS_LAYERS, gisViews } from '../companion/src/renderer/format.ts'
 import { createTestDb } from './helpers/createTestDb.ts'
 
 /**
@@ -615,6 +616,51 @@ describe('the gis views against the app', () => {
     expect(
       [...editableTables].map(({ table, key }) => [table, key]).sort(),
     ).toEqual([...accepted].sort())
+  })
+
+  it('are the layers the window names, keyed as it says', async () => {
+    const db = await companionDb()
+    const { rows } = await db.query<{ view: string; definition: string }>(`
+      SELECT c.relname AS view, pg_get_triggerdef(t.oid) AS definition
+      FROM pg_trigger t
+      JOIN pg_class c ON c.oid = t.tgrelid
+      JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE n.nspname = 'gis' AND NOT t.tgisinternal
+    `)
+    // each view's UPDATE trigger says which table it edits, under which key
+    const keyed = new Map<string, string>()
+    for (const { view, definition } of rows) {
+      const match = definition.match(
+        /INSTEAD OF UPDATE ON gis\.(\w+) FOR EACH ROW EXECUTE FUNCTION ps_gis\.geometry_edit\('(\w+)', '(\w+)'\)/,
+      )
+      if (match) keyed.set(view, match[3]!)
+    }
+    expect(keyed.size).toBe(10)
+
+    // every view of the schema, and no other: what the window tells a GIS to load
+    const named = new Map(
+      GIS_LAYERS.flatMap((layer) =>
+        gisViews(layer).map((view) => [view, layer.key] as const),
+      ),
+    )
+    expect([...named.keys()].sort()).toEqual([...keyed.keys()].sort())
+    for (const [view, key] of keyed) {
+      expect(named.get(view), `gis.${view}`).toBe(key)
+    }
+
+    // the key is the view's first column: that is the one QGIS takes by
+    // itself. (gis.field_columns is a view too — the companion's own, no layer)
+    const first = await db.query<{ view: string; column: string }>(`
+      SELECT c.relname AS view, a.attname AS column
+      FROM pg_class c
+      JOIN pg_namespace n ON n.oid = c.relnamespace
+      JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum = 1
+      WHERE n.nspname = 'gis' AND c.relkind = 'v'
+    `)
+    for (const { view, column } of first.rows) {
+      if (!keyed.has(view)) continue
+      expect(column, `gis.${view}`).toBe(keyed.get(view))
+    }
   })
 
   it('make every table a shape delivers read-only, and no other', async () => {

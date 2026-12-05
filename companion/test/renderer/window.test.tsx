@@ -3,16 +3,20 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import type { AgentStatus } from '../../src/agent/protocol.ts'
 import type { IdentityState } from '../../src/main/identity.ts'
+import type { CompanionApi } from '../../src/main/preload.ts'
 import type { SupervisorView } from '../../src/main/supervisor.ts'
 import {
+  About,
   App,
   SignedIn,
   StateBadge,
   Why,
 } from '../../src/renderer/App.tsx'
 import {
+  GIS_LAYERS,
   clock,
   connectionUri,
+  gisViews,
   inSeconds,
   said,
 } from '../../src/renderer/format.ts'
@@ -153,20 +157,51 @@ describe('the window’s corner', () => {
     )
     // an account without a name of its own: the address says it
     expect(
-      shown({ state: 'signed-in', user: { ...me, name: '' }, sessionOnly: false }),
+      shown({
+        state: 'signed-in',
+        user: { ...me, name: '' },
+        sessionOnly: false,
+      }),
     ).toBe('<p class="signed-in">Signed in as me@example.com</p>')
     // where nothing could be kept: said, as a status
     expect(
       words(shown({ state: 'signed-in', user: me, sessionOnly: true })),
     ).toBe(`Signed in as me@example.com (Me)\n${texts.sessionOnly}`)
-    expect(shown({ state: 'signed-in', user: me, sessionOnly: true })).toContain(
-      'role="status"',
-    )
+    expect(
+      shown({ state: 'signed-in', user: me, sessionOnly: true }),
+    ).toContain('role="status"')
   })
 
   it('says what it is where it was opened outside the companion', () => {
     expect(words(renderToStaticMarkup(<App api={undefined} />))).toBe(
       `${texts.title}\n${texts.noBridge}`,
+    )
+  })
+
+  it('says what it is, signed in or not', () => {
+    expect(words(renderToStaticMarkup(<About />))).toBe(texts.whatItIs)
+    // a bridge that was not asked yet: the window before the main process told it anything
+    const silent: CompanionApi = {
+      view: async () => {
+        throw new Error('not asked')
+      },
+      onView: () => () => undefined,
+      pause: async () => undefined,
+      resume: async () => undefined,
+      stop: async () => undefined,
+      restart: async () => undefined,
+      logs: async () => [],
+      openDataDirectory: async () => undefined,
+      signIn: async () => undefined,
+      signOut: async () => undefined,
+      quit: async () => undefined,
+    }
+    expect(words(renderToStaticMarkup(<App api={silent} />))).toContain(
+      texts.whatItIs,
+    )
+    // and nothing of it outside the companion
+    expect(words(renderToStaticMarkup(<App api={undefined} />))).not.toContain(
+      'This companion keeps a copy',
     )
   })
 })
@@ -281,6 +316,28 @@ describe('what the window says of a status', () => {
     }
     expect(shown).not.toContain('postgresql://')
   })
+
+  it('says how QGIS connects, beside the values — and what is not tried yet', () => {
+    const markup = cards(aStatus())
+    // open at first: whoever does not know the way sees it
+    expect(markup).toContain('<details class="how" open="">')
+    const shown = words(markup)
+    expect(shown).toContain(texts.inQgis)
+    for (const step of texts.qgisSteps) expect(shown).toContain(step)
+    for (const [views, key] of [
+      ['places_points, places_lines, places_polygons', 'place_id'],
+      ['actions_points, actions_lines, actions_polygons', 'action_id'],
+      ['checks_points, checks_lines, checks_polygons', 'check_id'],
+      ['projects', 'project_id'],
+    ] as const) {
+      expect(shown).toContain(views)
+      expect(shown).toContain(texts.key(key))
+    }
+    expect(shown.indexOf(texts.copy)).toBeLessThan(shown.indexOf(texts.inQgis))
+    expect(shown).toContain(texts.theProjectAreas)
+    expect(shown).toContain(texts.fromGis)
+    expect(shown).toContain(texts.otherGis)
+  })
 })
 
 describe('the window’s small calculations', () => {
@@ -302,6 +359,15 @@ describe('the window’s small calculations', () => {
     expect(connectionUri(55432)).toBe(
       'postgresql://postgres:postgres@127.0.0.1:55432/postgres',
     )
+  })
+
+  it('name the layers of the gis schema as a GIS lists them, each under its key', () => {
+    expect(GIS_LAYERS.map((layer) => [gisViews(layer), layer.key])).toEqual([
+      [['places_points', 'places_lines', 'places_polygons'], 'place_id'],
+      [['actions_points', 'actions_lines', 'actions_polygons'], 'action_id'],
+      [['checks_points', 'checks_lines', 'checks_polygons'], 'check_id'],
+      [['projects'], 'project_id'],
+    ])
   })
 
   it('take the reason out of an error the main process sent', () => {

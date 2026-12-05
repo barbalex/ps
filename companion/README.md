@@ -108,13 +108,14 @@ does — nothing of it is bundled, and `npm start` is unchanged.
   Closing the window is not quitting — the agent goes on serving a GIS. It
   ends with Quit — the tray's, the desktop's own, or the signal a logout
   sends — and that ends the agent first.
-- **The window** shows who is signed in, or why nobody is, and the state and,
-  where there is one, the agent's own reason; the sync's progress, errors,
-  the service when it was not reached, the last scope reconciliation and
-  whether a GIS client holds the sync back; the edits; what a GIS connects
-  with, and the connection string for the clipboard; the agent's last lines.
-  It signs in and out, pauses and resumes the sync, restarts the agent and
-  opens the data directory.
+- **The window** says what the companion is for, shows who is signed in, or
+  why nobody is, and the state and, where there is one, the agent's own
+  reason; the sync's progress, errors, the service when it was not reached,
+  the last scope reconciliation and whether a GIS client holds the sync back;
+  the edits; what a GIS connects with, the connection string for the
+  clipboard, and the way from QGIS beside them; the agent's last lines. It
+  signs in and out, pauses and resumes the sync, restarts the agent and opens
+  the data directory.
 - **Signed out, no agent is started.** Sign in — the window or the tray —
   opens the default browser on the auth server's consent page, and the
   window says so. Who is not signed in there signs in on the app's page
@@ -316,12 +317,19 @@ this package's install: `tests/companionParity.test.ts` (CLAUDE.md, "Desktop
 companion"). The auth server's side of the sign-in runs there too:
 `tests/desktopSignIn.test.ts`.
 
-Two run-throughs against the development stack, by hand:
+Run-throughs against the development stack, by hand:
 
 ```bash
 npm run test:desktop                                     # the shell as built, on your desktop
 python3 scripts/qgis-check.py --port 55432               # the real QGIS, against a running agent
+python3 scripts/qgis-browser-check.py --port 55432       # what QGIS picks for each layer, read only
 ```
+
+The third is the check behind what the window tells a user about QGIS: that
+it takes each layer's key by itself. It asks the model of QGIS's Browser
+panel for every view of `gis` — the key and the geometry type QGIS puts into
+the layer, and whether the layer loads, with the connection's SSL mode left
+at its default.
 
 The first is Playwright on the real Electron app. It builds first, then
 starts the shell over data directories and profiles of its own, and plays
