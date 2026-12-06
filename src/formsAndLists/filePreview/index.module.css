@@ -33,15 +33,11 @@
   height: 100%;
 }
 
+/* the viewer's root carries this class. The viewer scrolls in one place of
+   its own and gives each renderer the width of that scroll area; a renderer
+   is as tall as its content unless it stretches itself */
 .docViewer {
   height: 100%;
-
-  div {
-    height: 100%;
-    /* the txt renderer pads 30px with content-box sizing and would
-       otherwise overflow its box on every side */
-    box-sizing: border-box;
-  }
 }
 
 .hiddenUploader {
@@ -50,17 +46,25 @@
 }
 
 .audio {
-  height: 100%;
+  align-self: stretch;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
+/* text preview (renderers.tsx), laid out like the library's own text
+   renderer */
+.plainText {
+  padding: 30px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  unicode-bidi: plaintext;
+  box-sizing: border-box;
+}
+
 /* markdown preview (renderers.tsx): flat selectors — the build has no
    postcss nesting */
 .markdown {
-  height: 100%;
-  overflow: auto;
   padding: 30px;
   line-height: 1.5;
   box-sizing: border-box;

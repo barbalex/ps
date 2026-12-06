@@ -15,7 +15,7 @@ import { audioMimetypes, markdownMimetypes } from './mimetypes.ts'
 import type Files from '../../models/public/Files.ts'
 
 import '../../form.css'
-import '@cyntler/react-doc-viewer/dist/index.css'
+import '@jdominguezg89/react-doc-viewer/dist/index.css'
 import styles from './index.module.css'
 
 // the viewer is only used for a handful of mime types (images and PDFs use

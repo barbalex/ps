@@ -53,6 +53,14 @@ project_id` / `GROUP BY subproject_id` with `count(*) FILTER` for filtered
       the full Material catalog is no longer an app-shell dependency. Synced
       layer styles warm their symbol shards without opening a map. Only the
       designer's picker needs all shards (dev-documentation.md, “The precache”).
+      **2026-12-06 — document viewer moved:** the viewer runs on
+      `@jdominguezg89/react-doc-viewer`, the continuation of the abandoned
+      `@cyntler/react-doc-viewer` (dev-documentation.md, chapter 25). Its chunk
+      went from 490 KB to 58 KB, and nothing precached imports it any more — it
+      stays in the precache all the same, so that a text file marked offline
+      previews on a freshly installed app. The library's PDF engine is a chunk
+      of its own (653 KB) and, with its two decoders, in `precacheIgnores`: the
+      app shows no PDF through the viewer. Precache total: 21.08 MB.
 
 - [x] **3. Map pan path** (branch: `perf/map-pan-path`)
   - `mapViewportBoundsAtom` was written every animation frame

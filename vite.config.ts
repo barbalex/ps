@@ -23,11 +23,14 @@ const pkg = JSON.parse(readFileSync('./package.json', 'utf8'))
 // (check-precache-closure below).
 //
 // Not in the list, deliberately: the document viewer of the file preview
-// (chunk Viewer-*.js, 500 KB). It is imported lazily, but the bundler also
-// puts shared helpers into that chunk, which three precached chunks import —
-// so excluding it fails the build. It used to be excluded as
-// react-doc-viewer-*.js; that pattern matches nothing in today's build,
-// where the chunk is named after filePreview/Viewer.tsx.
+// (chunk Viewer-*.js, 60 KB). Nothing precached imports it any more, so it
+// could be a cold chunk — but a text file marked offline is previewed on a
+// freshly installed app too, before any preview was ever opened online. The
+// viewer stays in the precache for it.
+//
+// The PDF engine of the same library is a chunk of its own, and in the
+// list: the app shows no PDF through the viewer (PDFs are a native
+// <object>), so nothing precached reaches it. Its two decoders go with it.
 const precacheIgnores = [
   'version.json',
   `${markerAssetDir}/**`,
@@ -37,6 +40,9 @@ const precacheIgnores = [
   'assets/SqlEditorFieldEditor-*.js',
   'assets/gdal3WebAssembly-*',
   'assets/vectorUpload.worker-*.js',
+  'assets/PDFRendererBody-*.js',
+  'assets/jbig2-*.wasm',
+  'assets/openjpeg-*.wasm',
 ]
 
 // What each chunk of the bundle imports statically, its entry chunks, and
