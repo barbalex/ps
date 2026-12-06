@@ -32,7 +32,8 @@ TODOs in `src/formsAndLists/files.tsx:60-61` and `file/Uploader.tsx:256-258`).
   (`src/formsAndLists/files.tsx:100` — images *and* PDFs, page 1), form images
   `-/resize/{w}x/…` (`file/index.tsx:40-42`), fullscreen `-/preview/{w}x{h}/…`
   (`filePreview/index.tsx:70-108`), PDFs natively via `<object data={url}>`,
-  other docs via `@cyntler/react-doc-viewer` fetching `url`.
+  other docs via `@jdominguezg89/react-doc-viewer` fetching `url`
+  (dev-documentation.md, chapter 25).
 - **`projects.files_offline boolean DEFAULT FALSE`**
   (`backend/db/init/04_createTables.sql:229`) already exists and is surfaced in
   the project Configuration form ("Dateien lokal speichern (offline
