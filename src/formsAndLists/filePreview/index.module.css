@@ -33,6 +33,24 @@
   height: 100%;
 }
 
+/* the document area of what stretches to it: an Office document, which is
+   an iframe and has no height of its own, and the audio control, which is
+   centred in it. Embedded in a page no ancestor has a height to give them
+   — sized by its content, an Office document was 150px, an iframe's
+   default, and the control sat in a strip of its own. As a flex item the
+   area takes what the white area has left, its floor (60vh) included. The
+   other formats keep styles.object: a video keeps its shape that way */
+.docViewerArea {
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+/* the note above an Office file's preview (index.tsx): Microsoft's online
+   service shows the document */
+.microsoftNote {
+  padding: 8px 12px 0;
+}
+
 /* the viewer's root carries this class. The viewer scrolls in one place of
    its own and gives each renderer the width of that scroll area; a renderer
    is as tall as its content unless it stretches itself */
@@ -45,7 +63,10 @@
   overflow: hidden;
 }
 
-.audio {
+/* The viewer's root carries styles.docViewer. The library lines its
+   renderers up at the start, with a rule of equal weight, and in the build
+   its stylesheet follows this one — so the selector carries the root */
+.docViewer .audio {
   align-self: stretch;
   display: flex;
   align-items: center;

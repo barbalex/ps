@@ -1,7 +1,9 @@
 import { lazy, Suspense, useRef } from 'react'
 import { useParams } from '@tanstack/react-router'
 import { useLiveQuery } from '@electric-sql/pglite-react'
+import * as fluentUiReactComponents from '@fluentui/react-components'
 import { useAtomValue } from 'jotai'
+import { useIntl } from 'react-intl'
 
 import { offlinePreviewUrl } from '../../modules/offlineFiles.ts'
 import { useOfflineObjectUrl } from '../../modules/useOfflineObjectUrl.ts'
@@ -11,12 +13,18 @@ import { Uploader } from '../file/Uploader.tsx'
 import { Loading } from '../../components/shared/Loading.tsx'
 import { NotFound } from '../../components/NotFound.tsx'
 import { useElementSize } from '../../modules/useElementSize.ts'
-import { audioMimetypes, markdownMimetypes } from './mimetypes.ts'
+import {
+  audioMimetypes,
+  markdownMimetypes,
+  officeMimetypes,
+} from './mimetypes.ts'
 import type Files from '../../models/public/Files.ts'
 
 import '../../form.css'
 import '@jdominguezg89/react-doc-viewer/dist/index.css'
 import styles from './index.module.css'
+
+const { MessageBar, MessageBarBody } = fluentUiReactComponents
 
 // the viewer is only used for a handful of mime types (images and PDFs use
 // native elements) and pulls a large bundle, so it loads on demand — the
@@ -26,6 +34,7 @@ const DocViewer = lazy(() => import('./Viewer.tsx'))
 export const FilePreview = ({ from }: { from: string }) => {
   const { fileId } = useParams({ strict: false })
   const previewRef = useRef<HTMLDivElement>(null)
+  const { formatMessage } = useIntl()
 
   const res = useLiveQuery(`SELECT * FROM files WHERE file_id = $1`, [fileId])
   const row: Files | undefined = res?.rows?.[0] as Files | undefined
@@ -58,22 +67,23 @@ export const FilePreview = ({ from }: { from: string }) => {
     row.mimetype &&
     [
       'text/csv',
-      'application/vnd.oasis.opendocument.text',
-      'application/msword',
-      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      ...officeMimetypes,
       'text/htm',
       'text/html',
-      'application/vnd.ms-powerpoint',
-      'application/vnd.openxmlformats-officedocument.presentationml.presentation',
       'text/plain',
       ...markdownMimetypes,
       ...audioMimetypes,
-      'application/vnd.ms-excel',
-      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       'video/mp4',
       'video/quicktime',
       'video/x-msvideo',
     ].includes(row.mimetype)
+  // shown by Microsoft's online service, which fetches the file by its url
+  const isOfficeFile = officeMimetypes.some(
+    (mimetype) => mimetype === row.mimetype,
+  )
+  const isAudioFile = audioMimetypes.some(
+    (mimetype) => mimetype === row.mimetype,
+  )
   const isNotViewable = !isImage && !isPdf && !isReactDocViewable
 
   return (
@@ -117,21 +127,40 @@ export const FilePreview = ({ from }: { from: string }) => {
           />
         )}
         {isReactDocViewable && row.url && (
-          <div className={styles.object}>
-            <Suspense fallback={<Loading />}>
-              <DocViewer
-                key={width ?? 0}
-                documents={[
-                  {
-                    uri: row.url,
-                    fileType: row.mimetype ?? undefined,
-                  },
-                ]}
-                config={{ header: { disableHeader: true } }}
-                className={styles.docViewer}
-              />
-            </Suspense>
-          </div>
+          <>
+            {isOfficeFile && (
+              <div className={styles.microsoftNote}>
+                <MessageBar intent="info">
+                  <MessageBarBody>
+                    {formatMessage({
+                      id: 'filePreviewMicrosoftViewerNote',
+                      defaultMessage:
+                        'Der Online-Dienst von Microsoft zeigt dieses Dokument an. Er erhält dazu die URL der Datei und lädt sie herunter. Das geht nur online.',
+                    })}
+                  </MessageBarBody>
+                </MessageBar>
+              </div>
+            )}
+            <div
+              className={
+                isOfficeFile || isAudioFile ? styles.docViewerArea : styles.object
+              }
+            >
+              <Suspense fallback={<Loading />}>
+                <DocViewer
+                  key={width ?? 0}
+                  documents={[
+                    {
+                      uri: row.url,
+                      fileType: row.mimetype ?? undefined,
+                    },
+                  ]}
+                  config={{ header: { disableHeader: true } }}
+                  className={styles.docViewer}
+                />
+              </Suspense>
+            </div>
+          </>
         )}
         {isNotViewable && (
           <div

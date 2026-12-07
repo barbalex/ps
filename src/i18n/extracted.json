@@ -2111,6 +2111,9 @@
   "fileDownloadFailed": {
     "defaultMessage": "Datei konnte nicht heruntergeladen werden"
   },
+  "filePreviewMicrosoftViewerNote": {
+    "defaultMessage": "Der Online-Dienst von Microsoft zeigt dieses Dokument an. Er erhält dazu die URL der Datei und lädt sie herunter. Das geht nur online."
+  },
   "filesOfflineHint": {
     "defaultMessage": "Erlaubt Offline-Dateien: Benutzer markieren einzelne Dateien im Datei-Formular, Designer alle Dateien einer Tabelle in der Stufen-Konfiguration. Ohne diese Einstellung werden keine Dateien offline gespeichert."
   },

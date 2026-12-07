@@ -26,7 +26,9 @@ import {
  * Office files go through Microsoft's online viewer: an iframe whose src
  * carries the file's public url, which Microsoft then fetches. The second
  * test asserts what leaves for Microsoft and answers its page with a
- * stand-in, so it needs no network.
+ * stand-in, so it needs no network. A note above the preview tells the
+ * user; the tests assert it is there for an Office file and not for a
+ * text file.
  *
  * The last test needs the service worker, which the dev server does not
  * install. Run it against the production build, as marker-symbols.spec.ts
@@ -101,6 +103,10 @@ const fileUrl = (name: string) =>
 const viewer = (page: Page) => page.locator('#react-doc-viewer')
 const previewUrl = (id: string) =>
   `/data/projects/${E2E_PROJECT_ID}/files/${id}/preview?panes=data`
+// the note above an Office file's preview, in the language of the browser —
+// English in these runs
+const microsoftNote = (page: Page) =>
+  page.getByText(/Microsoft.s online service shows this document/)
 
 async function ensureE2eData() {
   userId = await ensureUser({
@@ -218,6 +224,12 @@ const files = {
     mimetype: 'video/mp4',
     body: 'not a real video: only the element is asserted',
   },
+  audio: {
+    id: '67000000-0000-7000-8000-000000000013',
+    name: 'sound.mp3',
+    mimetype: 'audio/mpeg',
+    body: 'not a real audio file: only the element is asserted',
+  },
   // the first bytes of a DOCX container: nothing in the browser parses the
   // file, only its url goes out
   docx: {
@@ -259,6 +271,8 @@ test.describe('file preview', () => {
       await expect(viewer(page)).toContainText('e2e plain text', {
         timeout: 120_000,
       })
+      // a file the viewer renders itself has no note
+      await expect(microsoftNote(page)).toHaveCount(0)
     })
 
     await test.step('Markdown', async () => {
@@ -291,6 +305,22 @@ test.describe('file preview', () => {
         fileUrl(files.video.name),
       )
     })
+
+    await test.step('audio', async () => {
+      await previewFile(page, files.audio)
+      const audio = viewer(page).locator('audio')
+      await expect(audio).toHaveAttribute('controls', '')
+      // the control is centred in the viewer's area: the renderer stretches
+      // to it, embedded in the page too
+      const [control, area] = await Promise.all([
+        audio.boundingBox(),
+        viewer(page).boundingBox(),
+      ])
+      if (!control || !area) throw new Error('the audio control has no box')
+      expect(
+        Math.abs(control.y + control.height / 2 - (area.y + area.height / 2)),
+      ).toBeLessThan(2)
+    })
   })
 
   // An Office file is shown by Microsoft's online viewer: the library puts
@@ -319,6 +349,17 @@ test.describe('file preview', () => {
 
     await previewFile(page, files.docx)
 
+    // said above the document: Microsoft's service shows it and fetches it
+    await expect(microsoftNote(page)).toBeVisible()
+    // and the document fills the area below the note — sized by its
+    // content, an iframe is 150px, which is what it was
+    const [note, iframe] = await Promise.all([
+      microsoftNote(page).boundingBox(),
+      viewer(page).locator('#msdoc-iframe').boundingBox(),
+    ])
+    if (!note || !iframe) throw new Error('the note or the iframe has no box')
+    expect(iframe.height).toBeGreaterThan(300)
+    expect(iframe.y).toBeGreaterThanOrEqual(note.y + note.height)
     const src =
       'https://view.officeapps.live.com/op/embed.aspx?src=http%3A%2F%2Flocalhost%3A5176%2Fe2e-attachments%2Freport.docx'
     // as above: the first visit waits for the initial sync
