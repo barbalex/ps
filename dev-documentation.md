@@ -4007,8 +4007,9 @@ only where the answer carries none.
   with a companion's sign-in waiting at the auth server. Google's and
   Microsoft's buttons hand the auth server its own address (200, and the
   browser goes on to the provider's page); the same check, before the fix,
-  `Invalid callbackURL`. What follows the provider's page is the owner's
-  hand, after the web app's deploy.
+  `Invalid callbackURL`. The same on production with 0.1.200, the web app
+  deployed the same day. What follows the provider's page is the owner's
+  hand.
 - Production, on 5 December 2026, after the deploys — without an account:
   health; the companions' list answered 401; a signed-out browser was sent
   to the app's sign-in with the way back; the page that says no, in German;

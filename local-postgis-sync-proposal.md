@@ -1191,7 +1191,9 @@ yet: no installer.
   signed in, it takes the browser back to the consent page after the
   sign-in, and to no other address (`src/modules/whereNext.ts`). The settings
   list the account's companions — the name, the last use — and end one
-  behind a confirmation (`e2e/desktopCompanions.spec.ts`).
+  behind a confirmation (`e2e/desktopCompanions.spec.ts`). With a provider,
+  the page put this app's origin in front of that address until 7 December
+  2026 — found by the owner's hand on a Mac (below).
 - **The main process is the vault.** Electron's `safeStorage` is an
   encryption, not a keychain: the credential lies in `credential.bin` under
   the user data, encrypted with the operating system's key, the user's alone
@@ -1224,6 +1226,18 @@ yet: no installer.
   ended on the server, the database kept. Twenty-two checks. QGIS's
   run-through passes against that agent: four layers at once in 1.2 s, a
   move saved in 23 ms, the server's row back in 3.1 s.
+- **Found by the owner's hand (2026-12-07), on a Mac and on Windows, from
+  installed companions.** Signed out of the app in that browser, Google's
+  button sent the auth server `callbackURL` with the app's origin in front
+  of the consent page's address — `https://promote-species.apphttps://auth…`
+  —, which it refuses: `Invalid callbackURL`. With a password the address
+  passed as it was, and the shell's check plays the browser's part below the
+  app's page: neither saw it. Since, both providers' buttons take the same
+  decision as the page does after a sign-in (`addressOfNext`,
+  `src/modules/whereNext.ts`): seen failing and passing in a real Chromium
+  on the dev stack, and by request against the dev auth server. Deployed
+  with the web app the same day, as 0.1.200, and seen there in a real
+  Chromium as far as the providers' pages.
 - **A third fault, from the same run: the shell did not end on SIGTERM** —
   the signal a logout sends — while no agent ran. The quit the system asks
   for is cancelled to end the agent first, and asked for again; with nothing
@@ -1244,8 +1258,10 @@ yet: no installer.
   chapter 23). Found there after the first deploy: behind Caddy two of its
   baseline headers arrived twice on the sign-in's pages, which send their own.
   Caddy defers the two since, and the backend was deployed a second time.
-- **Not yet.** Firefox and Safari on the consent page. Sleep and wake, a
-  proxy, and a store Electron does not find: the hardening's, part 4.
+- **Not yet.** Firefox and Safari on the consent page; the whole way by the
+  owner's hand on macOS and on Windows, since the web app's deploy. Sleep
+  and wake, a proxy, and a store Electron does not find: the hardening's,
+  part 5.
 
 **State of phase B, part 3 (2026-12-05; its languages on 2026-12-06).** The
 window, built and working from the checkout against the dev stack: it says
@@ -1426,7 +1442,8 @@ install script of both makes Chromium's sandbox work, which a plain archive
 cannot on Ubuntu 24.04 and later —; unsigned until the signing accounts
 exist; Apple Silicon and Windows on x64, the machines the owner can test;
 and updates that say so and open the download. Not for users: none is
-signed, and no installer was installed by a package manager.
+signed. Installed by the owner on 7 December 2026, on all three systems
+(below).
 
 - **One product.** "PS GIS companion", its executable, its desktop entry and
   its window's class `ps-gis-companion` — the name the task manager was
@@ -1502,11 +1519,22 @@ signed, and no installer was installed by a package manager.
   workflow's first run since, the Windows build carries the Linux build's
   456 app files, byte for byte. The pre-release's Windows installer keeps
   its CRLF.
-- **Not yet.** An install by a package manager — the sandbox on —, which
-  needs the administrator's hand; the dmg's and the exe's app started by
-  anyone; signing and notarization; "update needed" when the server refuses
-  a shape, for the server sends no marker for it yet; and the line about a
-  newer companion in the window, which needs a second release.
+- **Installed by hand (2026-12-07, the owner) — on all three systems.**
+  Linux: the deb built here, 0.0.1, with the package manager — "works
+  fine"; read off the machine, the script's work is there (the link, the
+  entry, the AppArmor profile), and the helper without setuid, for user
+  namespaces work on that kernel; updated to the published 0.1.0 the same
+  day. macOS: the dmg, after the quarantine was lifted by a command — no
+  visual way was found on the Mac. Windows: the exe. On macOS and on
+  Windows the sign-in with Google came to the app's sign-in page and no
+  further — the web app's doing, fixed and deployed as 0.1.200 the same day
+  (part 2).
+- **Not yet.** The whole way by the owner's hand on macOS and on Windows,
+  since the deploy; the rpm, installed by nobody; signing and notarization;
+  "update needed" when the server refuses a shape, for the server sends no
+  marker for it yet; and the line about a newer companion in the window by
+  anyone's eye — it was there to see on the owner's Linux for a while, with
+  0.0.1 installed and 0.1.0 published.
 
 ### C. Supported release (5–8 days)
 
@@ -1867,6 +1895,14 @@ result. The estimates are judgments.
 
 ## History
 
+- **2026-12-07, installed by hand — and the way back from a provider.** The
+  owner installed the deb on Linux ("works fine"), the dmg on macOS — where
+  Gatekeeper offered no visual way, and the quarantine was lifted by a
+  command —, and the exe on Windows. With Google, the app's sign-in page
+  put its own origin in front of the auth server's address, and the auth
+  server refused the callback. Since, the providers' buttons take the
+  hand-over's decision, as the page does after a password sign-in; the web
+  app was deployed as 0.1.200.
 - **2026-12-07, the same bytes on every system.** The Windows build of the
   first pre-release carried CRLF in its text files, for Windows checks a
   `text=auto` file out with its own ending. Since, one line in

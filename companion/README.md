@@ -26,7 +26,8 @@ while the sync is paused and after the window is closed; QGIS's run-through
 passes against the agent the shell started. The tray was seen on the owner's
 desktop (KDE Plasma). An installer's Electron is meant to start with its
 Chromium sandbox on, and the deb's install script makes that possible
-(Installers); installed by a package manager, that start is still to see.
+(Installers); installed by the owner on Linux, it works (Open, "Installed
+by hand").
 
 **Phase B, part 2: the desktop sign-in**, from this checkout against the
 development stack. Sign in opens the browser on the auth server's consent
@@ -36,10 +37,13 @@ only where it has none, which the window says. The app's settings list the
 companions and end their sign-in. The shell's check plays the browser's part
 with requests (Tests); the sign-in was seen once as a person makes it, with
 the real shell and a real Chromium — the run that found what requests could
-not (Open). The server's side is on production since 5 December 2026 — the
-table applied by hand, in one transaction, before the image that reads it was
-deployed (dev-documentation.md, chapter 23, "Production"); from a checkout
-the companion still reaches the development stack only, an installed one
+not. The owner's hand on a Mac found one more: signed out of the app in the
+browser, its Google button sent the auth server a callback it refuses —
+fixed in the web app, deployed as 0.1.200 the same day (Open). The
+server's side is on production since 5 December 2026 — the table applied
+by hand, in one transaction, before the image that reads it was deployed
+(dev-documentation.md, chapter 23, "Production"); from a checkout the
+companion still reaches the development stack only, an installed one
 reaches production (Installers).
 
 **Phase B, part 3: the window.** It says what the companion is for — in three
@@ -70,11 +74,12 @@ and it looks for a newer release — the window says so, with the way to the
 installer. Here, the deb was built and unpacked, and its app ran the shell's
 check against the development stack; the workflow's deb carries the same
 files. Read here too, none installed: the rpm inside out, the app on the
-dmg, the files in the exe (Installers). Not seen: an install by a package
-manager, and the dmg's and the exe's app started.
+dmg, the files in the exe (Installers). Then installed by the owner, on
+7 December 2026, on all three systems: the deb on Linux, the dmg on
+macOS — Gatekeeper lifted by a command —, the exe on Windows (Open,
+"Installed by hand").
 
-Not for users yet: the installers are not signed, and none was installed by
-hand.
+Not for users yet: the installers are not signed.
 
 ## Requirements
 
@@ -419,9 +424,12 @@ bytes on all three; this one's Windows installer keeps its CRLF.
 
 **Not signed.** Windows shows SmartScreen's "unrecognized app" (More info →
 Run anyway); macOS Gatekeeper refuses at first — System Settings → Privacy &
-Security → Open Anyway — and may ask for the keychain's password when the
-companion keeps its key. The configuration keeps the places for signing
-(Open).
+Security → Open Anyway is the way — and may ask for the keychain's password
+when the companion keeps its key. Where the system offers no such way, the
+quarantine can be lifted by hand instead, as the owner's was on 7 December
+2026 — with `xattr`, for instance:
+`xattr -rd com.apple.quarantine "/Applications/PS GIS companion.app"`.
+The configuration keeps the places for signing (Open).
 
 ## Connect a GIS
 
@@ -705,12 +713,18 @@ process the state in words and the bridge (the same two hold it).
 
 - The tray was seen on one desktop only (KDE Plasma): on one without a host
   for it closing the window quits, by design — not seen.
-- Chromium's sandbox off in a checkout (above). An installed companion is
-  meant to start with it on — the deb's and the rpm's install script makes
-  that possible —, but no installer was installed by a package manager
-  yet: that start is still to see.
-- The real browser was Chromium, driven by a script: Firefox and Safari, and
-  the owner's own hand on the consent page, are still to see it.
+- Chromium's sandbox off in a checkout (above). An installed companion
+  starts with it on: the deb's, installed by the owner on Linux, works —
+  which says so, for Electron does not start without a working sandbox. Its
+  script found user namespaces working there and left the helper without
+  setuid; the AppArmor profile is in place. The dmg's and the exe's started
+  on the owner's Mac and on Windows; the rpm was installed by nobody.
+- The real browser was Chromium, driven by a script. The owner's hand: the
+  installed companion on Linux "works fine" (what was clicked was not
+  noted); on macOS and on Windows, before the web app's deploy, the way
+  came to the app's sign-in page with Google, and no further. Firefox and
+  Safari by a script, and the whole way on macOS and on Windows since, are
+  still to see.
 - Removing the local database from the window is built, and was run by the
   shell's check; not yet by a person's hand, with a GIS connected while it
   happens.
@@ -733,24 +747,31 @@ process the state in words and the bridge (the same two hold it).
 - A `sent` edit whose row never arrives stays `sent`; the status shows it.
 - Fifteen client warnings about a 409 without a shape-handle header came in
   one run, while other clients subscribed to the same shapes; not investigated.
-- **The installers were not installed by hand.** The deb was built here and
-  unpacked, and its app ran the shell's check — with the sandbox off, as an
-  unpacked helper is not setuid; the workflow's deb, published in
-  `companion-v0.1.0`, carries the same files. The rpm was read here to its
-  last file, the dmg and the exe as far as a Linux machine's tools reach
-  (Installers) — and none of the four was installed, by a package manager
-  or by a person: the start with the sandbox on, and the dmg's and the
-  exe's app at all, are still to see.
+- **Installed by hand (7 December 2026, the owner) — on all three
+  systems.** Linux: the deb built here, 0.0.1, with the package manager —
+  "works fine". Read off the machine: the link `/usr/bin/ps-gis-companion`
+  through alternatives, the desktop entry, and the AppArmor profile at
+  `/etc/apparmor.d/ps-gis-companion`; updated to the published 0.1.0 the
+  same day. macOS: the dmg installed after the quarantine was lifted by a
+  command (Installers). Windows: the exe installed. On macOS and on
+  Windows the sign-in with Google ended in `Invalid callbackURL` — the web
+  app's doing, fixed and deployed as 0.1.200 the same day, and seen in a
+  real Chromium on production as far as the providers' pages. Still to do:
+  the whole way by the owner's hand on macOS and on Windows since.
 - **Signing and notarization**: there are no accounts yet. The
   configuration keeps the places — the identity, the certificate, the
   notarization —, and until then Windows shows SmartScreen's warning and
-  macOS Gatekeeper's, as their documentation says: not seen.
+  macOS Gatekeeper's, as their documentation says. Gatekeeper's the owner
+  met on 7 December 2026: no visual way found on the Mac, the quarantine
+  lifted by a command; SmartScreen's waits for the first install on
+  Windows.
 - **A newer companion**: with `companion-v0.1.0` published, the main
   process's own check — its module, run by a script here — was run against
   the repository's real releases: it finds nothing newer for 0.1.0, and for
   an older companion the release's page on Linux, the dmg on Apple Silicon
-  and the exe on Windows on x64. The window's line was not seen yet: it
-  needs a second release.
+  and the exe on Windows on x64. The window's line was not seen by anyone
+  yet: it was there to see on the owner's Linux while 0.0.1 was installed
+  and 0.1.0 published, until the update to 0.1.0.
 - **What ships**: Electron with every language it comes with; the packages
   under Apache-2.0 and MIT, and PostGIS under GPL-2.0-or-later, inside
   `@electric-sql/pglite-postgis` — for the owner to look at before a
