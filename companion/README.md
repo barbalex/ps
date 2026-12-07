@@ -497,8 +497,38 @@ of two of them — and `CREATE OR REPLACE VIEW` adds a column at the end only
 directory, and the one test of an earlier companion wrote its rows onto the
 new views: no check had applied the file over what the release before left.
 The database is as 0.1.1 left it, for the file's statements hold in one
-transaction. Until the next release a companion with data from before
-starts only over an empty data directory: remove the local data first.
+transaction; `companion-v0.1.3` starts over it.
+
+The fourth is `companion-v0.1.3`, of 7 December 2026: the companion starts
+on a database an earlier companion made (above), and the shell's check asks
+the development stack before it starts (Tests). What was read of it, none
+of it installed:
+
+- The deb holds every file under the agent's and the shell's `src/` — 44 —
+  and its whole build — five files — as this checkout's, byte for byte, and
+  its app says 0.1.3. In the schema shipped, the three views the layers read
+  are made through `ps_gis.replace_view`; in the generator, a view is
+  dropped with `IF EXISTS`. No text file of the app's own carries CRLF;
+  seven of one package do, as before.
+- The exe holds the same app as the deb: 456 files, byte for byte, none
+  only on one side.
+- The dmg holds the agent's `gis-schema.sql`, `fieldViews.ts`, `main.ts`,
+  `database.ts` and the shared shape definitions, the main process's build,
+  the preload and the window's script, byte for byte; its app says 0.1.3.
+- The rpm: `ps-companion` 0.1.3-1, 538 files, every one agreeing with the
+  digest in its header; six files of the agent's as this checkout's; its
+  install scripts have the deb's lines.
+- Every checksum in `SHA256SUMS` agrees with its file, and the sha512 in
+  each of the three update files is its file's.
+- The main process's release check finds nothing newer for 0.1.3, and for a
+  0.1.2 and a 0.1.1 companion the release's page on Linux, the dmg on Apple
+  Silicon and the exe on Windows on x64; each address answers, with the
+  published file's size.
+- The agent as shipped — the deb's files, under the Electron it ships with
+  — opened a directory that the agent of 0.1.1 had synced on the development
+  stack: `schema: exists`, the layers of 0.1.1 dropped and a subproject's
+  made, listening 2.1 seconds after the start; a GIS connection read its 22
+  layers. And the shell's check on the extracted app: ten of ten.
 
 **Not signed.** Windows shows SmartScreen's "unrecognized app" (More info →
 Run anyway); macOS Gatekeeper refuses at first — System Settings → Privacy &
@@ -846,6 +876,9 @@ answer: before anything is launched it asks the auth server, PostgREST and
 the sync proxy, and names each that does not answer, with how it is started
 (`test/desktop/setup.ts`, the configuration's `globalSetup`). Seen with the
 proxy down — it names only the proxy, in a second — and with it up.
+
+With `PS_DESKTOP_EXECUTABLE`, the same ten runs were made on the app the
+0.1.3 deb unpacks: ten of ten (Installers).
 
 ## Layout
 

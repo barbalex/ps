@@ -1718,6 +1718,26 @@ signed. Installed by the owner on 7 December 2026, on all three systems
   - For the releases after: a test holds the shape of each release before
     (CLAUDE.md, Desktop companion), and before a release the database the
     release before made is opened by hand, with the agents of both.
+- **The fourth pre-release (2026-12-07): `companion-v0.1.3`**, for the start
+  over an earlier companion's database and for the shell's check asking the
+  stack first (both above). Read here, none of it installed: the deb holds
+  every file under `src/` — 44 — and its whole build as this checkout's,
+  byte for byte, and its app says 0.1.3, with the three views made through
+  `ps_gis.replace_view` in the schema shipped and the drop `IF EXISTS` in
+  the generator; the Windows app's 456 files are the deb's, byte for byte;
+  the dmg holds the agent's files and the build, byte for byte, and says
+  0.1.3; the rpm is `ps-companion` 0.1.3-1, its 538 files agreeing with
+  their digests, six of the agent's as this checkout's, its install scripts
+  the deb's; every checksum in `SHA256SUMS` and every sha512 in the three
+  update files is its file's; the main process's release check finds nothing
+  newer for 0.1.3, and for a 0.1.2 and a 0.1.1 companion the release's page
+  on Linux, the dmg on Apple Silicon and the exe on Windows on x64, each
+  address answering with the published file's size. The agent as shipped —
+  the deb's files, under the Electron it ships with — opened a directory
+  that the agent of 0.1.1 had synced on the development stack: `schema:
+  exists`, the layers of 0.1.1 dropped and a subproject's made, listening
+  2.1 seconds after the start. The shell's check on the extracted app:
+  ten of ten.
 - **Not yet.** The agent up by the owner's hand on macOS and on Windows,
   since the fix — `companion-v0.1.1` carries it; the tray's image on a Mac
   as sized for the menu bar since, by the owner's eye — `companion-v0.1.2`
@@ -2087,6 +2107,16 @@ result. The estimates are judgments.
 
 ## History
 
+- **2026-12-07, the same night: the fourth pre-release, `companion-v0.1.3`**,
+  for the start over an earlier companion's database and for the shell's
+  check asking the stack before it starts. Read here, none of it installed:
+  the deb, the dmg and the exe hold the agent's files and the build as this
+  checkout's, byte for byte; the rpm's files agree with their digests; the
+  checksums and the update files' digests are the files'; a 0.1.1 and a
+  0.1.2 companion find 0.1.3 on every system. The agent as shipped opened a
+  directory that the agent of 0.1.1 had synced — `schema: exists`, the
+  layers of a subproject made, listening 2.1 seconds after the start —, and
+  the shell's check passed on the extracted app, ten of ten.
 - **2026-12-07, the same evening: 0.1.2 did not start on a database that
   0.1.1 had made.** By the owner's hand, on Linux: `cannot change name of
   view column "level" to "subproject_id"`. The three views the layers read
