@@ -16,6 +16,7 @@ import type { CompanionView } from '../../src/main/bridge.ts'
 import type { CompanionApi } from '../../src/main/preload.ts'
 import { GIS_KEYS, GIS_SHAPES, sizeOf } from '../../src/renderer/format.ts'
 import { texts } from '../../src/renderer/texts.ts'
+import { STACK, packaged } from './stack.ts'
 
 /**
  * The shell as built — the sign-in, the tray, the window and the agent in a
@@ -23,7 +24,9 @@ import { texts } from '../../src/renderer/texts.ts'
  * stack (CLAUDE.md). It takes the window's place on the desktop while it
  * runs.
  *
- *   npm run build && npm run test:desktop    the development stack must run
+ *   npm run build && npm run test:desktop    the development stack must run,
+ *                                            the sync proxy included: the
+ *                                            check does not start without it
  *   PS_DESKTOP_NO_SANDBOX=1                  where Chromium's sandbox cannot
  *                                            start (README, The shell)
  *   PS_DESKTOP_EXECUTABLE=<path>             a packaged companion instead of
@@ -64,9 +67,7 @@ const versionOfThePackage = async () =>
       version: string
     }
   ).version
-/** a packaged companion, where one is named: its executable, not the checkout's Electron */
-const packaged = process.env.PS_DESKTOP_EXECUTABLE?.trim() || null
-const AUTH = process.env.PS_AUTH_URL ?? 'http://localhost:3003'
+const AUTH = STACK.auth
 const APP = 'http://localhost:5176'
 /** the development stack's preview user (CLAUDE.md, Dev login) */
 const EMAIL = 'test@test.ch'
@@ -118,8 +119,8 @@ const startShell = async (
         {}
       : {
           PS_AUTH_URL: AUTH,
-          PS_ELECTRIC_URL: 'https://localhost:3001/v1/shape',
-          PS_POSTGREST_URL: 'http://localhost:3002',
+          PS_ELECTRIC_URL: STACK.shape,
+          PS_POSTGREST_URL: STACK.postgrest,
           PS_APP_ORIGIN: APP,
         }),
       ...env,
