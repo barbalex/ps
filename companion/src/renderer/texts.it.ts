@@ -143,7 +143,7 @@ export const it: Texts = {
     ['Le caselle di spunta', 'come sono'],
   ],
   layersHow:
-    'Un layer per progetto e livello del luogo, nominato come li nomina l’app: il progetto, poi il livello, poi la forma — apflora_populations_points, apflora_population_actions_points, apflora_population_checks_points. Le aree dei progetti sono projects.',
+    'Un layer per progetto, sottoprogetto e livello del luogo, nominato come li nomina l’app: il progetto, poi il sottoprogetto, poi il livello, poi la forma — apflora_migrated_abies_alba_mill_populations_points, apflora_migrated_abies_alba_mill_population_actions_points, apflora_migrated_abies_alba_mill_population_checks_points. Le aree dei progetti sono projects.',
   layersHere: 'I layer di questo database:',
   key: (column: string) => `chiave ${column}`,
   fromGis:

@@ -48,17 +48,18 @@ export const AREA =
 
 /**
  * The layers of the fixture, as their views are named (src/agent/fieldViews.ts):
- * the project "Test Project" with its two levels, named in English —
- * Populations and Subpopulations for places, Population for actions and
- * checks. Only the shapes the fixture has rows for.
+ * the project "Test Project", its subproject "A subproject", with the
+ * project's two levels, named in English — Populations and Subpopulations for
+ * places, Population for actions and checks. Only the shapes the fixture has
+ * rows for.
  */
 export const views = {
-  placesPoints: 'test_project_populations_points',
-  placesPolygons: 'test_project_populations_polygons',
+  placesPoints: 'test_project_a_subproject_populations_points',
+  placesPolygons: 'test_project_a_subproject_populations_polygons',
   /** the child, a place of the second level */
-  childPoints: 'test_project_subpopulations_points',
-  actionsPoints: 'test_project_population_actions_points',
-  checksPolygons: 'test_project_population_checks_polygons',
+  childPoints: 'test_project_a_subproject_subpopulations_points',
+  actionsPoints: 'test_project_a_subproject_population_actions_points',
+  checksPolygons: 'test_project_a_subproject_population_checks_polygons',
 } as const
 
 /** a project with two place levels, a place of each kind, an action and a check */
@@ -210,8 +211,8 @@ const oursSql = `
 /**
  * Empties the tables the fixture uses — and what refers to them — fills them
  * anew, and brings the layers in line: the views of the fixture exist, and
- * no other. A layer stays while its level has rows (fieldViews.ts), so what
- * a test added is dropped here first.
+ * no other. A layer stays while its level is configured and its subproject is
+ * there (fieldViews.ts), so what a test added is dropped here first.
  */
 export const resetFixture = async (
   db: Pick<PGlite, 'query' | 'exec' | 'transaction'>,

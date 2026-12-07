@@ -144,7 +144,7 @@ export const fr: Texts = {
     ['Les cases à cocher', 'comme elles sont'],
   ],
   layersHow:
-    'Une couche par projet et niveau de lieu, nommée comme l’application la nomme: le projet, puis le niveau, puis la forme — apflora_populations_points, apflora_population_actions_points, apflora_population_checks_points. Les périmètres des projets sont projects.',
+    'Une couche par projet, sous-projet et niveau de lieu, nommée comme l’application la nomme: le projet, puis le sous-projet, puis le niveau, puis la forme — apflora_migrated_abies_alba_mill_populations_points, apflora_migrated_abies_alba_mill_population_actions_points, apflora_migrated_abies_alba_mill_population_checks_points. Les périmètres des projets sont projects.',
   layersHere: 'Les couches de cette base de données:',
   key: (column: string) => `clé ${column}`,
   fromGis:

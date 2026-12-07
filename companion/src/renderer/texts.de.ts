@@ -144,7 +144,7 @@ export const de: Texts = {
     ['Die Kontrollkästchen', 'wie sie sind'],
   ],
   layersHow:
-    'Ein Layer pro Projekt und Ort-Stufe, benannt wie die App ihn benennt: das Projekt, dann die Stufe, dann die Form — apflora_populations_points, apflora_population_actions_points, apflora_population_checks_points. Die Projektgebiete sind projects.',
+    'Ein Layer pro Projekt, Teilprojekt und Ort-Stufe, benannt wie die App ihn benennt: das Projekt, dann das Teilprojekt, dann die Stufe, dann die Form — apflora_migrated_abies_alba_mill_populations_points, apflora_migrated_abies_alba_mill_population_actions_points, apflora_migrated_abies_alba_mill_population_checks_points. Die Projektgebiete sind projects.',
   layersHere: 'Die Layer dieser Datenbank:',
   key: (column: string) => `Schlüssel ${column}`,
   fromGis:

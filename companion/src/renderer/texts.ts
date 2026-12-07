@@ -163,9 +163,9 @@ export const en = {
     ],
     ['The checkboxes', 'as they are'],
   ] as readonly (readonly [string, string])[],
-  /** how the layers are named — one per project and place level (src/agent/fieldViews.ts) */
+  /** how the layers are named — one per project, subproject and place level (src/agent/fieldViews.ts) */
   layersHow:
-    'One layer per project and place level, named as the app names them: the project, then the level, then the shape — apflora_populations_points, apflora_population_actions_points, apflora_population_checks_points. The project areas are projects.',
+    'One layer per project, subproject and place level, named as the app names them: the project, then the subproject, then the level, then the shape — apflora_migrated_abies_alba_mill_populations_points, apflora_migrated_abies_alba_mill_population_actions_points, apflora_migrated_abies_alba_mill_population_checks_points. The project areas are projects.',
   /** what the agent says exists — under it, the layers by name */
   layersHere: 'The layers of this database:',
   key: (column: string) => `key ${column}`,

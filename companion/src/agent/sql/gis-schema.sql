@@ -5,11 +5,14 @@
 -- keeps working. The synced tables in public stay as the browser's SQL sets
 -- them up; this file adds one index and makes them read-only.
 --
--- The typed views a GIS edits — one per project, place level and geometry
--- type, with one column per configurable field of the app — depend on what
--- the sync delivered: the fields, the projects and their levels. They are
--- generated: src/agent/fieldViews.ts, which keeps the names of this file's
--- functions below.
+-- The typed views a GIS edits — one per project, subproject, place level and
+-- geometry type, with one column per configurable field of the app — depend
+-- on what the sync delivered: the fields, the projects, their subprojects and
+-- their levels. They are generated: src/agent/fieldViews.ts, which keeps the
+-- names of this file's functions below — and writes down, after each round
+-- that changed anything, what it brought the views in line with
+-- (ps_gis.field_views_state): where that is still so, the next has nothing to
+-- do.
 
 CREATE SCHEMA IF NOT EXISTS gis;
 CREATE SCHEMA IF NOT EXISTS ps_gis;
@@ -40,13 +43,14 @@ CREATE TABLE IF NOT EXISTS ps_gis.geometry_edits (
 CREATE UNIQUE INDEX IF NOT EXISTS geometry_edits_row
   ON ps_gis.geometry_edits (table_name, row_id);
 
--- ── the name of a layer: its project, then its place level ─────────────────
--- A layer's name is the project's name, then the level's, as plain
--- identifiers: apflora_populations. The level's name is taken in English
--- first, then German, French, Italian — the plural for places, the singular
--- for actions and checks, and the other where one is missing; a level without
--- a name yet is "level N". The rule lives here, once: fieldViews.ts names the
--- views by what these say, and adds nothing but a number where two read alike.
+-- ── the name of a layer: its project, its subproject, then its place level ──
+-- A layer's name is the project's name, then the subproject's, then the
+-- level's, as plain identifiers: apflora_migrated_abies_alba_mill_populations.
+-- The level's name is taken in English first, then German, French, Italian —
+-- the plural for places, the singular for actions and checks, and the other
+-- where one is missing; a level without a name yet is "level N". The rule
+-- lives here, once: fieldViews.ts names the views by what these say, and
+-- adds nothing but a number where two read alike.
 
 -- a name as a plain identifier: lower case and ASCII — umlauts as ae, oe, ue;
 -- ß as ss; æ, ø, å and their kin as they are written in ASCII; other accents
@@ -102,49 +106,115 @@ LANGUAGE sql IMMUTABLE AS $$
   END
 $$;
 
--- the layer of a project's level: the project's name, then the level's —
--- 44 characters at most, so that a view's name fits PostgreSQL's 63 beside
--- "_checks_polygons" and a number. The level's part is cut at 24; the
--- project's gives way to what is left.
-CREATE OR REPLACE FUNCTION ps_gis.layer(project uuid, lvl integer, plural boolean)
-RETURNS text
-LANGUAGE sql STABLE AS $$
+-- The rule is three functions, that a query may keep the cost down: a layer's
+-- name is cut to what a view's name has room for beside its own ending and a
+-- number, for PostgreSQL takes 63. `fit` is how long the layer's name may be
+-- for the view it names (fieldViews.ts says it): 53 beside "_points" of the
+-- places, 44 beside "_checks_polygons". The project's part and the level's
+-- are cut at 24; the subproject's takes what is left, 8 characters at the
+-- least — for less than that the level's gives way. The subproject's share is
+-- counted against the level's longer name, the plural's or the singular's, so
+-- that it is the same wherever a view's ending leaves the same room. The
+-- project's part is cut the same way for every layer of a project, whatever
+-- the subproject and the level: in a list sorted by name, a project's layers
+-- stay together.
+-- Before 7 December 2026 a layer was a project's level over all its
+-- subprojects, and took three arguments: that one goes.
+DROP FUNCTION IF EXISTS ps_gis.layer(uuid, integer, boolean);
+
+-- the parts of a layer's name, from the names it is made of: a function of
+-- the names alone, so that a query makes them once for a layer and names it
+-- for each of its views (layer_named) — a query that called a function with
+-- lookups for every view of every layer spent most of its time in the calls
+CREATE OR REPLACE FUNCTION ps_gis.layer_parts(project_name text, subproject_name text, level_plural text, level_singular text, lvl integer, plural boolean)
+RETURNS TABLE (project text, subproject text, level text, level_room integer)
+LANGUAGE sql IMMUTABLE ROWS 1 AS $$
   SELECT
-    ps_gis.cut(
-      coalesce(nullif(ps_gis.identifier(coalesce(
-        (SELECT pr.name FROM public.projects pr WHERE pr.project_id = project), '')), ''),
-        'project'),
-      greatest(1, 43 - char_length(lvl_name)))
-    || '_' || lvl_name
-  FROM (
-    SELECT coalesce(
-      nullif(ps_gis.cut(ps_gis.identifier(ps_gis.level_name(project, lvl, plural)), 24), ''),
-      ps_gis.identifier('level ' || coalesce(lvl::text, ''))) AS lvl_name
-  ) AS named
+    ps_gis.cut(coalesce(nullif(ps_gis.identifier(coalesce(project_name, '')), ''),
+      'project'), 24),
+    coalesce(nullif(ps_gis.identifier(coalesce(subproject_name, '')), ''),
+      'subproject'),
+    -- the level's name as asked; "level N" where none is given
+    coalesce(
+      nullif(ps_gis.cut(ps_gis.identifier(coalesce(
+        nullif(btrim(CASE WHEN plural THEN level_plural ELSE level_singular END), ''), '')), 24), ''),
+      ps_gis.identifier('level ' || coalesce(lvl::text, ''))),
+    -- the level's names as long as they come: the plural's or the singular's
+    greatest(
+      char_length(coalesce(
+        nullif(ps_gis.cut(ps_gis.identifier(coalesce(nullif(btrim(level_plural), ''), '')), 24), ''),
+        ps_gis.identifier('level ' || coalesce(lvl::text, '')))),
+      char_length(coalesce(
+        nullif(ps_gis.cut(ps_gis.identifier(coalesce(nullif(btrim(level_singular), ''), '')), 24), ''),
+        ps_gis.identifier('level ' || coalesce(lvl::text, '')))))
 $$;
 
+-- a layer's name for a view its parts have so much room for
+CREATE OR REPLACE FUNCTION ps_gis.layer_named(project text, subproject text, level text, level_room integer, fit integer)
+RETURNS text
+LANGUAGE sql IMMUTABLE AS $$
+  SELECT
+    rtrim(project, '_')
+    || '_' || rtrim(ps_gis.cut(subproject,
+        greatest(8, fit - 2 - char_length(project) - level_room)), '_')
+    || '_' || rtrim(ps_gis.cut(level,
+        least(level_room, fit - 2 - char_length(project)
+          - least(char_length(subproject),
+            greatest(8, fit - 2 - char_length(project) - level_room)))), '_')
+$$;
+
+-- a layer's name: the project's, the subproject's and the level's names
+-- looked up, and made
+CREATE OR REPLACE FUNCTION ps_gis.layer(project uuid, subproject uuid, lvl integer, plural boolean, fit integer)
+RETURNS text
+LANGUAGE sql STABLE AS $$
+  SELECT ps_gis.layer_named(parts.project, parts.subproject, parts.level, parts.level_room, fit)
+  FROM ps_gis.layer_parts(
+    (SELECT pr.name FROM public.projects pr WHERE pr.project_id = project),
+    (SELECT s.name FROM public.subprojects s WHERE s.subproject_id = subproject),
+    ps_gis.level_name(project, lvl, true), ps_gis.level_name(project, lvl, false),
+    lvl, plural) AS parts
+$$;
+
+-- What the typed views were last brought in line with (fieldViews.ts): a word
+-- for the names the layers' are made from, and one for everything else they
+-- depend on — the rows that carry layers, the fields, the registry and the
+-- views. A round finds both as they were written and has nothing to do: with
+-- a layer per subproject there are many views, and the agent asks on every
+-- round.
+CREATE TABLE IF NOT EXISTS ps_gis.field_views_state (
+  one boolean PRIMARY KEY DEFAULT true CHECK (one),
+  names text NOT NULL,
+  rest text NOT NULL
+);
+
 -- The layers that exist, as fieldViews.ts made them. A view is known by what
--- it holds — its table, its project and level, its shape — and not by its
--- name, which follows the project's and the level's. The name it has is
--- written down all the same: it stays where the app no longer configures the
--- level and rows still carry it.
+-- it holds — its table, its project, its subproject and level, its shape —
+-- and not by its name, which follows the project's, the subproject's and the
+-- level's. The name it has is written down all the same: it stays where the
+-- app no longer configures the level and rows still carry it. A row with a
+-- project and no subproject is an earlier companion's: a layer was a
+-- project's level over all its subprojects, until 7 December 2026.
 CREATE TABLE IF NOT EXISTS ps_gis.gis_layers (
   view_name text PRIMARY KEY,
   table_name text NOT NULL CHECK (table_name IN ('places', 'actions', 'checks')),
   project_id uuid,
+  subproject_id uuid,
   level integer,
   shape text NOT NULL CHECK (shape IN ('points', 'lines', 'polygons')),
   layer text
 );
--- for a database that had the table before it had the column
+-- for a database that had the table before it had the columns
 ALTER TABLE ps_gis.gis_layers ADD COLUMN IF NOT EXISTS layer text;
+ALTER TABLE ps_gis.gis_layers ADD COLUMN IF NOT EXISTS subproject_id uuid;
 
 -- ── a synced row next to its edit: what the typed views read ──────────────
 -- The geometry is the edit's while the edit is pending or sent. A refused
--- edit shows the row again and its state, for inspection. The project and the
--- place's level come last: the typed views are one per project and level, and
--- filter on these — a plain comparison for every row, where the name of the
--- layer is made once per view (ps_gis.layer).
+-- edit shows the row again and its state, for inspection. The project, the
+-- subproject and the place's level come last: the typed views are one per
+-- project, subproject and level, and filter on these — a plain comparison
+-- for every row, where the name of the layer is made once per view
+-- (ps_gis.layer).
 
 CREATE OR REPLACE VIEW ps_gis.places_current AS
 SELECT
@@ -162,7 +232,8 @@ SELECT
   pr.name AS project,
   s.name AS subproject,
   parent.name AS parent,
-  pr.project_id
+  pr.project_id,
+  s.subproject_id
 FROM public.places p
 -- a place of the second level has a parent and no subproject of its own
 LEFT JOIN public.places parent ON parent.place_id = p.parent_id
@@ -188,6 +259,7 @@ SELECT
   pr.name AS project,
   s.name AS subproject,
   pr.project_id,
+  s.subproject_id,
   p.level
 FROM public.actions a
 LEFT JOIN public.places p ON p.place_id = a.place_id
@@ -214,6 +286,7 @@ SELECT
   pr.name AS project,
   s.name AS subproject,
   pr.project_id,
+  s.subproject_id,
   p.level
 FROM public.checks c
 LEFT JOIN public.places p ON p.place_id = c.place_id

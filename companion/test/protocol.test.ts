@@ -281,7 +281,12 @@ describe('an overview as the agent answers one', () => {
     bytes: 1234,
     projects: [{ id: AN_EDIT, name: 'A project', subprojects: 1, places: 3 }],
     edits: [edit],
-    layers: [{ name: 'apflora_populations_points', key: 'place_id' }],
+    layers: [
+      {
+        name: 'apflora_migrated_abies_alba_mill_populations_points',
+        key: 'place_id',
+      },
+    ],
   }
 
   it('is one with every field in its place', () => {
@@ -320,8 +325,16 @@ describe('an overview as the agent answers one', () => {
       { ...overview, edits: [{ ...edit, label: 7 }] },
       { ...overview, edits: [{ ...edit, geojson: { type: 'MultiPoint' } }] },
       // a layer is a name and a key, in a list
-      { ...overview, layers: 'apflora_populations_points' },
-      { ...overview, layers: [{ name: 'apflora_populations_points' }] },
+      {
+        ...overview,
+        layers: 'apflora_migrated_abies_alba_mill_populations_points',
+      },
+      {
+        ...overview,
+        layers: [
+          { name: 'apflora_migrated_abies_alba_mill_populations_points' },
+        ],
+      },
       { ...overview, layers: [{ name: 7, key: 'place_id' }] },
     ]) {
       expect(isOverview(notAnOverview)).toBe(false)

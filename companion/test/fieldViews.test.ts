@@ -2,8 +2,10 @@ import type { PGlite } from '@electric-sql/pglite'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
 import { syncFieldViews } from '../src/agent/fieldViews.ts'
+import { applyGisSchema } from '../src/agent/gis.ts'
 import {
   POINT,
+  POLYGON,
   asSync,
   createAgentDb,
   ids,
@@ -92,17 +94,18 @@ const inGis = async () => {
   return rows.map((row) => row.view)
 }
 
-/** what the database has, by name — with the project and level each holds */
+/** what the database has, by name — with the project, subproject and level each holds */
 const registered = async () => {
   const { rows } = await db.query<{
     view: string
     table: string
     project_id: string | null
+    subproject_id: string | null
     level: number | null
     shape: string
   }>(
     `SELECT view_name AS view, table_name AS table, project_id::text AS project_id,
-       level, shape
+       subproject_id::text AS subproject_id, level, shape
      FROM ps_gis.gis_layers ORDER BY view_name`,
   )
   return rows
@@ -126,8 +129,20 @@ const FIXTURE = [
 const collection = (geometry: string) =>
   `ST_ForceCollection(ST_SetSRID(ST_GeomFromText('${geometry}'), 4326))`
 
+/** a second subproject of the fixture's project, with one place: its own layer */
+const ANOTHER = '20000000-0000-7000-8000-000000000002'
+
+const addAnotherSubproject = (name = 'B') =>
+  asSync(
+    db,
+    `INSERT INTO subprojects (subproject_id, project_id, name)
+       VALUES ('${ANOTHER}', '${ids.project}', '${name}');
+     INSERT INTO places (place_id, subproject_id, level, name, geometry) VALUES
+       ('30000000-0000-7000-8000-000000000051', '${ANOTHER}', 1, 'B’s point', ${collection(POINT)});`,
+  )
+
 describe('the layers', () => {
-  it('are one per project and place level, for the shapes the rows have — and nothing else', async () => {
+  it('are one per project, subproject and place level, for the shapes the rows have — and nothing else', async () => {
     expect(await inGis()).toEqual(FIXTURE)
     expect((await registered()).map((row) => row.view)).toEqual(
       FIXTURE.filter((view) => view !== 'projects'),
@@ -139,6 +154,7 @@ describe('the layers', () => {
           view: views.placesPoints,
           table: 'places',
           project_id: ids.project,
+          subproject_id: ids.subproject,
           level: 1,
           shape: 'points',
         },
@@ -146,6 +162,7 @@ describe('the layers', () => {
           view: views.childPoints,
           table: 'places',
           project_id: ids.project,
+          subproject_id: ids.subproject,
           level: 2,
           shape: 'points',
         },
@@ -153,6 +170,7 @@ describe('the layers', () => {
           view: views.actionsPoints,
           table: 'actions',
           project_id: ids.project,
+          subproject_id: ids.subproject,
           level: 1,
           shape: 'points',
         },
@@ -166,21 +184,98 @@ describe('the layers', () => {
     expect(await sync()).toEqual(NOTHING)
   })
 
-  it('are named as the app names them — the project, the level in English, the shape', async () => {
-    const names = await db.query<{ name: string; layer: string }>(
-      `SELECT name, ps_gis.layer(project_id, 1, true) AS layer FROM projects
-       WHERE project_id = $1`,
+  it('are one per subproject: each shows its subproject’s rows only — a child in its parent’s', async () => {
+    await addAnotherSubproject()
+    expect((await sync()).created).toEqual([
+      'test_project_b_populations_points',
+    ])
+    const count = async (view: string) =>
+      (
+        await db.query<{ n: number }>(
+          `SELECT count(*)::int AS n FROM gis.${view}`,
+        )
+      ).rows[0]!.n
+    // a point and a polygon in the fixture's subproject; B's point in B's layer
+    expect(await count(views.placesPoints)).toBe(1)
+    expect(await count(views.placesPolygons)).toBe(1)
+    expect(await count('test_project_b_populations_points')).toBe(1)
+    // the child has a parent and no subproject of its own: it is in its
+    // parent's
+    const child = await db.query<{ subproject: string }>(
+      `SELECT subproject FROM gis.${views.childPoints}`,
+    )
+    expect(child.rows).toEqual([{ subproject: 'A subproject' }])
+    // B has no place of the second level, and so no layer of it
+    expect(
+      (await registered()).filter((row) => row.subproject_id === ANOTHER),
+    ).toEqual([
+      {
+        view: 'test_project_b_populations_points',
+        table: 'places',
+        project_id: ids.project,
+        subproject_id: ANOTHER,
+        level: 1,
+        shape: 'points',
+      },
+    ])
+    expect(await sync()).toEqual(NOTHING)
+  })
+
+  it('go with their subproject: one the sync takes away takes its layers, though the level stays configured', async () => {
+    await addAnotherSubproject()
+    await sync()
+    // as the sync brings it: the subproject's rows go, and the subproject
+    await asSync(
+      db,
+      `DELETE FROM places WHERE subproject_id = '${ANOTHER}';
+       DELETE FROM subprojects WHERE subproject_id = '${ANOTHER}';`,
+    )
+    expect((await sync()).dropped).toEqual([
+      'test_project_b_populations_points',
+    ])
+    expect(await inGis()).toEqual(FIXTURE)
+    expect(
+      (await registered()).filter((row) => row.subproject_id === ANOTHER),
+    ).toEqual([])
+  })
+
+  it('are named as the app names them — the project, the subproject, the level in English, the shape', async () => {
+    const names = await db.query<{
+      project: string
+      subproject: string
+      layer: string
+    }>(
+      `SELECT pr.name AS project, s.name AS subproject,
+         ps_gis.layer(s.project_id, s.subproject_id, 1, true, 53) AS layer
+       FROM projects pr JOIN subprojects s ON s.project_id = pr.project_id
+       WHERE pr.project_id = $1`,
       [ids.project],
     )
+    // 53: what a view ending in "_points" has for the three parts of a
+    // layer's name (fieldViews.ts, layerFit)
     expect(names.rows).toEqual([
-      { name: 'Test Project', layer: 'test_project_populations' },
+      {
+        project: 'Test Project',
+        subproject: 'A subproject',
+        layer: 'test_project_a_subproject_populations',
+      },
     ])
     // places by the plural, actions and checks by the singular
-    expect(views.placesPoints).toBe('test_project_populations_points')
-    expect(views.placesPolygons).toBe('test_project_populations_polygons')
-    expect(views.childPoints).toBe('test_project_subpopulations_points')
-    expect(views.actionsPoints).toBe('test_project_population_actions_points')
-    expect(views.checksPolygons).toBe('test_project_population_checks_polygons')
+    expect(views.placesPoints).toBe(
+      'test_project_a_subproject_populations_points',
+    )
+    expect(views.placesPolygons).toBe(
+      'test_project_a_subproject_populations_polygons',
+    )
+    expect(views.childPoints).toBe(
+      'test_project_a_subproject_subpopulations_points',
+    )
+    expect(views.actionsPoints).toBe(
+      'test_project_a_subproject_population_actions_points',
+    )
+    expect(views.checksPolygons).toBe(
+      'test_project_a_subproject_population_checks_polygons',
+    )
   })
 
   it('turn a name into a plain identifier', async () => {
@@ -207,125 +302,221 @@ describe('the layers', () => {
   })
 
   it('name a level by its number until it has one, and take the name that is there', async () => {
+    const other = '20000000-0000-7000-8000-000000000002'
     await asSync(
       db,
       `UPDATE projects SET name = 'Ökologie Nord' WHERE project_id = '${ids.otherProject}';
        INSERT INTO subprojects (subproject_id, project_id, name)
-         VALUES ('20000000-0000-7000-8000-000000000002', '${ids.otherProject}', 'S');
+         VALUES ('${other}', '${ids.otherProject}', 'S');
        INSERT INTO place_levels (project_id, level, name_singular_en, name_plural_en,
          name_singular_de, name_plural_de) VALUES
          ('${ids.otherProject}', 1, '', NULL, 'Gebiet', 'Gebiete'),
          ('${ids.otherProject}', 2, NULL, NULL, NULL, NULL);
        INSERT INTO places (place_id, subproject_id, level, name, geometry) VALUES
-         ('30000000-0000-7000-8000-000000000011', '20000000-0000-7000-8000-000000000002', 1,
-           'Ein Gebiet', ${collection(POINT)}),
-         ('30000000-0000-7000-8000-000000000012', '20000000-0000-7000-8000-000000000002', 2,
-           'Ohne Namen', ${collection(POINT)});`,
+         ('30000000-0000-7000-8000-000000000011', '${other}', 1, 'Ein Gebiet', ${collection(POINT)}),
+         ('30000000-0000-7000-8000-000000000012', '${other}', 2, 'Ohne Namen', ${collection(POINT)});`,
     )
     const change = await sync()
     // umlauts as oe; the German plural where the English one is empty; a
     // level without a name yet by its number
     expect(change.created.sort()).toEqual([
-      'oekologie_nord_gebiete_points',
-      'oekologie_nord_level_2_points',
+      'oekologie_nord_s_gebiete_points',
+      'oekologie_nord_s_level_2_points',
     ])
   })
 
-  it('give the second of two projects that read alike a number — the same one on every round', async () => {
+  it('give the second of two subprojects that read alike a number — the same one on every round', async () => {
     const twin = '10000000-0000-7000-8000-000000000003'
-    const otherTwin = '10000000-0000-7000-8000-000000000004'
+    const one = '20000000-0000-7000-8000-000000000003'
+    const other = '20000000-0000-7000-8000-000000000004'
     await asSync(
       db,
-      `INSERT INTO projects (project_id, name) VALUES
-         ('${twin}', 'Zwilling'), ('${otherTwin}', 'Zwilling');
+      `INSERT INTO projects (project_id, name) VALUES ('${twin}', 'Zwilling');
        INSERT INTO subprojects (subproject_id, project_id, name) VALUES
-         ('20000000-0000-7000-8000-000000000003', '${twin}', 'S'),
-         ('20000000-0000-7000-8000-000000000004', '${otherTwin}', 'S');
+         ('${one}', '${twin}', 'S'), ('${other}', '${twin}', 'S');
        INSERT INTO place_levels (project_id, level, name_singular_en, name_plural_en) VALUES
-         ('${twin}', 1, 'Population', 'Populations'),
-         ('${otherTwin}', 1, 'Population', 'Populations');
+         ('${twin}', 1, 'Population', 'Populations');
        INSERT INTO places (place_id, subproject_id, level, name, geometry) VALUES
-         ('30000000-0000-7000-8000-000000000021', '20000000-0000-7000-8000-000000000003', 1,
-           'A', ${collection(POINT)}),
-         ('30000000-0000-7000-8000-000000000022', '20000000-0000-7000-8000-000000000004', 1,
-           'B', ${collection(POINT)});`,
+         ('30000000-0000-7000-8000-000000000021', '${one}', 1, 'A', ${collection(POINT)}),
+         ('30000000-0000-7000-8000-000000000022', '${other}', 1, 'B', ${collection(POINT)});`,
     )
     const change = await sync()
     expect(change.created.sort()).toEqual([
-      'zwilling_populations_points',
-      'zwilling_populations_points_2',
+      'zwilling_s_populations_points',
+      'zwilling_s_populations_points_2',
     ])
     // which is which is written down
     const twins = (await registered())
       .filter((row) => row.view.startsWith('zwilling'))
-      .map(({ view, project_id }) => [view, project_id])
+      .map(({ view, subproject_id }) => [view, subproject_id])
       .sort()
     expect(twins).toEqual([
-      ['zwilling_populations_points', twin],
-      ['zwilling_populations_points_2', otherTwin],
+      ['zwilling_s_populations_points', one],
+      ['zwilling_s_populations_points_2', other],
     ])
     // and stays so
     expect(await sync()).toEqual(NOTHING)
     expect(await inGis()).toEqual(
       [
         ...FIXTURE,
-        'zwilling_populations_points',
-        'zwilling_populations_points_2',
+        'zwilling_s_populations_points',
+        'zwilling_s_populations_points_2',
       ].sort(),
     )
   })
 
-  it('make a name fit what PostgreSQL takes — 63 characters — cutting at a word’s end', async () => {
-    const long = '10000000-0000-7000-8000-000000000005'
-    const name =
-      'Ein sehr langer Projektname mit vielen Worten und noch einem Wort dazu'
+  it('keep the numbers of many that read alike — the tenth, and the twentieth — the same on every round', async () => {
+    // as a genus with many species, cut alike
+    const twin = '10000000-0000-7000-8000-000000000004'
+    const many = Array.from({ length: 23 }, (_, at) => at + 1)
+    const id = (at: number) => String(at).padStart(12, '0')
+    const subproject = (at: number) => `20000000-0000-7000-8001-${id(at)}`
+    const named = (at: number) =>
+      `zwilling_s_populations_points${at === 1 ? '' : `_${at}`}`
     await asSync(
       db,
-      `INSERT INTO projects (project_id, name) VALUES ('${long}', '${name}');
-       INSERT INTO subprojects (subproject_id, project_id, name)
-         VALUES ('20000000-0000-7000-8000-000000000005', '${long}', 'S');
+      `INSERT INTO projects (project_id, name) VALUES ('${twin}', 'Zwilling');
        INSERT INTO place_levels (project_id, level, name_singular_en, name_plural_en) VALUES
-         ('${long}', 1, 'Population', 'Populations');
+         ('${twin}', 1, 'Population', 'Populations');
+       INSERT INTO subprojects (subproject_id, project_id, name) VALUES
+         ${many.map((at) => `('${subproject(at)}', '${twin}', 'S')`).join(', ')};
        INSERT INTO places (place_id, subproject_id, level, name, geometry) VALUES
-         ('30000000-0000-7000-8000-000000000031', '20000000-0000-7000-8000-000000000005', 1,
-           'A', ${collection(POINT)});
-       INSERT INTO checks (check_id, place_id, date, geometry) VALUES
-         ('40000000-0000-7000-8000-000000000031', '30000000-0000-7000-8000-000000000031',
-           '2026-05-02', ${collection(POINT)});`,
+         ${many
+           .map(
+             (at) =>
+               `('30000000-0000-7000-8001-${id(at)}', '${subproject(at)}', 1, '${at}', ${collection(POINT)})`,
+           )
+           .join(', ')};`,
     )
-    await sync()
-    const made = (await registered())
-      .filter((row) => row.project_id === long)
-      .map((row) => row.view)
-      .sort()
-    // the project's part gives way to the level's, and ends at a word's end
-    expect(made).toEqual([
-      'ein_sehr_langer_projektname_mit_population_checks_points',
-      'ein_sehr_langer_projektname_mit_populations_points',
-    ])
-    for (const view of made) expect(view.length, view).toBeLessThanOrEqual(63)
-    // a long level's name is cut at 24, and the project's to what is left —
-    // each at a word's end
+    expect((await sync()).created.sort()).toEqual(many.map(named).sort())
+    // each keeps its number, of more than one digit too: a view is known for
+    // its layer's by it
+    expect(await sync()).toEqual(NOTHING)
+    expect(await sync()).toEqual(NOTHING)
+    expect(
+      (await registered())
+        .filter((row) => row.view.startsWith('zwilling'))
+        .map(({ view, subproject_id }) => [view, subproject_id])
+        .sort(),
+    ).toEqual(many.map((at) => [named(at), subproject(at)]).sort())
+    // one more takes the next number; the others keep theirs
     await asSync(
       db,
-      `UPDATE place_levels SET name_singular_en = 'Teilpopulationen und ihre weiteren Angaben',
-         name_plural_en = 'Teilpopulationen und ihre weiteren Angaben'
-       WHERE project_id = '${long}';`,
+      `INSERT INTO subprojects (subproject_id, project_id, name) VALUES
+         ('${subproject(24)}', '${twin}', 'S');
+       INSERT INTO places (place_id, subproject_id, level, name, geometry) VALUES
+         ('30000000-0000-7000-8001-${id(24)}', '${subproject(24)}', 1, '24', ${collection(POINT)});`,
     )
-    const longest = await db.query<{ layer: string; places: string }>(
-      `SELECT ps_gis.layer($1::uuid, 1, false) AS layer,
-         ps_gis.layer($1::uuid, 1, true) AS places`,
-      [long],
-    )
-    expect(longest.rows[0]).toEqual({
-      layer: 'ein_sehr_langer_teilpopulationen_und',
-      places: 'ein_sehr_langer_teilpopulationen_und',
+    expect(await sync()).toEqual({
+      ...NOTHING,
+      created: ['zwilling_s_populations_points_24'],
     })
-    // where nothing is named: "project" and "level"
-    const bare = await db.query<{ layer: string }>(
-      `SELECT ps_gis.layer(NULL, NULL, true) AS layer`,
+  })
+
+  it('make a name fit what PostgreSQL takes — 63 characters — cut to what a view’s ending leaves', async () => {
+    // the dev stack's apflora: species with their authors, the levels
+    // "Populations" and "Sub-Populations"
+    const apflora = '10000000-0000-7000-8000-000000000005'
+    const species = '20000000-0000-7000-8000-000000000005'
+    const sister = '20000000-0000-7000-8000-000000000006'
+    await asSync(
+      db,
+      `INSERT INTO projects (project_id, name) VALUES ('${apflora}', 'apflora_migrated');
+       INSERT INTO subprojects (subproject_id, project_id, name) VALUES
+         ('${species}', '${apflora}', 'Pulsatilla vulgaris Mill.'),
+         ('${sister}', '${apflora}', 'Pulsatilla alpina Delarande');
+       INSERT INTO place_levels (project_id, level, name_singular_en, name_plural_en) VALUES
+         ('${apflora}', 1, 'Population', 'Populations'),
+         ('${apflora}', 2, 'Sub-Population', 'Sub-Populations');
+       INSERT INTO places (place_id, subproject_id, level, name, geometry) VALUES
+         ('30000000-0000-7000-8000-000000000051', '${species}', 1, 'A', ${collection(POINT)}),
+         ('30000000-0000-7000-8000-000000000052', '${species}', 2, 'B', ${collection(POINT)}),
+         ('30000000-0000-7000-8000-000000000053', '${sister}', 1, 'C', ${collection(POINT)}),
+         ('30000000-0000-7000-8000-000000000054', '${sister}', 2, 'D', ${collection(POINT)});
+       INSERT INTO checks (check_id, place_id, date, geometry) VALUES
+         ('40000000-0000-7000-8000-000000000051', '30000000-0000-7000-8000-000000000051',
+           '2026-05-02', ${collection(POLYGON)}),
+         ('40000000-0000-7000-8000-000000000053', '30000000-0000-7000-8000-000000000053',
+           '2026-05-03', ${collection(POLYGON)});`,
     )
-    expect(bare.rows[0]!.layer).toBe('project_level')
+    expect((await sync()).created.sort()).toEqual([
+      // beside "_checks_polygons" there are 44 for the three parts: the
+      // species' is cut in the middle of its word, where a word's end would
+      // make both "pulsatilla"
+      'apflora_migrated_pulsatilla_alpi_population_checks_polygons',
+      // beside "_points" 53: the names as far as they go
+      'apflora_migrated_pulsatilla_alpina_populations_points',
+      'apflora_migrated_pulsatilla_alpina_sub_populations_points',
+      'apflora_migrated_pulsatilla_vulg_population_checks_polygons',
+      'apflora_migrated_pulsatilla_vulgaris_mill_populations_points',
+      // the longer level's name leaves less: the author goes, at a word's end
+      'apflora_migrated_pulsatilla_vulgaris_sub_populations_points',
+    ])
+
+    /** the name the rule gives a subproject's level beside a view of that fit */
+    const named = async (
+      project: string | null,
+      subproject: string | null,
+      lvl: number | null,
+      plural: boolean,
+      fit: number,
+    ) =>
+      (
+        await db.query<{ layer: string }>(
+          `SELECT ps_gis.layer($1::uuid, $2::uuid, $3, $4, $5) AS layer`,
+          [project, subproject, lvl, plural, fit],
+        )
+      ).rows[0]!.layer
+    // the cuts are the rule's own, for each kind of view
+    expect(await named(apflora, species, 1, true, 53)).toBe(
+      'apflora_migrated_pulsatilla_vulgaris_mill_populations',
+    )
+    expect(await named(apflora, species, 1, false, 44)).toBe(
+      'apflora_migrated_pulsatilla_vulg_population',
+    )
+    expect(await named(apflora, species, 2, true, 53)).toBe(
+      'apflora_migrated_pulsatilla_vulgaris_sub_populations',
+    )
+    // no view's name is longer than PostgreSQL takes
+    for (const { view } of await registered()) {
+      expect(view.length, view).toBeLessThanOrEqual(63)
+    }
+
+    // a long project's part is cut at 24, at a word's end where that leaves
+    // 12 — the same for every layer of the project
+    const long = '10000000-0000-7000-8000-000000000007'
+    const there = '20000000-0000-7000-8000-000000000007'
+    const big = '20000000-0000-7000-8000-000000000008'
+    await asSync(
+      db,
+      `INSERT INTO projects (project_id, name) VALUES
+         ('${long}', 'Ein sehr langer Projektname mit vielen Worten und noch einem Wort dazu');
+       INSERT INTO subprojects (subproject_id, project_id, name) VALUES
+         ('${there}', '${long}', 'S'),
+         ('${big}', '${long}', 'Pulsatilla vulgaris subsp. grandis Wenderoth');
+       INSERT INTO place_levels (project_id, level, name_singular_en, name_plural_en) VALUES
+         ('${long}', 1, 'Population', 'Populations'),
+         ('${long}', 2, 'Teilpopulationen und ihre weiteren Angaben',
+           'Teilpopulationen und ihre weiteren Angaben');`,
+    )
+    // beside "_points": the subproject's part as far as it goes, the level's
+    // to what is left
+    expect(await named(long, there, 2, true, 53)).toBe(
+      'ein_sehr_langer_s_teilpopulationen_und',
+    )
+    expect(await named(long, big, 2, true, 53)).toBe(
+      'ein_sehr_langer_pulsatilla_vulga_teilpopulationen_und',
+    )
+    // beside "_checks_polygons" a long level's name gives way where the
+    // subproject's would have less than 8 — at a word's end, where that
+    // leaves 12
+    expect(await named(long, big, 2, false, 44)).toBe(
+      'ein_sehr_langer_pulsatil_teilpopulationen',
+    )
+    // where nothing is named: "project", "subproject" and "level"
+    expect(await named(null, null, null, true, 53)).toBe(
+      'project_subproject_level',
+    )
   })
 
   it('come with the first row of a shape', async () => {
@@ -336,21 +527,25 @@ describe('the layers', () => {
           ${collection('MULTILINESTRING((8 47, 8.1 47))')});`,
     )
     const change = await sync()
-    expect(change.created).toEqual(['test_project_populations_lines'])
+    expect(change.created).toEqual([
+      'test_project_a_subproject_populations_lines',
+    ])
     expect(await inGis()).toEqual(
-      [...FIXTURE, 'test_project_populations_lines'].sort(),
+      [...FIXTURE, 'test_project_a_subproject_populations_lines'].sort(),
     )
 
-    // and stays after its last row left, while the level is there
+    // and stays after its last row left, while the level and the subproject are
     await asSync(
       db,
       `DELETE FROM places WHERE place_id = '30000000-0000-7000-8000-000000000041';`,
     )
     expect(await sync()).toEqual(NOTHING)
-    expect(await inGis()).toContain('test_project_populations_lines')
+    expect(await inGis()).toContain(
+      'test_project_a_subproject_populations_lines',
+    )
   })
 
-  it('follow a level renamed in the app, and a project — and stay while a row carries them', async () => {
+  it('follow a level renamed in the app, a subproject, and a project — and stay while a row carries them', async () => {
     const before = await oidOf(views.placesPoints)
 
     // the level renamed
@@ -370,23 +565,42 @@ describe('the layers', () => {
     )
     expect(renamed.created.sort()).toEqual(
       [
-        'test_project_occurrences_points',
-        'test_project_occurrences_polygons',
-        'test_project_occurrence_actions_points',
-        'test_project_occurrence_checks_polygons',
+        'test_project_a_subproject_occurrences_points',
+        'test_project_a_subproject_occurrences_polygons',
+        'test_project_a_subproject_occurrence_actions_points',
+        'test_project_a_subproject_occurrence_checks_polygons',
       ].sort(),
     )
     // another view under the new name: a GIS project saved with the old one
     // shows its layer as missing
-    expect(await oidOf('test_project_occurrences_points')).not.toBe(before)
+    expect(
+      await oidOf('test_project_a_subproject_occurrences_points'),
+    ).not.toBe(before)
     expect(await inGis()).toEqual(
       [
         'projects',
         views.childPoints,
-        'test_project_occurrences_points',
-        'test_project_occurrences_polygons',
-        'test_project_occurrence_actions_points',
-        'test_project_occurrence_checks_polygons',
+        'test_project_a_subproject_occurrences_points',
+        'test_project_a_subproject_occurrences_polygons',
+        'test_project_a_subproject_occurrence_actions_points',
+        'test_project_a_subproject_occurrence_checks_polygons',
+      ].sort(),
+    )
+
+    // the subproject renamed
+    await asSync(
+      db,
+      `UPDATE subprojects SET name = 'South' WHERE subproject_id = '${ids.subproject}';`,
+    )
+    const subproject = await sync()
+    expect(subproject.dropped).toHaveLength(5)
+    expect(subproject.created.sort()).toEqual(
+      [
+        'test_project_south_occurrences_points',
+        'test_project_south_occurrences_polygons',
+        'test_project_south_occurrence_actions_points',
+        'test_project_south_occurrence_checks_polygons',
+        'test_project_south_subpopulations_points',
       ].sort(),
     )
 
@@ -399,11 +613,11 @@ describe('the layers', () => {
     expect(again.dropped).toHaveLength(5)
     expect(again.created.sort()).toEqual(
       [
-        'renamed_occurrences_points',
-        'renamed_occurrences_polygons',
-        'renamed_occurrence_actions_points',
-        'renamed_occurrence_checks_polygons',
-        'renamed_subpopulations_points',
+        'renamed_south_occurrences_points',
+        'renamed_south_occurrences_polygons',
+        'renamed_south_occurrence_actions_points',
+        'renamed_south_occurrence_checks_polygons',
+        'renamed_south_subpopulations_points',
       ].sort(),
     )
 
@@ -421,7 +635,7 @@ describe('the layers', () => {
       `DELETE FROM places WHERE place_id IN ('${ids.polygon}', '${ids.bare}');`,
     )
     expect((await sync()).dropped).toEqual([
-      'renamed_occurrence_checks_polygons',
+      'renamed_south_occurrence_checks_polygons',
     ])
 
     // until the last row of the level left: then they go — here with the
@@ -430,16 +644,16 @@ describe('the layers', () => {
     const gone = await sync()
     expect(gone.dropped.sort()).toEqual(
       [
-        'renamed_occurrences_points',
-        'renamed_occurrences_polygons',
-        'renamed_occurrence_actions_points',
-        'renamed_subpopulations_points',
+        'renamed_south_occurrences_points',
+        'renamed_south_occurrences_polygons',
+        'renamed_south_occurrence_actions_points',
+        'renamed_south_subpopulations_points',
       ].sort(),
     )
     expect(await inGis()).toEqual(['projects'])
   })
 
-  it('stay after their last row left, while their level is configured — and go when nothing names it', async () => {
+  it('stay after their last row left, while their level is configured and their subproject is there — and go when nothing names it', async () => {
     // the one check deleted in the app, and brought by the sync
     await asSync(db, `DELETE FROM checks WHERE check_id = '${ids.check}';`)
     expect(await sync()).toEqual(NOTHING)
@@ -483,13 +697,205 @@ describe('the layers', () => {
     // the action follows its place: the second level's layer for actions begins
     expect(await sync()).toEqual({
       ...NOTHING,
-      created: ['test_project_subpopulation_actions_points'],
+      created: ['test_project_a_subproject_subpopulation_actions_points'],
     })
     expect(await shown(views.placesPoints)).toEqual([])
     // the edit is the row's, wherever the row is
     expect(await shown(views.childPoints)).toEqual([
       { geometry: 'MULTIPOINT((8.6 47.6))', edit_state: 'pending' },
     ])
+  })
+
+  it('take the layers of an earlier companion — one for a project’s level, over all its subprojects — for its own, once', async () => {
+    // as companion 0.1.1 left them: written down by project and level, and no subproject
+    await db.exec(`
+      CREATE VIEW gis.test_project_populations_points AS
+        SELECT c.* FROM ps_gis.places_current c
+        WHERE c.project_id = '${ids.project}'::uuid AND c.level = 1
+          AND NOT ST_IsEmpty(ST_CollectionExtract(c.geometry, 1));
+      CREATE TRIGGER edit_update INSTEAD OF UPDATE ON gis.test_project_populations_points
+        FOR EACH ROW EXECUTE FUNCTION ps_gis.geometry_edit('places', 'place_id');
+      INSERT INTO ps_gis.gis_layers (view_name, table_name, project_id, level, shape, layer)
+        VALUES ('test_project_populations_points', 'places', '${ids.project}', 1, 'points',
+          'test_project_populations');
+    `)
+    // the registry of that time knows no subproject: the fixture's own rows read as its
+    await db.exec(`UPDATE ps_gis.gis_layers SET subproject_id = NULL`)
+    const change = await sync()
+    // its view goes; the layers of the fixture are made anew as a subproject's
+    expect(change.dropped).toEqual(
+      [
+        ...FIXTURE.filter((view) => view !== 'projects'),
+        'test_project_populations_points',
+      ].sort(),
+    )
+    expect(change.created.sort()).toEqual(
+      FIXTURE.filter((view) => view !== 'projects').sort(),
+    )
+    expect(await inGis()).toEqual(FIXTURE)
+    expect(
+      (await registered()).filter((row) => row.subproject_id === null),
+    ).toEqual([])
+    // once: nothing is left to do
+    expect(await sync()).toEqual(NOTHING)
+  })
+
+  it('ask first whether anything changed — and where nothing did, do nothing, in two statements', async () => {
+    // the agent asks on every round, every two seconds; with a layer per
+    // subproject there are many views, and a round that looked at each of
+    // them took seconds of the gate's time
+    const statements: string[] = []
+    const counted = async () =>
+      db.transaction((tx) => {
+        const spy = tx as unknown as {
+          query(...args: unknown[]): Promise<unknown>
+          exec(...args: unknown[]): Promise<unknown>
+        }
+        const { query, exec } = spy
+        spy.query = (...args) => {
+          statements.push(String(args[0]))
+          return query(...args)
+        }
+        spy.exec = (...args) => {
+          statements.push(String(args[0]))
+          return exec(...args)
+        }
+        return syncFieldViews(tx)
+      })
+    // what the views depend on, and what the round before wrote of it
+    expect(await counted()).toEqual(NOTHING)
+    expect(statements).toHaveLength(2)
+    expect(statements[0]).toContain('FROM public.places')
+    expect(statements[1]).toContain('ps_gis.field_views_state')
+    const { rows } = await db.query<{ names: string; rest: string }>(
+      `SELECT names, rest FROM ps_gis.field_views_state`,
+    )
+    // a word for the names, a word for the rest. Each table's word is its
+    // rows and the transaction that last wrote one: the fixture has two
+    // projects, a subproject, two levels, four places, one action, one check;
+    // the rule's functions are a word too, and this file's part of the rule
+    const [names, rest] = [rows[0]!.names.split(' '), rows[0]!.rest.split(' ')]
+    expect(names).toHaveLength(5)
+    expect(names.slice(0, 3)).toEqual([
+      expect.stringMatching(/^2:\d+$/),
+      expect.stringMatching(/^1:\d+$/),
+      expect.stringMatching(/^2:\d+$/),
+    ])
+    expect(names[3]).toMatch(/^[0-9a-f]{32}$/)
+    expect(names[4]).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+    expect(rest.map((word) => word.split(':')[0])).toEqual([
+      '4',
+      '1',
+      '1',
+      '23',
+      '7',
+      '4',
+      '2',
+      '0',
+      '5',
+      '7',
+    ])
+
+    // a row that arrives is seen, and looked after
+    await addAnotherSubproject()
+    statements.length = 0
+    expect((await counted()).created).toEqual([
+      'test_project_b_populations_points',
+    ])
+    expect(statements.length).toBeGreaterThan(2)
+    statements.length = 0
+    expect(await counted()).toEqual(NOTHING)
+    expect(statements).toHaveLength(2)
+  })
+
+  it('make a view that was dropped by hand again, under the name it had', async () => {
+    await db.exec(`DROP VIEW gis.${views.placesPoints}`)
+    // the view is gone: the round looks, and finds the layer written down
+    expect(await sync()).toEqual({ ...NOTHING, created: [views.placesPoints] })
+    expect(await inGis()).toEqual(FIXTURE)
+    expect(await sync()).toEqual(NOTHING)
+  })
+
+  it('name as the rule does, layer by layer — what is made for all at once is the rule’s own', async () => {
+    // two species of a genus, the second level, a check with its polygon:
+    // every kind of cut
+    const apflora = '10000000-0000-7000-8000-000000000006'
+    const vulgaris = '20000000-0000-7000-8000-000000000011'
+    const alpina = '20000000-0000-7000-8000-000000000012'
+    await asSync(
+      db,
+      `INSERT INTO projects (project_id, name) VALUES ('${apflora}', 'apflora_migrated');
+       INSERT INTO subprojects (subproject_id, project_id, name) VALUES
+         ('${vulgaris}', '${apflora}', 'Pulsatilla vulgaris Mill.'),
+         ('${alpina}', '${apflora}', 'Pulsatilla alpina Delarande');
+       INSERT INTO place_levels (project_id, level, name_singular_en, name_plural_en) VALUES
+         ('${apflora}', 1, 'Population', 'Populations'),
+         ('${apflora}', 2, 'Sub-Population', 'Sub-Populations');
+       INSERT INTO places (place_id, subproject_id, level, name, geometry) VALUES
+         ('30000000-0000-7000-8000-000000000061', '${vulgaris}', 1, 'A', ${collection(POINT)}),
+         ('30000000-0000-7000-8000-000000000062', '${vulgaris}', 2, 'B', ${collection(POINT)}),
+         ('30000000-0000-7000-8000-000000000063', '${alpina}', 1, 'C', ${collection(POINT)}),
+         ('30000000-0000-7000-8000-000000000064', '${alpina}', 2, 'D', ${collection(POINT)});
+       INSERT INTO checks (check_id, place_id, date, geometry) VALUES
+         ('40000000-0000-7000-8000-000000000061', '30000000-0000-7000-8000-000000000061',
+           '2026-05-02', ${collection(POLYGON)});`,
+    )
+    expect((await sync()).created).toHaveLength(5)
+    expect(
+      (await registered()).filter((it) => it.project_id === apflora),
+    ).toHaveLength(5)
+    const ending = { places: '', actions: '_actions', checks: '_checks' }
+    for (const row of (await registered()).filter(
+      (it) => it.project_id === apflora,
+    )) {
+      // the same as ps_gis.layer says, looked up for this one layer
+      const { rows } = await db.query<{ layer: string }>(
+        `SELECT ps_gis.layer($1::uuid, $2::uuid, $3, $4, $5) AS layer`,
+        [
+          row.project_id,
+          row.subproject_id,
+          row.level,
+          row.table === 'places',
+          60 -
+            ending[row.table as keyof typeof ending].length -
+            1 -
+            row.shape.length,
+        ],
+      )
+      expect(
+        `${rows[0]!.layer}${ending[row.table as keyof typeof ending]}_${row.shape}`,
+        row.view,
+      ).toBe(row.view)
+    }
+  })
+
+  it('name every layer anew when the rule that names them changed', async () => {
+    // another rule: every part cut to 8 characters
+    const other = `CREATE OR REPLACE FUNCTION ps_gis.cut(name text, fit integer)
+      RETURNS text LANGUAGE sql IMMUTABLE AS $$ SELECT left(name, 8) $$`
+    await db.exec(other)
+    try {
+      const change = await sync()
+      expect(change.dropped).toHaveLength(5)
+      expect(change.created.sort()).toEqual(
+        [
+          'test_pro_a_subpro_populati_points',
+          'test_pro_a_subpro_populati_polygons',
+          'test_pro_a_subpro_populati_actions_points',
+          'test_pro_a_subpro_populati_checks_polygons',
+          'test_pro_a_subpro_subpopul_points',
+        ].sort(),
+      )
+    } finally {
+      // the rule as it is
+      await applyGisSchema(db)
+    }
+    const back = await sync()
+    expect(back.dropped).toHaveLength(5)
+    expect(back.created.sort()).toEqual(
+      FIXTURE.filter((view) => view !== 'projects').sort(),
+    )
+    expect(await inGis()).toEqual(FIXTURE)
   })
 
   it('drop the views of an earlier companion — one layer for every project and level together — once', async () => {

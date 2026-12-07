@@ -23,19 +23,25 @@ import {
 /**
  * The layers that exist: every view of the gis schema with a geometry, keyed
  * by its first column — read from the catalog, so that the window says what
- * is there and not what a list remembers (fieldViews.ts names them).
+ * is there and not what a list remembers (fieldViews.ts names them). From
+ * the system catalogs: information_schema says the same, and builds it a row
+ * a column through views of views — with a layer per subproject there are
+ * more than a thousand, and the list took a quarter of a minute (7 December
+ * 2026).
  */
 export const layersOf = async (tx: Transaction): Promise<LayerView[]> => {
   const { rows } = await tx.query<LayerView>(`
-    SELECT c.table_name AS name, k.column_name AS key
-    FROM information_schema.columns c
-    JOIN information_schema.tables t
-      ON t.table_schema = c.table_schema AND t.table_name = c.table_name
-    JOIN information_schema.columns k
-      ON k.table_schema = c.table_schema AND k.table_name = c.table_name
-      AND k.ordinal_position = 1
-    WHERE c.table_schema = 'gis' AND c.udt_name = 'geometry'
-    ORDER BY c.table_name
+    SELECT v.relname AS name, k.attname AS key
+    FROM pg_class v
+    JOIN pg_namespace n ON n.oid = v.relnamespace
+    -- a view with a geometry column, and its first column: the key a GIS needs
+    JOIN pg_attribute g
+      ON g.attrelid = v.oid AND g.attnum > 0 AND NOT g.attisdropped
+    JOIN pg_type t ON t.oid = g.atttypid AND t.typname = 'geometry'
+    JOIN pg_attribute k
+      ON k.attrelid = v.oid AND k.attnum = 1 AND NOT k.attisdropped
+    WHERE n.nspname = 'gis' AND v.relkind = 'v'
+    ORDER BY v.relname
   `)
   return rows
 }

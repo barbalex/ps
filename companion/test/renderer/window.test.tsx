@@ -476,8 +476,14 @@ describe('what the window says of a status', () => {
         />,
       )
     const listed = withLayers([
-      { name: 'apflora_populations_points', key: 'place_id' },
-      { name: 'apflora_population_checks_points', key: 'check_id' },
+      {
+        name: 'apflora_migrated_abies_alba_mill_populations_points',
+        key: 'place_id',
+      },
+      {
+        name: 'apflora_migrated_abies_alba_mill_population_checks_points',
+        key: 'check_id',
+      },
       { name: 'projects', key: 'project_id' },
     ])
     const shown = words(listed)
@@ -486,8 +492,8 @@ describe('what the window says of a status', () => {
     expect(
       [...listed.matchAll(/<code>([^<]+)<\/code>/g)].map(([, name]) => name),
     ).toEqual([
-      'apflora_populations_points',
-      'apflora_population_checks_points',
+      'apflora_migrated_abies_alba_mill_populations_points',
+      'apflora_migrated_abies_alba_mill_population_checks_points',
       'projects',
     ])
     expect(shown).toContain(texts.key('place_id'))
@@ -703,7 +709,12 @@ const A_REPORT: DataReport = {
     },
   ],
   edits: [],
-  layers: [{ name: 'apflora_populations_points', key: 'place_id' }],
+  layers: [
+    {
+      name: 'apflora_migrated_abies_alba_mill_populations_points',
+      key: 'place_id',
+    },
+  ],
   owner: {
     userId: '00000000-0000-7000-8000-000000000042',
     email: 'me@example.com',
