@@ -1398,9 +1398,81 @@ Italian, the desktop's language. Not for users yet: no installer.
   German one, signed out and signed in, and a French one. The German, French
   and Italian words, the owner's three paragraphs included, were written for
   this step and are the owner's to read.
+- **The task manager said "electron" — the owner saw it, and asked.** A
+  checkout's Electron asks for its binary's name as the window's class and
+  Wayland app id, and a window manager titles a window by the desktop entry
+  of that name. Since, the main process names the entry `ps-gis-companion`
+  (`app.setDesktopName`, `src/main/index.ts`) — measured in the owner's
+  session, from the Wayland protocol's own `set_app_id`, and on X11 from
+  `WM_CLASS`. An installer's entry is made by the packaging tool under that
+  name (part 4), and a checkout puts a copy where the desktop looks, once
+  (`npm run desktop:entry`, from `build/ps-gis-companion.desktop`). Not
+  `app.setName`, which
+  would have moved the user data — the kept sign-in and the log — to a
+  directory of the new name.
 - **Not yet.** "Last applied at"; the QGIS steps walked in QGIS's window; a
   removal by a person's hand, a GIS connected while it happens. The desktop's
   language was read by `app.getLocale()` on Linux only.
+
+**State of phase B, part 4 (2026-12-06).** The installers, built — and, for
+Linux, run. `npm run dist` makes a deb — and an rpm, where `rpmbuild` is —
+from `companion/build/electron-builder.yml`;
+`.github/workflows/companion-installers.yml` makes those, a dmg for Apple
+Silicon and an installer for Windows on x64, and attaches them, with
+`SHA256SUMS` and the update metadata, to a pre-release when a tag
+`companion-v<version>` is pushed. The owner's decisions: deb and rpm — the
+install script of both makes Chromium's sandbox work, which a plain archive
+cannot on Ubuntu 24.04 and later —; unsigned until the signing accounts
+exist; Apple Silicon and Windows on x64, the machines the owner can test;
+and updates that say so and open the download. Not for users: none is
+signed, and no installer was installed by a package manager.
+
+- **One product.** "PS GIS companion", its executable, its desktop entry and
+  its window's class `ps-gis-companion` — the name the task manager was
+  given (part 3). The installers are named the same in every release, with
+  no version in the name: `ps-gis-companion-linux-amd64.deb`,
+  `ps-gis-companion-linux-x86_64.rpm`, `ps-gis-companion-mac-arm64.dmg`,
+  `ps-gis-companion-win-x64.exe` — so that §14's
+  `releases/latest/download/<file>` can be written once.
+- **The agent ships as its files.** Nothing is packed into an asar: the Node
+  the agent runs under reads none, and the design of phase B stays as it is.
+  Beside the shell's build lie `src/agent`, `src/shared` and their packages.
+  `companion/test/packaging.test.ts` holds it, and every other decision of
+  the configuration and of the workflow, on the text — each pin was seen
+  failing on its decision undone.
+- **An installed companion differs from a checkout in three things, and in
+  nothing else** (`companion/src/main/installation.ts`, `update.ts`). It
+  speaks to the app itself — the web application's four addresses, which the
+  parity test holds to the web application's own text. It keeps its database
+  where the system keeps a user's data: `~/.local/share/ps-companion/data`,
+  `~/Library/Application Support/ps-companion/data`,
+  `%LOCALAPPDATA%\ps-companion\data` — on Windows the local one, not the
+  roaming profile's, for a database can grow to gigabytes. And it asks the
+  repository's releases, at start and then every six hours, whether a newer
+  companion exists. Every address, and the directory, is overridden by its
+  variable wherever the companion runs — which is how the shell's check runs
+  a packaged app against the development stack.
+- **A newer companion is said, not installed.** One line in the window's
+  footer, with the version and the link to the installer of the system — on
+  Linux to the release's page, where deb and rpm both are; the desktop's
+  browser opens it. No new call on the bridge and no new package in the main
+  process: the state rides in the view, and the link goes through the
+  window's one guarded way out (`outside.ts`, which knows two addresses
+  since). Installing an update from the app is left to the supported release
+  (C), with the signing it needs on macOS.
+- **Seen.** The deb built here and unpacked without installing it; its app
+  ran the shell's check — all ten runs, against the development stack that
+  the four handed addresses name — and started once as its launcher starts
+  it: it knows that it is installed, names `…/ps-companion/data` for its
+  database, and opens the sign-in on `auth.promote-species.app`. The release
+  check asked the real service. The package's suite grew from 371 to 411
+  tests, and the repository's parity test holds two pins more.
+- **Not yet.** An install by a package manager — the sandbox on —, which
+  needs the administrator's hand; the rpm, for this machine has no
+  `rpmbuild`; the workflow's first run, and with it the dmg and the exe;
+  signing and notarization; "update needed" when the server refuses a shape,
+  for the server sends no marker for it yet; and the line about a newer
+  companion against a real release, for none exists.
 
 ### C. Supported release (5–8 days)
 
@@ -1414,7 +1486,8 @@ Windows, and has no ArcGIS Pro — ArcGIS Pro is tested only through someone
 who has it. `companion/testing/arcgis-pro_en.md` (and `_de.md`) is the gate
 for claiming ArcGIS Pro: ten steps for a person who knows ArcGIS Pro and
 nothing of this project, what to write down at each, and what to send back.
-It needs the Windows installer and a test account, so it waits for part 4.
+It needs the Windows installer — made since part 4, by the repository's
+workflow — and a test account.
 
 ### D. Later, on demand
 
@@ -1438,8 +1511,11 @@ client; personal profiles; the code lives in this repository under
 `companion/`; the releases are the one download.
 
 Still open: whether PGlite's two limits matter to the pilot's users; which
-architectures the first release covers; which datasets and offline retention
-policies are needed; whether organizations want one shared instance.
+datasets and offline retention policies are needed; whether organizations
+want one shared instance. Decided for the pilot's release (the owner,
+2026-12-06): Linux on x64 as deb and rpm, macOS on Apple Silicon, and
+Windows on x64 — the machines the owner can test; other architectures
+follow on demand.
 
 ## 13. Where the code lives and how it stays current
 
@@ -1549,6 +1625,13 @@ mirrored into the folder come from everywhere in the app. The shell's own
 check stays local, as e2e does: it needs the dev stack and a desktop. Signed
 installers come from tags only (§14).
 
+The installers have a workflow of their own since part 4
+(`.github/workflows/companion-installers.yml`): a manual run builds on the
+three systems and offers the installers as the run's artifacts — a trial,
+published nowhere —, and a pushed tag `companion-v<version>` makes a
+pre-release with them, `SHA256SUMS` and the update metadata. Until the
+signing accounts exist, the tag's installers are unsigned.
+
 ## 14. Finding the download, and the tile on the home page
 
 ### One address for the current download: the repository's releases
@@ -1574,7 +1657,10 @@ deploy.
 
 Most users look for a download once. The companion updates itself from the
 same releases (§10), shows its version, and says "update needed" when the
-server refuses its shapes (§13).
+server refuses its shapes (§13). As built in part 4: it says that an update
+is ready and opens the download — on every system, signed or not —; the
+metadata `electron-updater` reads is in each release for when updates are
+installed from the app.
 
 ### The way in: a docs page, reached from a tile on the home page
 
@@ -1745,6 +1831,17 @@ result. The estimates are judgments.
 
 ## History
 
+- **2026-12-06, phase B, part 4: the installers.** One product — "PS GIS
+  companion", `ps-gis-companion` on the desktop —, made by
+  `electron-builder` from `companion/build/electron-builder.yml`: a deb and
+  an rpm for Linux, a dmg for Apple Silicon and an installer for Windows on
+  x64, named the same in every release. The agent ships as its files beside
+  the shell's build, with nothing in an asar. An installed companion speaks
+  to the app itself, keeps its database in the system's place for a user's
+  data, and says when a newer release exists. A release comes from a tag,
+  by the repository's workflow; unsigned until the accounts exist. Found on
+  the way: a lazy regular expression in a test that took minutes to fail
+  where it had to fail at once.
 - **2026-12-06, phase B, part 3: the window's languages.** German, English,
   French and Italian — all four, decided by the owner —, the desktop's
   language and no setting: said once per process in `state.ts`; the window

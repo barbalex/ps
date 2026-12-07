@@ -2716,8 +2716,8 @@ User docs: `docs/docsMd/ogc-api-features_*.md`.
 
 For a continuously synchronized local SQL database rather than an online
 feature service, see [the local PostGIS companion proposal](local-postgis-sync-proposal.md)
-(the agent and the shell with the desktop sign-in are built, from a checkout;
-no installer yet — chapter 23).
+(the agent, the shell and the desktop sign-in are built, from a checkout, and
+the installers — a pilot's, unsigned — since phase B's fourth part; chapter 23).
 
 ## Where things live
 
