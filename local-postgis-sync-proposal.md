@@ -1414,8 +1414,9 @@ Italian, the desktop's language. Not for users yet: no installer.
   removal by a person's hand, a GIS connected while it happens. The desktop's
   language was read by `app.getLocale()` on Linux only.
 
-**State of phase B, part 4 (2026-12-06).** The installers, built — and, for
-Linux, run. `npm run dist` makes a deb — and an rpm, where `rpmbuild` is —
+**State of phase B, part 4 (2026-12-06; its first pre-release on
+2026-12-07).** The installers, built — and, for Linux, run. `npm run dist`
+makes a deb — and an rpm, where `rpmbuild` is —
 from `companion/build/electron-builder.yml`;
 `.github/workflows/companion-installers.yml` makes those, a dmg for Apple
 Silicon and an installer for Windows on x64, and attaches them, with
@@ -1467,12 +1468,34 @@ signed, and no installer was installed by a package manager.
   database, and opens the sign-in on `auth.promote-species.app`. The release
   check asked the real service. The package's suite grew from 371 to 411
   tests, and the repository's parity test holds two pins more.
+- **The first pre-release (2026-12-07).** The workflow ran — by hand first,
+  on the three systems, then for the tag `companion-v0.1.0` —, and
+  `github.com/barbalex/ps/releases/tag/companion-v0.1.0` holds the four
+  installers, `SHA256SUMS` and the update metadata; every checksum agrees
+  with its file. Read here, none of it installed: the workflow's deb
+  carries the files of the one built here, but for the version in its
+  `package.json` and the changelog; the rpm — `ps-companion` 0.1.0-1,
+  538 files, every one agreeing with the digest in its header, its install
+  script the deb's, its desktop entry valid — is in rpm's own package
+  format, which rpm 4.12 (2014) and later read; the dmg holds one volume
+  with the app, `app.promote-species.companion`, 0.1.0, its four helpers
+  under the same identifier, all fifteen of its binaries arm64, for macOS 13
+  and later; the exe is an installer of NSIS 3 that unpacks the app's
+  archive — `PS GIS companion.exe` and the agent's files beside the shell's
+  build —, and its uninstaller names 0.1.0. The main process's release
+  check — its module, run by a script here — finds nothing newer for 0.1.0,
+  and for an older companion the release's page on Linux, the dmg on Apple
+  Silicon and the exe on Windows on x64. Found on the way: the Windows
+  build's text files carry CRLF, for the repository's `* text=auto` checks
+  them out with the system's ending; the Linux and the macOS builds carry
+  LF.
 - **Not yet.** An install by a package manager — the sandbox on —, which
-  needs the administrator's hand; the rpm, for this machine has no
-  `rpmbuild`; the workflow's first run, and with it the dmg and the exe;
-  signing and notarization; "update needed" when the server refuses a shape,
-  for the server sends no marker for it yet; and the line about a newer
-  companion against a real release, for none exists.
+  needs the administrator's hand; the dmg's and the exe's app started by
+  anyone; signing and notarization; "update needed" when the server refuses
+  a shape, for the server sends no marker for it yet; the line about a newer
+  companion in the window, which needs a second release; and whether
+  `companion/src` is checked out with LF on every system, so that the app
+  is the same bytes on all three.
 
 ### C. Supported release (5–8 days)
 
@@ -1630,7 +1653,9 @@ The installers have a workflow of their own since part 4
 three systems and offers the installers as the run's artifacts — a trial,
 published nowhere —, and a pushed tag `companion-v<version>` makes a
 pre-release with them, `SHA256SUMS` and the update metadata. Until the
-signing accounts exist, the tag's installers are unsigned.
+signing accounts exist, the tag's installers are unsigned. It ran on 7
+December 2026 — by hand, then for the tag `companion-v0.1.0`, the first
+pre-release.
 
 ## 14. Finding the download, and the tile on the home page
 
@@ -1831,6 +1856,17 @@ result. The estimates are judgments.
 
 ## History
 
+- **2026-12-07, the first pre-release.** The installers' workflow ran — by
+  hand first, on the three systems, then for the tag `companion-v0.1.0` —,
+  and `companion-v0.1.0` is the first pre-release: four unsigned installers,
+  `SHA256SUMS` and the update metadata. Read here, none installed: the
+  workflow's deb carries the same files as the one built here, on which the
+  shell's check ran; the rpm's every file agrees with its digest; the dmg
+  holds the app, all of it arm64; the exe holds the same app's files. The
+  main process's release check, against the repository's real releases,
+  finds nothing newer for 0.1.0, and the right installer for an older
+  companion. Found on the way: the Windows build's text files carry CRLF,
+  for the repository checks them out with the system's ending.
 - **2026-12-06, phase B, part 4: the installers.** One product — "PS GIS
   companion", `ps-gis-companion` on the desktop —, made by
   `electron-builder` from `companion/build/electron-builder.yml`: a deb and

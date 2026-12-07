@@ -10,8 +10,8 @@ around it (a tray, a window, and the agent in a process of its own), the
 desktop sign-in, made in the browser, the window that says what it is for,
 lists the edits one by one, and shows and removes the local data, and the
 installers: deb and rpm for Linux, a dmg for macOS on Apple Silicon and an
-installer for Windows on x64 — unsigned, and made by the repository's
-workflow, whose first run is still to come.
+installer for Windows on x64 — unsigned, made by the repository's
+workflow; the first pre-release is `companion-v0.1.0`.
 
 ## Status
 
@@ -62,14 +62,16 @@ dialogs, and a removal clicked once by a person (Open).
 here; the rpm needs `rpmbuild`, which this machine has not. The repository's
 workflow makes both, a dmg for macOS on Apple Silicon and an installer for
 Windows on x64, and attaches them to a pre-release when a tag
-`companion-v<version>` is pushed — written, not run yet (Open). None is
-signed. An installed companion differs from a checkout in three things: it
-speaks to the app itself, it keeps its database where the system keeps a
-user's data, and it looks for a newer release — the window says so, with the
-way to the installer. Here, the deb was built and unpacked, and its app ran
-the shell's check against the development stack. Not seen: an install by a
-package manager, the workflow's run, and the dmg and the exe by anyone's
-hand.
+`companion-v<version>` is pushed — run on 7 December 2026, on the three
+systems; `companion-v0.1.0` is the first pre-release. None is signed. An
+installed companion differs from a checkout in three things: it speaks to
+the app itself, it keeps its database where the system keeps a user's data,
+and it looks for a newer release — the window says so, with the way to the
+installer. Here, the deb was built and unpacked, and its app ran the shell's
+check against the development stack; the workflow's deb carries the same
+files. Read here too, none installed: the rpm inside out, the app on the
+dmg, the files in the exe (Installers). Not seen: an install by a package
+manager, and the dmg's and the exe's app started.
 
 Not for users yet: the installers are not signed, and none was installed by
 hand.
@@ -384,7 +386,25 @@ published nowhere. A pushed tag `companion-v<version>`, with the version
 that `package.json` names, makes a pre-release on the repository's releases
 page: the four installers, `SHA256SUMS` and the update metadata. A
 pre-release does not count as "latest" (proposal, §14) — the pilot's do not
-need to.
+need to: its guides link to the release's page.
+
+The first is `companion-v0.1.0`, of 7 December 2026:
+`github.com/barbalex/ps/releases/tag/companion-v0.1.0`. What was read of
+it, none of it installed:
+
+- The deb carries the same files as the one built here, on which the
+  shell's check ran — all but two: the version in its `package.json`, and
+  the changelog.
+- The rpm: `ps-companion` 0.1.0-1, 538 files, every one agreeing with the
+  digest in its header; its install script is the deb's, and its desktop
+  entry validates. Its payload is in rpm's own format: rpm 4.12 (2014) and
+  later read it.
+- The dmg: one volume, with the app — `app.promote-species.companion`,
+  "PS GIS companion", 0.1.0, its four helpers under the same identifier —,
+  all fifteen of its binaries arm64, for macOS 13 and later.
+- The exe: an installer of NSIS 3, which unpacks the app's archive —
+  `PS GIS companion.exe` and the agent's files beside the shell's build —;
+  its uninstaller names 0.1.0.
 
 **Not signed.** Windows shows SmartScreen's "unrecognized app" (More info →
 Run anyway); macOS Gatekeeper refuses at first — System Settings → Privacy &
@@ -704,15 +724,27 @@ process the state in words and the bridge (the same two hold it).
   one run, while other clients subscribed to the same shapes; not investigated.
 - **The installers were not installed by hand.** The deb was built here and
   unpacked, and its app ran the shell's check — with the sandbox off, as an
-  unpacked helper is not setuid. The rpm was not built here (no
-  `rpmbuild`), and the dmg and the exe nowhere: the repository's workflow
-  makes the three, and has not run yet.
+  unpacked helper is not setuid; the workflow's deb, published in
+  `companion-v0.1.0`, carries the same files. The rpm was read here to its
+  last file, the dmg and the exe as far as a Linux machine's tools reach
+  (Installers) — and none of the four was installed, by a package manager
+  or by a person: the start with the sandbox on, and the dmg's and the
+  exe's app at all, are still to see.
 - **Signing and notarization**: there are no accounts yet. The
   configuration keeps the places — the identity, the certificate, the
   notarization —, and until then Windows shows SmartScreen's warning and
   macOS Gatekeeper's, as their documentation says: not seen.
-- **A newer companion** is said by tests alone: no release exists yet, so
-  the window's line was not seen against the repository's real releases.
+- **A newer companion**: with `companion-v0.1.0` published, the main
+  process's own check — its module, run by a script here — was run against
+  the repository's real releases: it finds nothing newer for 0.1.0, and for
+  an older companion the release's page on Linux, the dmg on Apple Silicon
+  and the exe on Windows on x64. The window's line was not seen yet: it
+  needs a second release.
+- **The Windows build's text files carry CRLF**, the Linux and the macOS
+  builds LF: the repository's `* text=auto` checks them out with the
+  system's ending. The agent's files with CRLF were not run. To decide:
+  whether `companion/src` is checked out with LF on every system (a line in
+  `.gitattributes`), so that the app is the same bytes on all three.
 - **What ships**: Electron with every language it comes with; the packages
   under Apache-2.0 and MIT, and PostGIS under GPL-2.0-or-later, inside
   `@electric-sql/pglite-postgis` — for the owner to look at before a
