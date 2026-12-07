@@ -4089,7 +4089,7 @@ library bundled on its own with rolldown 1.2.19, minified, `gzip -9`,
 The move was not tried in the app. This is read from both projects'
 published code, types, release notes and issue lists.
 
-# 25 The File Preview's Document Viewer (Decisions, 2026-12-05 and 2026-12-06)
+# 25 The File Preview's Document Viewer (Decisions, 2026-12-05 to 2026-12-07)
 
 **Decision, 6 December 2026: the preview runs on the continuation.**
 `@cyntler/react-doc-viewer` is abandoned — its README says work has stopped,
@@ -4105,6 +4105,11 @@ public URL and renders it. That is online only, and the file goes to
 Microsoft — the owner weighed it and chose it over a download link.
 `config.msdoc.enabled` set to false in `index.tsx` is the way back, and
 nothing else needs to change.
+
+**Decision, 7 December 2026: a note says so.** Above an Office file's
+preview, a message bar says which service shows the document, that it
+receives the file's URL and fetches the file, and that this works online
+only — in the four languages.
 
 **Decision, 5 December 2026: File Viewer is watched, not adopted.**
 [File Viewer](https://github.com/flyfish-dev/file-viewer) — Office, PDF
@@ -4142,7 +4147,7 @@ An Office file goes to Microsoft's online viewer, the library's way of
 showing Office files: the file's public URL is handed to Microsoft, which
 fetches and renders it. So it works online only, a file marked offline no
 better than any other, and nothing leaves the browser but the URL. That was
-so before 23 November 2026 and is again.
+so before 23 November 2026 and is again. A note above the preview says so.
 
 ## Rules for changes
 
@@ -4156,8 +4161,22 @@ so before 23 November 2026 and is again.
   stays off the list; nothing in the package is patched.
 - **The viewer's root carries `styles.docViewer`;** the viewer scrolls in
   one place of its own and gives each renderer the width of that scroll
-  area. A renderer is as tall as its content unless it stretches itself
-  (audio does), and the renderer's padding is its own.
+  area. A renderer is as tall as its content unless it stretches itself,
+  and the renderer's padding is its own.
+- **What stretches needs `styles.docViewerArea`:** an Office document — an
+  iframe, with no height of its own — and the audio control, which is
+  centred in the area. Embedded in a page, no ancestor of the preview has a
+  height, and sized by its content an Office document was 150px, an
+  iframe's default, from 6 to 7 December 2026. The area is a flex item and
+  takes what the white area has left, its floor of 60vh included. The
+  other formats keep `styles.object`, sized by their content: a video
+  keeps its shape, and a long document grows the page.
+- **A rule of the app's on a renderer carries the viewer's root in its
+  selector** (`.docViewer .audio`): the library lines its renderers up at
+  the start with a rule of equal weight, and in the build its stylesheet
+  follows the app's — in the dev server it is the other way round. Of
+  equal weight, the audio rule lost in the build from 23 November 2026 to
+  7 December 2026: the control sat at the top there.
 - **In the precache:** the viewer's chunk. Out of it: the library's PDF
   engine, a chunk of its own (653 KB), and its two decoders — the app shows
   no PDF through the viewer (`precacheIgnores` in
@@ -4170,7 +4189,10 @@ so before 23 November 2026 and is again.
   library's and has no code of the app's. So an Office file needs a public
   URL and the network, and Microsoft gets the URL and fetches the file. The
   way back to a download link is `msdoc: { enabled: false }` in the `config`
-  `index.tsx` passes — the library's switch, meant for private URLs.
+  `index.tsx` passes — the library's switch, meant for private URLs. The
+  note is shown for the mime types of `officeMimetypes`
+  ([mimetypes.ts](src/formsAndLists/filePreview/mimetypes.ts)), which the
+  allowlist spreads.
 
 ## The library and its continuation
 
@@ -4272,20 +4294,28 @@ files, online and offline, and a look at the precache.
 
 ## Verified with
 
-- **[file-preview.spec.ts](e2e/file-preview.spec.ts) on 6 December 2026: 3
+- **[file-preview.spec.ts](e2e/file-preview.spec.ts) on 7 December 2026: 3
   of 3 against the production build** (`PS_E2E_BUILT_APP=1`, the way
   [marker-symbols.spec.ts](e2e/marker-symbols.spec.ts) runs) **and 2 of 3
   against the dev server** — the third is skipped there, it needs the
-  worker. Every format on the list renders, and CSV and HTML marked offline
-  render from the device through the worker's route. Seen in screenshots
-  too: text, a long text, Markdown, CSV, HTML, video, audio.
-- **An Office file in Microsoft's viewer, twice.** In the spec: the
-  iframe's `src` carries the file's URL, no request of the browser fetches
-  the file, and Microsoft's page — answered with a stand-in — shows, also
+  worker. Every format on the list renders, the audio control is centred
+  in its area, and CSV and HTML marked offline render from the device
+  through the worker's route. Seen in screenshots too: text, a long text,
+  Markdown, CSV, HTML, video, audio.
+- **An Office file in Microsoft's viewer.** In the spec: the iframe's
+  `src` carries the file's URL, no request of the browser fetches the
+  file, the note is above the document and more than 300px of document
+  follow it, and Microsoft's page — answered with a stand-in — shows, also
   against the build with the worker controlling the page. And once for
   real, in the built app: a public sample DOCX from calibre-ebook.com,
   rendered by Microsoft's viewer. The worker does not answer the foreign
   iframe with the app shell, so [sw.ts](src/sw.ts) needed nothing.
+- **The note in the four languages**, each seen in a browser set to its
+  language. Placing it found two things, both older than it and both fixed
+  with it: embedded in a page, an Office document had been 150px tall
+  since the day before — the screenshot of the real viewer was read as
+  showing a document area — and in the build the audio renderer had never
+  stretched.
 - **The spec waits for a fresh account's first sync** (120 seconds, as the
   other specs do) and removes the account of its run. Its first run against
   the dev server failed for want of that wait: the page still said
