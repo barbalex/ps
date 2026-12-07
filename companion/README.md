@@ -43,8 +43,8 @@ fixed in the web app, deployed as 0.1.200 the same day (Open). Since, by
 the owner's hand with Google on a Mac and on Windows: signed in — and on
 the Mac no agent, for its database was asked for in a directory with
 "Application Support" written `Application%20Support`; fixed the same day
-(The shell), and in an installed companion with the next release. The
-server's side is on production since 5 December 2026 — the table applied
+(The shell), and released as `companion-v0.1.1` the same day (Installers).
+The server's side is on production since 5 December 2026 — the table applied
 by hand, in one transaction, before the image that reads it was deployed
 (dev-documentation.md, chapter 23, "Production"); from a checkout the
 companion still reaches the development stack only, an installed one
@@ -83,7 +83,8 @@ dmg, the files in the exe (Installers). Then installed by the owner, on
 macOS — Gatekeeper lifted by a command —, the exe on Windows (Open,
 "Installed by hand"). It works on Linux. On macOS and on Windows the
 sign-in works since the deploy, and no agent came up after it — the Mac's
-reason is fixed since (above, part 2); a release brings it there.
+reason is fixed since (above, part 2); `companion-v0.1.1` carries it, and
+what it does there by the owner's hand is still to see.
 
 Not for users yet: the installers are not signed.
 
@@ -432,6 +433,26 @@ here the way Windows makes one — its files are this checkout's, byte for
 byte —, and in the workflow's first run since, whose Windows build carries
 the same 456 app files as its Linux one. The next release's app is the same
 bytes on all three; this one's Windows installer keeps its CRLF.
+
+The second is `companion-v0.1.1`, of 7 December 2026: the agent's data
+directory given to PGlite as the path it is (The shell). What was read of
+it, none of it installed:
+
+- The dmg holds the agent's `database.ts` as this checkout's, byte for
+  byte — the fixed line once, the address form nowhere —, and its app says
+  0.1.1.
+- The exe holds the same file, byte for byte, and its app says 0.1.1.
+- The same bytes on every system, seen in a release: the Windows app's 456
+  files are the Linux deb's, byte for byte, and no text file of them
+  carries CRLF.
+- The rpm: `ps-companion` 0.1.1-1, 538 files, every one agreeing with the
+  digest in its header; the database file as this checkout's.
+- Every checksum in `SHA256SUMS` agrees with its file, and the sha512 in
+  `latest-mac.yml` is the dmg's.
+- The main process's release check — its module, run by a script here —
+  finds nothing newer for 0.1.1, and for a 0.1.0 companion the release's
+  page on Linux, the dmg on Apple Silicon and the exe on Windows on x64;
+  each address answers.
 
 **Not signed.** Windows shows SmartScreen's "unrecognized app" (More info →
 Run anyway); macOS Gatekeeper refuses at first — System Settings → Privacy &
@@ -788,9 +809,8 @@ process the state in words and the bridge (the same two hold it).
   released line put back. With the fix, all ten runs pass. Found on the
   way: the check still said the companion was 0.0.1 — its pin went stale
   with the release, for no workflow runs it; it reads the package's
-  version since. It reaches the installed companions with the next
-  release. Still to do: the agent up by the owner's hand on macOS and on
-  Windows since.
+  version since. `companion-v0.1.1` carries it (Installers). Still to do:
+  the agent up by the owner's hand on macOS and on Windows since.
 - **Signing and notarization**: there are no accounts yet. The
   configuration keeps the places — the identity, the certificate, the
   notarization —, and until then Windows shows SmartScreen's warning and
@@ -804,7 +824,9 @@ process the state in words and the bridge (the same two hold it).
   an older companion the release's page on Linux, the dmg on Apple Silicon
   and the exe on Windows on x64. The window's line was not seen by anyone
   yet: it was there to see on the owner's Linux while 0.0.1 was installed
-  and 0.1.0 published, until the update to 0.1.0.
+  and 0.1.0 published, until the update to 0.1.0. With `companion-v0.1.1`
+  published, the installed 0.1.0 companions on macOS and on Windows say so
+  at their next ask — by the owner's eye still to see.
 - **What ships**: Electron with every language it comes with; the packages
   under Apache-2.0 and MIT, and PostGIS under GPL-2.0-or-later, inside
   `@electric-sql/pglite-postgis` — for the owner to look at before a

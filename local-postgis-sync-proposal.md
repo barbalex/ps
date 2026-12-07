@@ -1255,8 +1255,8 @@ yet: no installer.
   it again, and every directory the shell's check makes holds one — each
   seen failing with the address form put back. With the fix, the shell's
   check passes, all ten runs; its pin of the companion's version, stale
-  since the release, reads the package's since. It reaches an installed
-  companion with the next release.
+  since the release, reads the package's since. Released as
+  `companion-v0.1.1` the same day (part 4).
 - **A third fault, from the same run: the shell did not end on SIGTERM** —
   the signal a logout sends — while no agent ran. The quit the system asks
   for is cancelled to end the agent first, and asked for again; with nothing
@@ -1549,11 +1549,22 @@ signed. Installed by the owner on 7 December 2026, on all three systems
   further — the web app's doing, fixed and deployed as 0.1.200 the same day
   (part 2). Since the deploy, by the owner's hand on both: signed in with
   Google, and no agent — the data directory handed over with its space
-  written `%20` (part 2). Fixed the same day; installed companions get it
-  with the next release.
+  written `%20` (part 2). Fixed the same day, and released as
+  `companion-v0.1.1` (below).
+- **The second pre-release (2026-12-07): `companion-v0.1.1`**, for the
+  agent's data directory (part 2). Read here, none of it installed: the
+  dmg and the exe hold the agent's `database.ts` as this checkout's, byte
+  for byte — the path as it is —, and each app says 0.1.1; the Windows
+  app's 456 files are the Linux deb's, byte for byte, with no CRLF in a
+  text file of them — the first release since the line in
+  `.gitattributes`; the rpm's 538 files agree with their digests; every
+  checksum in `SHA256SUMS` agrees with its file. The main process's
+  release check, its module run by a script here, finds nothing newer for
+  0.1.1, and for a 0.1.0 companion the dmg on Apple Silicon and the exe on
+  Windows on x64, each address answering.
 - **Not yet.** The agent up by the owner's hand on macOS and on Windows,
-  since the fix — it waits for a release; the rpm, installed by nobody;
-  signing and notarization;
+  since the fix — `companion-v0.1.1` carries it; the rpm, installed by
+  nobody; signing and notarization;
   "update needed" when the server refuses a shape, for the server sends no
   marker for it yet; and the line about a newer companion in the window by
   anyone's eye — it was there to see on the owner's Linux for a while, with
@@ -1925,7 +1936,9 @@ result. The estimates are judgments.
   has a space. Since, the path is given as it is; the package's suite opens
   the database in a directory with a space, and the shell's check makes
   every directory of its own with one — both seen failing with the
-  address form put back, and passing since.
+  address form put back, and passing since. Released as
+  `companion-v0.1.1` the same day; what it does on a Mac and on Windows
+  by the owner's hand is still to see.
 - **2026-12-07, installed by hand — and the way back from a provider.** The
   owner installed the deb on Linux ("works fine"), the dmg on macOS — where
   Gatekeeper offered no visual way, and the quarantine was lifted by a
