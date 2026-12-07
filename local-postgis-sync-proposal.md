@@ -1238,6 +1238,25 @@ yet: no installer.
   on the dev stack, and by request against the dev auth server. Deployed
   with the web app the same day, as 0.1.200, and seen there in a real
   Chromium as far as the providers' pages.
+- **Found by the owner's hand (2026-12-07), right after: signed in on a
+  Mac and on Windows — and no agent.** The Mac's log: `ENOENT … mkdir`,
+  `'/Users/…/Library/Application%20Support/ps-companion/data'`. The agent
+  handed PGlite its data directory as a `file://` address, and PGlite 0.6.1
+  cuts the seven characters off and takes what remains for the path,
+  decoding nothing: the space in "Application Support" stayed `%20`, and no
+  directory of that name has a parent. On Linux the path is under
+  `~/.local/share` — without a space on the owner's machine —, nor had any
+  directory a check made, so nobody met it before an installed companion
+  on a Mac; on Windows PGlite would take `/C:/…`, which Node resolves to
+  `\C:\…` — a directory nobody made —, and the log the owner sent from
+  there ends with the sign-in. Since, the path is given as it is
+  (`src/agent/database.ts`). Two checks would have met it: the package's
+  suite opens the agent's database in a directory with a space and finds
+  it again, and every directory the shell's check makes holds one — each
+  seen failing with the address form put back. With the fix, the shell's
+  check passes, all ten runs; its pin of the companion's version, stale
+  since the release, reads the package's since. It reaches an installed
+  companion with the next release.
 - **A third fault, from the same run: the shell did not end on SIGTERM** —
   the signal a logout sends — while no agent ran. The quit the system asks
   for is cancelled to end the agent first, and asked for again; with nothing
@@ -1528,9 +1547,13 @@ signed. Installed by the owner on 7 December 2026, on all three systems
   visual way was found on the Mac. Windows: the exe. On macOS and on
   Windows the sign-in with Google came to the app's sign-in page and no
   further — the web app's doing, fixed and deployed as 0.1.200 the same day
-  (part 2).
-- **Not yet.** The whole way by the owner's hand on macOS and on Windows,
-  since the deploy; the rpm, installed by nobody; signing and notarization;
+  (part 2). Since the deploy, by the owner's hand on both: signed in with
+  Google, and no agent — the data directory handed over with its space
+  written `%20` (part 2). Fixed the same day; installed companions get it
+  with the next release.
+- **Not yet.** The agent up by the owner's hand on macOS and on Windows,
+  since the fix — it waits for a release; the rpm, installed by nobody;
+  signing and notarization;
   "update needed" when the server refuses a shape, for the server sends no
   marker for it yet; and the line about a newer companion in the window by
   anyone's eye — it was there to see on the owner's Linux for a while, with
@@ -1895,6 +1918,14 @@ result. The estimates are judgments.
 
 ## History
 
+- **2026-12-07, the agent's data directory on a Mac.** Signed in by the
+  owner's hand on macOS and on Windows since the deploy, the agent did not
+  start: its data directory was handed to PGlite as a `file://` address,
+  whose `%20` PGlite takes for the path, and the Mac's "Application Support"
+  has a space. Since, the path is given as it is; the package's suite opens
+  the database in a directory with a space, and the shell's check makes
+  every directory of its own with one — both seen failing with the
+  address form put back, and passing since.
 - **2026-12-07, installed by hand — and the way back from a provider.** The
   owner installed the deb on Linux ("works fine"), the dmg on macOS — where
   Gatekeeper offered no visual way, and the quarantine was lifted by a

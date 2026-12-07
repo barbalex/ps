@@ -39,7 +39,11 @@ with requests (Tests); the sign-in was seen once as a person makes it, with
 the real shell and a real Chromium — the run that found what requests could
 not. The owner's hand on a Mac found one more: signed out of the app in the
 browser, its Google button sent the auth server a callback it refuses —
-fixed in the web app, deployed as 0.1.200 the same day (Open). The
+fixed in the web app, deployed as 0.1.200 the same day (Open). Since, by
+the owner's hand with Google on a Mac and on Windows: signed in — and on
+the Mac no agent, for its database was asked for in a directory with
+"Application Support" written `Application%20Support`; fixed the same day
+(The shell), and in an installed companion with the next release. The
 server's side is on production since 5 December 2026 — the table applied
 by hand, in one transaction, before the image that reads it was deployed
 (dev-documentation.md, chapter 23, "Production"); from a checkout the
@@ -77,7 +81,9 @@ files. Read here too, none installed: the rpm inside out, the app on the
 dmg, the files in the exe (Installers). Then installed by the owner, on
 7 December 2026, on all three systems: the deb on Linux, the dmg on
 macOS — Gatekeeper lifted by a command —, the exe on Windows (Open,
-"Installed by hand").
+"Installed by hand"). It works on Linux. On macOS and on Windows the
+sign-in works since the deploy, and no agent came up after it — the Mac's
+reason is fixed since (above, part 2); a release brings it there.
 
 Not for users yet: the installers are not signed.
 
@@ -302,7 +308,12 @@ does — nothing of it is bundled, and `npm start` is unchanged.
   database either: the agent alone opens it, and the main process names the
   data directory (`PS_DATA_DIR`, else the package's `data/` in a checkout —
   in an installed companion, the system's place for a user's data,
-  Installers) and hands it to the agent on every start. ESLint and the parity
+  Installers) and hands it to the agent on every start. The agent gives it
+  to PGlite as the path it is, never as a `file://` address: PGlite cuts
+  the seven characters off and decodes nothing, so a space — in
+  "Application Support", where a Mac keeps a user's data — stays `%20`,
+  and the directory cannot be made; the agent then ends at once, and the
+  window says why (Tests). ESLint and the parity
   test hold both lines (CLAUDE.md, "Desktop companion").
 - **The preload is CommonJS, the main process ESM.** A sandboxed window takes
   no ESM preload (Electron's documentation, "Process Model: Preload Scripts"),
@@ -598,9 +609,10 @@ work with the packages' internals.
 The shell's parts are tested without Electron: the supervisor over an agent
 process of the test's, with the clock in the test's hand; the sign-in over a
 vault and an auth server of the test's (`test/main/`); the agent's side of
-the channel, and whose data a directory is (`test/`); the window's cards
-rendered in Node (`test/renderer/`); what an installed companion is told,
-and whether a newer one exists (`test/main/installation.test.ts`,
+the channel, whose data a directory is, and its database kept in a
+directory whose path holds a space (`test/database.test.ts`); the window's
+cards rendered in Node (`test/renderer/`); what an installed companion is
+told, and whether a newer one exists (`test/main/installation.test.ts`,
 `update.test.ts`, and the asking in `app.test.ts`); and what the installers
 are decided to be, held on the text (`test/packaging.test.ts`). The whole
 suite passes under the Node that Electron brings, as it has to — the agent
@@ -639,8 +651,9 @@ the layer, and whether the layer loads, with the connection's SSL mode left
 at its default.
 
 The first is Playwright on the real Electron app. It builds first, then
-starts the shell over data directories and profiles of its own, and plays
-the browser's part with requests as the preview user: signed out at first;
+starts the shell over data directories and profiles of its own — every
+name with a space in it, as a Mac's has (The shell) —, and plays the
+browser's part with requests as the preview user: signed out at first;
 signed in, with the agent up and a GIS connected on the port the window
 shows; pause and resume; the window closed with the agent still serving;
 signed out, the agent ended and the companion gone from the account's
@@ -721,10 +734,11 @@ process the state in words and the bridge (the same two hold it).
   on the owner's Mac and on Windows; the rpm was installed by nobody.
 - The real browser was Chromium, driven by a script. The owner's hand: the
   installed companion on Linux "works fine" (what was clicked was not
-  noted); on macOS and on Windows, before the web app's deploy, the way
-  came to the app's sign-in page with Google, and no further. Firefox and
-  Safari by a script, and the whole way on macOS and on Windows since, are
-  still to see.
+  noted); on macOS and on Windows the way with Google came, before the web
+  app's deploy, to the app's sign-in page and no further, and since the
+  deploy to "signed in" — then no agent ("Installed by hand", below).
+  Firefox and Safari by a script, and the whole way on macOS and on
+  Windows — the agent up, a GIS connected —, are still to see.
 - Removing the local database from the window is built, and was run by the
   shell's check; not yet by a person's hand, with a GIS connected while it
   happens.
@@ -756,8 +770,27 @@ process the state in words and the bridge (the same two hold it).
   command (Installers). Windows: the exe installed. On macOS and on
   Windows the sign-in with Google ended in `Invalid callbackURL` — the web
   app's doing, fixed and deployed as 0.1.200 the same day, and seen in a
-  real Chromium on production as far as the providers' pages. Still to do:
-  the whole way by the owner's hand on macOS and on Windows since.
+  real Chromium on production as far as the providers' pages. Since, by
+  the owner's hand on both: signed in with Google. And then no agent. The
+  Mac's log: `ENOENT: no such file or directory`,
+  `mkdir '/Users/…/Library/Application%20Support/ps-companion/data'` — the
+  agent handed PGlite its data directory as a `file://` address, and PGlite
+  takes the seven characters off without decoding, so the space in
+  "Application Support" stayed `%20` (The shell). The path on this Linux
+  machine has no space, nor had any directory a check made. On Windows the
+  log ends with the sign-in; by the code the same line gives `\C:\…`
+  there — whether that is all that stops the agent on Windows is to see
+  with the release.
+  Fixed the same day, with two checks that would have met it (Tests): the
+  package's suite, seen failing with the address form put back, and the
+  shell's check, whose every directory holds a space now — seen failing
+  the same way, by the window's own words on this desktop, with the
+  released line put back. With the fix, all ten runs pass. Found on the
+  way: the check still said the companion was 0.0.1 — its pin went stale
+  with the release, for no workflow runs it; it reads the package's
+  version since. It reaches the installed companions with the next
+  release. Still to do: the agent up by the owner's hand on macOS and on
+  Windows since.
 - **Signing and notarization**: there are no accounts yet. The
   configuration keeps the places — the identity, the certificate, the
   notarization —, and until then Windows shows SmartScreen's warning and
