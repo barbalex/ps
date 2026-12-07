@@ -536,7 +536,10 @@ describe('the window in German, French and Italian', () => {
     speak(language)
     const of = textsOf(language)
     const layers: LayerView[] = [
-      { name: 'apflora_populations_points', key: 'place_id' },
+      {
+        name: 'apflora_migrated_abies_alba_mill_populations_points',
+        key: 'place_id',
+      },
       { name: 'projects', key: 'project_id' },
     ]
     const shown = words(
@@ -550,7 +553,7 @@ describe('the window in German, French and Italian', () => {
     )
     expect(shown).toContain(of.layersHere)
     expect(shown).toContain(
-      `apflora_populations_points\n (${of.key('place_id')})`,
+      `apflora_migrated_abies_alba_mill_populations_points\n (${of.key('place_id')})`,
     )
     expect(shown).toContain(of.layersHow)
   })

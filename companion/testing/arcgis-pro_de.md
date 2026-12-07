@@ -91,12 +91,14 @@ Screenshot.
 ### 4. Layer suchen
 
 Klappe im Catalog-Bereich die neue Verbindung aus. Gibt es ein Schema namens
-`gis`? Es enthält einen Layer pro Projekt und Ort-Stufe, benannt wie die App
-sie nennt — das Projekt, dann die Stufe, dann die Form —, und die
-Projektgebiete: zum Beispiel `apflora_populations_points`,
-`apflora_sub_populations_points`, `apflora_population_actions_points`,
-`projects`. Das Fenster des Begleiters listet die Layer deiner Datenbank unter
-**In QGIS**, jeden mit seinem Schlüssel.
+`gis`? Es enthält einen Layer pro Projekt, Teilprojekt und Ort-Stufe, benannt
+wie die App sie nennt — das Projekt, dann das Teilprojekt, dann die Stufe,
+dann die Form —, und die Projektgebiete: zum Beispiel
+`apflora_migrated_pulsatilla_vulgaris_sub_populations_points` oder
+`projects`. In apflora ist ein Teilprojekt eine Art, mit eigenen Layern;
+eine Datenbank mit vielen Arten hat über tausend Layer, und ein GIS braucht
+einige Sekunden, um sie aufzulisten. Das Fenster des Begleiters listet die
+Layer deiner Datenbank unter **In QGIS**, jeden mit seinem Schlüssel.
 
 _Notiere:_ ob das die Layer sind, die du siehst. Wenn nicht: was du stattdessen
 siehst. Einen Screenshot der ausgeklappten Verbindung.

@@ -12,9 +12,11 @@ connection's SSL mode left at its default, as a user leaves it.
 
 Against an agent that is running and has applied every stage. It reads only.
 Its own QGIS profile keeps the user's untouched. The layers are one per
-project and place level, named as the app names them (src/agent/fieldViews.ts):
-which there are is read from the database's catalog, and the Browser panel's
-list is held to it.
+project, subproject and place level, named as the app names them
+(src/agent/fieldViews.ts): which there are is read from the database's catalog,
+and the Browser panel's list is held to it. Each layer's key, type and load
+are tried — of more than fifty layers, the first and the last five and every
+fiftieth between them.
 """
 
 import argparse
@@ -32,6 +34,7 @@ from qgis.core import (  # noqa: E402
     Qgis,
     QgsApplication,
     QgsBrowserModel,
+    QgsDataItem,
     QgsDataSourceUri,
     QgsLayerItem,
     QgsSettings,
@@ -94,8 +97,11 @@ for key, value in (
 model = QgsBrowserModel()
 
 
-def settle(parent, seconds=30.0):
-    """lets the model fill a parent's rows; how many there are"""
+def settle(parent, seconds=120.0, at_least=0):
+    """lets the model fill a parent's rows; how many there are. Until it has
+    `at_least`, is filling no more and the count holds: with many layers QGIS
+    takes its time, and a schema shows nothing for seconds while it asks —
+    a count that does not change says nothing yet"""
     end = time.time() + seconds
     seen, still = -1, 0
     while time.time() < end:
@@ -108,6 +114,12 @@ def settle(parent, seconds=30.0):
         count = model.rowCount(parent)
         if count != seen:
             seen, still = count, 0
+            continue
+        item = model.dataItem(parent)
+        if count < at_least or (
+            item is not None and item.state() == QgsDataItem.Populating
+        ):
+            still = 0
             continue
         still += 1
         if still > 25:
@@ -137,7 +149,8 @@ if connection is not None:
     for row in range(model.rowCount(connection)):
         schema_index = model.index(row, 0, connection)
         schema = str(model.data(schema_index))
-        settle(schema_index)
+        # every layer the catalog has, or the wait was in vain
+        settle(schema_index, at_least=len(EXPECTED) if schema == "gis" else 1)
         schemas[schema] = model.rowCount(schema_index)
         if schema != "gis":
             continue
@@ -153,9 +166,14 @@ if layers:
           layers=sorted(layers))
     check("the other schemas are listed too, public among them", "public" in schemas, schemas=schemas)
 
+    # every layer's key, type and load — of very many, a sample: the first
+    # and the last five, and every fiftieth between them
+    names = sorted(layers)
+    looked_at = names if len(names) <= 50 else sorted(set(names[:5] + names[-5:] + names[::50]))
     wrong = {}
     loaded = {}
-    for name, uri in sorted(layers.items()):
+    for name in looked_at:
+        uri = layers[name]
         key, wkb = EXPECTED[name]
         layer = QgsVectorLayer(uri.uri(), name, "postgres")
         seen = (
@@ -169,12 +187,22 @@ if layers:
         if seen[:3] != (key, wkb, True) or seen[3] != wkb or seen[4] != "EPSG:4326":
             wrong[name] = {"key": seen[0], "type": seen[1], "valid": seen[2], "wkbType": seen[3], "crs": seen[4]}
         layer.deleteLater()
-    check("QGIS takes each layer's key by itself, and its type", not wrong, wrong=wrong)
-    check("each layer loads, with the SSL mode a user leaves", all(row["features"] >= 0 for row in loaded.values()),
-          features={name: row["features"] for name, row in sorted(loaded.items())})
+    check("QGIS takes each layer's key by itself, and its type", not wrong, wrong=wrong,
+          looked_at=len(looked_at), of=len(names))
+    check("each layer looked at loads, with the SSL mode a user leaves", all(row["features"] >= 0 for row in loaded.values()),
+          looked_at=len(loaded),
+          features={name: row["features"] for name, row in sorted(loaded.items())} if len(loaded) <= 50 else None)
 else:
     check("the browser lists the layers of gis", False, schemas=schemas)
 
+# the model lets go of its items before QGIS goes: left to QGIS with a
+# thousand of them, QGIS crashed on exit
+index = connection = schema_index = None
+model = None
+end = time.time() + 2
+while time.time() < end:
+    QCoreApplication.processEvents()
+    time.sleep(0.02)
 app.exitQgis()
 failed = [name for name, c in result["checks"].items() if c.get("ok") is False]
 print("\nsummary:", "all passed" if not failed else f"FAILED: {failed}")

@@ -37,8 +37,9 @@ export const GIS_SCHEMA = 'gis'
 
 /**
  * How the layers of that schema are named (src/agent/sql/gis-schema.sql,
- * fieldViews.ts): one per project and place level — the project's name, then
- * the level's as that project configured it — for each shape the rows have;
+ * fieldViews.ts): one per project, subproject and place level — the project's
+ * name, then the subproject's, then the level's as that project configured
+ * it — for each shape the rows have;
  * `projects` is the project areas. Which exist is the agent's to say: the
  * overview lists them. A view declares no key, and a GIS needs one: it is the
  * view's first column, which QGIS takes by itself (scripts/qgis-browser-check.py).

@@ -146,8 +146,8 @@ const overviewOf = (page: Page): Promise<DataReport> =>
 
 /**
  * A row of the account's, from the first layer that has one — found by its
- * key: the layers are one per project and place level, and named as the app
- * names them, but a layer's key is always its first column.
+ * key: the layers are one per project, subproject and place level, and named
+ * as the app names them, but a layer's key is always its first column.
  */
 const aRowOf = async <T extends Record<string, unknown>>(
   gis: Client,
@@ -499,9 +499,9 @@ test.describe('the shell as built', () => {
       expect((await gis.query('select 1 as one')).rows).toEqual([{ one: 1 }])
 
       // the layers, as the agent reports them and the card lists them: one per
-      // project and place level, named as the app names them — a plain name
-      // that ends in its shape (a number where two read alike), 63 characters
-      // at most — each with the key a GIS asks for
+      // project, subproject and place level, named as the app names them — a
+      // plain name that ends in its shape (a number, 2 or more, where two read
+      // alike), 63 characters at most — each with the key a GIS asks for
       const { layers } = await overviewOf(page)
       expect(layers.length).toBeGreaterThan(1)
       expect(layers.map((layer) => layer.name)).toContain('projects')
@@ -510,7 +510,7 @@ test.describe('the shell as built', () => {
         expect(name, name).toMatch(/^[a-z0-9_]+$/)
         if (name !== 'projects') {
           expect(name, name).toMatch(
-            new RegExp(`_(${GIS_SHAPES.join('|')})(_[2-9][0-9]*)?$`),
+            new RegExp(`_(${GIS_SHAPES.join('|')})(_(?:[2-9]|[1-9][0-9]+))?$`),
           )
         }
         expect(Object.values(GIS_KEYS), name).toContain(key)

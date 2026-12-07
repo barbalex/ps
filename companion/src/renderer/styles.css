@@ -379,12 +379,14 @@ button:disabled {
 .how p {
   margin-top: 6px;
   color: var(--muted);
+  /* the rule's examples are long names: they wrap in a window made narrow */
+  overflow-wrap: anywhere;
 }
 
 /* the layers of the gis schema, each with the key a GIS needs — many, one per
-   project and level: in a list that scrolls. A line is 20 px — one font for
-   the name and the key, or their baselines would make the line taller — and
-   the list eight of them: no line cut in half at its end */
+   project, subproject and level: in a list that scrolls. A line is 20 px — one
+   font for the name and the key, or their baselines would make the line
+   taller — and the list eight of them: no line cut in half at its end */
 .layers {
   list-style: none;
   margin: 4px 0 8px;

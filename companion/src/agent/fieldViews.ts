@@ -2,9 +2,9 @@ import type { Sql } from './gis.ts'
 
 /**
  * The typed views a GIS edits: for places, actions and checks one per
- * project, place level and geometry type — points, lines, polygons. Each shows
- * a row under its UUID, with its labels, `updated_at` and `edit_state`, next
- * to one column per configurable field of the app (local-postgis-sync-proposal,
+ * project, subproject and place level — points, lines, polygons. Each shows a
+ * row under its UUID, with its labels, `updated_at` and `edit_state`, next to
+ * one column per configurable field of the app (local-postgis-sync-proposal,
  * §5).
  *
  * The app keeps a row's fields in `data` (jsonb), by the field's name, and
@@ -23,15 +23,29 @@ import type { Sql } from './gis.ts'
  * saved against the view keeps working; a field lost, or one that changed its
  * type, rebuilds the view.
  *
- * The layers are one per project and level, so that a user recognises their
- * data in the GIS: apflora_populations_points, apflora_population_checks_points.
- * Their names are made by the database (ps_gis.layer, sql/gis-schema.sql) from
- * the project's name and the level's as configured; nothing is added here but
- * a number where two read alike. A layer is made when the first row of that
- * shape arrives, and stays while its level is still configured or carried by
- * any row. What the database has is written down in ps_gis.gis_layers: a view
- * is known by what it holds, not by its name, which follows the project's and
- * the level's — a level renamed in the app renames its layers.
+ * The layers are one per project, subproject and level, so that a user
+ * recognises their data in the GIS — in apflora a subproject is a species:
+ * apflora_migrated_abies_alba_mill_populations_points,
+ * apflora_migrated_abies_alba_mill_population_actions_points. Their names are
+ * made by the database (ps_gis.layer, sql/gis-schema.sql) from the project's
+ * name, the subproject's and the level's as configured, cut to what a view's
+ * name has room for beside its own ending (layerFit); nothing is added here
+ * but a number where two read alike. A layer is made when the first row of
+ * that shape arrives, and stays while its level is still configured and its
+ * subproject is still there, or carried by any row — a subproject the sync
+ * takes away takes its layers with it. What the database has is written down
+ * in ps_gis.gis_layers: a view is known by what it holds, not by its name,
+ * which follows the project's, the subproject's and the level's — any of the
+ * three renamed in the app renames its layers.
+ *
+ * A round is quick where there is nothing to do. The agent asks on every
+ * round, and with a layer per subproject there are many views: the 586
+ * species of apflora make more than a thousand, and a round that looked at
+ * each took seconds of the gate's time, every two seconds (7 December 2026).
+ * So a round first reads two words — the names the layers' names are made
+ * from, and the rest of what the views depend on (fingerprintSql) — and where
+ * both are as the last round wrote them down (ps_gis.field_views_state), it
+ * stops there.
  */
 
 const fieldTables = [
@@ -76,32 +90,47 @@ const lookupView = 'field_columns'
 /** where the layers the database has are written down */
 const registry = 'ps_gis.gis_layers'
 
-/** what a layer is known by: a project's level */
-type Level = {
+/** where a round writes what it brought the views in line with */
+const stateTable = 'ps_gis.field_views_state'
+
+/** what a layer is known by: a subproject's level in its project */
+type Layer = {
   projectId: string | null
+  subprojectId: string | null
   level: number | null
 }
 
-/** a project's level as the rows of a table tell of it */
-type Carried = Level & {
-  /** the layer's name, as the database makes it */
-  layer: string
+/** a layer as the rows of a table tell of it */
+type Carried = Layer & {
+  /**
+   * the layer's names, as the database makes them — one a shape, for each
+   * view's ending leaves its own room
+   */
+  names: Record<Shape, string>
 } & Record<Shape, boolean>
 
-/** a project's level as its configuration tells of it */
-type Configured = Level & { layer: string }
+/** a carried layer as its query gives it */
+type CarriedRow = Omit<RowOf<Carried>, 'names'> &
+  Record<`name_${Shape}`, string>
 
 /** a view the database has, and what it holds */
-type Registered = Level & {
+type Registered = Layer & {
   view: string
   table: FieldTable
   shape: Shape
   /** the layer's name as it was given — null only for a row written before there was one */
   layer: string | null
+  /** the app still names the layer's level: it is configured, and the subproject is still there */
+  still: boolean
+  /**
+   * the name the app gives the layer now — where it still names it, and the
+   * names changed since the round before; null otherwise
+   */
+  appName: string | null
 }
 
 /** a view the database is to have */
-type Planned = Level & {
+type Planned = Layer & {
   view: string
   table: FieldTable
   shape: Shape
@@ -109,23 +138,38 @@ type Planned = Level & {
 }
 
 /** the same as a query gives them: the columns' names */
-type RowOf<T extends Level> = T & { project_id: string | null }
-
-const levelOf = ({ projectId, level }: Level): Level => ({
-  projectId: projectId ?? null,
-  level: level ?? null,
-})
-
-/** a query's row, with its project and level as this file names them */
-const came = <T extends RowOf<Level>>(
-  row: T,
-): Omit<T, 'project_id'> & Level => {
-  const { project_id, ...rest } = row
-  return { ...rest, ...levelOf({ projectId: project_id, level: rest.level }) }
+type RowOf<T extends Layer> = T & {
+  project_id: string | null
+  subproject_id: string | null
 }
 
-const keyOf = ({ projectId, level }: Level) =>
-  `${projectId ?? ''}/${level ?? ''}`
+/** a layer under one word, as the maps here key them: its three parts */
+const keyOf = ({ projectId, subprojectId, level }: Layer) =>
+  [projectId, subprojectId, level].map((part) => part ?? '').join('/')
+
+/** a query's row, with its project, subproject and level as this file names them */
+const came = <T extends RowOf<Layer>>(
+  row: T,
+): Omit<T, 'project_id' | 'subproject_id'> & Layer => {
+  const { project_id, subproject_id, ...rest } = row
+  return {
+    ...rest,
+    projectId: project_id ?? null,
+    subprojectId: subproject_id ?? null,
+    level: rest.level ?? null,
+  }
+}
+
+/** the same, as this file names it */
+const carriedOf = ({
+  name_points,
+  name_lines,
+  name_polygons,
+  ...row
+}: CarriedRow): Carried => ({
+  ...came(row),
+  names: { points: name_points, lines: name_lines, polygons: name_polygons },
+})
 
 /** the SQL type a kind of field takes */
 const sqlTypeOf: Record<string, string> = {
@@ -139,7 +183,7 @@ const sqlTypeOf: Record<string, string> = {
   time: 'time',
 }
 
-/** what the catalog calls a type (information_schema.columns.data_type) */
+/** what the catalog calls a type, as a view's columns are read here (catalogSql) */
 const catalogType: Record<string, string> = {
   text: 'text',
   boolean: 'boolean',
@@ -172,9 +216,14 @@ type FieldDefinition = {
 }
 
 type CatalogColumn = {
-  table_name: string
   column_name: string
   data_type: string
+}
+
+/** a view as the catalog has it: its columns, each "name type", in order */
+type CatalogRow = {
+  view: string
+  columns: string | null
 }
 
 export type FieldViewsChange = {
@@ -184,7 +233,7 @@ export type FieldViewsChange = {
   extended: string[]
   /** views rebuilt: a column had to go, or changed its type */
   recreated: string[]
-  /** views that went: their level is neither configured nor carried, was renamed — or they were an earlier companion's */
+  /** views that went: nothing carries their layer and the app no longer names it — its level is not configured, or its subproject is gone; or it was renamed — as the layers of an earlier companion are, a project's level over all its subprojects, for a layer is a subproject's now */
   dropped: string[]
 }
 
@@ -275,6 +324,24 @@ const coreOfView = (table: FieldTable): [string, string][] => {
   ]
 }
 
+/** what PostgreSQL takes for a name */
+const NAME_MAX = 63
+
+/** what is kept free at the end of a view's name: a number where two layers read alike */
+const NUMBER_ROOM = 3
+
+/**
+ * How long the three parts of a layer's name may be for a view — the layer's
+ * name as ps_gis.layer_named makes it: what PostgreSQL takes, less the view's
+ * own ending (the table's word, the shape) and the number's room. A view
+ * ending in "_points" has 53; one in "_checks_polygons" 44, and its parts are
+ * cut harder: there was no saying whether the project's, the subproject's or
+ * the level's name matters more to a user, so no view is cut further than its
+ * own ending forces.
+ */
+const layerFit = (table: FieldTable, shape: Shape) =>
+  NAME_MAX - NUMBER_ROOM - (coreOf(table).middle.length + 1 + shape.length)
+
 /** a name as the database may use it in these statements: made by ps_gis.identifier, or not used */
 const plain = /^[a-z0-9_]+$/
 const uuid = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
@@ -292,26 +359,41 @@ const viewName = (table: FieldTable, layer: string, shape: Shape) => {
 /** the same name with a number, as PostgreSQL still takes it: 63 characters */
 const numbered = (base: string, n: number) => {
   const tail = `_${n}`
-  return `${base.length + tail.length > 63 ? base.slice(0, 63 - tail.length) : base}${tail}`
+  return `${base.length + tail.length > NAME_MAX ? base.slice(0, NAME_MAX - tail.length) : base}${tail}`
 }
 
-/** whether a name is the base's, with or without a number */
-const isNumberOf = (base: string, name: string) =>
-  name === base || new RegExp(`^${base}_[2-9][0-9]*$`).test(name)
+/** a number as it is added to a name: 2 or more — of more than one digit too */
+const NUMBER = '(?:[2-9]|[1-9][0-9]+)'
 
 /**
- * The project and the level a view filters on: a plain comparison, for every
- * row — an equality the planner can use, where `IS NOT DISTINCT FROM` would
- * make every read of a layer a scan of the whole table.
+ * Whether a name is the base's, with or without a number. A number of two
+ * digits beginning with a 1 was not seen as one until 7 December 2026: from
+ * the tenth of layers that read alike, every round took the view for another's
+ * and made it anew.
  */
-const levelWhere = ({ projectId, level }: Level) => {
+const isNumberOf = (base: string, name: string) =>
+  name === base || new RegExp(`^${base}_${NUMBER}$`).test(name)
+
+/**
+ * The project, the subproject and the level a view filters on: a plain
+ * comparison, for every row — an equality the planner can use, where
+ * `IS NOT DISTINCT FROM` would make every read of a layer a scan of the whole
+ * table.
+ */
+const layerWhere = ({ projectId, subprojectId, level }: Layer) => {
   if (projectId !== null && !uuid.test(projectId)) {
     throw new Error(`not a project's id: "${projectId}"`)
+  }
+  if (subprojectId !== null && !uuid.test(subprojectId)) {
+    throw new Error(`not a subproject's id: "${subprojectId}"`)
   }
   return [
     projectId === null ?
       'c.project_id IS NULL'
     : `c.project_id = '${projectId}'::uuid`,
+    subprojectId === null ?
+      'c.subproject_id IS NULL'
+    : `c.subproject_id = '${subprojectId}'::uuid`,
     level === null ? 'c.level IS NULL' : `c.level = ${level}::integer`,
   ].join('\n    AND ')
 }
@@ -322,7 +404,7 @@ const viewSql = (
   columns: FieldColumn[],
   replace: boolean,
   view: string,
-  level: Level,
+  layer: Layer,
 ) => `
   CREATE ${replace ? 'OR REPLACE ' : ''}VIEW gis.${view} AS
   SELECT
@@ -339,7 +421,7 @@ const viewSql = (
       )
       .join('')}
   FROM ps_gis.${table}_current c
-  WHERE ${levelWhere(level)}
+  WHERE ${layerWhere(layer)}
     AND NOT ST_IsEmpty(ST_CollectionExtract(c.geometry, ${geometry.part}))
 `
 
@@ -356,29 +438,89 @@ const triggersSql = (table: FieldTable, view: string) => {
   )
 }
 
-/** what the rows of a table say of the project's levels: which shapes have rows, and the layer's name */
+/**
+ * Each configured level with the names ps_gis.level_name chooses for it —
+ * made once for a query. A layer's parts are made of names (ps_gis.layer_parts),
+ * and looked up per layer only by ps_gis.layer, for one layer at a time: a
+ * query that did the lookups for every layer spent most of its time in them.
+ * The first row of a level is the one level_name takes.
+ */
+const levelsSql = `
+  levels AS MATERIALIZED (
+    SELECT DISTINCT ON (project_id, level) project_id, level,
+      ps_gis.level_name(project_id, level, true) AS plural,
+      ps_gis.level_name(project_id, level, false) AS singular
+    FROM public.place_levels
+    ORDER BY project_id, level, place_level_id
+  )`
+
+/** what the rows of a table say of the layers: which shapes have rows, and the layer's names */
 const carriedSql = (table: FieldTable, plural: boolean) => `
-  SELECT project_id::text AS project_id, level,
-    ps_gis.layer(project_id, level, ${plural})::text AS layer,
-    bool_or(NOT ST_IsEmpty(ST_CollectionExtract(geometry, 1))) AS points,
-    bool_or(NOT ST_IsEmpty(ST_CollectionExtract(geometry, 2))) AS lines,
-    bool_or(NOT ST_IsEmpty(ST_CollectionExtract(geometry, 3))) AS polygons
-  FROM ps_gis.${table}_current
-  GROUP BY project_id, level
+  WITH ${levelsSql},
+  carried AS MATERIALIZED (
+    SELECT project_id, subproject_id, level,
+      bool_or(NOT ST_IsEmpty(ST_CollectionExtract(geometry, 1))) AS points,
+      bool_or(NOT ST_IsEmpty(ST_CollectionExtract(geometry, 2))) AS lines,
+      bool_or(NOT ST_IsEmpty(ST_CollectionExtract(geometry, 3))) AS polygons
+    FROM ps_gis.${table}_current
+    GROUP BY project_id, subproject_id, level
+  )
+  SELECT c.project_id::text AS project_id, c.subproject_id::text AS subproject_id,
+    c.level, c.points, c.lines, c.polygons,
+    ${geometryTypes
+      .map(
+        ({ suffix }) =>
+          `ps_gis.layer_named(parts.project, parts.subproject, parts.level, parts.level_room, ${layerFit(table, suffix)})::text AS name_${suffix}`,
+      )
+      .join(',\n    ')}
+  FROM carried c
+  LEFT JOIN public.projects pr ON pr.project_id = c.project_id
+  LEFT JOIN public.subprojects s ON s.subproject_id = c.subproject_id
+  LEFT JOIN levels l ON l.project_id = c.project_id AND l.level IS NOT DISTINCT FROM c.level
+  CROSS JOIN LATERAL ps_gis.layer_parts(pr.name, s.name, l.plural, l.singular, c.level, ${plural}) AS parts
 `
 
-/** the project's levels as they are configured — with a project, a number and a row */
-const configuredSql = (plural: boolean) => `
-  SELECT DISTINCT project_id::text AS project_id, level,
-    ps_gis.layer(project_id, level, ${plural})::text AS layer
-  FROM public.place_levels
-  WHERE project_id IS NOT NULL
-`
-
+/** every view the database has, as the registry says */
 const registeredSql = `
   SELECT view_name AS view, table_name AS table,
-    project_id::text AS project_id, level, shape, layer
+    project_id::text AS project_id, subproject_id::text AS subproject_id,
+    level, shape, layer
   FROM ${registry}
+`
+
+/**
+ * The views the database has of a table — and whether the app still names
+ * each one's layer: it configures the level, and the subproject is still
+ * there. Where it does, and the names changed since the round before, the
+ * name it gives now — cut as there is room beside that view's ending — by
+ * that a rename is seen. Where the names are as they were, no layer was
+ * renamed: the views keep the names they have, and making them anew is what
+ * is left out.
+ */
+const namedSql = (table: FieldTable, plural: boolean, named: boolean) => `
+  WITH ${levelsSql}
+  SELECT r.view_name AS view, r.table_name AS table,
+    r.project_id::text AS project_id, r.subproject_id::text AS subproject_id,
+    r.level, r.shape, r.layer,
+    (l.project_id IS NOT NULL AND s.subproject_id IS NOT NULL) AS still,
+    ${
+      named ?
+        `CASE WHEN l.project_id IS NOT NULL AND s.subproject_id IS NOT NULL
+        THEN ps_gis.layer_named(parts.project, parts.subproject, parts.level, parts.level_room,
+          ${NAME_MAX - NUMBER_ROOM} - ${coreOf(table).middle.length} - 1 - char_length(r.shape))::text
+        END`
+      : 'NULL::text'
+    } AS "appName"
+  FROM ${registry} r
+  LEFT JOIN public.projects pr ON pr.project_id = r.project_id
+  LEFT JOIN public.subprojects s ON s.subproject_id = r.subproject_id
+  LEFT JOIN levels l ON l.project_id = r.project_id AND l.level IS NOT DISTINCT FROM r.level
+  ${
+    named ?
+      `CROSS JOIN LATERAL ps_gis.layer_parts(pr.name, s.name, l.plural, l.singular, r.level, ${plural}) AS parts`
+    : ''
+  }
+  WHERE r.table_name = '${table}'
 `
 
 /** the views of ours the database has, by their triggers — the registry knows them, or an earlier companion made them */
@@ -391,6 +533,103 @@ const oursSql = `
   WHERE n.nspname = 'gis' AND p.proname = 'geometry_edit'
     AND c.relname <> 'projects'
 `
+
+/** this file's part of naming a view: changed when that changes, so that every layer is named anew */
+const RULE = '2026-12-07'
+
+/** the functions that make a layer's name: their text is compared, and a changed rule names every layer anew */
+const naming = [
+  'identifier',
+  'level_name',
+  'cut',
+  'layer_parts',
+  'layer_named',
+  'layer',
+]
+
+type Fingerprint = Record<string, string>
+
+/** a table's word, under its name: its rows, and the last transaction that wrote one — an insert, a delete or an update changes one of the two */
+const wordOf = (table: string) =>
+  `(SELECT count(*)::text || ':' || coalesce(max(xmin::text::bigint)::text, '')
+     FROM ${table}) AS "${table.slice(table.indexOf('.') + 1)}"`
+
+/**
+ * What the views depend on, a word for each: the tables the names are made
+ * from, the rule that makes them; the tables that carry layers, the fields',
+ * the edits (a pending one is what a view shows), the registry and the views
+ * themselves — so that a view dropped by hand is made again.
+ */
+const fingerprintSql = `
+  SELECT
+    ${['public.projects', 'public.subprojects', 'public.place_levels'].map(wordOf).join(',\n    ')},
+    (SELECT md5(string_agg(p.prosrc, '|' ORDER BY p.proname)) FROM pg_proc p
+      JOIN pg_namespace n ON n.oid = p.pronamespace
+      WHERE n.nspname = 'ps_gis' AND p.proname = ANY($1)) AS rule,
+    ${['public.places', 'public.actions', 'public.checks', 'public.fields', 'public.field_types', 'public.widget_types', 'public.lists', 'ps_gis.geometry_edits', registry].map(wordOf).join(',\n    ')},
+    (SELECT count(*)::text || ':' || coalesce(max(c.oid)::text, '') FROM pg_class c
+      JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE n.nspname = 'gis' AND c.relkind = 'v') AS views
+`
+
+/** the word for the names, and the word for the rest */
+const namesOf = (fingerprint: Fingerprint) =>
+  [
+    fingerprint.projects,
+    fingerprint.subprojects,
+    fingerprint.place_levels,
+    fingerprint.rule,
+    RULE,
+  ].join(' ')
+const restOf = (fingerprint: Fingerprint) =>
+  [
+    fingerprint.places,
+    fingerprint.actions,
+    fingerprint.checks,
+    fingerprint.fields,
+    fingerprint.field_types,
+    fingerprint.widget_types,
+    fingerprint.lists,
+    fingerprint.geometry_edits,
+    fingerprint.gis_layers,
+    fingerprint.views,
+  ].join(' ')
+
+type State = {
+  names: string
+  rest: string
+}
+
+/**
+ * The columns of the views named, as the catalog has them: one row a view,
+ * its columns each "name type" in their order. information_schema says it
+ * too, a row a column — with a thousand views a third of a round went into
+ * reading it.
+ */
+const catalogSql = `
+  SELECT c.relname AS view,
+    (SELECT string_agg(a.attname || ' ' ||
+        CASE WHEN t.typname = 'geometry' THEN 'USER-DEFINED'
+          ELSE format_type(a.atttypid, a.atttypmod) END, ',' ORDER BY a.attnum)
+      FROM pg_attribute a
+      JOIN pg_type t ON t.oid = a.atttypid
+      WHERE a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped) AS columns
+  FROM pg_class c
+  JOIN pg_namespace n ON n.oid = c.relnamespace
+  WHERE n.nspname = 'gis' AND c.relkind = 'v' AND c.relname = ANY($1)
+`
+
+const columnsOfCatalog = (row: CatalogRow): CatalogColumn[] =>
+  (row.columns ?? '')
+    .split(',')
+    .filter((column) => column !== '')
+    .map((column) => {
+      const at = column.indexOf(' ')
+      return {
+        column_name: column.slice(0, at),
+        data_type: column.slice(at + 1),
+      }
+    })
 
 const lookupSql = (
   views: Planned[],
@@ -419,12 +658,29 @@ const lookupSql = (
 
 /**
  * Brings the typed views in line with what the sync delivered: the layers —
- * the projects, their levels, the rows' shapes — and the fields. A no-op, and
- * quick, when they are. Runs inside one of the agent's gated transactions: it
+ * the projects, their subprojects and levels, the rows' shapes — and the
+ * fields. Nothing done, and quick, where nothing they depend on changed since
+ * the round before. Runs inside one of the agent's gated transactions: it
  * changes what every client reads.
  */
 export const syncFieldViews = async (db: Sql): Promise<FieldViewsChange> => {
-  const { rows: definitions } = await db.query<FieldDefinition>(fieldDefinitionsSql)
+  // nothing to do where both words are as the last round wrote them
+  const {
+    rows: [now],
+  } = await db.query<Fingerprint>(fingerprintSql, [naming])
+  if (now === undefined) throw new Error('no fingerprint of the local data')
+  const names = namesOf(now)
+  const { rows: state } = await db.query<State>(
+    `SELECT names, rest FROM ${stateTable}`,
+  )
+  if (state[0]?.names === names && state[0].rest === restOf(now)) {
+    return { created: [], extended: [], recreated: [], dropped: [] }
+  }
+  // the names as they were: no layer was renamed since the round before
+  const named = state[0]?.names !== names
+
+  const { rows: definitions } =
+    await db.query<FieldDefinition>(fieldDefinitionsSql)
   const columns = new Map<FieldTable, FieldColumn[]>()
   for (const { table } of fieldTables) {
     columns.set(
@@ -436,48 +692,61 @@ export const syncFieldViews = async (db: Sql): Promise<FieldViewsChange> => {
   const { rows: registeredRows } =
     await db.query<RowOf<Registered>>(registeredSql)
   const registered = registeredRows.map(came)
+  const byView = new Map(registered.map((row) => [row.view, row]))
   const { rows: ours } = await db.query<{ view: string }>(oursSql)
+
+  // what goes before anything is made
+  const dropped = new Set<string>()
 
   // what the database is to have, by name — over every table, for two layers
   // may read alike — and what goes before it is made
   const planned: Planned[] = []
   const taken = new Set<string>()
-  const dropped = new Set<string>()
   const registeredNames = new Set(registered.map((row) => row.view))
 
   for (const { table, plural } of fieldTables) {
-    const { rows: carriedDb } = await db.query<RowOf<Carried>>(
+    const { rows: carriedDb } = await db.query<CarriedRow>(
       carriedSql(table, plural),
     )
-    const { rows: configuredDb } = await db.query<RowOf<Configured>>(
-      configuredSql(plural),
+    const { rows: mineDb } = await db.query<RowOf<Registered>>(
+      namedSql(table, plural, named),
     )
-    const carriedRows = carriedDb.map(came)
-    const configuredRows = configuredDb.map(came)
+    const carriedRows = carriedDb.map(carriedOf)
+    const mine = mineDb.map(came)
     const carried = new Map(carriedRows.map((row) => [keyOf(row), row]))
-    const configured = new Map(configuredRows.map((row) => [keyOf(row), row]))
-    const mine = registered.filter((row) => row.table === table)
-    // the name a level's layers were given, as it is written down: it stays
-    // theirs where the app no longer configures the level, and rows carry it
-    const named = new Map<string, string>()
-    for (const row of mine) {
-      if (row.layer !== null) named.set(keyOf(row), row.layer)
-    }
-    // the app's naming where it configures the level, else the one the layers
-    // have, else what the database makes of the level's number
-    const layerOf = (key: string) =>
-      configured.get(key)?.layer ??
-      named.get(key) ??
-      carried.get(key)?.layer ??
-      null
 
-    // the levels a view is wanted for, and for which shapes: those with rows
-    // of the shape — and those the database has, where the level is still
-    // configured or carried by any row. The rest goes.
-    const wanted = new Map<string, { level: Level; shapes: Set<Shape> }>()
-    const want = (level: Level, shape: Shape) => {
-      const key = keyOf(level)
-      const entry = wanted.get(key) ?? { level, shapes: new Set() }
+    // what is written down of a view's layer: the name it was given, the one
+    // the app gives now where it still names it — and its view
+    const written = new Map<
+      string,
+      { given: string | null; appName: string | null; view: string }
+    >()
+    for (const row of mine) {
+      written.set(`${keyOf(row)}/${row.shape}`, {
+        given: row.layer,
+        appName: row.appName,
+        view: row.view,
+      })
+    }
+    // the app's naming where it still names the view's layer, else the one
+    // the view has, else what the database makes of what the rows carry
+    const nameOf = (layer: Layer, shape: Shape) => {
+      const said = written.get(`${keyOf(layer)}/${shape}`)
+      return (
+        said?.appName ??
+        said?.given ??
+        carried.get(keyOf(layer))?.names[shape] ??
+        null
+      )
+    }
+
+    // the layers a view is wanted for, and for which shapes: those with rows
+    // of the shape — and those the database has, where the app still names
+    // their layer or a row carries it. The rest goes.
+    const wanted = new Map<string, { layer: Layer; shapes: Set<Shape> }>()
+    const want = (layer: Layer, shape: Shape) => {
+      const key = keyOf(layer)
+      const entry = wanted.get(key) ?? { layer, shapes: new Set() }
       entry.shapes.add(shape)
       wanted.set(key, entry)
     }
@@ -486,65 +755,54 @@ export const syncFieldViews = async (db: Sql): Promise<FieldViewsChange> => {
     }
     for (const row of mine) {
       const key = keyOf(row)
-      if (carried.has(key) || configured.has(key)) want(row, row.shape)
+      if (carried.has(key) || row.still) want(row, row.shape)
     }
 
-    // the names, in a fixed order: the layer's, the project's id, the level's
-    // number, the shape's. A view that is there keeps a name that is still its
-    // own — its level's and shape's, with or without a number; the others take
-    // the first of theirs that is free.
+    // the layers in a fixed order: their names, shape by shape, then their
+    // three parts. A view that is there keeps a name that is still its own —
+    // its layer's and shape's, with or without a number; the others take the
+    // first of theirs that is free.
+    const said = (layer: Layer) =>
+      `${geometryTypes.map(({ suffix }) => nameOf(layer, suffix) ?? '').join('')}${layer.projectId ?? ''}${layer.subprojectId ?? ''}${layer.level ?? ''}`
     const order = [...wanted.values()].sort((a, b) =>
-      (
-        `${layerOf(keyOf(a.level))}${a.level.projectId ?? ''}${a.level.level ?? ''}` <
-        `${layerOf(keyOf(b.level))}${b.level.projectId ?? ''}${b.level.level ?? ''}`
-      ) ?
-        -1
-      : 1,
+      said(a.layer) < said(b.layer) ? -1 : 1,
     )
     const keep = new Set<string>()
     const kept = new Set<string>()
-    for (const { level, shapes } of order) {
+    for (const { layer, shapes } of order) {
       for (const shape of geometryTypes.map((it) => it.suffix)) {
         if (!shapes.has(shape)) continue
-        const key = keyOf(level)
-        const base = viewName(table, layerOf(key)!, shape)
-        const own = mine.find(
-          (row) =>
-            keyOf(row) === key &&
-            row.shape === shape &&
-            isNumberOf(base, row.view),
-        )
-        if (own === undefined) continue
-        planned.push({
-          ...level,
-          view: own.view,
-          table,
-          shape,
-          layer: layerOf(key)!,
-        })
+        const key = keyOf(layer)
+        const name = nameOf(layer, shape)!
+        const base = viewName(table, name, shape)
+        const own = written.get(`${key}/${shape}`)
+        if (own === undefined || !isNumberOf(base, own.view)) continue
+        planned.push({ ...layer, view: own.view, table, shape, layer: name })
         keep.add(own.view)
         kept.add(`${key}/${shape}`)
         taken.add(own.view)
       }
     }
-    for (const { level, shapes } of order) {
+    for (const { layer, shapes } of order) {
       for (const shape of geometryTypes.map((it) => it.suffix)) {
         if (!shapes.has(shape)) continue
-        const key = keyOf(level)
+        const key = keyOf(layer)
         if (kept.has(`${key}/${shape}`)) continue
-        const base = viewName(table, layerOf(key)!, shape)
+        const name = nameOf(layer, shape)!
+        const base = viewName(table, name, shape)
         let view = base
         for (let n = 2; taken.has(view); n++) view = numbered(base, n)
-        planned.push({ ...level, view, table, shape, layer: layerOf(key)! })
+        planned.push({ ...layer, view, table, shape, layer: name })
         taken.add(view)
       }
     }
-    // what is there and not planned: its level went, or was renamed
+    // what is there and not planned: nothing carries its layer and the app no
+    // longer names it — its subproject went —, or it was renamed
     for (const row of mine) if (!keep.has(row.view)) dropped.add(row.view)
   }
 
-  // the views of an earlier companion — one layer for every project and level
-  // together — go, once: nothing knows them
+  // views of ours the registry does not know — as an earlier companion made
+  // them, before it wrote any down — go
   for (const { view } of ours) if (!registeredNames.has(view)) dropped.add(view)
 
   const change: FieldViewsChange = {
@@ -558,21 +816,21 @@ export const syncFieldViews = async (db: Sql): Promise<FieldViewsChange> => {
     await db.exec(`DELETE FROM ${registry} WHERE view_name = '${quote(view)}'`)
   }
 
-  const { rows: catalog } = await db.query<CatalogColumn>(
-    `SELECT table_name, column_name, data_type
-     FROM information_schema.columns
-     WHERE table_schema = 'gis' AND table_name = ANY($1)
-     ORDER BY table_name, ordinal_position`,
-    [[lookupView, ...planned.map(({ view }) => view)]],
+  const { rows: catalogDb } = await db.query<CatalogRow>(catalogSql, [
+    [lookupView, ...planned.map(({ view }) => view)],
+  ])
+  const catalog = new Map(
+    catalogDb.map((row) => [row.view, columnsOfCatalog(row)]),
   )
+
   const catalogTypeOf = (column: FieldColumn) => catalogType[column.type]
 
-  let lookupStale = !catalog.some((column) => column.table_name === lookupView)
+  let lookupStale = !catalog.has(lookupView)
 
-  for (const { view, table, shape, layer, ...level } of planned) {
+  for (const { view, table, shape, layer: name, ...key } of planned) {
     const wanted = columns.get(table)!
     const geometry = geometryTypes.find((it) => it.suffix === shape)!
-    const existing = catalog.filter((column) => column.table_name === view)
+    const existing = catalog.get(view) ?? []
     const core = coreOfView(table)
 
     // what to do, and the columns in the order the view gets them
@@ -616,23 +874,46 @@ export const syncFieldViews = async (db: Sql): Promise<FieldViewsChange> => {
     if (action !== null) {
       if (action === 'recreated') await db.exec(`DROP VIEW gis.${view}`)
       await db.exec(
-        viewSql(table, geometry, final, action === 'extended', view, level),
+        viewSql(table, geometry, final, action === 'extended', view, key),
       )
       await db.exec(triggersSql(table, view))
       change[action].push(view)
       lookupStale = true
     }
-    // the database has it: written down by what it holds
-    await db.query(
-      `INSERT INTO ${registry} (view_name, table_name, project_id, level, shape, layer)
-       VALUES ($1, $2, $3::uuid, $4, $5, $6)
-       ON CONFLICT (view_name) DO UPDATE SET
-         table_name = EXCLUDED.table_name, project_id = EXCLUDED.project_id,
-         level = EXCLUDED.level, shape = EXCLUDED.shape, layer = EXCLUDED.layer`,
-      [view, table, level.projectId, level.level, shape, layer],
-    )
+    // the database has it: written down by what it holds — and written anew
+    // only where that is not what is written down already
+    const known = byView.get(view)
+    const writtenSo =
+      known !== undefined &&
+      known.table === table &&
+      keyOf(known) === keyOf(key) &&
+      known.shape === shape &&
+      known.layer === name
+    if (!writtenSo) {
+      await db.query(
+        `INSERT INTO ${registry} (view_name, table_name, project_id, subproject_id, level, shape, layer)
+         VALUES ($1, $2, $3::uuid, $4::uuid, $5, $6, $7)
+         ON CONFLICT (view_name) DO UPDATE SET
+           table_name = EXCLUDED.table_name, project_id = EXCLUDED.project_id,
+           subproject_id = EXCLUDED.subproject_id, level = EXCLUDED.level,
+           shape = EXCLUDED.shape, layer = EXCLUDED.layer`,
+        [view, table, key.projectId, key.subprojectId, key.level, shape, name],
+      )
+    }
   }
 
   if (lookupStale) await db.exec(lookupSql(planned, columns))
+
+  // written down as it is now, after the round: the next finds it so, where
+  // nothing changed since
+  const {
+    rows: [after],
+  } = await db.query<Fingerprint>(fingerprintSql, [naming])
+  if (after === undefined) throw new Error('no fingerprint of the local data')
+  await db.query(
+    `INSERT INTO ${stateTable} (one, names, rest) VALUES (true, $1, $2)
+     ON CONFLICT (one) DO UPDATE SET names = EXCLUDED.names, rest = EXCLUDED.rest`,
+    [namesOf(after), restOf(after)],
+  )
   return change
 }

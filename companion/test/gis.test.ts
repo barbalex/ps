@@ -76,8 +76,8 @@ describe('the gis views', () => {
         AND a.attname = 'geometry' AND NOT a.attisdropped
       ORDER BY c.relname
     `)
-    // one layer per project and level, for the shapes the rows have — and
-    // the project areas
+    // one layer per project, subproject and level, for the shapes the rows
+    // have — and the project areas
     expect(Object.fromEntries(rows.map((row) => [row.view, row.type]))).toEqual(
       {
         [views.placesPoints]: 'geometry(MultiPoint,4326)',
