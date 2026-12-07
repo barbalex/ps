@@ -41,3 +41,15 @@ export const whereNext = (
   if (url.origin === auth) return { kind: 'handOver', url }
   return null
 }
+
+/**
+ * The same decision as one absolute address: where the auth server is told a
+ * sign-in's round trip ends — as with a provider, whose callback the browser
+ * follows without this app's say. A page of this app gets the app's origin in
+ * front. Where nobody may go on to, it is the first page after a sign-in, as
+ * the sign-in page goes there.
+ */
+export const addressOfNext = (next: WhereNext | null, app: string): string =>
+  next?.kind === 'handOver' ?
+    next.url.toString()
+  : `${app}${next?.kind === 'inApp' ? next.to : '/data/projects'}`
