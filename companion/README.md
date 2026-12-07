@@ -5,10 +5,13 @@ user's data, served on loopback for a GIS — with views through which the user
 edits geometries in QGIS or another GIS, under their own roles. The proposal
 is [local-postgis-sync-proposal.md](../local-postgis-sync-proposal.md); this
 package is its §12 so far: phase A, the headless agent, as a script against
-the development stack, and the first two parts of phase B — the Electron
-shell around it (a tray, a window, and the agent in a process of its own)
-and the desktop sign-in, made in the browser. The installers are still to
-come.
+the development stack, and the four parts of phase B — the Electron shell
+around it (a tray, a window, and the agent in a process of its own), the
+desktop sign-in, made in the browser, the window that says what it is for,
+lists the edits one by one, and shows and removes the local data, and the
+installers: deb and rpm for Linux, a dmg for macOS on Apple Silicon and an
+installer for Windows on x64 — unsigned, made by the repository's
+workflow; the first pre-release is `companion-v0.1.0`.
 
 ## Status
 
@@ -21,8 +24,9 @@ the owner on 2026-12-04, after step 0; a native PostgreSQL is not built
 development stack (`npm run desktop`, below). A GIS keeps its connection
 while the sync is paused and after the window is closed; QGIS's run-through
 passes against the agent the shell started. The tray was seen on the owner's
-desktop (KDE Plasma). Not seen yet: an installer's Electron, whose Chromium
-sandbox starts (below).
+desktop (KDE Plasma). An installer's Electron is meant to start with its
+Chromium sandbox on, and the deb's install script makes that possible
+(Installers); installed by a package manager, that start is still to see.
 
 **Phase B, part 2: the desktop sign-in**, from this checkout against the
 development stack. Sign in opens the browser on the auth server's consent
@@ -32,10 +36,45 @@ only where it has none, which the window says. The app's settings list the
 companions and end their sign-in. The shell's check plays the browser's part
 with requests (Tests); the sign-in was seen once as a person makes it, with
 the real shell and a real Chromium — the run that found what requests could
-not (Open).
+not (Open). The server's side is on production since 5 December 2026 — the
+table applied by hand, in one transaction, before the image that reads it was
+deployed (dev-documentation.md, chapter 23, "Production"); from a checkout
+the companion still reaches the development stack only, an installed one
+reaches production (Installers).
 
-Not for users yet: the addresses are the development stack's, and it is
-started by hand.
+**Phase B, part 3: the window.** It says what the companion is for — in three
+short paragraphs above the buttons, in the owner's words — and, under the
+connection values, the way from QGIS in five steps: the connection window
+field by field, and each layer's key, since a view has none and QGIS takes it
+by itself. A card across the window, open at first and then as it was left.
+The Edits card lists the edits one by one, newest first: what was changed and
+where, since when, the server's words for a refused one; a pending or refused
+geometry can be copied, a refused edit discarded. A card of the local data —
+its size, the projects and their places — names whose data it is where that
+is not the signed-in user's, and removes it, asked about, signed in or out
+(The shell). ArcGIS Pro has not been tested: the window says so and asks
+whoever has it to tell how it fails, with a link to the tester's guide
+(Connect a GIS). It speaks German, English, French and Italian, the desktop's
+language (The shell). Not by hand yet: the window's QGIS steps in QGIS's own
+dialogs, and a removal clicked once by a person (Open).
+
+**Phase B, part 4: the installers** (Installers). `npm run dist` makes a deb
+here; the rpm needs `rpmbuild`, which this machine has not. The repository's
+workflow makes both, a dmg for macOS on Apple Silicon and an installer for
+Windows on x64, and attaches them to a pre-release when a tag
+`companion-v<version>` is pushed — run on 7 December 2026, on the three
+systems; `companion-v0.1.0` is the first pre-release. None is signed. An
+installed companion differs from a checkout in three things: it speaks to
+the app itself, it keeps its database where the system keeps a user's data,
+and it looks for a newer release — the window says so, with the way to the
+installer. Here, the deb was built and unpacked, and its app ran the shell's
+check against the development stack; the workflow's deb carries the same
+files. Read here too, none installed: the rpm inside out, the app on the
+dmg, the files in the exe (Installers). Not seen: an install by a package
+manager, and the dmg's and the exe's app started.
+
+Not for users yet: the installers are not signed, and none was installed by
+hand.
 
 ## Requirements
 
@@ -47,6 +86,9 @@ started by hand.
 - For the shell's sign-in: a browser, and a secure place to keep it in — a
   secret service on Linux (KWallet, GNOME Keyring); without one it is kept
   for the session only (The shell)
+- For the rpm: `rpmbuild` (Debian's and Ubuntu's `rpm` package). The deb needs
+  nothing beyond the install: the packaging tool brings what it needs
+  (Installers)
 
 ## Run
 
@@ -67,6 +109,8 @@ the browser and needs neither (The shell). Options:
 | `--fresh`         | removes the local database first: a new download. Refused while edits wait, unless `--discard-edits` |
 | `--sign-out`      | removes the local database: synced rows, the workspace, and the edits not accepted yet               |
 | `--discard-edits` | with one of the two above: drop pending and refused edits too                                        |
+| `--inspect-data`  | prints what the data directory holds as one JSON line and exits — the window's own run               |
+| `--remove-data`   | the same as `--sign-out`, then prints what is left                                                   |
 | `--status`        | prints the status file and exits                                                                     |
 | `--data-dir DIR`  | where the database lives — `companion/data` by default (not committed)                               |
 | `--port N`        | the port for GIS clients — 55432 by default, remembered; a free one if that is taken                 |
@@ -80,7 +124,18 @@ The addresses default to the development stack; `PS_ELECTRIC_URL`,
 Only one agent serves a data directory (`agent.lock` in it, with the pid). The
 database is served on `127.0.0.1` only. Stop the agent with Ctrl-C or SIGTERM.
 The script's `--sign-out` removes the local database; the shell's Sign out
-keeps it (The shell).
+keeps it, and its window removes it under its own choice (The shell).
+
+`--inspect-data` and `--remove-data` are the window's: the main process
+starts the agent once more, with one of them, where no agent serves the
+directory — the agent alone opens the database (`src/agent/localData.ts`,
+`src/main/dataRemoval.ts`). One at a time: a run holds the directory until
+it ends, so the next starts only then. By hand they print one line, the
+report the window gets:
+
+```bash
+node src/agent/main.ts --inspect-data
+```
 
 ## The shell
 
@@ -93,6 +148,7 @@ npm run build                   # the shell: the main process, the preload and t
 npm run shell                   # starts it, as an installer would
 npm run desktop                 # the same from the sources, rebuilt and reloaded as they change
 PS_DATA_DIR=…                   # another data directory; PS_AUTH_URL, another auth server
+PS_LANGUAGE=de                  # the language the companion speaks: en, de, fr or it — the desktop's by default
 ```
 
 Both take Electron's arguments after a `--`. The agent takes the rest from
@@ -105,13 +161,49 @@ does — nothing of it is bundled, and `npm start` is unchanged.
   Closing the window is not quitting — the agent goes on serving a GIS. It
   ends with Quit — the tray's, the desktop's own, or the signal a logout
   sends — and that ends the agent first.
-- **The window** shows who is signed in, or why nobody is, and the state and,
-  where there is one, the agent's own reason; the sync's progress, errors,
-  the service when it was not reached, the last scope reconciliation and
-  whether a GIS client holds the sync back; the edits; what a GIS connects
-  with, and the connection string for the clipboard; the agent's last lines.
-  It signs in and out, pauses and resumes the sync, restarts the agent and
-  opens the data directory.
+- **In the task manager, on Linux, it is "PS GIS companion", not "electron".**
+  A window manager titles a window by the desktop entry its class matches,
+  and a checkout's Electron asks for its binary's name. The main process
+  names the entry `ps-gis-companion` (`app.setDesktopName`,
+  `src/main/index.ts`) — the window's class and Wayland app id since, and
+  nothing else changes: not where the user data lives (`app.setName` would
+  move it, and is not used). An installer ships an entry of that name, made
+  by the packaging tool from `desktopName` in `package.json` — the file, the
+  class and the icon are that name (`build/electron-builder.yml`). From a
+  checkout, put a copy where the desktop looks, once (`build/ps-gis-companion.desktop`,
+  by `npm run desktop:entry -- --no-sandbox`, the arguments being the
+  shell's — it starts the built shell); `npm run desktop:entry -- --remove`
+  takes it away. Without the entry, the task manager says "ps-gis-companion".
+  On macOS and Windows a checkout's window is still the Electron's; the
+  installers are meant to name it, in the application's own name and its
+  version information — to see on the first install (Open).
+- **The window** says what the companion is for, shows who is signed in, or
+  why nobody is, and the state and, where there is one, the agent's own
+  reason; the sync's progress, errors, the service when it was not reached,
+  the last scope reconciliation and whether a GIS client holds the sync back;
+  the edits, one by one; what a GIS connects with, the connection string for
+  the clipboard, and the way from QGIS under them, across the window; the
+  local data; the
+  agent's last lines. It signs in and out, pauses and resumes the sync,
+  restarts the agent, opens the data directory and removes the local data.
+- **It speaks German, English, French and Italian**, as the app does: the
+  window, the badge and its reasons, the tray's menu and tooltip, and every
+  notice the main process writes itself. The desktop's language decides —
+  Electron's `app.getLocale()`, by its first part; Swiss German reads
+  German, and every other language reads English —, said once per process
+  before anything else (`src/main/state.ts`: `speak`), and `PS_LANGUAGE`
+  overrides it. The window starts in what its own browser says, so that no
+  desktop is shown English first, and follows the main process with the
+  first view. The words are the app's own where it has them (its message
+  catalogs), and it says _du_, _tu_, _tu_ as the app does; the English is
+  the source (`src/renderer/texts.ts`), and the other three are typed
+  against it in full — a word missing does not compile. The steps for QGIS
+  name QGIS's own labels in each language, read off its translations (3.40).
+  The name stays "PS GIS companion". Not translated, shown as they come:
+  the agent's output and its own messages, the server's refusals,
+  PostgreSQL's and the sync service's. The pages the browser is shown after
+  the sign-in speak the browser's language (`Accept-Language`), as the
+  consent page before them does.
 - **Signed out, no agent is started.** Sign in — the window or the tray —
   opens the default browser on the auth server's consent page, and the
   window says so. Who is not signed in there signs in on the app's page
@@ -144,12 +236,39 @@ does — nothing of it is bundled, and `npm start` is unchanged.
   out, the window says why, and what was kept is gone.
 - **Sign out** — the window, the tray or the settings — ends the agent and
   the sign-in, here and on the server. The local database stays where it is;
-  removing it from the window comes with the third part of phase B (the
-  script's `--sign-out` removes it).
+  removing it is its own action in the window, which keeps the sign-in
+  (below).
 - **The data directory belongs to an account.** The agent writes whose data
   it holds on its first start (`owner.json`); started by a companion signed
   in as someone else, it refuses and says whose data it is. Nothing is
-  wiped.
+  wiped. The window names whose it is and offers the way through: remove
+  that data and sign in anew — asked about, by name.
+- **The edits, one by one.** Under the three counts of the Edits card every
+  edit is listed, the newest first and at most 200: what was changed — the
+  place, the action, the check, the project area — and the row's name (its
+  id where the row left the scope), waiting since when, sent at when, and
+  the server's words for a refused one. Pending and refused: **Copy
+  geometry**, the GeoJSON on the clipboard. Refused: **Discard**, asked
+  once more — its geometry is lost unless copied. A sent edit has no action:
+  it is on its way. The agent answers `overview`
+  through the gate like every statement, with a limit of three seconds — a
+  GIS client that keeps a transaction open cannot hold a pause or a stop
+  behind it; where the limit passes the window keeps what it had, and asks
+  again when the edits change.
+- **Local data, and its removal.** A card of its own shows what is on this
+  computer: the size of the data directory, how many projects, subprojects
+  and places, and the projects by name. Where the data is not the signed-in
+  user's — another account's, or nobody is signed in — the card says whose
+  it is. **Remove local data…** asks in the card:
+  what goes (every project and place, and the edits the server has not
+  accepted yet — the data of X, named, where the directory holds another
+  account's), what stays (the sign-in), and
+  that a GIS connected to this database loses its connection. Where edits
+  wait, the button says it discards them. Signed out, the removal works all
+  the same: the main process starts the agent once more for it, with
+  `--remove-data`, where no agent serves the directory. Signed in, the
+  agent ends first and starts anew over the empty directory — a new
+  download. The card is not shown where nothing is there.
 - **Paused, the database stays served.** The agent reads no shape and sends
   no edit until resumed; the database and the socket stay, so a GIS keeps its
   connection. Resuming subscribes the shapes anew.
@@ -163,22 +282,34 @@ does — nothing of it is bundled, and `npm start` is unchanged.
   `agent.log` under the user data directory (`~/.config/ps-companion/` on
   Linux): 5 MB at most, with one copy of what was.
 - **The window has no Node, no file system and no database.** It is sandboxed,
-  with context isolation, and reaches the main process through ten calls
+  with context isolation, and reaches the main process through thirteen calls
   and nothing else — the allowlist is `src/main/bridge.ts`, and
   `src/main/preload.ts` is the only bridge. Each call does one fixed thing;
-  none takes anything from the window but a number of log lines. The page's
-  policy fetches nothing. The main process holds no database either: the agent
-  alone opens it. ESLint and the parity test hold both lines (CLAUDE.md,
-  "Desktop companion").
+  none takes anything from the window but a number of log lines, the id of a
+  refused edit to discard, and whether a removal may discard the edits that
+  wait. The page's policy fetches nothing, and two links lead out of it: to
+  the tester's guide, in this repository, and to the repository's releases
+  where a newer companion exists — the desktop's browser opens either, and
+  the main process hands it those addresses and no other
+  (`src/main/outside.ts`). It keeps one thing of its own between its starts,
+  in the storage a window has and nowhere else: whether the way from QGIS
+  stands open (`src/renderer/remember.ts`). The main process holds no
+  database either: the agent alone opens it, and the main process names the
+  data directory (`PS_DATA_DIR`, else the package's `data/` in a checkout —
+  in an installed companion, the system's place for a user's data,
+  Installers) and hands it to the agent on every start. ESLint and the parity
+  test hold both lines (CLAUDE.md, "Desktop companion").
 - **The preload is CommonJS, the main process ESM.** A sandboxed window takes
   no ESM preload (Electron's documentation, "Process Model: Preload Scripts"),
   and the sandbox is not given up for it.
-- **Chromium's sandbox on Linux.** Electron wants it on, and an installer's
-  Electron has it: its helper is made setuid root when the package is
-  installed. A checkout's has not been, and where the kernel denies
-  unprivileged user namespaces (Ubuntu 24.04 and later) the shell then dies
-  at start. For development, start it with the sandbox off — and not on a
-  machine you do not trust:
+- **Chromium's sandbox on Linux.** Electron wants it on, and an installed
+  companion has it: the deb's and the rpm's install script makes the helper
+  setuid root where the kernel denies unprivileged user namespaces (Ubuntu
+  24.04 and later), and installs an AppArmor profile that allows them
+  (Installers). On macOS and on Windows it starts with the sandbox on. A
+  checkout's has none of that, and where the kernel denies the namespaces the
+  shell then dies at start. For development, start it with the sandbox off —
+  and not on a machine you do not trust:
 
   ```bash
   npm run desktop -- --no-sandbox
@@ -186,24 +317,163 @@ does — nothing of it is bundled, and `npm start` is unchanged.
   PS_DESKTOP_NO_SANDBOX=1 npm run test:desktop
   ```
 
+## Installers
+
+Phase B's fourth part (proposal, §12, §13 and §14): the companion as it is
+installed — one product, "PS GIS companion", its executable, its desktop
+entry and its window's class named `ps-gis-companion`.
+
+```bash
+npm run dist                   # builds the shell, then the installers → release/
+npm run dist -- --linux deb    # one of them; --mac dmg --arm64 and --win nsis --x64
+                               # on macOS and on Windows
+```
+
+The configuration is `build/electron-builder.yml`. **The agent is not
+bundled**: it ships as its files (`src/agent`, `src/shared`) beside the
+shell's build, with its packages, and nothing is packed into an asar — the
+Node it runs under reads none. `test/packaging.test.ts` holds the decisions.
+
+| System               | File                                | Needs                        |
+| -------------------- | ----------------------------------- | ---------------------------- |
+| Debian, Ubuntu (x64) | `ps-gis-companion-linux-amd64.deb`  | administrator rights, once   |
+| Fedora, openSUSE     | `ps-gis-companion-linux-x86_64.rpm` | administrator rights, once   |
+| macOS, Apple Silicon | `ps-gis-companion-mac-arm64.dmg`    | none                         |
+| Windows (x64)        | `ps-gis-companion-win-x64.exe`      | none; installed for the user |
+
+The names carry no version: a guide can link to
+`github.com/barbalex/ps/releases/latest/download/<file>`. deb and rpm need
+the administrator once because their install script makes Chromium's sandbox
+work; a plain archive could not, and on Ubuntu 24.04 and later the companion
+would die at start.
+
+**An installed companion differs from a checkout in three things**
+(`src/main/installation.ts`, `update.ts`), and in nothing else:
+
+- it speaks to the app itself — the web application's addresses, which the
+  repository's parity test holds to the web application's own text;
+- it keeps its database in the system's place for a user's data:
+  `~/.local/share/ps-companion/data`, `~/Library/Application Support/ps-companion/data`,
+  `%LOCALAPPDATA%\ps-companion\data` — on Windows the local one, not the
+  roaming profile's, for a database can grow to gigabytes;
+- it asks the repository's releases, at start and then every six hours,
+  whether a newer companion exists; where one does, the window's footer says
+  so with the version and the link to the installer of this system — on
+  Linux to the release's page, where deb and rpm both are. It installs
+  nothing itself.
+
+`PS_AUTH_URL`, `PS_ELECTRIC_URL`, `PS_POSTGREST_URL`, `PS_APP_ORIGIN` and
+`PS_DATA_DIR` override all of them wherever the companion runs — which is
+how the shell's check runs a packaged app against the development stack:
+
+```bash
+npm run dist -- --linux deb
+dpkg-deb -x release/dist/ps-gis-companion-linux-amd64.deb /tmp/ps-companion
+PS_DESKTOP_EXECUTABLE="/tmp/ps-companion/opt/PS GIS companion/ps-gis-companion" \
+  PS_DESKTOP_NO_SANDBOX=1 npm run test:desktop
+```
+
+Unpacked so, the helper is not setuid — hence the sandbox off, as for a
+checkout. What the user data is — the kept sign-in, the log — stays under
+`ps-companion`, as a checkout's does: an installed companion and a
+checkout's shell share it, so only one of the two runs at a time, and a
+second start shows the first's window.
+
+**A release comes from a tag only**:
+`.github/workflows/companion-installers.yml`. A manual run builds on the
+three systems and offers the installers as the run's artifacts — a trial,
+published nowhere. A pushed tag `companion-v<version>`, with the version
+that `package.json` names, makes a pre-release on the repository's releases
+page: the four installers, `SHA256SUMS` and the update metadata. A
+pre-release does not count as "latest" (proposal, §14) — the pilot's do not
+need to: its guides link to the release's page.
+
+The first is `companion-v0.1.0`, of 7 December 2026:
+`github.com/barbalex/ps/releases/tag/companion-v0.1.0`. What was read of
+it, none of it installed:
+
+- The deb carries the same files as the one built here, on which the
+  shell's check ran — all but two: the version in its `package.json`, and
+  the changelog.
+- The rpm: `ps-companion` 0.1.0-1, 538 files, every one agreeing with the
+  digest in its header; its install script is the deb's, and its desktop
+  entry validates. Its payload is in rpm's own format: rpm 4.12 (2014) and
+  later read it.
+- The dmg: one volume, with the app — `app.promote-species.companion`,
+  "PS GIS companion", 0.1.0, its four helpers under the same identifier —,
+  all fifteen of its binaries arm64, for macOS 13 and later.
+- The exe: an installer of NSIS 3, which unpacks the app's archive —
+  `PS GIS companion.exe` and the agent's files beside the shell's build —;
+  its uninstaller names 0.1.0.
+
+The Windows installer of it carries CRLF in its text files, the Linux and
+the macOS ones LF: Windows checks a text file out with its own ending. So
+the repository is checked out with LF on every system since
+(`.gitattributes`: `* text=auto eol=lf`) — all of it, for the SQL mirrored
+into the companion is held to the app's byte for byte —, and
+`test/packaging.test.ts` holds the line. Seen twice: in a checkout made
+here the way Windows makes one — its files are this checkout's, byte for
+byte —, and in the workflow's first run since, whose Windows build carries
+the same 456 app files as its Linux one. The next release's app is the same
+bytes on all three; this one's Windows installer keeps its CRLF.
+
+**Not signed.** Windows shows SmartScreen's "unrecognized app" (More info →
+Run anyway); macOS Gatekeeper refuses at first — System Settings → Privacy &
+Security → Open Anyway — and may ask for the keychain's password when the
+companion keeps its key. The configuration keeps the places for signing
+(Open).
+
 ## Connect a GIS
 
 A PostgreSQL connection — host `127.0.0.1`, port `55432`, database `postgres`,
 user and password `postgres`. `psql` connects with its default settings.
 
-The `gis` schema holds one typed view per geometry type, in WGS 84, each row
-under its UUID:
+The `gis` schema holds one layer per **project and place level**, in WGS 84,
+each row under its UUID — so that a user recognises their data at once, and
+never sees every project and level mixed:
 
-| View                                        | Key          | Edits                       |
-| ------------------------------------------- | ------------ | --------------------------- |
-| `gis.places_points`, `_lines`, `_polygons`  | `place_id`   | the place's geometry        |
-| `gis.actions_points`, `_lines`, `_polygons` | `action_id`  | the action's geometry       |
-| `gis.checks_points`, `_lines`, `_polygons`  | `check_id`   | the check's geometry        |
-| `gis.projects`                              | `project_id` | the project area (polygons) |
+| Rows          | Level named by | Layer                                | Key          |
+| ------------- | -------------- | ------------------------------------ | ------------ |
+| places        | the plural     | `apflora_populations_points`         | `place_id`   |
+| actions       | the singular   | `apflora_population_actions_points`  | `action_id`  |
+| checks        | the singular   | `apflora_population_checks_polygons` | `check_id`   |
+| project areas | —              | `projects`                           | `project_id` |
+
+The name is the project's, then the level's **as that project configured it**
+— in English first, then German, French, Italian —, then `_actions` or
+`_checks` for those, then the shape. Two projects that name a level
+differently get layers of their own: `apflora_populations_points`,
+`project2_theirnameforplaceslevel1_points`. Where the plural or the singular
+is missing, the other is used; a level without a name yet is `level N`
+(`scope_a_level_1_points`). The name is lower case and ASCII — umlauts as
+ae, oe, ue, ß as ss, other accents dropped, anything else `_` — and at most 63
+characters, what PostgreSQL takes: the project's part is cut at a word's end
+where that leaves twelve, and two projects that read alike get `_2` on the
+second. The rule lives once, in the database (`ps_gis.layer`,
+`src/agent/sql/gis-schema.sql`).
+
+A layer is made when the first row of that project, level and shape arrives —
+a project without places of a shape has no layer — and stays while its level
+is still configured or carried by any row. A project or a level renamed in the
+app renames its layers in the sync's next round: a QGIS project saved with the
+old name shows that layer as missing until it is added anew. Which view holds
+what — its table, project, level and shape — is written down in
+`ps_gis.gis_layers`. The companion's window lists the layers of the database,
+each with its key, under "In QGIS".
 
 A view has no declared primary key, so name the key column when adding the
 layer (in QGIS: the connection dialog's "Primary key", or the layer's data
 source).
+
+**In QGIS 3.40's connection window** (Layer ▸ Add Layer ▸ Add PostGIS
+Layers… → New), field by field — read off the window's own source
+(3.40.15), and the owner connected so by hand: Service empty; Host, Port and
+Database as above; SSL mode left at `prefer`, its default — it connects so;
+Session role empty; Authentication → the tab **Basic** with `postgres` twice
+and **Store** ticked beside both — unticked, QGIS asks for them at every
+start; the checkboxes as they are, in particular "Only look in the 'public'
+schema" off, or the `gis` schema is not listed. Test Connection, then OK.
+The window of the companion lists the same under "In QGIS".
 
 The views for places, actions and checks also have one typed column per
 configurable field of the app — `f_` and the field's name, e.g. `f_bemerkung`
@@ -223,7 +493,8 @@ promote-species.app.
   is `pending` until the agent sent it, `sent` until the server's row arrived,
   `rejected` when the server refused it — then the view shows the server's
   geometry again, and `ps_gis.geometry_edits.message` says why. A refused edit
-  stays for inspection; `DELETE FROM ps_gis.geometry_edits` discards it.
+  stays until it is discarded — from the window, asked about, or from a GIS:
+  `DELETE FROM ps_gis.geometry_edits`.
 - **A pending edit wins** over the synced row: a change made on the server
   meanwhile does not overwrite local work. The later write wins, as in the web
   app (proposal, §9).
@@ -242,6 +513,25 @@ promote-species.app.
   subprojects and places outside the server's scope are removed by a
   reconciliation, five seconds after the sync has settled and then every ten
   minutes.
+
+- **ArcGIS Pro has not been tested**, and the window says so — in the owner's
+  words: it is assumed to work, and whoever owns it is asked to tell whether
+  it does or how it fails. The window links the tester's guide, by language;
+  that is one of the window's two links out, and the desktop's browser opens
+  it.
+  What is known is from Esri's documentation (ArcGIS Pro 3.5/3.6): the
+  connection is made in the Catalog pane under Databases → New Database
+  Connection, as PostgreSQL with the instance `127.0.0.1,55432` and database
+  authentication; and Pro 3.6 supports PostgreSQL 18.4, 17.10, 16.14 and
+  15.18 with PostGIS 3.6.4. This database reports **PostgreSQL 19.0 with
+  PostGIS 3.7** (PGlite 0.6.1) — newer than any version Esri supports — and
+  its views are keyed by a UUID. Whether ArcGIS Pro connects all the same,
+  lists the layers and edits a geometry is for a test to find out:
+  [testing/arcgis-pro_en.md](testing/arcgis-pro_en.md), ten steps for
+  someone who knows ArcGIS Pro and nothing of this project (German:
+  [arcgis-pro_de.md](testing/arcgis-pro_de.md)). It needs the Windows
+  installer (Installers) and a test account. The window's links lead to the
+  two files on GitHub, at `main`.
 
 ## What it does
 
@@ -301,24 +591,44 @@ The shell's parts are tested without Electron: the supervisor over an agent
 process of the test's, with the clock in the test's hand; the sign-in over a
 vault and an auth server of the test's (`test/main/`); the agent's side of
 the channel, and whose data a directory is (`test/`); the window's cards
-rendered in Node (`test/renderer/`). The whole suite passes under the Node
-that Electron brings, as it has to — the agent runs there:
+rendered in Node (`test/renderer/`); what an installed companion is told,
+and whether a newer one exists (`test/main/installation.test.ts`,
+`update.test.ts`, and the asking in `app.test.ts`); and what the installers
+are decided to be, held on the text (`test/packaging.test.ts`). The whole
+suite passes under the Node that Electron brings, as it has to — the agent
+runs there:
 
 ```bash
 ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron node_modules/vitest/vitest.mjs run
 ```
+
+Vitest transforms what it loads, so that run does not say whether the agent's
+files are _loadable_ there: they run unbundled, and Electron's Node — 24.23 —
+strips TypeScript's types and transforms nothing else. A parameter property
+passed every unit test on Node 26, and the agent the shell started died at
+parse time, five times over (part 3). `test/agentUnderElectron.test.ts` now
+runs the entry as the shell starts it — its one run over an empty directory
+(`--inspect-data`) — under Electron's binary, and ESLint refuses a parameter
+property and an enum in `src/agent/` by the line.
 
 What ties the companion to the app runs with the repository's tests, without
 this package's install: `tests/companionParity.test.ts` (CLAUDE.md, "Desktop
 companion"). The auth server's side of the sign-in runs there too:
 `tests/desktopSignIn.test.ts`.
 
-Two run-throughs against the development stack, by hand:
+Run-throughs against the development stack, by hand:
 
 ```bash
 npm run test:desktop                                     # the shell as built, on your desktop
 python3 scripts/qgis-check.py --port 55432               # the real QGIS, against a running agent
+python3 scripts/qgis-browser-check.py --port 55432       # what QGIS picks for each layer, read only
 ```
+
+The third is the check behind what the window tells a user about QGIS: that
+it takes each layer's key by itself. It asks the model of QGIS's Browser
+panel for every view of `gis` — the key and the geometry type QGIS puts into
+the layer, and whether the layer loads, with the connection's SSL mode left
+at its default.
 
 The first is Playwright on the real Electron app. It builds first, then
 starts the shell over data directories and profiles of its own, and plays
@@ -333,6 +643,20 @@ refused, nothing wiped; the data directory held by another agent, and started
 anew once it is free; a signed-out shell that ends on the signal a logout
 sends. Each test ends the companion it made on the server. It opens the
 window on the desktop while it runs.
+
+With `PS_DESKTOP_EXECUTABLE` the same runs are made on a packaged companion
+instead of the checkout's Electron — against the same development stack
+(Installers).
+
+Part 3 made it eight runs. The first gained what the card of the local data
+says — signed in, and signed out with the data still there, removed from
+the window — and that the way from QGIS, closed once, stays closed after the
+window was loaded anew. The run of another account's data ends by removing
+that data from the window, asked about and by whose it is, and by the agent
+coming up to date over the empty directory. Two runs are new: a refused
+edit, made through a GIS connection, is listed with the server's words, its
+geometry copied, and it is discarded only when asked; and a removal with an
+edit waiting is asked about, then made, the agent up anew.
 
 Playwright starts Electron with `--password-store=basic`, so that no test
 touches the desktop's key store — as it is, every shell would come without
@@ -357,12 +681,17 @@ The second moves one place and moves it back; both go through the server.
 ## Layout
 
 ```text
-src/agent/     the agent — main.ts is the entry point; protocol.ts and control.ts speak to the shell
-src/main/      the Electron main process: the supervisor, the identity, the vault, the tray, the window, the log, the bridge
-src/renderer/  the window (React, plain CSS); texts.ts has every word
+src/agent/     the agent — main.ts is the entry point; protocol.ts and control.ts speak to the shell;
+               overview.ts reads what a data directory holds, localData.ts inspects and removes it
+src/main/      the Electron main process: the supervisor, the identity, the vault, the tray, the window, the log, the bridge;
+               dataRemoval.ts starts the agent's one run over the data directory; state.ts puts the agent's state into words, and decides the language once per process
+src/renderer/  the window (React, plain CSS); texts.ts has every word in English, texts.de.ts, texts.fr.ts and texts.it.ts the same in full; remember.ts the one thing the window keeps between its starts
 src/shared/    generated: the files `npm run sync-sql` mirrors here. Never edited by hand
-build/         the icons, from the application's rose (scripts/icons.py)
+build/         the icons, from the application's rose (scripts/icons.py); the desktop entry a checkout puts
+               where the desktop looks; electron-builder.yml — the installers (Installers)
+release/       what `npm run dist` makes — not committed
 test/          the unit tests; test/desktop the shell's check
+testing/       the ArcGIS Pro tester's guide, in English and in German
 ```
 
 The agent imports from `src/shared/` only, never from the web app; a shared
@@ -376,13 +705,27 @@ process the state in words and the bridge (the same two hold it).
 
 - The tray was seen on one desktop only (KDE Plasma): on one without a host
   for it closing the window quits, by design — not seen.
-- Chromium's sandbox off in a checkout (above): an installer makes the helper
-  setuid root — with the hardening, the fourth part of phase B.
+- Chromium's sandbox off in a checkout (above). An installed companion is
+  meant to start with it on — the deb's and the rpm's install script makes
+  that possible —, but no installer was installed by a package manager
+  yet: that start is still to see.
 - The real browser was Chromium, driven by a script: Firefox and Safari, and
   the owner's own hand on the consent page, are still to see it.
-- Removing the local database from the window: the third part of phase B;
-  until then the script's `--sign-out` does it.
-- The sign-in's hardening, with the fourth part: sleep and wake, a proxy, and
+- Removing the local database from the window is built, and was run by the
+  shell's check; not yet by a person's hand, with a GIS connected while it
+  happens.
+- The window's languages: German, English, French and Italian are spoken
+  (The shell), and the German, French and Italian words — the translations
+  of the owner's three paragraphs included — were written for this step and
+  are the owner's to read. The desktop's language was read by
+  `app.getLocale()` on Linux only; macOS and Windows follow with an
+  install on each.
+- The window's QGIS steps were checked against QGIS's code, not its dialogs:
+  to walk them once in QGIS's window as written is still to do.
+- ArcGIS Pro: not tried (`testing/arcgis-pro_en.md` is the guide for
+  whoever does).
+- The sign-in's hardening, with the hardening on clean machines: sleep and
+  wake, a proxy, and
   a desktop whose secret service Electron does not find — `npm run shell --
 --password-store=<name>` names it.
 - A column name that outlives a renamed field (proposal, §5): the column
@@ -390,5 +733,30 @@ process the state in words and the bridge (the same two hold it).
 - A `sent` edit whose row never arrives stays `sent`; the status shows it.
 - Fifteen client warnings about a 409 without a shape-handle header came in
   one run, while other clients subscribed to the same shapes; not investigated.
-- Reading `src/shared/sql` from disk at run time is fine for a script; an
-  installer needs the files packaged with the agent.
+- **The installers were not installed by hand.** The deb was built here and
+  unpacked, and its app ran the shell's check — with the sandbox off, as an
+  unpacked helper is not setuid; the workflow's deb, published in
+  `companion-v0.1.0`, carries the same files. The rpm was read here to its
+  last file, the dmg and the exe as far as a Linux machine's tools reach
+  (Installers) — and none of the four was installed, by a package manager
+  or by a person: the start with the sandbox on, and the dmg's and the
+  exe's app at all, are still to see.
+- **Signing and notarization**: there are no accounts yet. The
+  configuration keeps the places — the identity, the certificate, the
+  notarization —, and until then Windows shows SmartScreen's warning and
+  macOS Gatekeeper's, as their documentation says: not seen.
+- **A newer companion**: with `companion-v0.1.0` published, the main
+  process's own check — its module, run by a script here — was run against
+  the repository's real releases: it finds nothing newer for 0.1.0, and for
+  an older companion the release's page on Linux, the dmg on Apple Silicon
+  and the exe on Windows on x64. The window's line was not seen yet: it
+  needs a second release.
+- **What ships**: Electron with every language it comes with; the packages
+  under Apache-2.0 and MIT, and PostGIS under GPL-2.0-or-later, inside
+  `@electric-sql/pglite-postgis` — for the owner to look at before a
+  public release. The packaging tool itself, `electron-builder`, does not
+  ship: it warns of the asar left out (on purpose — the agent's Node reads
+  none), and brings a dozen advisories of its own, in what it needs to
+  build.
+- Reading `src/shared/sql` from disk at run time: an installer ships the
+  files beside the agent, as the script had them.

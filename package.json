@@ -1,7 +1,7 @@
 {
   "name": "ps",
-  "version": "0.1.199",
-  "versionDate": "05.12.2026",
+  "version": "0.1.200",
+  "versionDate": "07.12.2026",
   "author": "Alexander Gabriel",
   "type": "module",
   "scripts": {
@@ -15,7 +15,7 @@
     "sync-sql": "node scripts/sync-sql.mjs",
     "sync-sql:check": "node scripts/sync-sql.mjs --check",
     "hooks:install": "node scripts/install-git-hooks.mjs",
-    "postinstall": "node scripts/patch-eslint-typescript.mjs && node scripts/patch-pglite-sync.mjs && node scripts/patch-react-leaflet.mjs && node scripts/patch-react-doc-viewer.mjs",
+    "postinstall": "node scripts/patch-eslint-typescript.mjs && node scripts/patch-pglite-sync.mjs && node scripts/patch-react-leaflet.mjs",
     "format": "prettier --write .",
     "lint": "eslint . --max-warnings 0",
     "test": "vitest run",
@@ -47,7 +47,6 @@
     "@better-auth/passkey": "1.7.29",
     "@codemirror/lang-sql": "6.10.0",
     "@codemirror/theme-one-dark": "6.1.3",
-    "@cyntler/react-doc-viewer": "1.17.1",
     "@e965/xlsx": "0.20.3",
     "@electric-sql/client": "1.5.28",
     "@electric-sql/experimental": "6.0.28",
@@ -64,6 +63,7 @@
     "@fluentui/react-theme": "9.2.3",
     "@fluentui/react-timepicker-compat": "0.4.44",
     "@geoman-io/leaflet-geoman-free": "file:vendor/leaflet-geoman-free-leaflet2-661516a-patched.tgz",
+    "@jdominguezg89/react-doc-viewer": "2.0.7",
     "@puckeditor/core": "0.24.2",
     "@react-leaflet/core": "3.0.0",
     "@supabase/postgrest-js": "2.120.0",
@@ -180,9 +180,6 @@
     "@tanstack/eslint-plugin-router": {
       "@typescript-eslint/utils": "8.73.0"
     },
-    "@cyntler/react-doc-viewer": {
-      "ajv": "8.20.0"
-    },
     "workbox-build": {
       "glob": "14.0.6"
     }
@@ -192,6 +189,7 @@
     "electric-sql": "pglite-sync (0.6.12 through 0.7.0) depends on @electric-sql/client and experimental ^1.0.9, which resolve to the ancient 1.0.14 with the stream pause/resume machinery (FetchError: pause-stream crash loops during heavy syncs, see https://github.com/electric-sql/pglite/issues). The override forces pglite-sync onto the root client 1.5.28 / experimental 6.0.28 where that machinery no longer exists; without it npm nests a private 1.0.14 copy under pglite-sync that the root upgrade never reaches. Drop the override once pglite-sync depends on the new versions itself.",
     "tabster": "history, so the pin is not re-added: tabster@8.7.0 bundled its own keyborg@2.6.0, which conflicted with the keyborg@2.14 that @fluentui/react-components needed (2.14 removed getNavigating), so tabster was pinned to 8.8.0 to share one keyborg 2.14. Then @fluentui/react-tabster moved on to keyborg 3 while the pin kept tabster on 8.8.0 (keyborg ^2.14): two keyborg copies again. Both number their instances from their own counter but share window.__keyborg, so ids collide and disposing a hidden instance logs 'Keyborg instance kN is being disposed incorrectly' (and removes the registration of another instance). Without the pin tabster resolves to 8.8.1 (keyborg ^3.0.0) — one keyborg, which is all the pin ever wanted.",
     "typescript-eslint": "eslint cannot run on typescript@7 (native) yet, so the overrides pin its peer to typescript@6.0.3 — full details in the header of scripts/patch-eslint-typescript.mjs. Drop overrides + typescript-v6 + postinstall once typescript-eslint supports v7.",
-    "dependabot-2026-11": "workbox-build 7.4.1 (vite-plugin-pwa) pins glob ^11.1.0, vulnerable to GHSA-3g3m-2fjr-6pw4 (fixed only in glob >= 14.0.2, which is ESM-only — require(esm) works on Node 24, as the rimraf→glob@14 copy already in the tree proves). The override moves workbox-build to glob 14.0.6, which also replaces its nested minimatch@10 with ^11 (GHSA-g3hv-75wg-m249). react-doc-viewer declares ajv ^7.2.4 but never imports it in its dist; the override swaps the unused nested copy for patched 8.20.0 (GHSA-2g4f-4pwh-qvx6). Drop both once workbox-build/doc-viewer depend on patched versions themselves."
+    "dependabot-2026-11": "workbox-build 7.4.1 (vite-plugin-pwa) pins glob ^11.1.0, vulnerable to GHSA-3g3m-2fjr-6pw4 (fixed only in glob >= 14.0.2, which is ESM-only — require(esm) works on Node 24, as the rimraf→glob@14 copy already in the tree proves). The override moves workbox-build to glob 14.0.6, which also replaces its nested minimatch@10 with ^11 (GHSA-g3hv-75wg-m249). Drop it once workbox-build depends on patched versions itself.",
+    "react-doc-viewer": "why a package under a user's scope: @cyntler/react-doc-viewer's maintainer stopped work on it (last release September 2025) and never fixed GHSA-fvhg-p4hf-79x3; @jdominguezg89/react-doc-viewer is the continuation, kept by one person (announced there as issue 321). Its text renderer is not used — the app's own renders a file as a string (src/formsAndLists/filePreview/renderers.tsx) — so nothing in the package is patched. The viewer's renderer list replaces its built-ins: dev-documentation.md, chapter 25."
   }
 }

@@ -1908,5 +1908,6 @@
   "settings.desktopCompanions.signOutFailed": "The companion could not be signed out.",
   "settings.desktopCompanions.cancel": "Cancel",
   "settings.desktopCompanions.signOutConfirm": "Sign out companion",
-  "settings.desktopCompanions.pleaseWait": "Please wait..."
+  "settings.desktopCompanions.pleaseWait": "Please wait...",
+  "filePreviewMicrosoftViewerNote": "Microsoft's online service shows this document. To do so it receives the file's URL and downloads it. That works online only."
 }

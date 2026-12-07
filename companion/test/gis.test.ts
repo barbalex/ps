@@ -5,13 +5,14 @@ import { applyGisSchema, editableTables } from '../src/agent/gis.ts'
 import { shapeDefinitions } from '../src/shared/shapeDefinitions.mjs'
 import {
   AREA,
+  POINT_TEXT,
+  POLYGON_TEXT,
   asSync,
   createAgentDb,
   ids,
-  POLYGON_TEXT,
-  POINT_TEXT,
   resetFixture,
   shownIn,
+  views,
 } from './helpers.ts'
 
 const MOVED = `ST_SetSRID(ST_MakePoint(8.6, 47.6), 4326)::geometry(MultiPoint, 4326)`
@@ -75,17 +76,15 @@ describe('the gis views', () => {
         AND a.attname = 'geometry' AND NOT a.attisdropped
       ORDER BY c.relname
     `)
+    // one layer per project and level, for the shapes the rows have — and
+    // the project areas
     expect(Object.fromEntries(rows.map((row) => [row.view, row.type]))).toEqual(
       {
-        actions_lines: 'geometry(MultiLineString,4326)',
-        actions_points: 'geometry(MultiPoint,4326)',
-        actions_polygons: 'geometry(MultiPolygon,4326)',
-        checks_lines: 'geometry(MultiLineString,4326)',
-        checks_points: 'geometry(MultiPoint,4326)',
-        checks_polygons: 'geometry(MultiPolygon,4326)',
-        places_lines: 'geometry(MultiLineString,4326)',
-        places_points: 'geometry(MultiPoint,4326)',
-        places_polygons: 'geometry(MultiPolygon,4326)',
+        [views.placesPoints]: 'geometry(MultiPoint,4326)',
+        [views.placesPolygons]: 'geometry(MultiPolygon,4326)',
+        [views.childPoints]: 'geometry(MultiPoint,4326)',
+        [views.actionsPoints]: 'geometry(MultiPoint,4326)',
+        [views.checksPolygons]: 'geometry(MultiPolygon,4326)',
         projects: 'geometry(MultiPolygon,4326)',
       },
     )
@@ -102,9 +101,10 @@ describe('the gis views', () => {
     }>(`
       SELECT place_id, ST_AsText(geometry)::text AS geometry, edit_state,
         project, subproject, parent
-      FROM gis.places_points ORDER BY place_id
+      FROM gis.${views.placesPoints} ORDER BY place_id
     `)
-    // the point and its child — neither the polygon nor the place without a geometry
+    // the point — neither the polygon nor the place without a geometry, and
+    // not the child: a place of the second level has a layer of its own
     expect(points.rows).toEqual([
       {
         place_id: ids.point,
@@ -114,28 +114,35 @@ describe('the gis views', () => {
         subproject: 'A subproject',
         parent: null,
       },
+    ])
+    const child = await db.query(
+      `SELECT place_id, ST_AsText(geometry)::text AS geometry, edit_state,
+        project, subproject, parent
+       FROM gis.${views.childPoints}`,
+    )
+    // of the second level: its labels come through its parent
+    expect(child.rows).toEqual([
       {
         place_id: ids.child,
         geometry: POINT_TEXT,
         edit_state: null,
-        // of the second level: its labels come through its parent
         project: 'Test Project',
         subproject: 'A subproject',
         parent: 'A point',
       },
     ])
     const polygons = await db.query<{ place_id: string }>(
-      `SELECT place_id FROM gis.places_polygons`,
+      `SELECT place_id FROM gis.${views.placesPolygons}`,
     )
     expect(polygons.rows).toEqual([{ place_id: ids.polygon }])
-    const lines = await db.query(`SELECT * FROM gis.places_lines`)
-    expect(lines.rows).toEqual([])
 
     const checks = await db.query<{
       check_id: string
       place: string
       date: string
-    }>(`SELECT check_id, place, date::text AS date FROM gis.checks_polygons`)
+    }>(
+      `SELECT check_id, place, date::text AS date FROM gis.${views.checksPolygons}`,
+    )
     expect(checks.rows).toEqual([
       { check_id: ids.check, place: 'A polygon', date: '2026-05-02' },
     ])
@@ -149,10 +156,12 @@ describe('the gis views', () => {
 
   it('can be applied anew on every start, with edits waiting', async () => {
     await db.exec(
-      `UPDATE gis.places_points SET geometry = ${MOVED} WHERE place_id = '${ids.point}'`,
+      `UPDATE gis.${views.placesPoints} SET geometry = ${MOVED} WHERE place_id = '${ids.point}'`,
     )
     await applyGisSchema(db)
-    expect(await shownIn(db, 'places_points', 'place_id', ids.point)).toEqual({
+    expect(
+      await shownIn(db, `${views.placesPoints}`, 'place_id', ids.point),
+    ).toEqual({
       geometry: MOVED_TEXT,
       edit_state: 'pending',
     })
@@ -163,7 +172,7 @@ describe('editing a geometry through a view', () => {
   it('writes the edit to the outbox and shows it at once', async () => {
     const before = await syncedUpdatedAt(ids.point)
     await db.exec(
-      `UPDATE gis.places_points SET geometry = ${MOVED} WHERE place_id = '${ids.point}'`,
+      `UPDATE gis.${views.placesPoints} SET geometry = ${MOVED} WHERE place_id = '${ids.point}'`,
     )
 
     const [edit, ...rest] = await outbox()
@@ -177,7 +186,9 @@ describe('editing a geometry through a view', () => {
     })
     // the base version: the synced row's updated_at when the edit was made
     expect(edit!.base_updated_at).toBe(before)
-    expect(await shownIn(db, 'places_points', 'place_id', ids.point)).toEqual({
+    expect(
+      await shownIn(db, `${views.placesPoints}`, 'place_id', ids.point),
+    ).toEqual({
       geometry: MOVED_TEXT,
       edit_state: 'pending',
     })
@@ -191,10 +202,22 @@ describe('editing a geometry through a view', () => {
 
   it('works for every table the geometry import accepts', async () => {
     const cases = [
-      ['gis.actions_points', 'action_id', ids.action, 'actions', MOVED],
-      ['gis.checks_polygons', 'check_id', ids.check, 'checks', MOVED_POLYGON],
+      [`gis.${views.actionsPoints}`, 'action_id', ids.action, 'actions', MOVED],
+      [
+        `gis.${views.checksPolygons}`,
+        'check_id',
+        ids.check,
+        'checks',
+        MOVED_POLYGON,
+      ],
       ['gis.projects', 'project_id', ids.project, 'projects', MOVED_POLYGON],
-      ['gis.places_polygons', 'place_id', ids.polygon, 'places', MOVED_POLYGON],
+      [
+        `gis.${views.placesPolygons}`,
+        'place_id',
+        ids.polygon,
+        'places',
+        MOVED_POLYGON,
+      ],
     ] as const
     for (const [view, key, id, table, geometry] of cases) {
       await db.exec(
@@ -209,11 +232,11 @@ describe('editing a geometry through a view', () => {
 
   it('replaces a pending edit of the same row', async () => {
     await db.exec(
-      `UPDATE gis.places_points SET geometry = ${MOVED} WHERE place_id = '${ids.point}'`,
+      `UPDATE gis.${views.placesPoints} SET geometry = ${MOVED} WHERE place_id = '${ids.point}'`,
     )
     const first = (await outbox())[0]!
     await db.exec(`
-      UPDATE gis.places_points
+      UPDATE gis.${views.placesPoints}
       SET geometry = ST_SetSRID(ST_MakePoint(8.7, 47.7), 4326)::geometry(MultiPoint, 4326)
       WHERE place_id = '${ids.point}'
     `)
@@ -229,7 +252,7 @@ describe('editing a geometry through a view', () => {
   it('refuses a change to another column, with the columns named', async () => {
     await expect(
       db.exec(
-        `UPDATE gis.places_points SET name = 'renamed', level = 5 WHERE place_id = '${ids.point}'`,
+        `UPDATE gis.${views.placesPoints} SET name = 'renamed', level = 5 WHERE place_id = '${ids.point}'`,
       ),
     ).rejects.toThrow(
       'From a GIS only the geometry is edited: change other attributes in promote-species.app. Changed here: level, name',
@@ -244,13 +267,15 @@ describe('editing a geometry through a view', () => {
 
   it('refuses inserts and deletes', async () => {
     await expect(
-      db.exec(`DELETE FROM gis.places_points WHERE place_id = '${ids.point}'`),
+      db.exec(
+        `DELETE FROM gis.${views.placesPoints} WHERE place_id = '${ids.point}'`,
+      ),
     ).rejects.toThrow(
       'Places are not deleted from a GIS: delete them in promote-species.app.',
     )
     await expect(
       db.exec(`
-        INSERT INTO gis.places_polygons (place_id, geometry)
+        INSERT INTO gis.${views.placesPolygons} (place_id, geometry)
         VALUES ('30000000-0000-7000-8000-000000000009', ST_GeomFromText('${POLYGON_TEXT}', 4326))
       `),
     ).rejects.toThrow(
@@ -267,7 +292,7 @@ describe('editing a geometry through a view', () => {
 
   it('is no edit when the geometry did not change', async () => {
     await db.exec(`
-      UPDATE gis.places_points
+      UPDATE gis.${views.placesPoints}
       SET geometry = ST_GeomFromText('${POINT_TEXT}', 4326)
       WHERE place_id = '${ids.point}'
     `)
@@ -278,7 +303,7 @@ describe('editing a geometry through a view', () => {
 describe('the edit state a view shows', () => {
   const editThenMark = async (state: string) => {
     await db.exec(
-      `UPDATE gis.places_points SET geometry = ${MOVED} WHERE place_id = '${ids.point}'`,
+      `UPDATE gis.${views.placesPoints} SET geometry = ${MOVED} WHERE place_id = '${ids.point}'`,
     )
     await db.query(
       `UPDATE ps_gis.geometry_edits SET state = $1, message = $2`,
@@ -288,7 +313,9 @@ describe('the edit state a view shows', () => {
 
   it('keeps showing a sent edit until the server’s row arrives', async () => {
     await editThenMark('sent')
-    expect(await shownIn(db, 'places_points', 'place_id', ids.point)).toEqual({
+    expect(
+      await shownIn(db, `${views.placesPoints}`, 'place_id', ids.point),
+    ).toEqual({
       geometry: MOVED_TEXT,
       edit_state: 'sent',
     })
@@ -296,7 +323,9 @@ describe('the edit state a view shows', () => {
 
   it('shows the synced row again after a refusal, and the refusal', async () => {
     await editThenMark('rejected')
-    expect(await shownIn(db, 'places_points', 'place_id', ids.point)).toEqual({
+    expect(
+      await shownIn(db, `${views.placesPoints}`, 'place_id', ids.point),
+    ).toEqual({
       geometry: POINT_TEXT,
       edit_state: 'rejected',
     })
@@ -310,11 +339,13 @@ describe('the edit state a view shows', () => {
   it('takes a new edit over a refused one', async () => {
     await editThenMark('rejected')
     await db.exec(`
-      UPDATE gis.places_points
+      UPDATE gis.${views.placesPoints}
       SET geometry = ST_SetSRID(ST_MakePoint(8.8, 47.8), 4326)::geometry(MultiPoint, 4326)
       WHERE place_id = '${ids.point}'
     `)
-    expect(await shownIn(db, 'places_points', 'place_id', ids.point)).toEqual({
+    expect(
+      await shownIn(db, `${views.placesPoints}`, 'place_id', ids.point),
+    ).toEqual({
       geometry: 'MULTIPOINT((8.8 47.8))',
       edit_state: 'pending',
     })
@@ -347,7 +378,7 @@ describe('the synced tables', () => {
       `UPDATE public.places SET name = 'from the server' WHERE place_id = '${ids.point}';`,
     )
     const { rows } = await db.query<{ name: string }>(
-      `SELECT name FROM gis.places_points WHERE place_id = '${ids.point}'`,
+      `SELECT name FROM gis.${views.placesPoints} WHERE place_id = '${ids.point}'`,
     )
     expect(rows).toEqual([{ name: 'from the server' }])
   })

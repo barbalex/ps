@@ -63,8 +63,9 @@ describe('the owner of a data directory', () => {
     await claimOwnership(dir, me)
     await writeFile(join(dir, 'places'), 'the data')
 
+    // the companion's window can remove the data, asked: it is named as the way
     await expect(claimOwnership(dir, other)).rejects.toThrow(
-      `the data directory ${dir} holds the data of me@example.com: sign in with that account, or use another directory (--data-dir)`,
+      `the data directory ${dir} holds the data of me@example.com: sign in with that account, remove that data, or use another directory (--data-dir)`,
     )
     expect(await readFile(join(dir, 'places'), 'utf8')).toBe('the data')
     expect((await owner()).userId).toBe(me.id)

@@ -1,22 +1,47 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-import type { AgentStatus } from '../../src/agent/protocol.ts'
+import type {
+  AgentStatus,
+  DataReport,
+  EditView,
+  LayerView,
+} from '../../src/agent/protocol.ts'
 import type { IdentityState } from '../../src/main/identity.ts'
+import type { CompanionView } from '../../src/main/bridge.ts'
+import type { CompanionApi } from '../../src/main/preload.ts'
 import type { SupervisorView } from '../../src/main/supervisor.ts'
 import {
+  About,
   App,
+  Footer,
   SignedIn,
   StateBadge,
   Why,
 } from '../../src/renderer/App.tsx'
 import {
+  GIS_KEYS,
+  GIS_SHAPES,
   clock,
   connectionUri,
+  featureOf,
   inSeconds,
   said,
+  sizeOf,
 } from '../../src/renderer/format.ts'
-import { Connections, Edits, Sync } from '../../src/renderer/Sections.tsx'
+import {
+  Connections,
+  Edits,
+  HowToConnect,
+  LocalData,
+  Sync,
+} from '../../src/renderer/Sections.tsx'
+import {
+  howToConnectStands,
+  rememberHowToConnect,
+  type Kept,
+} from '../../src/renderer/remember.ts'
+import { outsideAddress, releaseAddress } from '../../src/main/outside.ts'
 import { signedOutWhy } from '../../src/main/state.ts'
 import { texts } from '../../src/renderer/texts.ts'
 import { aStatus } from '../statusFixture.ts'
@@ -24,6 +49,9 @@ import { aStatus } from '../statusFixture.ts'
 // The window, rendered in Node as it is written: what it says of a status is
 // a plain function of it. How it behaves once Electron tells it something is
 // companion/test/desktop (Playwright).
+
+const AN_EDIT = 'a50b4c1e-0000-7000-8000-000000000001'
+const ANOTHER = 'a50b4c1e-0000-7000-8000-000000000002'
 
 // the times the window says are the desktop's: here a known zone
 const zone = process.env.TZ
@@ -44,16 +72,33 @@ const words = (markup: string) =>
     .filter((word) => word !== '')
     .join('\n')
 
-/** the three cards of a status */
+/** what the companion is, as it is read: the marks of the bold word away */
+const plain = texts.whatItIs.map((part) => part.replaceAll('**', ''))
+
+/** the cards of a status, with nothing listed yet — as the board orders them */
 const cards = (status: AgentStatus) =>
   renderToStaticMarkup(
     <>
       <Sync status={status} />
-      <Edits status={status} />
+      <Edits
+        status={status}
+        edits={null}
+        asking={null}
+        busy={false}
+        onCopy={() => undefined}
+        onAskDiscard={() => undefined}
+        onKeep={() => undefined}
+        onDiscard={() => undefined}
+      />
       <Connections
         status={status}
         copying={false}
         onCopy={() => undefined}
+      />
+      <HowToConnect
+        open
+        onLeave={() => undefined}
+        layers={null}
       />
     </>,
   )
@@ -153,20 +198,136 @@ describe('the window’s corner', () => {
     )
     // an account without a name of its own: the address says it
     expect(
-      shown({ state: 'signed-in', user: { ...me, name: '' }, sessionOnly: false }),
+      shown({
+        state: 'signed-in',
+        user: { ...me, name: '' },
+        sessionOnly: false,
+      }),
     ).toBe('<p class="signed-in">Signed in as me@example.com</p>')
     // where nothing could be kept: said, as a status
     expect(
       words(shown({ state: 'signed-in', user: me, sessionOnly: true })),
     ).toBe(`Signed in as me@example.com (Me)\n${texts.sessionOnly}`)
-    expect(shown({ state: 'signed-in', user: me, sessionOnly: true })).toContain(
-      'role="status"',
-    )
+    expect(
+      shown({ state: 'signed-in', user: me, sessionOnly: true }),
+    ).toContain('role="status"')
   })
 
   it('says what it is where it was opened outside the companion', () => {
     expect(words(renderToStaticMarkup(<App api={undefined} />))).toBe(
       `${texts.title}\n${texts.noBridge}`,
+    )
+  })
+
+  it('says in the footer what runs here — and, where a newer companion exists, the way to it', () => {
+    const app = {
+      version: '0.1.0',
+      electron: '45.6.1',
+      node: '24.23.0',
+      platform: 'linux x64',
+      dataDir: '/home/me/.local/share/ps-companion/data',
+      language: 'en',
+      update: null,
+    } satisfies CompanionView['app']
+    expect(
+      words(
+        renderToStaticMarkup(
+          <Footer
+            app={app}
+            status={null}
+          />,
+        ),
+      ),
+    ).toBe([texts.about(app), texts.dataDir(app.dataDir)].join('\n'))
+    // with the agent, where one serves
+    const serving = aStatus()
+    expect(
+      words(
+        renderToStaticMarkup(
+          <Footer
+            app={app}
+            status={serving}
+          />,
+        ),
+      ),
+    ).toContain(texts.agent(serving.pid, clock(serving.startedAt)))
+    // nothing said of an update where none is
+    expect(
+      words(
+        renderToStaticMarkup(
+          <Footer
+            app={app}
+            status={serving}
+          />,
+        ),
+      ),
+    ).not.toContain('update')
+
+    // a newer companion: one line, and the link to its installer — opened by
+    // the desktop's browser, never by the window, and one the main process
+    // lets out
+    const newer = {
+      ...app,
+      update: {
+        version: '0.1.1',
+        address: 'https://github.com/barbalex/ps/releases/tag/companion-v0.1.1',
+      },
+    }
+    const markup = renderToStaticMarkup(
+      <Footer
+        app={newer}
+        status={null}
+      />,
+    )
+    expect(markup).toContain(
+      `<div class="update">${texts.updateReady('0.1.1')} <a href="${newer.update.address}" target="_blank" rel="noopener noreferrer">${texts.download}</a></div>`,
+    )
+    expect(releaseAddress(newer.update.address)).toBe(newer.update.address)
+  })
+
+  it('says what it is, signed in or not', () => {
+    const about = renderToStaticMarkup(<About />)
+    // a paragraph per part, and the one word that matters stands bold
+    expect(about.match(/<p>/g)).toHaveLength(texts.whatItIs.length)
+    expect(about).toContain('<strong>geometries</strong>')
+    expect(about).not.toContain('**')
+    expect(words(about.replace(/<\/?strong>/g, ''))).toBe(plain.join('\n'))
+    // a bridge that was not asked yet: the window before the main process told it anything
+    const silent: CompanionApi = {
+      view: async () => {
+        throw new Error('not asked')
+      },
+      onView: () => () => undefined,
+      pause: async () => undefined,
+      resume: async () => undefined,
+      stop: async () => undefined,
+      restart: async () => undefined,
+      logs: async () => [],
+      openDataDirectory: async () => undefined,
+      signIn: async () => undefined,
+      signOut: async () => undefined,
+      overview: async () => ({
+        present: false,
+        bytes: 0,
+        projects: [],
+        edits: [],
+        owner: null,
+        unsent: 0,
+        layers: [],
+      }),
+      discardEdit: async () => undefined,
+      removeData: async () => undefined,
+      quit: async () => undefined,
+    }
+    // said in the window before anything else
+    const said = renderToStaticMarkup(<App api={silent} />).replace(
+      /<\/?strong>/g,
+      '',
+    )
+    for (const part of plain) expect(words(said)).toContain(part)
+    // and nothing of it outside the companion
+    expect(words(renderToStaticMarkup(<App api={undefined} />))).not.toContain(
+      'This companion enables you',
     )
   })
 })
@@ -178,7 +339,10 @@ describe('what the window says of a status', () => {
     expect(shown).toContain(`${texts.errors}\n${texts.none}`)
     expect(shown).toContain(texts.scopeNothingLeft('10:00:07'))
     expect(shown).toContain(texts.clientsQuiet)
-    expect(shown).not.toContain(texts.service)
+    // the service is named by the Sync card only when it was not reached
+    expect(
+      words(renderToStaticMarkup(<Sync status={aStatus()} />)),
+    ).not.toContain(texts.service)
   })
 
   it('is a sync that is behind, with what went wrong', () => {
@@ -281,6 +445,357 @@ describe('what the window says of a status', () => {
     }
     expect(shown).not.toContain('postgresql://')
   })
+
+  it('says how QGIS connects, under the values and across the board — and what is not tested yet, with the way to test it', () => {
+    const markup = cards(aStatus())
+    // open at first: whoever does not know the way sees it
+    expect(markup).toContain('<details class="card card--how how" open="">')
+    const shown = words(markup)
+    expect(shown).toContain(texts.inQgis)
+    for (const step of texts.qgisSteps) expect(shown).toContain(step)
+    // after the values, and not inside their card
+    expect(shown.indexOf(texts.copy)).toBeLessThan(shown.indexOf(texts.inQgis))
+    expect(markup.indexOf('In QGIS')).toBeGreaterThan(
+      markup.indexOf('card--connections'),
+    )
+    // how the layers are named — and no list the agent has not given
+    expect(shown).toContain(texts.layersHow)
+    expect(shown).not.toContain(texts.layersHere)
+    expect(shown).not.toContain('<ul class="layers">')
+    expect(shown).toContain(texts.fromGis)
+    expect(shown).toContain(texts.otherGis)
+  })
+
+  it('lists the layers the agent says exist, each under its key — and nothing where it said none', () => {
+    const withLayers = (layers: LayerView[] | null) =>
+      renderToStaticMarkup(
+        <HowToConnect
+          open
+          onLeave={() => undefined}
+          layers={layers}
+        />,
+      )
+    const listed = withLayers([
+      { name: 'apflora_populations_points', key: 'place_id' },
+      { name: 'apflora_population_checks_points', key: 'check_id' },
+      { name: 'projects', key: 'project_id' },
+    ])
+    const shown = words(listed)
+    expect(shown).toContain(texts.layersHere)
+    // in the order the agent lists them, by name
+    expect(
+      [...listed.matchAll(/<code>([^<]+)<\/code>/g)].map(([, name]) => name),
+    ).toEqual([
+      'apflora_populations_points',
+      'apflora_population_checks_points',
+      'projects',
+    ])
+    expect(shown).toContain(texts.key('place_id'))
+    expect(shown).toContain(texts.key('check_id'))
+    expect(shown).toContain(texts.key('project_id'))
+    // the rule stands beside the list
+    expect(shown).toContain(texts.layersHow)
+    // no layers yet, or none made: no list, and nothing promised
+    for (const none of [[], null]) {
+      const quiet = words(withLayers(none as LayerView[] | null))
+      expect(quiet).not.toContain(texts.layersHere)
+      expect(quiet).toContain(texts.layersHow)
+    }
+  })
+
+  it('says the connection window of QGIS field by field — what to leave, what to choose', () => {
+    const markup = cards(aStatus())
+    const table = markup.slice(
+      markup.indexOf('<table class="window">'),
+      markup.indexOf('</table>'),
+    )
+    // every field with what to enter, in the window's order
+    expect(words(table)).toBe(texts.qgisWindow.flat().join('\n'))
+    // under the step that opens the window, and before the step after it
+    const shown = words(markup)
+    const opens = shown.indexOf(texts.qgisSteps[texts.qgisWindowAt]!)
+    const first = shown.indexOf(texts.qgisWindow[0]![0])
+    const after = shown.indexOf(texts.qgisSteps[texts.qgisWindowAt + 1]!)
+    expect(opens).toBeGreaterThanOrEqual(0)
+    expect(first).toBeGreaterThan(opens)
+    expect(first).toBeLessThan(after)
+    // what was left out before a user asked: no service, the SSL mode as it
+    // stands, no session role, the Basic tab with both Store boxes
+    for (const field of [
+      'Service',
+      'SSL mode',
+      'Session role',
+      'Authentication',
+    ]) {
+      expect(texts.qgisWindow.map(([name]) => name)).toContain(field)
+    }
+    expect(words(table)).toContain('leave it at prefer')
+    expect(words(table)).toContain('the tab Basic')
+  })
+
+  it('links the tester’s guide — one of the window’s two links out, by language, to the addresses the main process lets out', () => {
+    const markup = cards(aStatus())
+    const shown = words(markup)
+    expect(shown).toContain(texts.tryIt)
+    for (const guide of texts.testersGuide) {
+      expect(markup).toContain(`href="${guide.address}"`)
+      expect(shown).toContain(guide.language)
+      // opened by the desktop's browser, never by the window
+      expect(markup).toContain('target="_blank"')
+      expect(outsideAddress(guide.address)).toBe(guide.address)
+    }
+  })
+
+  it('keeps the way from QGIS as it was left — in the window’s own storage, and nothing more', () => {
+    // at first: open
+    expect(howToConnectStands(null)).toBe(true)
+    const values = new Map<string, string>()
+    const store: Kept = {
+      getItem: (key) => values.get(key) ?? null,
+      setItem: (key, value) => values.set(key, value),
+    }
+    expect(howToConnectStands(store)).toBe(true)
+    // closed once: closed from then on, under one key and no other
+    rememberHowToConnect(store, false)
+    expect(howToConnectStands(store)).toBe(false)
+    expect([...values]).toEqual([['how-to-connect', 'closed']])
+    // opened again: open from then on
+    rememberHowToConnect(store, true)
+    expect(howToConnectStands(store)).toBe(true)
+    // where the window has no storage, nothing is kept — and nothing breaks
+    expect(() => rememberHowToConnect(null, false)).not.toThrow()
+    // closed, the card is closed; it says so when it is left
+    const closed = renderToStaticMarkup(
+      <HowToConnect
+        open={false}
+        onLeave={() => undefined}
+        layers={null}
+      />,
+    )
+    expect(closed).toContain('<details class="card card--how how"')
+    expect(closed).not.toContain(' open=""')
+  })
+})
+
+/** three edits as the agent lists them: the newest first */
+const REFUSED: EditView = {
+  id: AN_EDIT,
+  table: 'places',
+  rowId: ANOTHER,
+  label: 'A point',
+  state: 'rejected',
+  message: 'permission denied for table places',
+  createdAt: '2026-12-05T10:00:03.000Z',
+  sentAt: null,
+  geojson: '{"type":"MultiPoint","coordinates":[[8.6,47.6]]}',
+}
+const SENT: EditView = {
+  ...REFUSED,
+  id: 'a50b4c1e-0000-7000-8000-000000000003',
+  table: 'checks',
+  rowId: 'a50b4c1e-0000-7000-8000-000000000004',
+  label: 'A check',
+  state: 'sent',
+  message: null,
+  createdAt: '2026-12-05T10:00:05.000Z',
+  sentAt: '2026-12-05T10:00:06.000Z',
+}
+const WAITING: EditView = {
+  ...REFUSED,
+  id: 'a50b4c1e-0000-7000-8000-000000000005',
+  table: 'actions',
+  // its row left the user's reach: nothing to name it by
+  label: null,
+  state: 'pending',
+  message: null,
+  createdAt: '2026-12-05T10:00:04.000Z',
+}
+const WITH_EDITS = aStatus({ edits: { pending: 1, sent: 1, rejected: 1 } })
+
+/** the Edits card, as the window gives it its edits */
+const editsCard = (
+  status: AgentStatus,
+  edits: EditView[] | null,
+  asking: string | null = null,
+) =>
+  renderToStaticMarkup(
+    <Edits
+      status={status}
+      edits={edits}
+      asking={asking}
+      busy={false}
+      onCopy={() => undefined}
+      onAskDiscard={() => undefined}
+      onKeep={() => undefined}
+      onDiscard={() => undefined}
+    />,
+  )
+
+describe('the edits, one by one', () => {
+  it('are listed under the counts: what, which row, since when — and the server’s words', () => {
+    const shown = words(editsCard(WITH_EDITS, [SENT, REFUSED, WAITING]))
+    expect(shown).toContain(texts.pending(1, false))
+    expect(shown).toContain(texts.sent(1))
+    expect(shown).toContain(texts.rejected(1))
+    expect(shown).toContain('the place A point')
+    expect(shown).toContain(` — ${texts.editRefused}`)
+    expect(shown).toContain('permission denied for table places')
+    // a row that left the user's reach is named by its id
+    expect(shown).toContain(`the action ${WAITING.rowId}`)
+    expect(shown).toContain(` — ${texts.editSince('10:00:04')}`)
+    expect(shown).toContain(` — ${texts.editSent('10:00:06')}`)
+    expect(shown.indexOf('the check A check')).toBeLessThan(
+      shown.indexOf('the place A point'),
+    )
+  })
+
+  it('say how many are not shown — the oldest', () => {
+    const many = aStatus({ edits: { pending: 250, sent: 0, rejected: 0 } })
+    expect(words(editsCard(many, [WAITING]))).toContain(texts.moreEdits(249))
+    // a list a moment ahead of the counts says nothing of the kind
+    expect(words(editsCard(aStatus(), [WAITING]))).not.toContain('not shown')
+  })
+
+  it('list nothing where nothing was listed yet', () => {
+    expect(words(editsCard(aStatus(), null))).toBe(
+      [
+        texts.edits,
+        texts.pending(0, false),
+        texts.sent(0),
+        texts.rejected(0),
+      ].join('\n'),
+    )
+  })
+
+  it('offer the geometry to copy for what waits or was refused, and a discard for a refused one — asked first', () => {
+    const markup = editsCard(WITH_EDITS, [SENT, REFUSED, WAITING])
+    expect(markup.match(/>Copy geometry</g)).toHaveLength(2)
+    expect(markup.match(/>Discard</g)).toHaveLength(1)
+    expect(markup).not.toContain(texts.discardAsk)
+
+    const asked = editsCard(WITH_EDITS, [SENT, REFUSED, WAITING], REFUSED.id)
+    const shown = words(asked)
+    expect(shown).toContain(texts.discardAsk)
+    expect(shown).toContain(texts.discardIt)
+    expect(shown).toContain(texts.keepIt)
+    expect(asked.match(/>Discard</g)).toBeNull()
+    expect(asked).toContain('role="alertdialog"')
+    // the copy stays: the geometry can be kept before it is discarded
+    expect(asked.match(/>Copy geometry</g)).toHaveLength(2)
+  })
+})
+
+const A_REPORT: DataReport = {
+  present: true,
+  bytes: 333_000_000,
+  projects: [
+    {
+      id: '10000000-0000-7000-8000-000000000001',
+      name: 'A project',
+      subprojects: 2,
+      places: 14,
+    },
+    {
+      id: '10000000-0000-7000-8000-000000000002',
+      name: 'Another',
+      subprojects: 0,
+      places: 0,
+    },
+  ],
+  edits: [],
+  layers: [{ name: 'apflora_populations_points', key: 'place_id' }],
+  owner: {
+    userId: '00000000-0000-7000-8000-000000000042',
+    email: 'me@example.com',
+    name: 'Me',
+  },
+  unsent: 2,
+}
+
+/** the Local data card, as the window gives it what the data holds */
+const dataCard = (
+  overview: DataReport | null,
+  changes: { mine?: boolean; signedIn?: boolean; asking?: boolean } = {},
+) =>
+  renderToStaticMarkup(
+    <LocalData
+      overview={overview}
+      mine={changes.mine ?? true}
+      signedIn={changes.signedIn ?? true}
+      asking={changes.asking ?? false}
+      busy={false}
+      onAsk={() => undefined}
+      onKeep={() => undefined}
+      onRemove={() => undefined}
+    />,
+  )
+
+describe('the local data', () => {
+  it('is not shown where there is none', () => {
+    expect(dataCard(null)).toBe('')
+    expect(
+      dataCard({ ...A_REPORT, present: false, bytes: 0, projects: [] }),
+    ).toBe('')
+  })
+
+  it('says how much is on this computer, and the projects', () => {
+    const shown = words(dataCard(A_REPORT))
+    expect(shown).toContain(texts.localDataHolds(sizeOf(A_REPORT.bytes), 2, 14))
+    expect(sizeOf(A_REPORT.bytes)).toBe('318 MB')
+    // the name, and its counts beside it
+    expect(shown.split('\n').map((word) => word.trim())).toEqual(
+      expect.arrayContaining([
+        'A project',
+        '(2 subprojects, 14 places)',
+        'Another',
+        '(0 subprojects, 0 places)',
+      ]),
+    )
+    expect(shown).toContain(texts.removeData)
+    expect(shown).not.toContain(texts.removeAsk(null))
+  })
+
+  it('asks before the removal: what goes, what is lost, what stays', () => {
+    const asked = dataCard(A_REPORT, { asking: true })
+    const shown = words(asked)
+    expect(shown).toContain(texts.removeAsk(null))
+    expect(shown).toContain(texts.removeLoses(2))
+    expect(shown).toContain(texts.removeAnew)
+    expect(shown).toContain(texts.removeKeeps)
+    // the button says that it discards the edits
+    expect(shown).toContain(texts.removeDiscarding(2))
+    expect(shown).toContain(texts.keepIt)
+    // not the plain removal: the button says what it discards
+    expect(shown.split('\n')).not.toContain(texts.removeIt)
+    expect(asked).toContain('role="alertdialog"')
+  })
+
+  it('names another account’s data as whose it is, before anything is asked — and asks nothing of a download where nobody is signed in', () => {
+    const theirs = {
+      ...A_REPORT,
+      owner: {
+        userId: '00000000-0000-7000-8000-000000000099',
+        email: 'someone-else@example.com',
+        name: 'Someone Else',
+      },
+      unsent: 0,
+    }
+    // said in the card itself: a removal offered there is not the user's own
+    expect(words(dataCard(theirs, { mine: false }))).toContain(
+      texts.dataOf('someone-else@example.com'),
+    )
+    // and not said of the user's own data
+    expect(words(dataCard(A_REPORT))).not.toContain(
+      texts.dataOf('me@example.com'),
+    )
+    const shown = words(
+      dataCard(theirs, { mine: false, signedIn: false, asking: true }),
+    )
+    expect(shown).toContain(texts.removeAsk('someone-else@example.com'))
+    expect(shown.split('\n')).toContain(texts.removeIt)
+    expect(shown).not.toContain(texts.removeAnew)
+    expect(shown).not.toContain('lost with it')
+  })
 })
 
 describe('the window’s small calculations', () => {
@@ -302,6 +817,37 @@ describe('the window’s small calculations', () => {
     expect(connectionUri(55432)).toBe(
       'postgresql://postgres:postgres@127.0.0.1:55432/postgres',
     )
+  })
+
+  it('name the shapes a layer comes in, and the key of each table’s layers', () => {
+    expect([...GIS_SHAPES]).toEqual(['points', 'lines', 'polygons'])
+    expect({ ...GIS_KEYS }).toEqual({
+      projects: 'project_id',
+      places: 'place_id',
+      actions: 'action_id',
+      checks: 'check_id',
+    })
+  })
+
+  it('say a size as a person reads it', () => {
+    expect(sizeOf(0)).toBe('0 B')
+    expect(sizeOf(1023)).toBe('1023 B')
+    expect(sizeOf(1536)).toBe('1.5 KB')
+    expect(sizeOf(9_500_000)).toBe('9.1 MB')
+    expect(sizeOf(10 * 1024 * 1024)).toBe('10 MB')
+    expect(sizeOf(333_000_000)).toBe('318 MB')
+    expect(sizeOf(5 * 1024 ** 3)).toBe('5.0 GB')
+  })
+
+  it('give an edit as a GeoJSON feature, to keep its geometry', () => {
+    const feature = JSON.parse(featureOf(REFUSED))
+    expect(feature).toEqual({
+      type: 'Feature',
+      geometry: { type: 'MultiPoint', coordinates: [[8.6, 47.6]] },
+      properties: { table: 'places', id: ANOTHER, label: 'A point' },
+    })
+    // given as it came where it is no GeoJSON: nothing of the user’s is dropped
+    expect(featureOf({ ...REFUSED, geojson: 'not json' })).toBe('not json')
   })
 
   it('take the reason out of an error the main process sent', () => {

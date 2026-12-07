@@ -5,10 +5,11 @@
 -- keeps working. The synced tables in public stay as the browser's SQL sets
 -- them up; this file adds one index and makes them read-only.
 --
--- The typed views a GIS edits — gis.places_points, gis.actions_polygons and
--- so on, one per geometry type, with one column per configurable field of
--- the app — depend on the fields the sync delivered. They are generated:
--- src/agent/fieldViews.ts.
+-- The typed views a GIS edits — one per project, place level and geometry
+-- type, with one column per configurable field of the app — depend on what
+-- the sync delivered: the fields, the projects and their levels. They are
+-- generated: src/agent/fieldViews.ts, which keeps the names of this file's
+-- functions below.
 
 CREATE SCHEMA IF NOT EXISTS gis;
 CREATE SCHEMA IF NOT EXISTS ps_gis;
@@ -39,9 +40,111 @@ CREATE TABLE IF NOT EXISTS ps_gis.geometry_edits (
 CREATE UNIQUE INDEX IF NOT EXISTS geometry_edits_row
   ON ps_gis.geometry_edits (table_name, row_id);
 
+-- ── the name of a layer: its project, then its place level ─────────────────
+-- A layer's name is the project's name, then the level's, as plain
+-- identifiers: apflora_populations. The level's name is taken in English
+-- first, then German, French, Italian — the plural for places, the singular
+-- for actions and checks, and the other where one is missing; a level without
+-- a name yet is "level N". The rule lives here, once: fieldViews.ts names the
+-- views by what these say, and adds nothing but a number where two read alike.
+
+-- a name as a plain identifier: lower case and ASCII — umlauts as ae, oe, ue;
+-- ß as ss; æ, ø, å and their kin as they are written in ASCII; other accents
+-- dropped, their letter kept; anything else "_"
+CREATE OR REPLACE FUNCTION ps_gis.identifier(name text) RETURNS text
+LANGUAGE sql IMMUTABLE AS $$
+  SELECT trim(both '_' from regexp_replace(
+    regexp_replace(
+      normalize(
+        replace(replace(replace(replace(replace(replace(
+          translate(lower(name), 'øåđł', 'oadl'),
+          'ä', 'ae'), 'ö', 'oe'), 'ü', 'ue'), 'ß', 'ss'), 'æ', 'ae'), 'œ', 'oe'),
+        NFD),
+      '[\u0300-\u036f]+', '', 'g'),
+    '[^a-z0-9]+', '_', 'g'))
+$$;
+
+-- a level's name as a project configured it: the plural or the singular as
+-- asked, English first; "level N" where none is given
+CREATE OR REPLACE FUNCTION ps_gis.level_name(project uuid, lvl integer, plural boolean)
+RETURNS text
+LANGUAGE sql STABLE AS $$
+  SELECT COALESCE(
+    (SELECT CASE WHEN plural THEN
+        COALESCE(nullif(btrim(pl.name_plural_en), ''), nullif(btrim(pl.name_plural_de), ''),
+                 nullif(btrim(pl.name_plural_fr), ''), nullif(btrim(pl.name_plural_it), ''),
+                 nullif(btrim(pl.name_singular_en), ''), nullif(btrim(pl.name_singular_de), ''),
+                 nullif(btrim(pl.name_singular_fr), ''), nullif(btrim(pl.name_singular_it), ''))
+       ELSE
+        COALESCE(nullif(btrim(pl.name_singular_en), ''), nullif(btrim(pl.name_singular_de), ''),
+                 nullif(btrim(pl.name_singular_fr), ''), nullif(btrim(pl.name_singular_it), ''),
+                 nullif(btrim(pl.name_plural_en), ''), nullif(btrim(pl.name_plural_de), ''),
+                 nullif(btrim(pl.name_plural_fr), ''), nullif(btrim(pl.name_plural_it), ''))
+       END
+     FROM public.place_levels pl
+     WHERE pl.project_id = project AND pl.level IS NOT DISTINCT FROM lvl
+     ORDER BY pl.place_level_id
+     LIMIT 1),
+    'level ' || coalesce(lvl::text, ''))
+$$;
+
+-- a name cut to fit: at its last word's end where that leaves 12 characters,
+-- else in the middle of a word
+CREATE OR REPLACE FUNCTION ps_gis.cut(name text, fit integer) RETURNS text
+LANGUAGE sql IMMUTABLE AS $$
+  SELECT CASE
+    WHEN char_length(name) <= fit THEN name
+    -- the first "_" from the end of what fits, and what would be left of it
+    WHEN position('_' in reverse(left(name, fit))) > 0
+      AND fit - position('_' in reverse(left(name, fit))) >= 12
+      THEN left(name, fit - position('_' in reverse(left(name, fit))))
+    ELSE left(name, fit)
+  END
+$$;
+
+-- the layer of a project's level: the project's name, then the level's —
+-- 44 characters at most, so that a view's name fits PostgreSQL's 63 beside
+-- "_checks_polygons" and a number. The level's part is cut at 24; the
+-- project's gives way to what is left.
+CREATE OR REPLACE FUNCTION ps_gis.layer(project uuid, lvl integer, plural boolean)
+RETURNS text
+LANGUAGE sql STABLE AS $$
+  SELECT
+    ps_gis.cut(
+      coalesce(nullif(ps_gis.identifier(coalesce(
+        (SELECT pr.name FROM public.projects pr WHERE pr.project_id = project), '')), ''),
+        'project'),
+      greatest(1, 43 - char_length(lvl_name)))
+    || '_' || lvl_name
+  FROM (
+    SELECT coalesce(
+      nullif(ps_gis.cut(ps_gis.identifier(ps_gis.level_name(project, lvl, plural)), 24), ''),
+      ps_gis.identifier('level ' || coalesce(lvl::text, ''))) AS lvl_name
+  ) AS named
+$$;
+
+-- The layers that exist, as fieldViews.ts made them. A view is known by what
+-- it holds — its table, its project and level, its shape — and not by its
+-- name, which follows the project's and the level's. The name it has is
+-- written down all the same: it stays where the app no longer configures the
+-- level and rows still carry it.
+CREATE TABLE IF NOT EXISTS ps_gis.gis_layers (
+  view_name text PRIMARY KEY,
+  table_name text NOT NULL CHECK (table_name IN ('places', 'actions', 'checks')),
+  project_id uuid,
+  level integer,
+  shape text NOT NULL CHECK (shape IN ('points', 'lines', 'polygons')),
+  layer text
+);
+-- for a database that had the table before it had the column
+ALTER TABLE ps_gis.gis_layers ADD COLUMN IF NOT EXISTS layer text;
+
 -- ── a synced row next to its edit: what the typed views read ──────────────
 -- The geometry is the edit's while the edit is pending or sent. A refused
--- edit shows the row again and its state, for inspection.
+-- edit shows the row again and its state, for inspection. The project and the
+-- place's level come last: the typed views are one per project and level, and
+-- filter on these — a plain comparison for every row, where the name of the
+-- layer is made once per view (ps_gis.layer).
 
 CREATE OR REPLACE VIEW ps_gis.places_current AS
 SELECT
@@ -58,7 +161,8 @@ SELECT
   END AS geometry,
   pr.name AS project,
   s.name AS subproject,
-  parent.name AS parent
+  parent.name AS parent,
+  pr.project_id
 FROM public.places p
 -- a place of the second level has a parent and no subproject of its own
 LEFT JOIN public.places parent ON parent.place_id = p.parent_id
@@ -82,7 +186,9 @@ SELECT
   END AS geometry,
   p.name AS place,
   pr.name AS project,
-  s.name AS subproject
+  s.name AS subproject,
+  pr.project_id,
+  p.level
 FROM public.actions a
 LEFT JOIN public.places p ON p.place_id = a.place_id
 LEFT JOIN public.places parent ON parent.place_id = p.parent_id
@@ -106,7 +212,9 @@ SELECT
   END AS geometry,
   p.name AS place,
   pr.name AS project,
-  s.name AS subproject
+  s.name AS subproject,
+  pr.project_id,
+  p.level
 FROM public.checks c
 LEFT JOIN public.places p ON p.place_id = c.place_id
 LEFT JOIN public.places parent ON parent.place_id = p.parent_id

@@ -6,6 +6,7 @@ import {
   type AgentStatus,
   type AskWhat,
   type Command,
+  type Overview,
   type ToParent,
   type ToldResult,
 } from './protocol.ts'
@@ -31,6 +32,10 @@ export type Handlers = {
   resume: () => Promise<void> | void
   /** the shutdown a signal starts too */
   stop: () => void
+  /** what the local data holds: the projects, the edits, the size (overview.ts) */
+  overview: () => Promise<Overview> | Overview
+  /** discards the refused edits among these ids */
+  discardEdits: (ids: string[]) => Promise<void> | void
 }
 
 export type Control = {
@@ -126,6 +131,16 @@ export const attachControl = (transport: Transport): Control => {
             await post({ id: command.id, ok: true })
             current.stop()
             return
+          case 'overview':
+            await post({
+              id: command.id,
+              ok: true,
+              result: await current.overview(),
+            })
+            return
+          case 'discardEdits':
+            await current.discardEdits(command.ids)
+            break
         }
         await post({ id: command.id, ok: true })
       } catch (error) {

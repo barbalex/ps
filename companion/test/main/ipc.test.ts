@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
+import type { DataReport } from '../../src/agent/protocol.ts'
 import {
   CHANNELS,
   MAX_LOG_LINES,
@@ -11,8 +12,20 @@ import { registerIpc, type Ipc } from '../../src/main/ipc.ts'
 import type { SupervisorView } from '../../src/main/supervisor.ts'
 
 // The window's calls: every one of them is one fixed thing, none takes
-// anything from the window but a number of lines, and none is answered to a
-// page that is not the companion's own.
+// anything from the window but a number of lines, the id of an edit it was
+// shown, or a yes or no — and none is answered to a page that is not the
+// companion's own.
+
+const AN_EDIT = 'a50b4c1e-0000-7000-8000-000000000001'
+const aReport: DataReport = {
+  present: true,
+  bytes: 318,
+  projects: [],
+  edits: [],
+  layers: [],
+  owner: null,
+  unsent: 0,
+}
 
 const view: CompanionView = {
   supervisor: {
@@ -32,7 +45,9 @@ const view: CompanionView = {
     electron: '45.6.1',
     node: '24.23.0',
     platform: 'linux x64',
-    dataDir: null,
+    dataDir: '/home/me/.ps-companion',
+    language: 'en',
+    update: null,
   },
 }
 
@@ -56,6 +71,9 @@ const harness = () => {
     openDataDirectory: vi.fn(async () => undefined),
     signIn: vi.fn(async () => undefined),
     signOut: vi.fn(async () => undefined),
+    overview: vi.fn(async () => aReport),
+    discardEdit: vi.fn(async () => undefined),
+    removeData: vi.fn(async () => undefined),
     quit: vi.fn(async () => undefined),
   }
   /** the companion's own window, as an event's sender */
@@ -73,7 +91,7 @@ describe('the window’s calls', () => {
   it('are the allowlist, and no channel beside it', () => {
     const { handlers } = harness()
     expect([...handlers.keys()].sort()).toEqual(Object.values(CHANNELS).sort())
-    expect(Object.values(CHANNELS)).toHaveLength(10)
+    expect(Object.values(CHANNELS)).toHaveLength(13)
     for (const channel of Object.values(CHANNELS)) {
       expect(channel.startsWith('companion:')).toBe(true)
     }
@@ -87,6 +105,9 @@ describe('the window’s calls', () => {
       openDataDirectory: 'companion:open-data-directory',
       signIn: 'companion:sign-in',
       signOut: 'companion:sign-out',
+      overview: 'companion:overview',
+      discardEdit: 'companion:discard-edit',
+      removeData: 'companion:remove-data',
       quit: 'companion:quit',
     })
   })
@@ -113,6 +134,12 @@ describe('the window’s calls', () => {
       expect(vi.mocked(done).mock.calls).toHaveLength(1)
       expect(vi.mocked(done).mock.calls[0]).toEqual([])
     }
+
+    // the overview is the one call that answers with more than nothing
+    expect(await handler(CHANNELS.overview)(own, 'anything', 42)).toEqual(
+      aReport,
+    )
+    expect(vi.mocked(bridge.overview).mock.calls).toEqual([[]])
 
     expect(
       await handler(CHANNELS.logs)(own, 25, 'anything', { count: 0 }),
@@ -167,5 +194,55 @@ describe('the window’s calls', () => {
       expect(isLogCount(notALineCount)).toBe(false)
     }
     expect(bridge.logs).toHaveBeenCalledTimes(3)
+  })
+
+  it('take the id of one edit — and nothing else', async () => {
+    const { bridge, own, handler } = harness()
+    await expect(
+      handler(CHANNELS.discardEdit)(own, AN_EDIT, 'anything', 42),
+    ).resolves.toBeUndefined()
+    expect(vi.mocked(bridge.discardEdit).mock.calls).toEqual([[AN_EDIT]])
+
+    for (const notAnId of [
+      '',
+      'places',
+      'a50b4c1e-0000-7000-8000-00000000000',
+      42,
+      null,
+      undefined,
+      [AN_EDIT],
+      { id: AN_EDIT },
+    ]) {
+      await expect(handler(CHANNELS.discardEdit)(own, notAnId)).rejects.toThrow(
+        'the id of an edit',
+      )
+    }
+    expect(bridge.discardEdit).toHaveBeenCalledTimes(1)
+  })
+
+  it('take a yes or no for the waiting edits — and nothing else', async () => {
+    const { bridge, own, handler } = harness()
+    for (const yesOrNo of [true, false]) {
+      await expect(
+        handler(CHANNELS.removeData)(own, yesOrNo, 'anything'),
+      ).resolves.toBeUndefined()
+    }
+    expect(vi.mocked(bridge.removeData).mock.calls).toEqual([[true], [false]])
+
+    for (const notYesOrNo of [
+      'true',
+      'false',
+      1,
+      0,
+      null,
+      undefined,
+      { discardEdits: true },
+      [true],
+    ]) {
+      await expect(
+        handler(CHANNELS.removeData)(own, notYesOrNo),
+      ).rejects.toThrow('whether to discard waiting edits: true or false')
+    }
+    expect(bridge.removeData).toHaveBeenCalledTimes(2)
   })
 })

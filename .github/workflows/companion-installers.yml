@@ -1,0 +1,163 @@
+# The PS GIS companion's installers — local-postgis-sync-proposal.md, §12 (B,
+# the fourth part), §13 and §14.
+#
+# A manual run builds the installers and offers them as artifacts of the run:
+# a trial, published nowhere. A tag `companion-v<version>` is a release: the
+# three build, and a fourth job attaches what they made — with the checksums
+# — to a pre-release of github.com/barbalex/ps/releases.
+#
+# Unsigned, until the signing accounts exist (companion/README.md, "The
+# shell"). The configuration keeps the places: the identity comes from
+# CSC_LINK, the notarization from APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD and
+# APPLE_TEAM_ID (companion/build/electron-builder.yml).
+name: Companion installers
+
+on:
+  push:
+    tags: ['companion-v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# as ci.yml: the companion is its own install, and nothing here needs the
+# Electron binary of its package — the packaging tool brings its own copy
+env:
+  ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+
+jobs:
+  linux:
+    name: Linux (deb, rpm)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: companion
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: companion/package-lock.json
+      # what an rpm is made with
+      - run: sudo apt-get install -y --no-install-recommends rpm
+      - run: npm ci
+      - run: npm run dist -- --linux deb rpm
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installers-linux
+          path: |
+            companion/release/dist/*.deb
+            companion/release/dist/*.rpm
+            companion/release/dist/latest*.yml
+          if-no-files-found: error
+
+  macos:
+    name: macOS (Apple Silicon)
+    runs-on: macos-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: companion
+    env:
+      # no identity on a trial: the first signed build takes it from CSC_LINK
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: companion/package-lock.json
+      - run: npm ci
+      - run: npm run dist -- --mac dmg --arm64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installers-macos
+          path: |
+            companion/release/dist/*.dmg
+            companion/release/dist/latest*.yml
+          if-no-files-found: error
+
+  windows:
+    name: Windows (x64)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: companion
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: companion/package-lock.json
+      - run: npm ci
+      - run: npm run dist -- --win nsis --x64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installers-windows
+          path: |
+            companion/release/dist/*.exe
+            companion/release/dist/latest*.yml
+          if-no-files-found: error
+
+  release:
+    name: Pre-release
+    needs: [linux, macos, windows]
+    # from a tag only: a manual run builds, and publishes nothing
+    if: startsWith(github.ref, 'refs/tags/companion-v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: installers-*
+          merge-multiple: true
+          path: installers
+
+      - name: The tag names the companion's version
+        run: |
+          tag="${GITHUB_REF_NAME#companion-v}"
+          own="$(node -p "require('./companion/package.json').version")"
+          if [ "$tag" != "$own" ]; then
+            echo "::error::the tag says $tag, companion/package.json says $own"
+            exit 1
+          fi
+
+      - name: Checksums
+        run: |
+          cd installers
+          sha256sum *.deb *.rpm *.dmg *.exe > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: The pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="${TAG#companion-v}"
+          cat > notes.md <<EOF
+          The PS GIS companion, version $version — a pre-release for the pilot.
+
+          - Windows (x64): \`ps-gis-companion-win-x64.exe\`
+          - macOS (Apple Silicon): \`ps-gis-companion-mac-arm64.dmg\`
+          - Linux (x64): \`ps-gis-companion-linux-amd64.deb\` (Debian, Ubuntu) and \`ps-gis-companion-linux-x86_64.rpm\` (Fedora, openSUSE)
+
+          The installers are not signed yet: what Windows and macOS say of that is in [the companion's README](https://github.com/barbalex/ps/blob/main/companion/README.md#the-shell).
+
+          \`SHA256SUMS\` holds the checksum of each installer.
+          EOF
+          gh release create "$TAG" installers/* \
+            --prerelease \
+            --title "PS GIS companion $version" \
+            --notes-file notes.md

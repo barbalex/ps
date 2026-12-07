@@ -1,9 +1,12 @@
 {
   "name": "ps-companion",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
   "main": "dist/main/index.js",
+  "desktopName": "ps-gis-companion.desktop",
+  "homepage": "https://promote-species.app",
+  "license": "ISC",
   "description": "The desktop companion of arten-fördern.app: a local PostGIS database, synced with the signed-in user's shapes, for editing geometries in the user's own GIS (local-postgis-sync-proposal.md, §13).",
   "scripts": {
     "postinstall": "node ../scripts/patch-pglite-sync.mjs node_modules",
@@ -11,6 +14,8 @@
     "desktop": "electron-vite dev --",
     "build": "electron-vite build",
     "shell": "electron .",
+    "desktop:entry": "node scripts/desktopEntry.mjs",
+    "dist": "npm run build && electron-builder --config build/electron-builder.yml --publish never",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.web.json",
     "test": "vitest run",
     "test:desktop": "npm run build && playwright test -c playwright.config.ts",
@@ -22,9 +27,7 @@
     "@electric-sql/pglite": "0.6.1",
     "@electric-sql/pglite-postgis": "0.3.1",
     "@electric-sql/pglite-socket": "0.3.1",
-    "@electric-sql/pglite-sync": "0.7.1",
-    "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "@electric-sql/pglite-sync": "0.7.1"
   },
   "devDependencies": {
     "@playwright/test": "1.65.1",
@@ -33,8 +36,11 @@
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "electron": "45.6.1",
+    "electron-builder": "26.18.0",
     "electron-vite": "6.0.0",
     "pg": "8.23.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
     "typescript": "7.0.2",
     "vite": "8.3.8",
     "vitest": "5.1.2"
@@ -47,6 +53,7 @@
   },
   "devRemarks": {
     "versions": "The PGlite and Electric packages are pinned to exactly the versions of the root package.json, and the override is the root's: the companion runs the sync the browser runs, with the same patches (its postinstall runs scripts/patch-pglite-sync.mjs of the repository on this package's node_modules). tests/companionParity.test.ts of the repository fails when a version drifts.",
-    "desktop": "The Electron side (src/main, src/renderer) is built by electron-vite into dist/; the agent is not bundled but runs from its files under the Node that Electron brings (ELECTRON_RUN_AS_NODE), as the script does. Every dependency is pinned exactly: tests/companionParity.test.ts of the repository fails otherwise."
+    "desktop": "The Electron side (src/main, src/renderer) is built by electron-vite into dist/; the agent is not bundled but runs from its files under the Node that Electron brings (ELECTRON_RUN_AS_NODE), as the script does. Every dependency is pinned exactly: tests/companionParity.test.ts of the repository fails otherwise.",
+    "dist": "The installers (npm run dist) are made by electron-builder from build/electron-builder.yml: the shell's build, the agent's files beside it and nothing packed into an asar — that Node reads none. desktopName names the window on the desktop: the installer's entry and src/main/index.ts (app.setDesktopName) say the same, and a test holds them together. A release is cut from a tag only (.github/workflows/companion-installers.yml)."
   }
 }

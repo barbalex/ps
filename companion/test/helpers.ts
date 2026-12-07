@@ -46,7 +46,22 @@ export const POLYGON_TEXT = 'MULTIPOLYGON(((8 47,8.1 47,8.1 47.1,8 47,8 47)))'
 export const AREA =
   'SRID=4326;MULTIPOLYGON(((7.9 46.9,8.2 46.9,8.2 47.2,7.9 47.2,7.9 46.9)))'
 
-/** a project with a place of each kind, an action and a check */
+/**
+ * The layers of the fixture, as their views are named (src/agent/fieldViews.ts):
+ * the project "Test Project" with its two levels, named in English —
+ * Populations and Subpopulations for places, Population for actions and
+ * checks. Only the shapes the fixture has rows for.
+ */
+export const views = {
+  placesPoints: 'test_project_populations_points',
+  placesPolygons: 'test_project_populations_polygons',
+  /** the child, a place of the second level */
+  childPoints: 'test_project_subpopulations_points',
+  actionsPoints: 'test_project_population_actions_points',
+  checksPolygons: 'test_project_population_checks_polygons',
+} as const
+
+/** a project with two place levels, a place of each kind, an action and a check */
 export const seed = (db: Pick<PGlite, 'exec'>) =>
   asSync(
     db,
@@ -54,6 +69,10 @@ export const seed = (db: Pick<PGlite, 'exec'>) =>
     INSERT INTO projects (project_id, name, geometry) VALUES
       ('${ids.project}', 'Test Project', ST_GeomFromText('${AREA}')),
       ('${ids.otherProject}', 'Other Project', NULL);
+
+    INSERT INTO place_levels (project_id, level, name_singular_en, name_plural_en) VALUES
+      ('${ids.project}', 1, 'Population', 'Populations'),
+      ('${ids.project}', 2, 'Subpopulation', 'Subpopulations');
 
     INSERT INTO subprojects (subproject_id, project_id, name)
       VALUES ('${ids.subproject}', '${ids.project}', 'A subproject');
@@ -179,13 +198,33 @@ export const seedFieldValues = (db: Pick<PGlite, 'exec'>) =>
   `,
   )
 
-/** empties the tables the fixture uses — and what refers to them — and fills them anew */
-export const resetFixture = async (db: Pick<PGlite, 'exec'>) => {
+/** every layer the database has — the fixture's, and whatever a test left */
+const oursSql = `
+  SELECT DISTINCT c.relname AS view FROM pg_trigger t
+  JOIN pg_class c ON c.oid = t.tgrelid
+  JOIN pg_namespace n ON n.oid = c.relnamespace
+  JOIN pg_proc p ON p.oid = t.tgfoid
+  WHERE n.nspname = 'gis' AND p.proname = 'geometry_edit' AND c.relname <> 'projects'
+`
+
+/**
+ * Empties the tables the fixture uses — and what refers to them — fills them
+ * anew, and brings the layers in line: the views of the fixture exist, and
+ * no other. A layer stays while its level has rows (fieldViews.ts), so what
+ * a test added is dropped here first.
+ */
+export const resetFixture = async (
+  db: Pick<PGlite, 'query' | 'exec' | 'transaction'>,
+) => {
+  const { rows } = await db.query<{ view: string }>(oursSql)
+  for (const { view } of rows) await db.exec(`DROP VIEW gis.${view}`)
+  await db.exec(`DELETE FROM ps_gis.gis_layers`)
   await db.exec(`
     TRUNCATE public.projects, public.subprojects, public.places, public.actions,
       public.checks, ps_gis.geometry_edits CASCADE
   `)
   await seed(db)
+  await db.transaction((tx) => syncFieldViews(tx))
 }
 
 /** a place's geometry and edit state as the view shows it */

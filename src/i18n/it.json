@@ -1912,5 +1912,6 @@
   "settings.desktopCompanions.signOutFailed": "Impossibile disconnettere il compagno.",
   "settings.desktopCompanions.cancel": "Annulla",
   "settings.desktopCompanions.signOutConfirm": "Disconnetti il compagno",
-  "settings.desktopCompanions.pleaseWait": "Attendere..."
+  "settings.desktopCompanions.pleaseWait": "Attendere...",
+  "filePreviewMicrosoftViewerNote": "Il servizio online di Microsoft mostra questo documento. Per farlo riceve l'URL del file e lo scarica. Funziona solo online."
 }

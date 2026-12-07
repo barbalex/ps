@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type { DataReport, Overview } from '../../src/agent/protocol.ts'
 import { createApp, type AppDeps } from '../../src/main/app.ts'
 import type { CompanionView } from '../../src/main/bridge.ts'
 import type { IdentityState } from '../../src/main/identity.ts'
 import type { LogLine } from '../../src/main/logs.ts'
 import { createSupervisor } from '../../src/main/supervisor.ts'
+import type { Release } from '../../src/main/update.ts'
 import { aStatus } from '../statusFixture.ts'
 import { fakeIdentity } from './fakeIdentity.ts'
 import { spawns } from './fakeAgent.ts'
@@ -25,6 +27,34 @@ const info = {
   electron: '45.6.1',
   node: '24.23.0',
   platform: 'linux x64',
+  language: 'en' as const,
+}
+
+const AN_EDIT = 'a50b4c1e-0000-7000-8000-000000000001'
+const DATA_DIR = '/home/me/.ps-companion'
+
+/** what the agent says of the data directory in its one run over it */
+const report: DataReport = {
+  present: true,
+  bytes: 318,
+  projects: [{ id: 'p1', name: 'A project', subprojects: 1, places: 3 }],
+  edits: [],
+  layers: [],
+  owner: {
+    userId: '00000000-0000-7000-8000-000000000099',
+    email: 'someone-else@example.com',
+    name: 'Someone Else',
+  },
+  unsent: 2,
+}
+
+/** what the serving agent answers */
+const overview: Overview = {
+  present: true,
+  bytes: 318,
+  projects: [{ id: 'p1', name: 'A project', subprojects: 1, places: 3 }],
+  edits: [],
+  layers: [],
 }
 
 /** the signed-in user the fake identity knows */
@@ -38,21 +68,32 @@ const signedIn: IdentityState = {
   sessionOnly: false,
 }
 
+/** what a test may change of the app's — the tray, and what is faked above all, are its own choice here */
+type Overridden = Partial<
+  Omit<AppDeps, 'tray' | 'supervisor' | 'identity' | 'removal' | 'log'>
+>
+
 const harness = ({
   tray: withTray = true,
   left = signedIn,
-}: { tray?: boolean; left?: IdentityState } = {}) => {
+  ...extra
+}: { tray?: boolean; left?: IdentityState } & Overridden = {}) => {
   const { spawn, last, processes } = spawns()
   const supervisor = createSupervisor(spawn)
   const identityOf = fakeIdentity(left)
   const lines: LogLine[] = []
   const told: CompanionView[] = []
   const tray = { update: vi.fn() }
+  const removal = {
+    inspect: vi.fn(async () => report),
+    remove: vi.fn(async (_discardEdits: boolean) => undefined),
+  }
   const deps = {
     showWindow: vi.fn(),
     openPath: vi.fn(async (_path: string) => ''),
     quit: vi.fn(),
     info,
+    dataDir: DATA_DIR,
     tell: vi.fn((view: CompanionView) => {
       told.push(view)
     }),
@@ -60,6 +101,7 @@ const harness = ({
   const app = createApp({
     supervisor,
     identity: identityOf.identity,
+    removal,
     log: {
       line: (stream, text) => {
         lines.push({ stream, text })
@@ -68,11 +110,13 @@ const harness = ({
     },
     tray: withTray ? tray : null,
     ...deps,
+    ...extra,
   } satisfies AppDeps)
   return {
     app,
     supervisor,
     identity: identityOf,
+    removal,
     last,
     processes,
     lines,
@@ -102,7 +146,7 @@ describe('the companion as an application', () => {
     expect(told.at(-1)).toEqual({
       supervisor: expect.objectContaining({ phase: 'starting' }),
       identity: signedIn,
-      app: { ...info, dataDir: null },
+      app: { ...info, dataDir: DATA_DIR, update: null },
     })
     expect(await app.bridge.view()).toEqual(told.at(-1))
 
@@ -110,10 +154,11 @@ describe('the companion as an application', () => {
     expect(tray.update).toHaveBeenLastCalledWith(
       expect.objectContaining({ phase: 'running', status: aStatus() }),
     )
+    // the directory is the main process's to name, not the agent's to report
     expect(told.at(-1)).toEqual({
       supervisor: expect.objectContaining({ phase: 'running' }),
       identity: signedIn,
-      app: { ...info, dataDir: '/home/me/.ps-companion' },
+      app: { ...info, dataDir: DATA_DIR, update: null },
     })
     expect(await app.bridge.view()).toEqual(told.at(-1))
   })
@@ -271,29 +316,174 @@ describe('the companion as an application', () => {
     expect(deps.quit).toHaveBeenCalledTimes(1)
   })
 
-  it('opens the data directory once the agent said where it is', async () => {
-    const { app, last, deps } = harness()
+  it('opens the data directory the main process named — before any agent said anything', async () => {
+    const { app, deps, processes } = harness({
+      left: { state: 'signed-out', why: 'never' },
+    })
     app.start()
-    await expect(app.bridge.openDataDirectory()).rejects.toThrow(
-      'the agent has not said yet where its data lives',
-    )
-    expect(deps.openPath).not.toHaveBeenCalled()
+    await settled()
+    expect(processes).toHaveLength(0)
 
-    last().report(aStatus({ dataDir: '/home/me/elsewhere' }))
     await expect(app.bridge.openDataDirectory()).resolves.toBeUndefined()
-    expect(deps.openPath).toHaveBeenCalledWith('/home/me/elsewhere')
+    expect(deps.openPath).toHaveBeenCalledWith(DATA_DIR)
 
     // the window cannot name a path
     await app.bridge.openDataDirectory()
     expect(vi.mocked(deps.openPath).mock.calls).toEqual([
-      ['/home/me/elsewhere'],
-      ['/home/me/elsewhere'],
+      [DATA_DIR],
+      [DATA_DIR],
     ])
 
     vi.mocked(deps.openPath).mockResolvedValueOnce('No application found')
     await expect(app.bridge.openDataDirectory()).rejects.toThrow(
       'No application found',
     )
+  })
+
+  it('says what the local data holds: of the agent where it serves, of its one run where none does', async () => {
+    const { app, last, removal } = harness()
+    // no agent yet: one run of the agent comes at what is there
+    await expect(app.bridge.overview()).resolves.toBe(report)
+    expect(removal.inspect).toHaveBeenCalledTimes(1)
+
+    // starting: neither can say yet
+    app.start()
+    await settled()
+    expect(app.view().supervisor.phase).toBe('starting')
+    await expect(app.bridge.overview()).rejects.toThrow(
+      'the agent is starting — ask again in a moment',
+    )
+    expect(removal.inspect).toHaveBeenCalledTimes(1)
+
+    // serving: the agent is asked, and its answer says whose data it is
+    last().report(aStatus({ edits: { pending: 1, sent: 0, rejected: 2 } }))
+    const asking = app.bridge.overview()
+    expect(last().sent).toEqual([{ id: 1, command: 'overview' }])
+    last().say({ id: 1, ok: true, result: overview })
+    const shown = await asking
+    expect(shown).toEqual({
+      ...overview,
+      owner: {
+        userId: aStatus().user.id,
+        email: aStatus().user.email,
+        name: aStatus().user.name,
+      },
+      unsent: 3,
+    })
+    expect(removal.inspect).toHaveBeenCalledTimes(1)
+
+    // ended: one run again
+    last().dieOf('went away')
+    last().exit(1)
+    await settled()
+    expect(app.view().supervisor.phase).toBe('refused')
+    await expect(app.bridge.overview()).resolves.toBe(report)
+    expect(removal.inspect).toHaveBeenCalledTimes(2)
+  })
+
+  it('has the agent discard one refused edit by its id', async () => {
+    const { app, last, removal } = harness()
+    app.start()
+    await settled()
+    const discarding = app.bridge.discardEdit(AN_EDIT)
+    expect(last().sent).toEqual([
+      { id: 1, command: 'discardEdits', ids: [AN_EDIT] },
+    ])
+    last().answer(1, true)
+    await expect(discarding).resolves.toBeUndefined()
+    expect(removal.remove).not.toHaveBeenCalled()
+  })
+
+  it('removes the local data: the agent ends first, and starts anew — the sign-in stays', async () => {
+    const { app, last, processes, removal, identity, lines } = harness()
+    app.start()
+    await settled()
+    last().report(aStatus())
+
+    const removing = app.bridge.removeData(false)
+    await settled()
+    // the agent holds the database and the lock on its directory: asked to end first
+    expect(last().sent).toEqual([{ id: 1, command: 'stop' }])
+    expect(removal.remove).not.toHaveBeenCalled()
+    last().exit(0)
+    await expect(removing).resolves.toBeUndefined()
+    expect(removal.remove).toHaveBeenCalledWith(false)
+    // a new agent over the empty directory; nobody signed out
+    expect(processes).toHaveLength(2)
+    expect(app.view().supervisor.phase).toBe('starting')
+    expect(app.view().identity).toEqual(signedIn)
+    expect(identity.identity.signOut).not.toHaveBeenCalled()
+    expect(
+      lines.filter((line) => line.text.includes('removed the local data')),
+    ).toHaveLength(1)
+
+    // told to discard the waiting edits: said so to the one run
+    last().report(aStatus())
+    const again = app.bridge.removeData(true)
+    await settled()
+    last().exit(0)
+    await again
+    expect(removal.remove).toHaveBeenLastCalledWith(true)
+    expect(processes).toHaveLength(3)
+  })
+
+  it('removes the local data signed out: nothing is started', async () => {
+    const { app, removal, processes } = harness({
+      left: { state: 'signed-out', why: 'signed-out' },
+    })
+    app.start()
+    await settled()
+    await expect(app.bridge.removeData(false)).resolves.toBeUndefined()
+    expect(removal.remove).toHaveBeenCalledWith(false)
+    expect(processes).toHaveLength(0)
+    // and it stays "signed out": a sign-in starts the agent from there
+    expect(app.view()).toMatchObject({
+      supervisor: { phase: 'signedOut' },
+      identity: { state: 'signed-out', why: 'signed-out' },
+    })
+    await app.bridge.signIn()
+    await settled()
+    expect(processes).toHaveLength(1)
+  })
+
+  it('removes the local data from refused — the data of another account — and starts anew', async () => {
+    const { app, last, processes, removal, identity } = harness()
+    app.start()
+    await settled()
+    last().dieOf(
+      'the data directory /home/me/.ps-companion holds the data of someone-else@example.com',
+    )
+    last().exit(1)
+    await settled()
+    expect(app.view().supervisor.phase).toBe('refused')
+
+    // nothing runs: the one run removes, and the agent starts over the empty directory
+    await expect(app.bridge.removeData(false)).resolves.toBeUndefined()
+    expect(last().sent).toEqual([])
+    expect(removal.remove).toHaveBeenCalledWith(false)
+    expect(processes).toHaveLength(2)
+    expect(app.view().supervisor.phase).toBe('starting')
+    expect(app.view().identity).toEqual(signedIn)
+    expect(identity.identity.signIn).not.toHaveBeenCalled()
+  })
+
+  it('brings the agent back where the removal was refused — nothing was removed', async () => {
+    const { app, last, processes, removal } = harness()
+    app.start()
+    await settled()
+    last().report(aStatus())
+    removal.remove.mockRejectedValueOnce(
+      new Error(
+        '2 edit(s) in /home/me/.ps-companion are not accepted by the server',
+      ),
+    )
+
+    const removing = app.bridge.removeData(false)
+    await settled()
+    last().exit(0)
+    await expect(removing).rejects.toThrow('are not accepted by the server')
+    expect(app.view().supervisor.phase).toBe('starting')
+    expect(processes).toHaveLength(2)
   })
 
   it('keeps the agent’s life in the log, and a choice that went wrong too', async () => {
@@ -365,5 +555,92 @@ describe('the companion as an application', () => {
     await settled()
     expect(processes).toHaveLength(0)
     expect(lines).toEqual([{ stream: 'stderr', text: '! EACCES: permission denied' }])
+  })
+})
+
+describe('a newer companion', () => {
+  const HOUR = 60 * 60 * 1000
+  const SIX_HOURS = 6 * HOUR
+  const NEWER: Release = {
+    version: '0.1.1',
+    address: 'https://github.com/barbalex/ps/releases/tag/companion-v0.1.1',
+  }
+
+  /** how often what was told changed its `app.update`, from where on */
+  const changesOf = (told: CompanionView[], from: number): number => {
+    let changes = 0
+    let last: Release | null | undefined
+    for (const view of told.slice(from)) {
+      if (view.app.update !== last) {
+        changes += 1
+        last = view.app.update
+      }
+    }
+    return changes
+  }
+
+  it('is asked for at start and then every few hours, and told where the answer changed', async () => {
+    const answers: (Release | null)[] = [null, NEWER, NEWER, null]
+    const askForUpdate = vi.fn(async () => answers.shift() ?? null)
+    const { app, told } = harness({ askForUpdate, every: SIX_HOURS })
+    app.start()
+    await settled()
+    expect(askForUpdate).toHaveBeenCalledTimes(1)
+    expect(app.view().app.update).toBeNull()
+    const from = told.length
+
+    // not before the hours went by
+    await vi.advanceTimersByTimeAsync(SIX_HOURS - 1)
+    expect(askForUpdate).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(askForUpdate).toHaveBeenCalledTimes(2)
+    expect(app.view().app.update).toEqual(NEWER)
+    expect(changesOf(told, from)).toBe(1)
+
+    // the same answer again is nothing new
+    await vi.advanceTimersByTimeAsync(SIX_HOURS)
+    expect(askForUpdate).toHaveBeenCalledTimes(3)
+    expect(changesOf(told, from)).toBe(1)
+
+    // and a release that is gone is offered no more
+    await vi.advanceTimersByTimeAsync(SIX_HOURS)
+    expect(askForUpdate).toHaveBeenCalledTimes(4)
+    expect(app.view().app.update).toBeNull()
+    expect(changesOf(told, from)).toBe(2)
+  })
+
+  it('is not said where the ask failed — and asked again sooner than in six hours', async () => {
+    const askForUpdate = vi
+      .fn<() => Promise<Release | null>>()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue(null)
+    const { app, told, lines } = harness({ askForUpdate, every: SIX_HOURS })
+    app.start()
+    await settled()
+    expect(askForUpdate).toHaveBeenCalledTimes(1)
+    const before = told.length
+
+    // a quarter of an hour later, not six: the next ask
+    await vi.advanceTimersByTimeAsync(15 * 60 * 1000 - 1)
+    expect(askForUpdate).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(askForUpdate).toHaveBeenCalledTimes(2)
+    expect(app.view().app.update).toBeNull()
+    expect(told).toHaveLength(before)
+    // the failure is in nobody’s words
+    expect(lines.filter((line) => line.text.includes('offline'))).toEqual([])
+  })
+
+  it('is left alone by a quit: nothing asks after the app ended', async () => {
+    const askForUpdate = vi.fn(async () => null)
+    const { app, last } = harness({ askForUpdate, every: HOUR })
+    app.start()
+    await settled()
+    last().report(aStatus())
+    const quitting = app.prepareQuit()
+    last().exit(0)
+    await quitting
+    await vi.advanceTimersByTimeAsync(3 * HOUR)
+    expect(askForUpdate).toHaveBeenCalledTimes(1)
   })
 })

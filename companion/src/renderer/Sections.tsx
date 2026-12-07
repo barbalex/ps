@@ -1,8 +1,13 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 
-import type { AgentStatus } from '../agent/protocol.ts'
+import type {
+  AgentStatus,
+  DataReport,
+  EditView,
+  LayerView,
+} from '../agent/protocol.ts'
 import type { LogLine } from '../main/logs.ts'
-import { CONNECTION, clock, inSeconds } from './format.ts'
+import { CONNECTION, clock, inSeconds, sizeOf } from './format.ts'
 import { texts } from './texts.ts'
 
 /**
@@ -26,7 +31,7 @@ const Card = ({
 }: {
   title: string
   /** the card's place on the board */
-  area: 'sync' | 'connections' | 'edits' | 'log'
+  area: 'sync' | 'connections' | 'data' | 'edits' | 'log'
   children: ReactNode
 }) => (
   <section className={`card card--${area}`}>
@@ -96,18 +101,211 @@ export const Sync = ({ status }: { status: AgentStatus }) => {
   )
 }
 
-export const Edits = ({ status }: { status: AgentStatus }) => {
-  const { edits, paused } = status
+export const Edits = ({
+  status,
+  edits,
+  asking,
+  busy,
+  onCopy,
+  onAskDiscard,
+  onKeep,
+  onDiscard,
+}: {
+  status: AgentStatus
+  /** the edits one by one, the newest first; null where none were listed yet */
+  edits: EditView[] | null
+  /** the edit a discard is asked about; null where none is */
+  asking: string | null
+  /** the window waits for something */
+  busy: boolean
+  onCopy(edit: EditView): void
+  onAskDiscard(edit: EditView): void
+  onKeep(): void
+  onDiscard(edit: EditView): void
+}) => {
+  const { edits: counts, paused } = status
+  const listed = edits ?? []
+  // the counts are the agent's, the list may be a moment behind them
+  const more = Math.max(
+    0,
+    counts.pending + counts.sent + counts.rejected - listed.length,
+  )
   return (
     <Card
       title={texts.edits}
       area="edits"
     >
       <ul>
-        <li>{texts.pending(edits.pending, paused)}</li>
-        <li>{texts.sent(edits.sent)}</li>
-        <li>{texts.rejected(edits.rejected)}</li>
+        <li>{texts.pending(counts.pending, paused)}</li>
+        <li>{texts.sent(counts.sent)}</li>
+        <li>{texts.rejected(counts.rejected)}</li>
       </ul>
+      {listed.length > 0 && (
+        <ol className="edits">
+          {listed.map((edit) => (
+            <li
+              key={edit.id}
+              className={`edit edit--${edit.state}`}
+            >
+              <div>
+                {texts.editOf(edit.table)} {edit.label ?? edit.rowId}
+                <span className="muted">
+                  {' — '}
+                  {edit.state === 'pending' ?
+                    texts.editSince(clock(edit.createdAt))
+                  : edit.state === 'sent' ?
+                    texts.editSent(clock(edit.sentAt ?? edit.createdAt))
+                  : texts.editRefused}
+                </span>
+              </div>
+              {edit.message !== null && (
+                <div className="edit__why">{edit.message}</div>
+              )}
+              <div className="edit__choices">
+                {edit.state !== 'sent' && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => onCopy(edit)}
+                  >
+                    {texts.copyGeometry}
+                  </button>
+                )}
+                {edit.state === 'rejected' && asking !== edit.id && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => onAskDiscard(edit)}
+                  >
+                    {texts.discard}
+                  </button>
+                )}
+              </div>
+              {asking === edit.id && (
+                <div
+                  className="ask"
+                  role="alertdialog"
+                  aria-label={texts.discard}
+                >
+                  <p>{texts.discardAsk}</p>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => onDiscard(edit)}
+                  >
+                    {texts.discardIt}
+                  </button>{' '}
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={onKeep}
+                  >
+                    {texts.keepIt}
+                  </button>
+                </div>
+              )}
+            </li>
+          ))}
+        </ol>
+      )}
+      {more > 0 && <p className="muted">{texts.moreEdits(more)}</p>}
+    </Card>
+  )
+}
+
+/**
+ * What is on this computer — the proposal's "see the projects being synced",
+ * and the deliberate removal of the data (§6): asked in the card itself, for
+ * the edits the server has not accepted are the user's work.
+ */
+export const LocalData = ({
+  overview,
+  mine,
+  signedIn,
+  asking,
+  busy,
+  onAsk,
+  onKeep,
+  onRemove,
+}: {
+  overview: DataReport | null
+  /** whether it is the signed-in user's own data */
+  mine: boolean
+  signedIn: boolean
+  /** whether the removal is asked about */
+  asking: boolean
+  busy: boolean
+  onAsk(): void
+  onKeep(): void
+  onRemove(discardEdits: boolean): void
+}) => {
+  if (overview === null || !overview.present) return null
+  const places = overview.projects.reduce((sum, { places }) => sum + places, 0)
+  const whose =
+    overview.owner === null ?
+      null
+    : overview.owner.email || overview.owner.userId
+  const { unsent } = overview
+  return (
+    <Card
+      title={texts.localData}
+      area="data"
+    >
+      <p>
+        {texts.localDataHolds(
+          sizeOf(overview.bytes),
+          overview.projects.length,
+          places,
+        )}
+      </p>
+      {/* not the signed-in user's, or nobody is: said here, before anything is
+          asked about it */}
+      {!mine && whose !== null && <p>{texts.dataOf(whose)}</p>}
+      {overview.projects.length > 0 && (
+        <ul className="projects">
+          {overview.projects.map((project) => (
+            <li key={project.id}>
+              {project.name}{' '}
+              <span className="muted">
+                ({texts.projectCounts(project.subprojects, project.places)})
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {asking ?
+        <div
+          className="ask"
+          role="alertdialog"
+          aria-label={texts.removeData}
+        >
+          <p>{texts.removeAsk(mine ? null : whose)}</p>
+          {unsent > 0 && <p>{texts.removeLoses(unsent)}</p>}
+          {signedIn && <p>{texts.removeAnew}</p>}
+          <p className="muted">{texts.removeKeeps}</p>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => onRemove(unsent > 0)}
+          >
+            {unsent > 0 ? texts.removeDiscarding(unsent) : texts.removeIt}
+          </button>{' '}
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onKeep}
+          >
+            {texts.keepIt}
+          </button>
+        </div>
+      : <button
+          type="button"
+          disabled={busy}
+          onClick={onAsk}
+        >
+          {texts.removeData}
+        </button>
+      }
     </Card>
   )
 }
@@ -161,6 +359,80 @@ export const Connections = ({
     </Card>
   )
 }
+
+/**
+ * What to do with the connection values: the way from QGIS, a card across the
+ * board — beside the values it was twice their card's height. Open at first,
+ * and then as it was left (App.tsx, remember.ts).
+ */
+export const HowToConnect = ({
+  open,
+  onLeave,
+  layers,
+}: {
+  open: boolean
+  /** the way was opened or closed: to be remembered */
+  onLeave(open: boolean): void
+  /** the layers the agent says exist; null where it has not said yet */
+  layers: LayerView[] | null
+}) => (
+  <details
+    className="card card--how how"
+    open={open}
+    onToggle={(event) => onLeave(event.currentTarget.open)}
+  >
+    <summary>{texts.inQgis}</summary>
+    <ol>
+      {texts.qgisSteps.map((step, at) => (
+        <li key={step}>
+          {step}
+          {at === texts.qgisWindowAt && (
+            <table className="window">
+              <tbody>
+                {texts.qgisWindow.map(([field, what]) => (
+                  <tr key={field}>
+                    <th scope="row">{field}</th>
+                    <td>{what}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </li>
+      ))}
+    </ol>
+    <p>{texts.layersHow}</p>
+    {layers !== null && layers.length > 0 && (
+      <>
+        <p className="layers-here">{texts.layersHere}</p>
+        <ul className="layers">
+          {layers.map((layer) => (
+            <li key={layer.name}>
+              <code>{layer.name}</code> ({texts.key(layer.key)})
+            </li>
+          ))}
+        </ul>
+      </>
+    )}
+    <p>{texts.fromGis}</p>
+    {/* one of the window’s two links out: the desktop’s browser opens it (src/main/outside.ts) */}
+    <p>
+      {texts.otherGis} {texts.tryIt}{' '}
+      {texts.testersGuide.map((guide, at) => (
+        <span key={guide.address}>
+          {at > 0 && ' · '}
+          <a
+            href={guide.address}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {guide.language}
+          </a>
+        </span>
+      ))}
+    </p>
+  </details>
+)
 
 /**
  * The agent's output with its end in view: it follows the newest line, unless

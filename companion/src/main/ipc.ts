@@ -1,3 +1,4 @@
+import { isEditId } from '../agent/protocol.ts'
 import { CHANNELS, isLogCount, type Bridge } from './bridge.ts'
 
 /**
@@ -29,6 +30,22 @@ export const registerIpc = (
       return run()
     })
 
+  /** the call takes one argument, and only as it is checked */
+  const withArgument = <T>(
+    channel: string,
+    isArgument: (value: unknown) => value is T,
+    said: string,
+    run: (argument: T) => Promise<unknown>,
+  ) =>
+    ipc.handle(channel, async (event, argument) => {
+      if (!isTrusted(event)) throw new Error('not this window')
+      // anything but that is refused; nothing else is read
+      if (!isArgument(argument)) throw new Error(said)
+      return run(argument)
+    })
+  const isYesOrNo = (value: unknown): value is boolean =>
+    typeof value === 'boolean'
+
   one(CHANNELS.view, bridge.view)
   one(CHANNELS.pause, bridge.pause)
   one(CHANNELS.resume, bridge.resume)
@@ -37,11 +54,24 @@ export const registerIpc = (
   one(CHANNELS.openDataDirectory, bridge.openDataDirectory)
   one(CHANNELS.signIn, bridge.signIn)
   one(CHANNELS.signOut, bridge.signOut)
+  one(CHANNELS.overview, bridge.overview)
   one(CHANNELS.quit, bridge.quit)
-  ipc.handle(CHANNELS.logs, async (event, count) => {
-    if (!isTrusted(event)) throw new Error('not this window')
-    // anything but a number of lines is refused; nothing else is read
-    if (!isLogCount(count)) throw new Error('a number of lines, 1 to 1000')
-    return bridge.logs(count)
-  })
+  withArgument(
+    CHANNELS.logs,
+    isLogCount,
+    'a number of lines, 1 to 1000',
+    bridge.logs,
+  )
+  withArgument(
+    CHANNELS.discardEdit,
+    isEditId,
+    'the id of an edit',
+    bridge.discardEdit,
+  )
+  withArgument(
+    CHANNELS.removeData,
+    isYesOrNo,
+    'whether to discard waiting edits: true or false',
+    bridge.removeData,
+  )
 }

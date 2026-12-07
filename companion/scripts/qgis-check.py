@@ -9,9 +9,12 @@ sync. Against an agent that is running and has applied every stage:
 
     python3 scripts/qgis-check.py [--port 55432] [--place <uuid>] [--no-restore]
 
-It moves one place and moves it back; both go through the server's geometry
-import. Its own QGIS profile keeps the user's untouched; the images it
-renders go to a temporary folder.
+The layers are one per project and place level, named as the app names them
+(src/agent/fieldViews.ts): which there are is the database's to say, and the
+script reads them from its catalog. It reads the largest layer of places'
+points, moves one place of it — the one named, or the first — and moves it
+back; both go through the server's geometry import. Its own QGIS profile
+keeps the user's untouched; the images it renders go to a temporary folder.
 """
 
 import argparse
@@ -48,7 +51,7 @@ from qgis.PyQt.QtGui import QColor, QImage, QPainter  # noqa: E402
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--port", default="55432")
-parser.add_argument("--place", default="018e03f8-c707-7485-9ec9-84067c4623cf")
+parser.add_argument("--place", default=None, help="the place to move; by default the first of the layer read")
 parser.add_argument("--no-restore", action="store_true")
 parser.add_argument("--out", default=tempfile.mkdtemp(prefix="ps-companion-qgis-out-"))
 args = parser.parse_args()
@@ -85,33 +88,129 @@ if not check("provider", "postgres" in providers, providers=[p for p in provider
     sys.exit(1)
 
 
-def uri(schema, table, geom="geometry", key="place_id", typed=True):
+# ── the layers, from the database's catalog ────────────────────────────────
+# One per project and place level: a layer's key is its first column, and
+# its geometry type is the column's. Read with psycopg2, for the list only.
+
+import psycopg2  # noqa: E402
+import psycopg2.sql  # noqa: E402
+
+WKB = {
+    "MultiPoint": QgsWkbTypes.MultiPoint,
+    "MultiLineString": QgsWkbTypes.MultiLineString,
+    "MultiPolygon": QgsWkbTypes.MultiPolygon,
+    "GeometryCollection": QgsWkbTypes.GeometryCollection,
+}
+
+
+def connected():
+    return psycopg2.connect(host="127.0.0.1", port=args.port, dbname="postgres", user="postgres", password="postgres")
+
+
+def catalog():
+    """the layers of the gis schema: name, key, geometry type — and how many rows each has"""
+    layers = []
+    with connected() as connection, connection.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT c.relname, a.attname,
+              (SELECT format_type(g.atttypid, g.atttypmod) FROM pg_attribute g
+                 WHERE g.attrelid = c.oid AND g.attname = 'geometry') AS geometry
+            FROM pg_class c
+            JOIN pg_namespace n ON n.oid = c.relnamespace
+            JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum = 1 AND NOT a.attisdropped
+            WHERE n.nspname = 'gis' AND c.relkind = 'v' AND c.relname <> 'field_columns'
+            ORDER BY 1
+            """
+        )
+        for name, key, geometry in cursor.fetchall():
+            cursor.execute(psycopg2.sql.SQL("SELECT count(*) FROM gis.{}").format(psycopg2.sql.Identifier(name)))
+            layers.append(
+                {
+                    "name": name,
+                    "key": key,
+                    "type": geometry[geometry.index("(") + 1 : geometry.index(",")],
+                    "rows": cursor.fetchone()[0],
+                }
+            )
+    return layers
+
+
+def holding(layers, key, value):
+    """the layers, in the catalog's order, that have the row of a key's value"""
+    found = []
+    with connected() as connection, connection.cursor() as cursor:
+        for layer in layers:
+            cursor.execute(
+                psycopg2.sql.SQL("SELECT 1 FROM gis.{} WHERE {} = %s LIMIT 1").format(
+                    psycopg2.sql.Identifier(layer["name"]), psycopg2.sql.Identifier(key)
+                ),
+                (value,),
+            )
+            if cursor.fetchone() is not None:
+                found.append(layer)
+    return found
+
+
+def first_of(layer, key):
+    with connected() as connection, connection.cursor() as cursor:
+        cursor.execute(
+            psycopg2.sql.SQL("SELECT {}::text FROM gis.{} ORDER BY 1 LIMIT 1").format(
+                psycopg2.sql.Identifier(key), psycopg2.sql.Identifier(layer["name"])
+            )
+        )
+        return cursor.fetchone()[0]
+
+
+def uri(layer, key=None, typed=True, schema="gis"):
+    """the data source QGIS is given for a layer — or, with a key that is not one, what the dialog faces with a view"""
     u = QgsDataSourceUri()
     u.setConnection("127.0.0.1", args.port, "postgres", "postgres", "postgres", QgsDataSourceUri.SslDisable)
-    u.setDataSource(schema, table, geom, "", key if key else "")
+    u.setDataSource(schema, layer["name"], "geometry", "", layer["key"] if key is None else key)
     if typed:
         u.setSrid("4326")
-        if table == "places_points":
-            u.setWkbType(QgsWkbTypes.MultiPoint)
-        if table == "places_polygons":
-            u.setWkbType(QgsWkbTypes.MultiPolygon)
+        u.setWkbType(WKB[layer["type"]])
     return u.uri()
 
 
-def load(name, **kw):
-    layer = QgsVectorLayer(uri(**kw), name, "postgres")
-    return layer
+def load(name, layer, **kw):
+    return QgsVectorLayer(uri(layer, **kw), name, "postgres")
+
+
+# the synced table itself, as the browser's schema holds it: not a layer, but readable
+raw_places = {"name": "places", "key": "place_id", "type": "GeometryCollection"}
+
+
+layers = catalog()
+places_points = [row for row in layers if row["key"] == "place_id" and row["type"] == "MultiPoint" and row["rows"] > 0]
+places_polygons = [row for row in layers if row["key"] == "place_id" and row["type"] == "MultiPolygon" and row["rows"] > 0]
+if not check("the database has layers of places, as points and as polygons", places_points and places_polygons, layers=layers):
+    sys.exit(1)
+# read the largest: the most rows for the reading, the rendering and the four at once
+largest = max(places_points, key=lambda row: row["rows"])
+polygons_of = max(places_polygons, key=lambda row: row["rows"])
+# the place to move: the one named, in the layer of points that has it — or
+# the first of the layer read
+if args.place is None:
+    main = largest
+    args.place = first_of(main, "place_id")
+else:
+    with_the_place = {row["name"] for row in holding(places_points, "place_id", args.place)}
+    if not check("the place named is in a layer of points", bool(with_the_place), place=args.place):
+        sys.exit(1)
+    main = next(row for row in places_points if row["name"] in with_the_place)
+check("the layer read", main["rows"] > 0, layer=main["name"], rows=main["rows"], place=args.place)
 
 
 # ── 1. load ────────────────────────────────────────────────────────────────
 
 with Timer() as t_load:
-    layer = load("places_points", schema="gis", table="places_points")
+    layer = load(main["name"], main)
 valid = layer.isValid()
 check(
     "load with the key named",
     valid,
-    uri=uri(schema="gis", table="places_points")[:60] + "…",
+    uri=uri(main)[:60] + "…",
     wkb=QgsWkbTypes.displayString(layer.wkbType()) if valid else None,
     crs=layer.crs().authid() if valid else None,
     errors=[e.message() for e in layer.dataProvider().errors()] if not valid else [],
@@ -119,7 +218,7 @@ check(
 result["timings_ms"]["load_layer"] = t_load.ms
 
 # the same without a key: what the window's dialog faces with a view
-nokey = QgsVectorLayer(uri(schema="gis", table="places_points", key="", typed=False), "nokey", "postgres")
+nokey = QgsVectorLayer(uri(main, key="", typed=False), "nokey", "postgres")
 result["checks"]["view_without_key"] = {
     "valid": nokey.isValid(),
     "errors": [e.message() for e in nokey.dataProvider().errors()],
@@ -152,7 +251,8 @@ if valid:
     extents = layer.extent()
     check(
         "read",
-        len(features) > 1000 and with_geometry == len(features),
+        len(features) == main["rows"] and len(features) > 0 and with_geometry == len(features),
+        layer=main["name"],
         feature_count=count,
         read=len(features),
         with_geometry=with_geometry,
@@ -198,16 +298,16 @@ if valid:
 
     # ── 4. several layers at once, over several connections ───────────────
 
-    polygons = load("places_polygons", schema="gis", table="places_polygons")
-    raw_places = load("places", schema="public", table="places")
-    second_points = load("places_points_again", schema="gis", table="places_points")
+    polygons = load(polygons_of["name"], polygons_of)
+    raw = load("places", raw_places, schema="public")
+    second_points = load(main["name"] + "_again", main)
     ms = render([layer, second_points, polygons], os.path.join(args.out, "qgis-render-many.png"))
     result["timings_ms"]["render_three_layers_parallel"] = ms
     check(
         "several layers at once",
-        polygons.isValid() and second_points.isValid() and raw_places.isValid(),
-        raw_places_valid=raw_places.isValid(),
-        raw_places_rows=raw_places.featureCount() if raw_places.isValid() else None,
+        polygons.isValid() and second_points.isValid() and raw.isValid(),
+        raw_places_valid=raw.isValid(),
+        raw_places_rows=raw.featureCount() if raw.isValid() else None,
         ms=ms,
     )
 
@@ -218,7 +318,7 @@ if valid:
         fid = f.id()
         original = f.geometry()
     layer.changeGeometry(fid, QgsGeometry.fromPointXY(QgsPointXY(center.x(), center.y())))
-    others = [len([1 for _ in other.getFeatures()]) for other in (second_points, polygons, raw_places)]
+    others = [len([1 for _ in other.getFeatures()]) for other in (second_points, polygons, raw)]
     layer.rollBack()
     check("an open edit does not block the others", others[0] == len(features), counts=others)
 
@@ -227,10 +327,10 @@ if valid:
     import threading
 
     concurrent = [
-        load("c1_points", schema="gis", table="places_points"),
-        load("c2_points", schema="gis", table="places_points"),
-        load("c3_polygons", schema="gis", table="places_polygons"),
-        load("c4_raw_places", schema="public", table="places"),
+        load("c1_points", main),
+        load("c2_points", main),
+        load("c3_polygons", polygons_of),
+        load("c4_raw_places", raw_places, schema="public"),
     ]
     rounds = 8
     totals = [None] * len(concurrent)

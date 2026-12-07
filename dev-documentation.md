@@ -2141,8 +2141,8 @@ writing them.
 
 **Decision: stay a web app (installable PWA).** A native app for
 Windows/Mac/Linux/Android/iOS was evaluated and rejected. If native ever
-becomes necessary, *wrap* the existing web app (Capacitor for mobile,
-Tauri for desktop) — never rewrite.
+becomes necessary, *wrap* the existing web app (Tauri 2 for all five
+platforms, Capacitor for mobile — see below) — never rewrite.
 
 ## Why the web wins for this app
 
@@ -2298,15 +2298,27 @@ offline.
 ## If native ever becomes necessary
 
 Wrap, don't rewrite. The whole stack (React, PGlite WASM, ElectricSQL
-JS client) runs in a webview:
+JS client) runs in a webview — on phones the same one under either
+wrapper: Android's system WebView, iOS's WKWebView. So two points are
+open for both alike: the PGlite persistence driver on native, and store
+compliance (Sign in with Apple alongside GitHub/Google OAuth, in-app
+account deletion).
 
-- **Capacitor (Android/iOS):** store presence, background sync, native
-  GPS/camera with ~all code shared. Open points: PGlite persistence
-  driver on native, store compliance (Sign in with Apple alongside
-  GitHub/Google OAuth, in-app account deletion).
-- **Tauri (Windows/Mac/Linux):** small binaries, same webview app.
-  Desktop native is unlikely to ever pay for itself — Linux users in
-  particular will use the web app.
+- **Tauri 2 (all five platforms):** one framework, small binaries, same
+  webview app. It costs a Rust toolchain this repo has no other use for
+  and, on Linux, WebKitGTK instead of Chromium. Its mobile support is
+  stable since October 2024 and younger than Capacitor's: the official
+  updater leaves Android and iOS out, and push notifications are left to
+  third-party plugins ([plugin table](https://v2.tauri.app/plugin/),
+  read on 5 December 2026).
+- **Capacitor (Android/iOS):** TypeScript throughout, and the more
+  seasoned mobile wrapper — store presence, background sync, native
+  GPS/camera with ~all code shared — with an official push plugin and a
+  live-update ecosystem. It reaches the desktop only through a
+  community Electron platform.
+
+Desktop native is unlikely to ever pay for itself — Linux users in
+particular will use the web app.
 
 # 14 Production DB Access From pgAdmin (owner-only)
 
@@ -2704,8 +2716,8 @@ User docs: `docs/docsMd/ogc-api-features_*.md`.
 
 For a continuously synchronized local SQL database rather than an online
 feature service, see [the local PostGIS companion proposal](local-postgis-sync-proposal.md)
-(the agent and the shell with the desktop sign-in are built, from a checkout;
-no installer yet — chapter 23).
+(the agent, the shell and the desktop sign-in are built, from a checkout, and
+the installers — a pilot's, unsigned — since phase B's fourth part; chapter 23).
 
 ## Where things live
 
@@ -3830,7 +3842,7 @@ shell".
 | The flow | `backend/auth/desktopSignInCore.mjs` — the paths, the consent page, the credential; no Express and no driver, so the tests run it against PGlite |
 | The wiring | `backend/auth/desktopSignIn.mjs` — Express router at `/auth/desktop`, its limits; mounted in `backend/auth/server.mjs` before better-auth's catch-all |
 | Mirrored | both files to `backend-dev/auth/` by `npm run sync-sql` (named in `scripts/sync-sql.mjs`) |
-| The hand-over | `src/modules/whereNext.ts`, used by `src/components/Auth/index.tsx` |
+| The hand-over | `src/modules/whereNext.ts` — used by `src/components/Auth/index.tsx`, and since 7 December 2026 by `Sso.tsx` for the address a provider's round trip ends at (`addressOfNext`) |
 | The settings card | `src/formsAndLists/settings/DesktopCompanions.tsx`, `src/modules/desktopCompanions.ts`; its words are `settings.desktopCompanions.*` |
 | The vault | `companion/src/main/vault.ts`, `companion/src/main/identity.ts` |
 | The model | `src/models/public/AuthDesktopDevices.ts` (generated) |
@@ -3879,6 +3891,17 @@ is seen in a real browser before a change to it is called done.**
   under `form-action 'self'` Chromium blocked it. The consent page's policy
   names the one loopback this sign-in asked for beside itself:
   `form-action 'self' http://127.0.0.1:<port>` (`pagePolicy`).
+- **With a provider, the way back was this app's origin in front of the auth
+  server's address.** `Sso.tsx` built `callbackURL` as
+  `window.location.origin + redirectTo`: right for a page of the app, wrong
+  for the hand-over — `https://promote-species.apphttps://auth…`, which
+  better-auth refuses with `Invalid callbackURL` (403). The password
+  sign-in passed `redirectTo` as it was, and the shell's check plays the
+  browser's part below the app's page: neither saw it. The owner did, on
+  7 December 2026, on a Mac — signed out of the app in that browser, and
+  Google's button. Since, both buttons take `addressOfNext(whereNext(…))`:
+  seen failing and passing in a real Chromium on the dev stack, and by
+  request against the dev auth server — 403 before, Google's address after.
 - Behind both stands the page's own secret: the code is in its form, and a
   page of another site cannot know it.
 
@@ -3944,8 +3967,19 @@ lists the `updated_at` trigger; through the API, as a signed-in user,
 passes the browser's `Host` through (`backend/caddy/Caddyfile`), so the
 consent's guard holds behind it.
 
-The same was applied to the dev database on 5 December 2026, and checked as
-above.
+The same file ran on the dev database first, and was applied to production on
+5 December 2026: once, in one transaction, before the auth image that reads
+the table was deployed. Checked there after the deploys by reading the
+database: five indexes, the `updated_at` trigger, the trigger on
+`auth_accounts`, the table granted to `postgres` alone, the function closed
+to `app_user` and to PUBLIC (`has_function_privilege`), no row, the accounts
+untouched. Through the API it was not tried: that takes an account.
+
+Found on production after the first deploy, and fixed the same day: behind
+Caddy two of its baseline headers arrived twice on the sign-in's pages —
+`X-Content-Type-Options` and `Referrer-Policy`, which the pages send
+themselves. Caddy defers both since (`?`, `backend/caddy/Caddyfile`): set
+only where the answer carries none.
 
 ## Dev stack
 
@@ -3959,12 +3993,357 @@ above.
 - Unit: `tests/desktopSignIn.test.ts` (35 — the whole flow on the real
   schema in PGlite, request by request, the shape of a real browser's answer
   included), `tests/whereNext.test.ts`, `tests/desktopCompanions.test.ts`,
-  and `tests/companionParity.test.ts` (the bridge's ten calls).
+  and `tests/companionParity.test.ts` (the bridge's calls — ten then,
+  thirteen since part 3).
 - E2e: `e2e/desktopCompanions.spec.ts` — a signed-in user sees a companion
   and ends it from the settings.
-- The shell: `cd companion && npm run test:desktop`, six runs
-  (companion/README.md, "Tests").
+- The shell: `cd companion && npm run test:desktop`, six runs at the time,
+  eight since part 3 (companion/README.md, "Tests").
 - Real: the built shell, started as a user starts it, and a real Chromium
   where the default browser opens — 22 checks — and QGIS's run-through
   through that agent (the proposal, §12, "State of phase B"). Firefox and
   Safari were not run.
+- Real, since 7 December 2026: the app's sign-in page in a real Chromium
+  with a companion's sign-in waiting at the auth server. Google's and
+  Microsoft's buttons hand the auth server its own address (200, and the
+  browser goes on to the provider's page); the same check, before the fix,
+  `Invalid callbackURL`. What follows the provider's page is the owner's
+  hand, after the web app's deploy.
+- Production, on 5 December 2026, after the deploys — without an account:
+  health; the companions' list answered 401; a signed-out browser was sent
+  to the app's sign-in with the way back; the page that says no, in German;
+  behind Caddy the page's own policy and its referrer policy, each once; a
+  credential nobody has was refused with `invalid_grant` — 503 would say the
+  table is not there — and revoke answered 200 to it. Each of Caddy's four
+  baseline headers arrived once on seven answers: health, the auth server's
+  JSON, its page, its redirect (no body, a `no-referrer` of its own),
+  PostgREST, Electric and the OGC service. A headless Chromium showed the
+  released app's sign-in page (0.1.199) without an error.
+
+# 24 Allotment Or react-resizable-panels For The Panes (Decision, 2026-12-05)
+
+**Decision: the panes stay with allotment.** The nav tree, the data and
+the map are the panes of one horizontal `<Allotment>`
+([Main.tsx](src/components/LayoutProtected/Main.tsx)). Moving them to
+[react-resizable-panels](https://github.com/bvaughn/react-resizable-panels)
+was weighed and put off: nothing hurts under allotment, and the one thing
+the other library adds that this app lacks is a splitter a keyboard can
+use. Move when that is wanted, or when the panes are to collapse or keep
+their widths over a reload — the layout and its two style files, see
+below. Until then there is no reason to.
+
+## What the layout stands on
+
+- **Which panes there are** is url state, `?panes=` (chapter 12), read
+  through `usePaneVisibility`. On mobile one pane remains, so the
+  splitter is a desktop thing.
+- **A toggle keeps the others mounted.** Allotment adds and removes a
+  pane without unmounting the rest, so the nav tree and the form keep
+  their state. On its own it splits evenly when a pane is added and hands
+  a removed pane's width to its neighbour; the layout effect in
+  `Main.tsx` applies the default layout of the new pane set instead, in
+  the same commit — the tree takes a third when it is one of two.
+- **Its DOM is reached from the styles.** The sash is restyled by
+  overriding its classes in
+  [Main.module.css](src/components/LayoutProtected/Main.module.css);
+  printing — `@media print` in [style.css](src/style.css) — hides the
+  tree and the map and gives the data pane the page's width, through
+  Allotment's `.split-view-view` and `.sash-container`. The e2e specs
+  find the panes by the app's own classes, `.allotment-tree` and
+  `.allotment-data`.
+
+## The two, read on 5 December 2026
+
+| | allotment 1.20.6 | react-resizable-panels 4.27.1 |
+| --- | --- | --- |
+| Releases in the year before | 2 | 101 |
+| Open issues, open pull requests | 60, 21 — one maintainer | 0, 1 |
+| Breaking changes | none: 1.x since 2021 | v1 in December 2023, v4 since December 2025 |
+| Runtime dependencies | 6 | none |
+| Size, minified and gzipped, React apart | 9.7 KB | 17.2 KB — `Group`, `Panel` and `Separator` only; 51 KB with its grid and its tabbed workspace |
+| Stylesheet | 6 KB, imported and overridden with `!important` | none: the separator takes `className` and `style`, and `data-separator` carries its state |
+| Splitter by keyboard | no — a `div` with pointer listeners: no tab stop, no ARIA | yes — a focusable `role="separator"` with its ARIA values; the arrow keys and Home/End resize, Enter collapses and expands |
+
+The sizes are a measurement, not a figure from either project: each
+library bundled on its own with rolldown 1.2.19, minified, `gzip -9`,
+`react` left out.
+
+## What a move would give
+
+- **A splitter a keyboard can use.** The toolbar switches the panes; a
+  keyboard user cannot size them. That is the one thing in the layout
+  out of their reach today.
+- **A library that is looked after**, and six dependencies fewer.
+- **The sash as an ordinary element**, with its class on `<Separator>`
+  and no stylesheet to override.
+- **What allotment has no answer for**, should the panes want it:
+  collapsible panes, a layout that survives a reload (`defaultLayout`,
+  `onLayoutChanged`), sizes in px, `%` or `rem`.
+
+## What a move would cost
+
+- **An API that moves.** Version 4 renamed `PanelGroup` to `Group` and
+  the resize handle to `Separator`, and removed `autoSaveId`, `order`
+  and the `onCollapse` and `onExpand` callbacks; version 3 made the
+  package ESM-only. An upgrade is now and then a small port — the exact
+  version stays pinned, as now.
+- **7.5 KB more, gzipped.**
+- **Another shape for `Main.tsx`.** Every pane is a `<Panel id="…">`, a
+  `<Separator>` is rendered next to whichever panes are visible (the
+  pattern its own release notes show for conditional panels), and the
+  layout is percentages by id — `setLayout({ tree: 33, data: 67 })` —
+  where `resize(…)` takes pixels today.
+- **Printing, verified again.** The print rules name Allotment's
+  classes; they are rewritten against `[data-panel]` and
+  `[data-separator]`, and tried in a print preview.
+- **One thing to try first.** What becomes of the widths when a panel is
+  added or removed is not written down. The group renders its children
+  in place, so the others should stay mounted: try a toggle before
+  anything is moved. The layout effect stays under either library —
+  that Allotment hands a removed pane's width to its neighbour is an
+  open request on it ("Preserve user sizes when adding/removing panes").
+
+The move was not tried in the app. This is read from both projects'
+published code, types, release notes and issue lists.
+
+# 25 The File Preview's Document Viewer (Decisions, 2026-12-05 to 2026-12-07)
+
+**Decision, 6 December 2026: the preview runs on the continuation.**
+`@cyntler/react-doc-viewer` is abandoned — its README says work has stopped,
+and an advisory on it has waited for a fix since May — so the viewer moved
+to [@jdominguezg89/react-doc-viewer](https://github.com/jdominguezg89/react-doc-viewer),
+kept by one person. CSV, HTML and video preview again, which they had not
+since 23 November.
+
+**Decision, 6 December 2026: Office files go to Microsoft's online viewer.**
+`MSDocRenderer` is on the list, as it was before 23 November: an Office file
+opens in an iframe of `view.officeapps.live.com`, which receives the file's
+public URL and renders it. That is online only, and the file goes to
+Microsoft — the owner weighed it and chose it over a download link.
+`config.msdoc.enabled` set to false in `index.tsx` is the way back, and
+nothing else needs to change.
+
+**Decision, 7 December 2026: a note says so.** Above an Office file's
+preview, a message bar says which service shows the document, that it
+receives the file's URL and fetches the file, and that this works online
+only — in the four languages.
+
+**Decision, 5 December 2026: File Viewer is watched, not adopted.**
+[File Viewer](https://github.com/flyfish-dev/file-viewer) — Office, PDF
+and many more formats rendered in the browser, with no server and no third
+party — was weighed and put off. Two things decide a move, and neither is
+known: how the young project develops (three months from its first release
+to its second major version), and whether Office files that open offline are
+a need the users have. Move when one of them is answered (the last section).
+
+## What the preview shows
+
+`FilePreview`
+([filePreview/index.tsx](src/formsAndLists/filePreview/index.tsx)) shows
+images and PDFs itself — native elements, a PDF on the device as an object
+url when offline (chapter 13) — and gives the rest to the document viewer
+for the mime types `isReactDocViewable` names: CSV, HTML, text, Markdown,
+audio, video and the Office types. The viewer loads on demand
+([Viewer.tsx](src/formsAndLists/filePreview/Viewer.tsx); its chunk, 58 KB
+minified and 20 KB gzipped, is in the precache).
+
+**The list the app passes replaces the library's own renderers.**
+`pluginRenderers` is the whole list; the built-ins are not added to it. With
+the custom renderers for Markdown and audio (23 November 2026) the app began
+passing `[markdownRenderer, audioRenderer]` — the library's text renderer
+joined three days later, for this reason, and nothing else did. Until then
+the library's defaults had been active.
+
+| File                                 | Since 6 December 2026                                  | 23 November 2026 to 5 December 2026                                     |
+| ------------------------------------ | ------------------------------------------------------ | ----------------------------------------------------------------------- |
+| Text, Markdown                       | rendered                                               | rendered                                                                |
+| CSV, HTML, video                     | a table, an iframe and a `<video>`, all in the browser | "No renderer for file type: …", and a download link — on production too |
+| DOCX, DOC, ODT, XLS, XLSX, PPT, PPTX | Microsoft's online viewer, as before 23 November       | the same message and link                                               |
+
+An Office file goes to Microsoft's online viewer, the library's way of
+showing Office files: the file's public URL is handed to Microsoft, which
+fetches and renders it. So it works online only, a file marked offline no
+better than any other, and nothing leaves the browser but the URL. That was
+so before 23 November 2026 and is again. A note above the preview says so.
+
+## Rules for changes
+
+- **A format previews only with both:** its mime type in the allowlist of
+  `index.tsx` and a renderer for it on the list in `Viewer.tsx`. A new
+  format needs both, and a line in
+  [file-preview.spec.ts](e2e/file-preview.spec.ts).
+- **Text goes through the app's own renderer** ([renderers.tsx](src/formsAndLists/filePreview/renderers.tsx)),
+  as a string, which React escapes. The library's own text renderer hands
+  the file data to React unchecked — the advisory on its predecessor — and
+  stays off the list; nothing in the package is patched.
+- **The viewer's root carries `styles.docViewer`;** the viewer scrolls in
+  one place of its own and gives each renderer the width of that scroll
+  area. A renderer is as tall as its content unless it stretches itself,
+  and the renderer's padding is its own.
+- **What stretches needs `styles.docViewerArea`:** an Office document — an
+  iframe, with no height of its own — and the audio control, which is
+  centred in the area. Embedded in a page, no ancestor of the preview has a
+  height, and sized by its content an Office document was 150px, an
+  iframe's default, from 6 to 7 December 2026. The area is a flex item and
+  takes what the white area has left, its floor of 60vh included. The
+  other formats keep `styles.object`, sized by their content: a video
+  keeps its shape, and a long document grows the page.
+- **A rule of the app's on a renderer carries the viewer's root in its
+  selector** (`.docViewer .audio`): the library lines its renderers up at
+  the start with a rule of equal weight, and in the build its stylesheet
+  follows the app's — in the dev server it is the other way round. Of
+  equal weight, the audio rule lost in the build from 23 November 2026 to
+  7 December 2026: the control sat at the top there.
+- **In the precache:** the viewer's chunk. Out of it: the library's PDF
+  engine, a chunk of its own (653 KB), and its two decoders — the app shows
+  no PDF through the viewer (`precacheIgnores` in
+  [vite.config.ts](vite.config.ts)).
+- **Files marked offline** are fetched by the viewer like any other fetch of
+  a controlled page: the worker's `offline-files` route answers them
+  ([sw.ts](src/sw.ts)). A file that cannot be fetched shows the viewer's
+  error state, not an endless spinner.
+- **Office files are Microsoft's to show:** the renderer on the list is the
+  library's and has no code of the app's. So an Office file needs a public
+  URL and the network, and Microsoft gets the URL and fetches the file. The
+  way back to a download link is `msdoc: { enabled: false }` in the `config`
+  `index.tsx` passes — the library's switch, meant for private URLs. The
+  note is shown for the mime types of `officeMimetypes`
+  ([mimetypes.ts](src/formsAndLists/filePreview/mimetypes.ts)), which the
+  allowlist spreads.
+
+## The library and its continuation
+
+|                                         | @cyntler/react-doc-viewer 1.17.1                                                                                                                                             | @jdominguezg89/react-doc-viewer 2.0.7                                                                                                                                                          |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| State                                   | README: "I am stopping work on this library"; last release 24 September 2025, no commit since                                                                                | a continuation by one person, announced on the original as [issue 321](https://github.com/cyntler/react-doc-viewer/issues/321) on 5 October 2026; 2.0.0 to 2.0.7 since, the last on 2 December |
+| Use                                     | 482 stars, 1.09 million downloads in 30 days                                                                                                                                 | 1 star, 0 forks, 658 downloads in 30 days                                                                                                                                                      |
+| Advisory                                | [GHSA-fvhg-p4hf-79x3](https://github.com/advisories/GHSA-fvhg-p4hf-79x3), medium, since 20 May 2026, no fixed version: the text renderer passes file data to React unchecked | none filed; the text renderer is the same code                                                                                                                                                 |
+| Runtime dependencies                    | papaparse, react-pdf 9, styled-components, mustache, ajv, core-js                                                                                                            | papaparse, react-pdf 11, pdfjs-dist                                                                                                                                                            |
+| `npm audit` of its tree                 | an advisory in the ajv it declares and never imports                                                                                                                         | none                                                                                                                                                                                           |
+| Size, minified and gzipped, React apart | 599 KB, 185 KB — 499 KB, 152 KB of it one chunk with the PDF engine inside                                                                                                   | 703 KB, 213 KB — 42 KB, 15 KB for everything but PDF; the PDF engine 644 KB, 192 KB in a chunk of its own                                                                                      |
+| React, modules                          | 17 and up, CommonJS and ESM                                                                                                                                                  | React 19 only, ESM only                                                                                                                                                                        |
+
+Read on 5 December 2026. The sizes are a measurement, not a figure from
+either project: each bundled on its own with rolldown 1.2.19, minified,
+`gzip -9`, `react` left out.
+
+**What the move gave** (its [migration guide](https://github.com/jdominguezg89/react-doc-viewer/blob/main/MIGRATION.md)
+and its published code said so, and the app confirmed it):
+
+- **Nearly a drop-in.** The package name changed in four files; the
+  stylesheet path (`dist/index.css`), the element ids and the `theme` prop
+  stayed, and so did `documents`, `config`, `pluginRenderers`,
+  `textFileLoader` and `DocRenderer`. React 19 and ESM are what the app has,
+  and on Vite 8 the PDF worker needs nothing.
+- **A smaller viewer.** Its chunk went from 490 KB to 58 KB minified; the
+  PDF engine left it. The precache stands at 21.08 MB.
+- **Two things fewer to carry.** The `ajv` override went with the package,
+  and with the app's own text renderer the patch script went too (it wrapped
+  the old library's text renderer in `String()` after every install).
+- **What the preview gained:** HTML in a fully sandboxed iframe
+  (`sandbox=""`, `srcdoc`; before `allow-same-origin`), an error state
+  instead of an endless spinner, text decoded from the byte-order mark, and
+  video streamed instead of downloaded first.
+- **What it did not give:** a preview of Office files in the browser.
+  Microsoft's viewer shows them, as before (the decision above).
+- **The risk is what it was:** one person. The difference is a package that
+  is small, current and clean to audit, pinned exactly.
+
+## File Viewer, read on 5 December 2026
+
+`@file-viewer/react` 3.3.7: Apache-2.0 (the CAD part is AGPL-3.0 and not
+needed; the `.ppt` runtime is published as a build, its source private).
+The repository dates from 18 May 2026, the packages from 20 June: 72
+releases of the core since, a second major (3.0) on 27 August, the last
+release on 26 November and the last commit on 4 December. 3,242 stars; about
+90% of the commits are one person's, behind a company with paid support.
+React below 20 and Vite below 9 are in its peer ranges.
+
+|                                                                          | Measured                                                                                                                                                       |
+| ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Shell, for any preview                                                   | 584 KB minified, 160 KB gzipped — about 450 KB of it UI text in seven languages                                                                                |
+| Per format, on top                                                       | Word 250 KB, 90 KB · spreadsheet 160 KB, 55 KB · PPTX 130 KB, 45 KB · legacy PPT 300 KB, 100 KB · text 180 KB, 65 KB · audio and video 75 KB, 25 KB            |
+| Worker files, served same-origin, fetched when a file of that type opens | DOCX 760 KB · spreadsheet 775 KB, for files over 1 MB · PPTX 484 KB · PPT 2.3 MB                                                                               |
+| `npm audit` of its tree                                                  | 11 high — one DOMPurify advisory ([GHSA-hrxw-jjj6-2g2j](https://github.com/advisories/GHSA-hrxw-jjj6-2g2j), 3 December 2026) in a mode the viewer does not use |
+
+Same measurement as above, for the shell and each format on its own.
+
+**What a move would give**
+
+- **Office files in the browser, offline included, and no third party.**
+- **A viewer that is looked after:** light, dark and system theme, Shadow
+  DOM, a `File` or `ArrayBuffer` taken directly — the offline cache can hand
+  a file over — and the toolbar switched off by option.
+- **More formats when wanted:** RTF, ODS, archives, mail.
+
+**What a move would cost**
+
+- **Size.** Today the viewer is one chunk of 58 KB; then a larger shell
+  comes first and each format on top, and the worker files are the service
+  worker's to cache — a route in [sw.ts](src/sw.ts), as for the cold chunks,
+  under `check-precache-closure`.
+- **Work in the PWA, more than in React.** The worker files must be
+  same-origin under `/file-viewer/` (the project's Vite plugin copies them),
+  and Netlify must serve them.
+- **A young project:** a renamed package scope, two majors in three months,
+  breaking changes on the way.
+- **Defaults from elsewhere.** Text that is not UTF-8 is read as GB18030
+  unless `text.fallbackEncoding` is set; there is no French or Italian UI
+  text; Markdown goes through `marked` and DOMPurify — raw HTML allowed,
+  sanitized — where the app's renderer shows it as text.
+- **Fidelity with real files is unverified.** The project says so itself:
+  Word is a continuous flow by default, PPT leans on the host's fonts.
+  Microsoft's viewer is page-accurate.
+
+**How a move would look:** lean, and for Office only. `@file-viewer/react`
+with `renderer-word`, `renderer-spreadsheet` and `renderer-pptx` — not
+`preset-office`, which adds PDF, OFD, iWork, Hangul and WordPerfect; the
+legacy `.ppt` renderer only if it is worth 2.3 MB. Images, PDFs, Markdown,
+audio, video, text, HTML and CSV stay as they are.
+
+## When to look again
+
+- Users need Office files offline, or object to their going to Microsoft.
+- File Viewer's pace settles and the advisory is behind it.
+
+Either starts with a time-boxed trial of the lean install on real project
+files, online and offline, and a look at the precache.
+
+## Verified with
+
+- **[file-preview.spec.ts](e2e/file-preview.spec.ts) on 7 December 2026: 3
+  of 3 against the production build** (`PS_E2E_BUILT_APP=1`, the way
+  [marker-symbols.spec.ts](e2e/marker-symbols.spec.ts) runs) **and 2 of 3
+  against the dev server** — the third is skipped there, it needs the
+  worker. Every format on the list renders, the audio control is centred
+  in its area, and CSV and HTML marked offline render from the device
+  through the worker's route. Seen in screenshots too: text, a long text,
+  Markdown, CSV, HTML, video, audio.
+- **An Office file in Microsoft's viewer.** In the spec: the iframe's
+  `src` carries the file's URL, no request of the browser fetches the
+  file, the note is above the document and more than 300px of document
+  follow it, and Microsoft's page — answered with a stand-in — shows, also
+  against the build with the worker controlling the page. And once for
+  real, in the built app: a public sample DOCX from calibre-ebook.com,
+  rendered by Microsoft's viewer. The worker does not answer the foreign
+  iframe with the app shell, so [sw.ts](src/sw.ts) needed nothing.
+- **The note in the four languages**, each seen in a browser set to its
+  language. Placing it found two things, both older than it and both fixed
+  with it: embedded in a page, an Office document had been 150px tall
+  since the day before — the screenshot of the real viewer was read as
+  showing a document area — and in the build the audio renderer had never
+  stretched.
+- **The spec waits for a fresh account's first sync** (120 seconds, as the
+  other specs do) and removes the account of its run. Its first run against
+  the dev server failed for want of that wait: the page still said
+  "Building local database" after the default 15 seconds.
+- **A dev server that was running across the swap answered 504** for the
+  new package for about an hour — it had begun to pre-bundle it while
+  `npm install` removed the old one under it — and served it again without
+  a restart. Should it persist, the remedy is the one for the sync library
+  (CLAUDE.md, "Catching Up After a Pull"): clear `node_modules/.vite`,
+  restart.
+- **`e2e/service-worker.spec.ts`, 3 of 3, and `npm run verify`.**
+
+File Viewer was not tried in the app. This is read from its published code,
+types, docs and issue lists.

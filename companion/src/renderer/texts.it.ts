@@ -1,0 +1,195 @@
+import type { EditTable } from '../agent/protocol.ts'
+import { GIS_SCHEMA } from './format.ts'
+import { TESTERS_GUIDES } from './guides.ts'
+import type { Texts } from './texts.ts'
+
+/**
+ * Every word the window says — Italian: the English (texts.ts) in full, typed
+ * against it, so that a word missing or mistyped does not compile. Written
+ * in the app's words where it has them (src/i18n/it.json), and it says tu.
+ * The steps for QGIS name QGIS's own labels, read off its Italian translation
+ * (3.40) — where it left one half translated, as it shows it.
+ */
+export const it: Texts = {
+  title: 'PS GIS companion',
+  loading: 'Lettura dello stato del compagno…',
+  noBridge:
+    'Questa finestra appartiene al compagno desktop e non serve da sola: viene aperta da `npm run desktop` (README).',
+  againIn: (seconds: number) => `un nuovo avvio tra ${seconds} s`,
+
+  noStatus: {
+    starting:
+      'L’agente si avvia: accede, apre il database locale e sincronizza.',
+    stopping: 'L’agente si arresta: il database locale si chiude con lui.',
+    stopped:
+      'L’agente è arrestato. Il database locale è chiuso e nessun GIS può connettersi finché non viene riavviato.',
+    refused: 'L’agente non si è avviato e non viene riavviato da solo.',
+    restarting:
+      'L’agente è scomparso. Viene riavviato da solo, ogni volta dopo una pausa più lunga.',
+    failed:
+      'L’agente è scomparso troppe volte e non viene riavviato da solo. Riavvialo da qui o dall’icona del compagno.',
+  },
+
+  sync: 'Sincronizzazione',
+  progress: 'Avanzamento',
+  stages: (applied: number, of: number) =>
+    `${applied} pass${applied === 1 ? 'o' : 'i'} su ${of} applicat${applied === 1 ? 'o' : 'i'}`,
+  errors: 'Errori',
+  none: 'nessuno',
+  errorsOf: (count: number, last: string | null) =>
+    `${count} — l’ultimo: ${last ?? 'senza dire cosa'}`,
+  service: 'Servizio',
+  serviceRetrying: (restarts: number, inSeconds: number) =>
+    `non raggiunto; la sincronizzazione è stata riavviata ${restarts} volte finora, la prossima tra ${inSeconds} s`,
+  serviceRestarted: (restarts: number) =>
+    `non è stato raggiunto; la sincronizzazione è stata riavviata ${restarts} volte`,
+  scope: 'Ambito',
+  scopeNotYet: 'non ancora confrontato con il server',
+  scopeError: (at: string, error: string) =>
+    `confrontato alle ${at}, senza successo: ${error}`,
+  scopeAt: (at: string) => `confrontato alle ${at}`,
+  scopeNothingLeft: (at: string) =>
+    `confrontato alle ${at}: nulla è uscito dalla tua portata`,
+  scopeLeft: (at: string, what: string) =>
+    `confrontato alle ${at}: uscito dalla tua portata e rimosso in locale — ${what}`,
+  projects: (count: number) => `${count} progett${count === 1 ? 'o' : 'i'}`,
+  subprojects: (count: number) =>
+    `${count} sottoprogett${count === 1 ? 'o' : 'i'}`,
+  places: (count: number) => `${count} luogh${count === 1 ? 'o' : 'i'}`,
+  clients: 'Programmi GIS',
+  clientsWaiting: (since: string) =>
+    `la sincronizzazione aspetta dalle ${since} la fine di una lettura di un programma GIS`,
+  clientsFailed: (failures: number, last: string | null) =>
+    `${failures} transizion${failures === 1 ? 'e' : 'i'} dell’agente ${failures === 1 ? 'è' : 'sono'} fallit${failures === 1 ? 'a' : 'e'} per un programma GIS — l’ultima: ${last ?? 'senza dire cosa'}`,
+  clientsQuiet: 'nessuno trattiene la sincronizzazione',
+
+  edits: 'Modifiche',
+  pending: (count: number, paused: boolean) =>
+    `${count} in attesa di invio${paused ? ` — trattenut${count === 1 ? 'a' : 'e'} durante la pausa` : ''}`,
+  sent: (count: number) =>
+    `${count} inviat${count === 1 ? 'a' : 'e'}, in attesa ${count === 1 ? 'della riga' : 'delle righe'} del server`,
+  rejected: (count: number) =>
+    `${count} rifiutat${count === 1 ? 'a' : 'e'} dal server`,
+  editOf: (table: EditTable) =>
+    ({
+      projects: 'l’area del progetto',
+      places: 'il luogo',
+      actions: 'l’azione',
+      checks: 'il controllo',
+    })[table],
+  editSince: (at: string) => `in attesa, dalle ${at}`,
+  editSent: (at: string) => `inviata alle ${at}, in attesa della riga dell’app`,
+  editRefused: 'rifiutata dal server',
+  moreEdits: (count: number) =>
+    `${count} altr${count === 1 ? 'a' : 'e'} non mostrat${count === 1 ? 'a' : 'e'} — le più vecchie`,
+  copyGeometry: 'Copia geometria',
+  geometryCopied: 'La geometria è negli appunti, come GeoJSON.',
+  discard: 'Scarta',
+  discardAsk: 'La sua geometria va persa — copiala prima per conservarla.',
+  discardIt: 'Sì, scarta',
+  keepIt: 'Conserva',
+  discarded: 'La modifica rifiutata è stata scartata.',
+
+  localData: 'Dati locali',
+  localDataHolds: (size: string, projects: number, places: number) =>
+    `${size} su questo computer — ${it.projects(projects)}, ${it.places(places)}`,
+  dataOf: (whose: string) => `Questi sono i dati di ${whose}.`,
+  projectCounts: (subprojects: number, places: number) =>
+    `${it.subprojects(subprojects)}, ${it.places(places)}`,
+  removeData: 'Rimuovi i dati locali…',
+  removeAsk: (whose: string | null) =>
+    `${whose === null ? 'I dati locali' : `I dati di ${whose}`} vengono rimossi da questo computer: ogni progetto e ogni luogo, e le modifiche che il server non ha ancora accettato.`,
+  removeLoses: (count: number) =>
+    `${count} modific${count === 1 ? 'a' : 'he'} che il server non ha accettato ${count === 1 ? 'va' : 'vanno'} ${count === 1 ? 'persa' : 'perse'} con la rimozione: copia ${count === 1 ? 'la sua' : 'la loro'} geometria prima sotto «Modifiche».`,
+  removeAnew: 'Il compagno scarica di nuovo i tuoi dati.',
+  removeKeeps:
+    'Resti connesso. Un programma GIS connesso a questo database perde la connessione.',
+  removeIt: 'Rimuovi',
+  removeDiscarding: (count: number) =>
+    `Rimuovi, scartando ${count} modific${count === 1 ? 'a' : 'he'}`,
+  removed: 'I dati locali sono stati rimossi.',
+
+  connections: 'Connessioni',
+  inUse: (active: number, max: number, queued: number) =>
+    `${active} di ${max} in uso, ${queued} in attesa`,
+  host: 'Host',
+  port: 'Porta',
+  database: 'Database',
+  user: 'Utente',
+  password: 'Password',
+  copy: 'Copia stringa di connessione',
+  copied: 'La stringa di connessione è negli appunti.',
+  notCopied: 'Non è stato possibile copiare la stringa di connessione.',
+
+  inQgis: 'In QGIS',
+  qgisSteps: [
+    'Layer ▸ Aggiungi Layer ▸ Aggiungi Layer PostGIS…, poi Nuovo.',
+    'Nella finestra di connessione, campo per campo:',
+    `Prova Connessione, poi OK. Connetti, apri lo schema ${GIS_SCHEMA}, spunta i layer, poi Aggiungi.`,
+    'QGIS prende da solo la chiave di ogni layer — la prima colonna. Dove viene chiesta una Chiave primaria, è quella indicata accanto al layer.',
+    'Oppure nel pannello Browser: PostgreSQL, la connessione, lo schema, doppio clic su un layer.',
+  ],
+  qgisWindowAt: 1,
+  qgisWindow: [
+    ['Nome', 'come vuoi'],
+    ['Servizio', 'lascialo vuoto'],
+    ['Host, Porta, Database', 'i tre valori qui sopra'],
+    ['Modalità SSL', 'lascialo su prefer'],
+    ['sessione ROLE', 'lascia com’è'],
+    [
+      'Autenticazione',
+      'la scheda Base: Nome Utente e Password come qui sopra, con Memorizza spuntato per entrambi — altrimenti QGIS li chiede a ogni avvio',
+    ],
+    ['Le caselle di spunta', 'come sono'],
+  ],
+  layersHow:
+    'Un layer per progetto e livello del luogo, nominato come li nomina l’app: il progetto, poi il livello, poi la forma — apflora_populations_points, apflora_population_actions_points, apflora_population_checks_points. Le aree dei progetti sono projects.',
+  layersHere: 'I layer di questo database:',
+  key: (column: string) => `chiave ${column}`,
+  fromGis:
+    'Dal GIS si modificano solo le geometrie; ogni modifica va nell’app e compare sotto «Modifiche». Gli altri schemi sono quelli del compagno.',
+  otherGis:
+    'ArcGIS Pro non è ancora stato testato con questo compagno, ma supponiamo che funzioni. Se possiedi ArcGIS Pro, dicci se funziona o come fallisce.',
+  tryIt: 'La guida al test spiega come:',
+  testersGuide: TESTERS_GUIDES,
+
+  pause: 'Metti in pausa la sincronizzazione',
+  resume: 'Riprendi la sincronizzazione',
+  restart: 'Riavvia l’agente',
+  openData: 'Apri la directory dei dati',
+
+  signIn: 'Accedi',
+  signingIn: 'Accesso in corso…',
+  waitingForBrowser:
+    'Il browser è aperto sulla pagina di accesso. Completa l’accesso lì — il compagno rinuncia dopo cinque minuti.',
+  whatItIs: [
+    'Questo compagno ti permette di modificare le geometrie di promote-species.app («l’app») nel tuo programma GIS.',
+    'Il compagno mantiene una copia dei tuoi dati, sincronizzata di continuo, in un database su questo computer. Puoi collegare il tuo GIS a quella copia, poi modificare le **geometrie** dei tuoi progetti, luoghi, azioni e controlli. Il compagno invia ogni modifica all’app.',
+    'Tutto il resto si modifica nell’app (creare e eliminare righe, modificare i campi diversi dalla geometria).',
+  ],
+  signInHow:
+    'L’accesso apre il browser. Autorizzalo lì, e il compagno crea la copia.',
+  signedInAs: (user: { email: string; name: string }) =>
+    `Connesso come ${user.email}${user.name !== '' && user.name !== user.email ? ` (${user.name})` : ''}`,
+  sessionOnly:
+    'Connesso solo per questa sessione: questo computer non ha un luogo sicuro in cui conservare l’accesso, quindi nulla viene conservato. Accedi di nuovo dopo che il compagno è stato chiuso.',
+  signOut: 'Disconnetti',
+  signedOut: 'Disconnesso. Il database locale resta dov’è.',
+
+  log: 'Log',
+  nothingSaid: 'L’agente non ha ancora detto nulla.',
+
+  about: (app: {
+    version: string
+    electron: string
+    node: string
+    platform: string
+  }) =>
+    `PS GIS companion ${app.version} · Electron ${app.electron} · Node ${app.node} · ${app.platform}`,
+  agent: (pid: number, startedAt: string) =>
+    `Agente ${pid}, avviato alle ${startedAt}`,
+  dataDir: (dir: string) => `Directory dei dati: ${dir}`,
+  /** esiste una versione più recente di questa — una riga, con il collegamento al suo programma di installazione */
+  updateReady: (version: string) => `Un aggiornamento è pronto: ${version}`,
+  download: 'Scarica',
+}

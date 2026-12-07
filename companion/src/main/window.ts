@@ -1,11 +1,14 @@
-import { BrowserWindow } from 'electron'
+import { BrowserWindow, shell } from 'electron'
+import { outsideAddress } from './outside.ts'
 
 /**
  * The companion's window: small, and separate from the web application
  * (local-postgis-sync-proposal.md, §6). It is sandboxed, with context
  * isolation and without Node; it reaches the main process through the one
  * bridge of preload.ts. Nothing opens a new window, and nothing navigates
- * away: the window shows the companion's own pages and no other.
+ * away: the window shows the companion's own pages and no other. Two links
+ * lead out — to the tester's guide, and to the releases where a newer
+ * companion is had —, and the desktop's browser opens them.
  */
 
 export type WindowOptions = {
@@ -41,8 +44,15 @@ export const createWindow = ({
       spellcheck: false,
     },
   })
-  // nothing opens a new window from the companion's pages
-  window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  // Nothing opens a new window from the companion's pages. The two links out
+  // — to the tester's guide and to the releases — go to the desktop's
+  // browser, and nowhere else (outside.ts says which addresses those are)
+  window.webContents.setWindowOpenHandler(({ url }) => {
+    if (outsideAddress(url) !== null) {
+      shell.openExternal(url).catch(() => undefined)
+    }
+    return { action: 'deny' }
+  })
   window.webContents.on('will-navigate', (event) => event.preventDefault())
   if (url) void window.loadURL(url)
   else void window.loadFile(page)

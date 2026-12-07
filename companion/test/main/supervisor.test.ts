@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type { Overview } from '../../src/agent/protocol.ts'
 import {
   ANSWER_TIMEOUT_MS,
   GRACE_MS,
@@ -8,17 +9,23 @@ import {
   type Spawn,
   type SupervisorView,
 } from '../../src/main/supervisor.ts'
+import { speak } from '../../src/main/state.ts'
 import { aStatus } from '../statusFixture.ts'
 import { spawns } from './fakeAgent.ts'
 
 // The supervisor without Electron: an agent process of the test's, and the
 // clock in the test's hand — the restarts are timed, and so is the giving up.
 
+const AN_EDIT = 'a50b4c1e-0000-7000-8000-000000000001'
+const ANOTHER = 'a50b4c1e-0000-7000-8000-000000000002'
+
 beforeEach(() => {
   vi.useFakeTimers()
 })
 afterEach(() => {
   vi.useRealTimers()
+  // whatever language a test spoke: English, as every other test here expects
+  speak('en')
 })
 
 /** starts the supervisor, as the app does */
@@ -89,6 +96,52 @@ describe('the supervisor of the agent', () => {
     expect(last().sent.at(-1)).toEqual({ id: 2, command: 'resume' })
     last().answer(2, false, 'the service cannot be reached')
     await expect(resuming).rejects.toThrow('the service cannot be reached')
+  })
+
+  it('asks for the overview and passes on a discard — and lets only what is an overview through', async () => {
+    const { spawn, last } = spawns()
+    const supervisor = running(spawn)
+    const listed: Overview = {
+      present: true,
+      bytes: 318,
+      projects: [],
+      edits: [],
+      layers: [],
+    }
+
+    const asking = supervisor.overview()
+    expect(last().sent).toEqual([{ id: 1, command: 'overview' }])
+    last().say({ id: 1, ok: true, result: listed })
+    await expect(asking).resolves.toBe(listed)
+
+    // the channel is the agent's: an answer that is no overview does not reach the window
+    const again = supervisor.overview()
+    last().say({
+      id: 2,
+      ok: true,
+      result: { present: 'yes', bytes: 0, projects: [], edits: [] },
+    })
+    await expect(again).rejects.toThrow(
+      'the agent answered something that is not an overview',
+    )
+
+    const discarding = supervisor.discardEdits([AN_EDIT, ANOTHER])
+    expect(last().sent.at(-1)).toEqual({
+      id: 3,
+      command: 'discardEdits',
+      ids: [AN_EDIT, ANOTHER],
+    })
+    last().answer(3, true)
+    await expect(discarding).resolves.toBeUndefined()
+
+    // with no agent, both are refused — and in time, as every command
+    last().exit(0)
+    await expect(supervisor.overview()).rejects.toThrow(
+      'the agent is not running',
+    )
+    await expect(supervisor.discardEdits([AN_EDIT])).rejects.toThrow(
+      'the agent is not running',
+    )
   })
 
   it('gives up on a command the agent does not answer', async () => {
@@ -274,6 +327,50 @@ describe('the supervisor of the agent', () => {
     })
     vi.advanceTimersByTime(10 * 60_000)
     expect(processes).toHaveLength(RESTART_DELAYS_MS.length + 1)
+  })
+
+  it('says its own reasons and refusals in the language spoken', async () => {
+    speak('de')
+    const { spawn, last } = spawns()
+    const supervisor = running(spawn)
+
+    // refused without a word: the supervisor's words, not the agent's
+    const pausing = supervisor.pause()
+    last().say({ id: 1, ok: false })
+    await expect(pausing).rejects.toThrow(
+      'abgelehnt ohne Grund anzugeben',
+    )
+    // the agent ended while a command was out
+    const again = supervisor.pause()
+    last().exit(1)
+    await expect(again).rejects.toThrow('der Agent ist beendet')
+    expect(supervisor.view).toMatchObject({
+      phase: 'restarting',
+      reason: 'mit Code 1 verschwunden',
+    })
+    await expect(supervisor.pause()).rejects.toThrow(
+      'der Agent läuft nicht',
+    )
+
+    // French from here on — until it is enough
+    speak('fr')
+    vi.advanceTimersByTime(RESTART_DELAYS_MS[0]!)
+    for (const delay of RESTART_DELAYS_MS.slice(1)) {
+      last().exit(1)
+      vi.advanceTimersByTime(delay!)
+    }
+    last().exit(1)
+    expect(supervisor.view).toMatchObject({
+      phase: 'failed',
+      reason: `a disparu ${RESTART_DELAYS_MS.length + 1} fois, la dernière avec le code 1`,
+    })
+
+    // and Italian: nothing is started again from signed out
+    speak('it')
+    await supervisor.signOut('il motivo')
+    await expect(supervisor.restart()).rejects.toThrow(
+      'disconnesso — accedi prima',
+    )
   })
 
   it('does not make the start that was due once it is told to stop', async () => {

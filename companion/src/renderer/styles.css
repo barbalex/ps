@@ -161,22 +161,32 @@ ul {
   overflow-wrap: anywhere;
 }
 
-/* the board: where each card stands, so that the window needs no scrolling
-   while it has its size — the sync beside what a GIS connects with, the
-   edits beside the agent's output */
+/* the board: where each card stands — the sync beside what a GIS connects
+   with, the way from QGIS across under them (beside the values it was twice
+   their card's height), the edits beside the agent's output, and what is on
+   this computer last */
 .board {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   grid-template-areas:
     'sync connections'
-    'edits log';
+    'how how'
+    'edits log'
+    'data data';
   gap: 12px;
   align-items: start;
 }
 
-/* no agent to show: its output is what there is */
+/* no agent to show: its output is what there is — and what is on disk,
+   where something is */
 .board--idling {
   grid-template-areas: 'log log';
+}
+
+.board--idling.board--with-data {
+  grid-template-areas:
+    'data data'
+    'log log';
 }
 
 .card--sync {
@@ -185,6 +195,14 @@ ul {
 
 .card--connections {
   grid-area: connections;
+}
+
+.card--how {
+  grid-area: how;
+}
+
+.card--data {
+  grid-area: data;
 }
 
 .card--edits {
@@ -201,12 +219,20 @@ ul {
     grid-template-areas:
       'sync'
       'connections'
+      'how'
       'edits'
-      'log';
+      'log'
+      'data';
   }
 
   .board--idling {
     grid-template-areas: 'log';
+  }
+
+  .board--idling.board--with-data {
+    grid-template-areas:
+      'data'
+      'log';
   }
 }
 
@@ -300,6 +326,165 @@ button:disabled {
   color: var(--muted);
 }
 
+/* what the companion is: said first, and quiet — a paragraph per part */
+.about {
+  color: var(--muted);
+  max-width: 72ch;
+}
+
+.about p + p {
+  margin-top: 8px;
+}
+
+/* the connection window of QGIS, field by field, under the step that opens it */
+.how table.window {
+  margin: 6px 0 2px;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.how table.window th {
+  text-align: left;
+  font-weight: 500;
+  padding: 2px 16px 2px 0;
+  vertical-align: top;
+  white-space: nowrap;
+}
+
+.how table.window td {
+  padding: 2px 0;
+}
+
+/* the tester's guide: the window's one link out */
+.how a {
+  color: inherit;
+}
+
+/* how a GIS connects: a card across, open at first and then as it was left
+   (remember.ts); closed, it is its one line */
+.how summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.how ol {
+  margin-top: 6px;
+  padding-left: 22px;
+}
+
+.how li {
+  margin: 4px 0;
+}
+
+.how p {
+  margin-top: 6px;
+  color: var(--muted);
+}
+
+/* the layers of the gis schema, each with the key a GIS needs — many, one per
+   project and level: in a list that scrolls. A line is 20 px — one font for
+   the name and the key, or their baselines would make the line taller — and
+   the list eight of them: no line cut in half at its end */
+.layers {
+  list-style: none;
+  margin: 4px 0 8px;
+  padding-left: 0;
+  max-height: 160px;
+  overflow-y: auto;
+  font:
+    12px/20px ui-monospace,
+    'SF Mono',
+    Menlo,
+    Consolas,
+    'Liberation Mono',
+    monospace;
+}
+
+.how p.layers-here {
+  color: var(--ink);
+}
+
+/* not the steps' margin between one item and the next (.how li) */
+.layers li {
+  margin: 0;
+}
+
+.layers code {
+  font: inherit;
+  overflow-wrap: anywhere;
+}
+
+/* the projects of the local data: many, in a list that scrolls */
+.projects {
+  margin: 8px 0;
+  padding-left: 20px;
+  max-height: 168px;
+  overflow-y: auto;
+}
+
+.projects li {
+  overflow-wrap: anywhere;
+}
+
+/* the edits one by one: the newest first, the server's words for a refused one */
+.edits {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.edit {
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.edit--rejected {
+  color: var(--bad);
+}
+
+/* the server's words: the agent's own, not cut short */
+.edit__why {
+  margin-top: 2px;
+  color: var(--bad);
+}
+
+.edit__choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.card button {
+  font-size: 13px;
+  padding: 4px 12px;
+}
+
+/* a question the card asks before something of the user's goes */
+.ask {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--bad);
+  border-radius: 6px;
+}
+
+.ask p {
+  margin-bottom: 8px;
+}
+
 footer {
   font-size: 12px;
+}
+
+/* a newer companion exists: said in the footer, where the rest is quiet —
+   with the window's other link out, to the installer */
+.update {
+  color: var(--ink);
+}
+
+footer a {
+  color: inherit;
 }

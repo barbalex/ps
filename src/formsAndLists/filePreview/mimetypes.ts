@@ -20,3 +20,16 @@ export const audioMimetypes = [
   'audio/flac',
   'audio/webm',
 ] as const
+
+// Office documents, which the viewer does not render itself: it hands their
+// url to Microsoft's online service (MSDocRenderer in Viewer.tsx). The
+// allowlist names them, and the note above their preview is shown for them
+export const officeMimetypes = [
+  'application/vnd.oasis.opendocument.text',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.ms-powerpoint',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  'application/vnd.ms-excel',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+] as const
