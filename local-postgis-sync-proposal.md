@@ -1489,13 +1489,25 @@ signed, and no installer was installed by a package manager.
   build's text files carry CRLF, for the repository's `* text=auto` checks
   them out with the system's ending; the Linux and the macOS builds carry
   LF.
+- **The same bytes on every system (2026-12-07).** One line in
+  `.gitattributes`, `* text=auto eol=lf`, checks the repository out with LF
+  on every system: Windows takes CRLF by default, and its build of the
+  pre-release carried it. All of the repository, not the companion's files
+  alone — the SQL mirrored into the companion is held to the app's byte for
+  byte, and a line for `companion/src` alone would make that check compare
+  LF with CRLF on Windows. `companion/test/packaging.test.ts` holds the
+  line. Seen here in a checkout made the way Windows makes one: before, its
+  3,276 text files differ from this checkout's, and the agent's entry is the
+  Windows installer's, byte for byte; since, none does. The pre-release's
+  Windows installer keeps its CRLF; the workflow's Windows build since is
+  the next run's to see.
 - **Not yet.** An install by a package manager — the sandbox on —, which
   needs the administrator's hand; the dmg's and the exe's app started by
   anyone; signing and notarization; "update needed" when the server refuses
   a shape, for the server sends no marker for it yet; the line about a newer
-  companion in the window, which needs a second release; and whether
-  `companion/src` is checked out with LF on every system, so that the app
-  is the same bytes on all three.
+  companion in the window, which needs a second release; and the workflow's
+  Windows build since `.gitattributes` names LF, held against the Linux
+  build's file for file.
 
 ### C. Supported release (5–8 days)
 
@@ -1856,6 +1868,11 @@ result. The estimates are judgments.
 
 ## History
 
+- **2026-12-07, the same bytes on every system.** The Windows build of the
+  first pre-release carried CRLF in its text files, for Windows checks a
+  `text=auto` file out with its own ending. Since, one line in
+  `.gitattributes` — `* text=auto eol=lf` — checks the whole repository out
+  with LF, and a test holds it.
 - **2026-12-07, the first pre-release.** The installers' workflow ran — by
   hand first, on the three systems, then for the tag `companion-v0.1.0` —,
   and `companion-v0.1.0` is the first pre-release: four unsigned installers,

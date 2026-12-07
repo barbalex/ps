@@ -8,9 +8,10 @@ import { newestOf } from '../src/main/update.ts'
 
 /**
  * What the installers are decided to be — build/electron-builder.yml,
- * package.json and .github/workflows/companion-installers.yml — held on the
- * text, as tests/companionParity.test.ts holds the shell's boundaries: these
- * fail by name where a decision is undone, or where the three drift apart.
+ * package.json, .github/workflows/companion-installers.yml and the
+ * repository's .gitattributes — held on the text, as
+ * tests/companionParity.test.ts holds the shell's boundaries: these fail by
+ * name where a decision is undone, or where the three drift apart.
  */
 
 /** the companion package — the working directory of its tests —, and the repository around it */
@@ -217,6 +218,17 @@ describe('the release (.github/workflows/companion-installers.yml)', () => {
     expect(workflow).toContain('npm run dist -- --linux deb rpm')
     expect(workflow).toContain('npm run dist -- --mac dmg --arm64')
     expect(workflow).toContain('npm run dist -- --win nsis --x64')
+  })
+
+  it('builds the same bytes on all three systems — the repository checks out with LF everywhere', () => {
+    // Windows checks a text file out with CRLF by default — so the Windows
+    // installer of 0.1.0 carried them, where the other two carry LF. One
+    // line holds every text file to LF: all of the repository, for the SQL
+    // mirrored into the companion is held to the app's byte for byte
+    const attributes = readFileSync(join(root, '.gitattributes'), 'utf8')
+    expect(attributes).toMatch(/^\* text=auto eol=lf$/m)
+    // and no other line gives any path another ending
+    expect(attributes.match(/eol=(?!lf\b)\S+/g)).toBeNull()
   })
 
   it('refuses a tag that names another version than the companion does, and lists the checksums', () => {

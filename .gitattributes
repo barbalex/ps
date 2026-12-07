@@ -1,2 +1,5 @@
 # Auto detect text files and perform LF normalization
-* text=auto
+# — and check them out with LF on every system: Windows would take CRLF, and
+# the companion's files are to be the same bytes on all three of them
+# (companion/README.md, Installers)
+* text=auto eol=lf

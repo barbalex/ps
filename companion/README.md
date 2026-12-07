@@ -406,6 +406,16 @@ it, none of it installed:
   `PS GIS companion.exe` and the agent's files beside the shell's build —;
   its uninstaller names 0.1.0.
 
+The Windows installer of it carries CRLF in its text files, the Linux and
+the macOS ones LF: Windows checks a text file out with its own ending. So
+the repository is checked out with LF on every system since
+(`.gitattributes`: `* text=auto eol=lf`) — all of it, for the SQL mirrored
+into the companion is held to the app's byte for byte —, and
+`test/packaging.test.ts` holds the line. Seen here in a checkout made the
+way Windows makes one: its files are this checkout's, byte for byte. The
+next release's app is the same bytes on all three; this one's Windows
+installer keeps its CRLF.
+
 **Not signed.** Windows shows SmartScreen's "unrecognized app" (More info →
 Run anyway); macOS Gatekeeper refuses at first — System Settings → Privacy &
 Security → Open Anyway — and may ask for the keychain's password when the
@@ -740,11 +750,11 @@ process the state in words and the bridge (the same two hold it).
   an older companion the release's page on Linux, the dmg on Apple Silicon
   and the exe on Windows on x64. The window's line was not seen yet: it
   needs a second release.
-- **The Windows build's text files carry CRLF**, the Linux and the macOS
-  builds LF: the repository's `* text=auto` checks them out with the
-  system's ending. The agent's files with CRLF were not run. To decide:
-  whether `companion/src` is checked out with LF on every system (a line in
-  `.gitattributes`), so that the app is the same bytes on all three.
+- **The same bytes on all three systems**: since `.gitattributes` names LF
+  for every system (Installers), a checkout made here the way Windows makes
+  one holds this checkout's files, byte for byte. Not seen yet: the
+  workflow's Windows build since, held against the Linux build's file for
+  file — the next run's.
 - **What ships**: Electron with every language it comes with; the packages
   under Apache-2.0 and MIT, and PostGIS under GPL-2.0-or-later, inside
   `@electric-sql/pglite-postgis` — for the owner to look at before a
