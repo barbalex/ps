@@ -1,6 +1,5 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { pathToFileURL } from 'node:url'
 
 import { PGlite } from '@electric-sql/pglite'
 import { postgis } from '@electric-sql/pglite-postgis'
@@ -52,9 +51,16 @@ export type AgentDb = Pick<PGlite, 'transaction'>
 /**
  * The local database: PGlite with the extensions the browser loads. Without
  * a directory it lives in memory (tests).
+ *
+ * The directory is given as the path it is, never as a `file://` address:
+ * PGlite 0.6.1 cuts the first seven characters off an address and takes what
+ * remains for the path, with every space still written `%20` — found on a
+ * Mac, where the path holds "Application Support" —, and on Windows it would
+ * take `/C:/…`. A URL object is taken for the options, and the database
+ * stays in memory.
  */
 export const openDatabase = async (dataDir?: string): Promise<PGlite> =>
-  PGlite.create(dataDir ? pathToFileURL(dataDir).href : undefined, {
+  PGlite.create(dataDir, {
     extensions: { electric: electricSync(), postgis, unaccent, pg_trgm },
     // the browser's setting: the write-ahead log is not fsynced on every commit
     ...(dataDir ? { relaxedDurability: true } : {}),
