@@ -53,6 +53,17 @@ import { texts } from '../../src/renderer/texts.ts'
  */
 
 const companionDir = process.cwd()
+/**
+ * The version the window says: the package's, which the main process reads
+ * (`app.getVersion()`). A literal here went stale with the first release,
+ * and this check runs in no workflow.
+ */
+const versionOfThePackage = async () =>
+  (
+    JSON.parse(await readFile(join(companionDir, 'package.json'), 'utf8')) as {
+      version: string
+    }
+  ).version
 /** a packaged companion, where one is named: its executable, not the checkout's Electron */
 const packaged = process.env.PS_DESKTOP_EXECUTABLE?.trim() || null
 const AUTH = process.env.PS_AUTH_URL ?? 'http://localhost:3003'
@@ -80,6 +91,9 @@ type Shell = Awaited<ReturnType<typeof startShell>>
  * — the same checks, against the same stack: a packaged companion speaks to
  * the app itself by default (src/main/installation.ts), so the development
  * stack's four addresses are handed to it here.
+ *
+ * Every directory this check makes holds a space in its name, as a Mac's does
+ * ("Application Support"): the agent's database once failed on one.
  */
 const startShell = async (
   scratch: string,
@@ -324,7 +338,7 @@ const signInFromTheWindow = async (shell: Shell, page: Page) => {
 
 test.describe('the shell as built', () => {
   test('is signed out at first; signing in brings the agent up, and signing out ends it', async () => {
-    const scratch = await mkdtemp(join(tmpdir(), 'ps-companion-signin-'))
+    const scratch = await mkdtemp(join(tmpdir(), 'ps companion-signin-'))
     const shell = await startShell(scratch)
     const { app, dataDir, userData } = shell
     try {
@@ -421,7 +435,7 @@ test.describe('the shell as built', () => {
       expect(up).toMatchObject({
         supervisor: { phase: 'running' },
         identity: { state: 'signed-in', user: { email: EMAIL } },
-        app: { dataDir, version: '0.0.1' },
+        app: { dataDir, version: await versionOfThePackage() },
       })
       expect(up.supervisor.status!.user!.email).toBe(EMAIL)
       const agent = up.supervisor.status!.pid
@@ -614,7 +628,7 @@ test.describe('the shell as built', () => {
   })
 
   test('lists a refused edit with the server’s words; its geometry can be kept, and it is discarded only when asked', async () => {
-    const scratch = await mkdtemp(join(tmpdir(), 'ps-companion-edit-'))
+    const scratch = await mkdtemp(join(tmpdir(), 'ps companion-edit-'))
     const shell = await startShell(scratch)
     const { app } = shell
     let seen: Awaited<ReturnType<typeof browserAllows>> | null = null
@@ -730,7 +744,7 @@ test.describe('the shell as built', () => {
   })
 
   test('removes the local data on request — asked about the edit that waits — and the agent comes up anew', async () => {
-    const scratch = await mkdtemp(join(tmpdir(), 'ps-companion-remove-'))
+    const scratch = await mkdtemp(join(tmpdir(), 'ps companion-remove-'))
     const shell = await startShell(scratch)
     const { app, dataDir } = shell
     let seen: Awaited<ReturnType<typeof browserAllows>> | null = null
@@ -813,7 +827,7 @@ test.describe('the shell as built', () => {
   })
 
   test('keeps the sign-in for the computer: it comes back signed in after a quit, and is signed out once it was ended on the server', async () => {
-    const scratch = await mkdtemp(join(tmpdir(), 'ps-companion-return-'))
+    const scratch = await mkdtemp(join(tmpdir(), 'ps companion-return-'))
     const first = await startShell(scratch)
     try {
       // nothing to keep it in: the session's sign-in only, the test below
@@ -914,7 +928,7 @@ test.describe('the shell as built', () => {
   })
 
   test('with no secure place for the sign-in, it is kept for the session only', async () => {
-    const scratch = await mkdtemp(join(tmpdir(), 'ps-companion-session-'))
+    const scratch = await mkdtemp(join(tmpdir(), 'ps companion-session-'))
     // Linux without a secret service: Electron's fallback key is no secret
     const shell = await startShell(scratch, { PS_PASSWORD_STORE: 'basic' })
     const { app, userData } = shell
@@ -950,7 +964,7 @@ test.describe('the shell as built', () => {
   })
 
   test('refuses the data of another account, and wipes nothing', async () => {
-    const scratch = await mkdtemp(join(tmpdir(), 'ps-companion-foreign-'))
+    const scratch = await mkdtemp(join(tmpdir(), 'ps companion-foreign-'))
     const shell = await startShell(scratch)
     const { app, dataDir } = shell
     try {
@@ -1031,7 +1045,7 @@ test.describe('the shell as built', () => {
   })
 
   test('says so while another agent holds the data directory, and starts anew once it is gone', async () => {
-    const scratch = await mkdtemp(join(tmpdir(), 'ps-companion-held-'))
+    const scratch = await mkdtemp(join(tmpdir(), 'ps companion-held-'))
     // this test is the other agent: it holds the data directory before the
     // shell comes
     const release = await acquireLock(join(scratch, 'data'))
@@ -1066,7 +1080,7 @@ test.describe('the shell as built', () => {
   })
 
   test('ends on the signal a logout sends, signed out — with no agent to end first', async () => {
-    const scratch = await mkdtemp(join(tmpdir(), 'ps-companion-signal-'))
+    const scratch = await mkdtemp(join(tmpdir(), 'ps companion-signal-'))
     const shell = await startShell(scratch)
     const pid = shell.app.process().pid!
     try {
@@ -1092,7 +1106,7 @@ test.describe('the shell as built', () => {
   // the main process decided; the pages the browser is shown follow the
   // browser itself.
   test('speaks German — signed out and signed in, with QGIS’s own labels', async () => {
-    const scratch = await mkdtemp(join(tmpdir(), 'ps-companion-de-'))
+    const scratch = await mkdtemp(join(tmpdir(), 'ps companion-de-'))
     const shell = await startShell(scratch, { PS_LANGUAGE: 'de' })
     const { app, dataDir } = shell
     let seen: Awaited<ReturnType<typeof browserAllows>> | null = null
@@ -1204,7 +1218,7 @@ test.describe('the shell as built', () => {
   })
 
   test('speaks French where the desktop does — signed out', async () => {
-    const scratch = await mkdtemp(join(tmpdir(), 'ps-companion-fr-'))
+    const scratch = await mkdtemp(join(tmpdir(), 'ps companion-fr-'))
     const shell = await startShell(scratch, { PS_LANGUAGE: 'fr' })
     const { app } = shell
     try {
