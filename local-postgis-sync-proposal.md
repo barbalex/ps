@@ -1498,16 +1498,15 @@ signed, and no installer was installed by a package manager.
   LF with CRLF on Windows. `companion/test/packaging.test.ts` holds the
   line. Seen here in a checkout made the way Windows makes one: before, its
   3,276 text files differ from this checkout's, and the agent's entry is the
-  Windows installer's, byte for byte; since, none does. The pre-release's
-  Windows installer keeps its CRLF; the workflow's Windows build since is
-  the next run's to see.
+  Windows installer's, byte for byte; since, none does — and in the
+  workflow's first run since, the Windows build carries the Linux build's
+  456 app files, byte for byte. The pre-release's Windows installer keeps
+  its CRLF.
 - **Not yet.** An install by a package manager — the sandbox on —, which
   needs the administrator's hand; the dmg's and the exe's app started by
   anyone; signing and notarization; "update needed" when the server refuses
-  a shape, for the server sends no marker for it yet; the line about a newer
-  companion in the window, which needs a second release; and the workflow's
-  Windows build since `.gitattributes` names LF, held against the Linux
-  build's file for file.
+  a shape, for the server sends no marker for it yet; and the line about a
+  newer companion in the window, which needs a second release.
 
 ### C. Supported release (5–8 days)
 

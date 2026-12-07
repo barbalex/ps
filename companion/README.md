@@ -411,10 +411,11 @@ the macOS ones LF: Windows checks a text file out with its own ending. So
 the repository is checked out with LF on every system since
 (`.gitattributes`: `* text=auto eol=lf`) — all of it, for the SQL mirrored
 into the companion is held to the app's byte for byte —, and
-`test/packaging.test.ts` holds the line. Seen here in a checkout made the
-way Windows makes one: its files are this checkout's, byte for byte. The
-next release's app is the same bytes on all three; this one's Windows
-installer keeps its CRLF.
+`test/packaging.test.ts` holds the line. Seen twice: in a checkout made
+here the way Windows makes one — its files are this checkout's, byte for
+byte —, and in the workflow's first run since, whose Windows build carries
+the same 456 app files as its Linux one. The next release's app is the same
+bytes on all three; this one's Windows installer keeps its CRLF.
 
 **Not signed.** Windows shows SmartScreen's "unrecognized app" (More info →
 Run anyway); macOS Gatekeeper refuses at first — System Settings → Privacy &
@@ -750,11 +751,6 @@ process the state in words and the bridge (the same two hold it).
   an older companion the release's page on Linux, the dmg on Apple Silicon
   and the exe on Windows on x64. The window's line was not seen yet: it
   needs a second release.
-- **The same bytes on all three systems**: since `.gitattributes` names LF
-  for every system (Installers), a checkout made here the way Windows makes
-  one holds this checkout's files, byte for byte. Not seen yet: the
-  workflow's Windows build since, held against the Linux build's file for
-  file — the next run's.
 - **What ships**: Electron with every language it comes with; the packages
   under Apache-2.0 and MIT, and PostGIS under GPL-2.0-or-later, inside
   `@electric-sql/pglite-postgis` — for the owner to look at before a
