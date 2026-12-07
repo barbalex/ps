@@ -7,6 +7,7 @@ import {
   signIn,
 } from '../../modules/authClient.ts'
 import type { OAuthErrorKind } from '../../modules/signInError.ts'
+import { addressOfNext, whereNext } from '../../modules/whereNext.ts'
 import styles from './Auth.module.css'
 
 type SsoProps = {
@@ -90,9 +91,17 @@ export const Sso = ({
     setIsLoading(true)
 
     try {
+      // the provider's round trip ends where this sign-in was asked to go on
+      // to: a page of this app — or, for a desktop companion's sign-in, the
+      // auth server, where its consent page waits. This app's origin in
+      // front of that address is not one: the auth server refuses it.
+      const next = whereNext(redirectTo, {
+        app: window.location.origin,
+        auth: getAuthBaseUrl(),
+      })
       const result = await signIn.social({
         provider,
-        callbackURL: `${window.location.origin}${redirectTo}`,
+        callbackURL: addressOfNext(next, window.location.origin),
         // a failed sign-in comes back to this page, which explains it
         errorCallbackURL: `${window.location.origin}${window.location.pathname}?redirect=${encodeURIComponent(redirectTo)}`,
       })

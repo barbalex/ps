@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 
-import { whereNext } from '../src/modules/whereNext.ts'
+import { addressOfNext, whereNext } from '../src/modules/whereNext.ts'
 
 // Where a signed-in user goes on: this app's paths, the auth server's
 // request, and nothing else.
@@ -75,4 +75,27 @@ it('goes with whatever origins it is given', () => {
   expect(
     whereNext('http://localhost:3003/x', { app: '', auth: 'x' }),
   ).toBeNull()
+})
+
+it("is one address for the auth server, as a provider's round trip ends there", () => {
+  const asked =
+    'https://auth.promote-species.app/auth/desktop/authorize?redirect_uri=http%3A%2F%2F127.0.0.1%3A49152%2Fcallback&state=abc'
+  // a desktop companion's sign-in: the auth server's address, whole. With
+  // this app's origin in front of it, the auth server refuses the callback —
+  // found on 7 December 2026, with Google, on a Mac
+  expect(addressOfNext(whereNext(asked, origins), origins.app)).toBe(asked)
+  // a page of this app: its origin in front, the search kept
+  expect(
+    addressOfNext(
+      whereNext('/data/projects?onlyForm=false', origins),
+      origins.app,
+    ),
+  ).toBe('https://promote-species.app/data/projects?onlyForm=false')
+  // nowhere to go on to: the first page after a sign-in
+  expect(
+    addressOfNext(whereNext('https://evil.example/', origins), origins.app),
+  ).toBe('https://promote-species.app/data/projects')
+  expect(addressOfNext(null, origins.app)).toBe(
+    'https://promote-species.app/data/projects',
+  )
 })

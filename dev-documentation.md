@@ -3842,7 +3842,7 @@ shell".
 | The flow | `backend/auth/desktopSignInCore.mjs` — the paths, the consent page, the credential; no Express and no driver, so the tests run it against PGlite |
 | The wiring | `backend/auth/desktopSignIn.mjs` — Express router at `/auth/desktop`, its limits; mounted in `backend/auth/server.mjs` before better-auth's catch-all |
 | Mirrored | both files to `backend-dev/auth/` by `npm run sync-sql` (named in `scripts/sync-sql.mjs`) |
-| The hand-over | `src/modules/whereNext.ts`, used by `src/components/Auth/index.tsx` |
+| The hand-over | `src/modules/whereNext.ts` — used by `src/components/Auth/index.tsx`, and since 7 December 2026 by `Sso.tsx` for the address a provider's round trip ends at (`addressOfNext`) |
 | The settings card | `src/formsAndLists/settings/DesktopCompanions.tsx`, `src/modules/desktopCompanions.ts`; its words are `settings.desktopCompanions.*` |
 | The vault | `companion/src/main/vault.ts`, `companion/src/main/identity.ts` |
 | The model | `src/models/public/AuthDesktopDevices.ts` (generated) |
@@ -3891,6 +3891,17 @@ is seen in a real browser before a change to it is called done.**
   under `form-action 'self'` Chromium blocked it. The consent page's policy
   names the one loopback this sign-in asked for beside itself:
   `form-action 'self' http://127.0.0.1:<port>` (`pagePolicy`).
+- **With a provider, the way back was this app's origin in front of the auth
+  server's address.** `Sso.tsx` built `callbackURL` as
+  `window.location.origin + redirectTo`: right for a page of the app, wrong
+  for the hand-over — `https://promote-species.apphttps://auth…`, which
+  better-auth refuses with `Invalid callbackURL` (403). The password
+  sign-in passed `redirectTo` as it was, and the shell's check plays the
+  browser's part below the app's page: neither saw it. The owner did, on
+  7 December 2026, on a Mac — signed out of the app in that browser, and
+  Google's button. Since, both buttons take `addressOfNext(whereNext(…))`:
+  seen failing and passing in a real Chromium on the dev stack, and by
+  request against the dev auth server — 403 before, Google's address after.
 - Behind both stands the page's own secret: the code is in its form, and a
   page of another site cannot know it.
 
@@ -3992,6 +4003,12 @@ only where the answer carries none.
   where the default browser opens — 22 checks — and QGIS's run-through
   through that agent (the proposal, §12, "State of phase B"). Firefox and
   Safari were not run.
+- Real, since 7 December 2026: the app's sign-in page in a real Chromium
+  with a companion's sign-in waiting at the auth server. Google's and
+  Microsoft's buttons hand the auth server its own address (200, and the
+  browser goes on to the provider's page); the same check, before the fix,
+  `Invalid callbackURL`. What follows the provider's page is the owner's
+  hand, after the web app's deploy.
 - Production, on 5 December 2026, after the deploys — without an account:
   health; the companions' list answered 401; a signed-out browser was sent
   to the app's sign-in with the way back; the page that says no, in German;
