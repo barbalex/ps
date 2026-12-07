@@ -1156,6 +1156,26 @@ ID; a place recipe with no output falls back to the existing project rule.
   on an existing database to install the two imported apflora recipes. It
   refuses to change a level if any existing label would differ, and does not
   replace a designer's existing recipe. Fresh databases run it after the seed.
+- Value lists' order and check taxa's data (`04_apfloraValueFields.sql`): back
+  up, apply the file on an existing database — four `ADD COLUMN IF NOT
+  EXISTS`; the history parents propagate the columns to their partitions —,
+  and notify PostgREST to reload its schema. Fresh databases get the columns
+  from `createTables`. Deploy it before a frontend whose shapes name `sort`:
+  **on 5 December 2026 it was not**, and from the release of 0.1.199 that day
+  production's `list_values` shape answered 400 ("The following columns are
+  not found on the table: sort"). Found by the owner on 7 December 2026, after
+  a hard reload; applied then, a dump first
+  (`/root/ps-backup-20261207-1443-before-apflora-value-fields.dump`), and
+  production's tables, columns, functions, triggers and views were compared
+  with the dev database's before and after: these four columns were the whole
+  difference. The comparison is one read of `information_schema.columns` (and
+  of `pg_proc`, `pg_trigger`, `pg_get_viewdef`) on each side — worth running
+  before every frontend release. The same comparison found the dev database
+  of one machine behind the file on `ps_label_from_recipe` — one line, the
+  `default` of a column part —: `08_labelRecipes.sql` was re-applied there
+  on 7 December 2026, a dump first and rehearsed on a copy. A dev database
+  is an existing database too; `npm run sync-sql` mirrors the files and
+  applies none.
 - Backend: the init SQL is idempotent and heals the rename — `04` renames
   `filtered_views` → `table_views` (table, pk column, constraint, indexes),
   adds `field_group_id` and creates `field_groups`; `05` renames
