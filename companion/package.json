@@ -11,6 +11,7 @@
     "desktop": "electron-vite dev --",
     "build": "electron-vite build",
     "shell": "electron .",
+    "desktop:entry": "node scripts/desktopEntry.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.web.json",
     "test": "vitest run",
     "test:desktop": "npm run build && playwright test -c playwright.config.ts",

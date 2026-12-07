@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=PS GIS companion
+Comment=A synced copy of your promote-species.app data on this computer, for your GIS
+Exec=ps-gis-companion
+Icon=ps-gis-companion
+Categories=Science;Geography;
+StartupWMClass=ps-gis-companion
+StartupNotify=true

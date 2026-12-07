@@ -139,6 +139,19 @@ does — nothing of it is bundled, and `npm start` is unchanged.
   Closing the window is not quitting — the agent goes on serving a GIS. It
   ends with Quit — the tray's, the desktop's own, or the signal a logout
   sends — and that ends the agent first.
+- **In the task manager, on Linux, it is "PS GIS companion", not "electron".**
+  A window manager titles a window by the desktop entry its class matches,
+  and a checkout's Electron asks for its binary's name. The main process
+  names the entry `ps-gis-companion` (`app.setDesktopName`,
+  `src/main/index.ts`) — the window's class and Wayland app id since, and
+  nothing else changes: not where the user data lives (`app.setName` would
+  move it, and is not used). An installer ships the entry of that name
+  (`build/ps-gis-companion.desktop`). From a checkout, put a copy where the
+  desktop looks, once: `npm run desktop:entry -- --no-sandbox`, the
+  arguments being the shell's — it starts the built shell; `npm run
+desktop:entry -- --remove` takes it away. Without the entry, the task
+  manager says "ps-gis-companion". On macOS and Windows a checkout's window
+  is still the Electron's; the installers name it.
 - **The window** says what the companion is for, shows who is signed in, or
   why nobody is, and the state and, where there is one, the agent's own
   reason; the sync's progress, errors, the service when it was not reached,
@@ -530,7 +543,7 @@ src/main/      the Electron main process: the supervisor, the identity, the vaul
                dataRemoval.ts starts the agent's one run over the data directory; state.ts puts the agent's state into words, and decides the language once per process
 src/renderer/  the window (React, plain CSS); texts.ts has every word in English, texts.de.ts, texts.fr.ts and texts.it.ts the same in full; remember.ts the one thing the window keeps between its starts
 src/shared/    generated: the files `npm run sync-sql` mirrors here. Never edited by hand
-build/         the icons, from the application's rose (scripts/icons.py)
+build/         the icons, from the application's rose (scripts/icons.py); the desktop entry for Linux
 test/          the unit tests; test/desktop the shell's check
 testing/       the ArcGIS Pro tester's guide, in English and in German
 ```

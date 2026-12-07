@@ -71,6 +71,18 @@ else if (passwordStore === 'basic')
   app.commandLine.appendSwitch('password-store', 'basic')
 
 /**
+ * What the window is called on the desktop (Linux): a window manager titles
+ * a window by the desktop entry its class matches — and the task manager
+ * said "electron", the name of a checkout's binary. Since, the window asks
+ * for `ps-gis-companion` as its class and as its Wayland app id. Nothing
+ * else changes with it — not where the user data lives. An installer ships
+ * the entry of that name (build/ps-gis-companion.desktop); a checkout puts
+ * a copy where the desktop looks, once (`npm run desktop:entry`, README,
+ * "The shell") — without one, the task manager says "ps-gis-companion".
+ */
+app.setDesktopName('ps-gis-companion.desktop')
+
+/**
  * The agent as the supervisor sees it: Electron's own binary as the Node it
  * brings — one runtime for both — started with a channel, its output to the
  * log. It runs from its files as the script does; nothing of it is bundled.
