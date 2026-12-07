@@ -450,8 +450,10 @@ it, none of it installed:
   0.1.1.
 - The exe holds the same file, byte for byte, and its app says 0.1.1.
 - The same bytes on every system, seen in a release: the Windows app's 456
-  files are the Linux deb's, byte for byte, and no text file of them
-  carries CRLF.
+  files are the Linux deb's, byte for byte. No text file of the app's own
+  carries CRLF; seven of one package do — `@microsoft/fetch-event-source`
+  —, as the package ships them, on every system alike. (Until 0.1.2 was
+  read, this said that no text file of them did.)
 - The rpm: `ps-companion` 0.1.1-1, 538 files, every one agreeing with the
   digest in its header; the database file as this checkout's.
 - Every checksum in `SHA256SUMS` agrees with its file, and the sha512 in
@@ -460,6 +462,30 @@ it, none of it installed:
   finds nothing newer for 0.1.1, and for a 0.1.0 companion the release's
   page on Linux, the dmg on Apple Silicon and the exe on Windows on x64;
   each address answers.
+
+The third is `companion-v0.1.2`, of 7 December 2026: a layer per project,
+subproject and place level (Connect a GIS), and the tray's image at the menu
+bar's size on a Mac (The shell). What was read of it, none of it installed:
+
+- The deb holds every file under the agent's and the shell's `src/` — 44 —
+  as this checkout's, byte for byte, and its build of the main process, of
+  the preload and of the window is this checkout's; its app says 0.1.2. In
+  the schema shipped, the rule is the new one — three functions and the
+  state table —, and the three-argument function of before only in the
+  line that drops it.
+- The dmg holds the same three agent files, the main process's build and
+  the window's script, byte for byte, and its app says 0.1.2.
+- The exe holds the same app as the deb: 456 files, byte for byte, none
+  only on one side; its app says 0.1.2.
+- The rpm: `ps-companion` 0.1.2-1, 538 files, every one agreeing with the
+  digest in its header; the agent's files and the build as this checkout's;
+  its install script is the deb's.
+- Every checksum in `SHA256SUMS` agrees with its file, and the sha512 in
+  each of the three update files is its file's.
+- The main process's release check finds nothing newer for 0.1.2, and for
+  a 0.1.1 companion the release's page on Linux, the dmg on Apple Silicon
+  and the exe on Windows on x64; each address answers, with the published
+  file's size.
 
 **Not signed.** Windows shows SmartScreen's "unrecognized app" (More info →
 Run anyway); macOS Gatekeeper refuses at first — System Settings → Privacy &
@@ -882,21 +908,24 @@ process the state in words and the bridge (the same two hold it).
   and 0.1.0 published, until the update to 0.1.0. With `companion-v0.1.1`
   published, the installed 0.1.0 companions say so at their next ask: seen
   by the owner on macOS the same day ("it tells me of new download"); on
-  Windows and on Linux still to see.
+  Windows and on Linux still to see. With `companion-v0.1.2` published,
+  the installed 0.1.1 companions say so at their next ask — on no system
+  seen yet.
 - **The tray on macOS**: its image is the menu bar's size since 7 December
   2026 — by the owner's eye too large with `companion-v0.1.1`, nearly three
   times the bar's height (The shell). Made here under Electron and looked
-  at in the pictures it gives; by the owner's eye since, still to see.
+  at in the pictures it gives; `companion-v0.1.2` carries it; by the
+  owner's eye since, still to see.
 - **A layer per subproject**: made on 7 December 2026, by the owner's word
   from Windows — `apflora_migrated_populations` was offered, one layer for
-  every species (Connect a GIS). Measured here with 586 subprojects and
-  32,000 places, in a database of a script's; the real QGIS's browser
-  lists the 1,178 views such a database has — in 11 seconds, every layer
-  looked at loading —, against a database of a script's too. By the
-  owner's hand, on the owner's account — every species of
-  `apflora_migrated`, more than a thousand in the browser's list, which has
-  no way to look for one: whether that needs a search, the owner's use will
-  say —, still to see.
+  every species (Connect a GIS); `companion-v0.1.2` carries it. Measured
+  here with 586 subprojects and 32,000 places, in a database of a script's;
+  the real QGIS's browser lists the 1,178 views such a database has — in
+  11 seconds, every layer looked at loading —, against a database of a
+  script's too. By the owner's hand, on the owner's account — every species
+  of `apflora_migrated`, more than a thousand in the browser's list, which
+  has no way to look for one: whether that needs a search, the owner's use
+  will say —, still to see.
 - **What ships**: Electron with every language it comes with; the packages
   under Apache-2.0 and MIT, and PostGIS under GPL-2.0-or-later, inside
   `@electric-sql/pglite-postgis` — for the owner to look at before a

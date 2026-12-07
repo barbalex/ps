@@ -1575,9 +1575,12 @@ signed. Installed by the owner on 7 December 2026, on all three systems
   agent's data directory (part 2). Read here, none of it installed: the
   dmg and the exe hold the agent's `database.ts` as this checkout's, byte
   for byte — the path as it is —, and each app says 0.1.1; the Windows
-  app's 456 files are the Linux deb's, byte for byte, with no CRLF in a
-  text file of them — the first release since the line in
-  `.gitattributes`; the rpm's 538 files agree with their digests; every
+  app's 456 files are the Linux deb's, byte for byte — the first release
+  since the line in `.gitattributes` —, with no CRLF in a text file of the
+  app's own; seven of one package, `@microsoft/fetch-event-source`, carry
+  it, as the package ships them on every system alike (found reading
+  0.1.2: until then this said that no text file did); the rpm's 538 files
+  agree with their digests; every
   checksum in `SHA256SUMS` agrees with its file. The main process's
   release check, its module run by a script here, finds nothing newer for
   0.1.1, and for a 0.1.0 companion the dmg on Apple Silicon and the exe on
@@ -1646,10 +1649,26 @@ signed. Installed by the owner on 7 December 2026, on all three systems
   GIS's browser's list, which has no way to look for one — whether that
   needs a search, the owner's use will say. The window's list of the layers
   scrolls over as many.
+- **The third pre-release (2026-12-07): `companion-v0.1.2`**, for the
+  layers per project, subproject and place level (above) and the tray's
+  image on a Mac (part 3). Read here, none of it installed: the deb holds
+  every file under `src/` — 44 — and its whole build as this checkout's,
+  byte for byte, and its app says 0.1.2; the schema shipped has the rule's
+  three functions and the state table, and the three-argument function of
+  before only in the line that drops it; the dmg holds the agent's three
+  files, the main process's build and the window's script, byte for byte;
+  the Windows app's 456 files are the Linux deb's, byte for byte; the
+  rpm's 538 files agree with their digests, and its install script is the
+  deb's; every checksum in `SHA256SUMS` and every sha512 in the three
+  update files is its file's; the main process's release check finds
+  nothing newer for 0.1.2, and for a 0.1.1 companion the release's page
+  on Linux, the dmg on Apple Silicon and the exe on Windows on x64, each
+  address answering.
 - **Not yet.** The agent up by the owner's hand on macOS and on Windows,
   since the fix — `companion-v0.1.1` carries it; the tray's image on a Mac
-  as sized for the menu bar since, by the owner's eye; the rpm, installed
-  by nobody; signing and notarization;
+  as sized for the menu bar since, by the owner's eye — `companion-v0.1.2`
+  carries it —; the layers per subproject by the owner's hand, in the same
+  release; the rpm, installed by nobody; signing and notarization;
   "update needed" when the server refuses a shape, for the server sends no
   marker for it yet; and the line about a newer companion in the window by
   anyone's eye — it was there to see on the owner's Linux for a while, with
@@ -2014,6 +2033,15 @@ result. The estimates are judgments.
 
 ## History
 
+- **2026-12-07, the third pre-release: `companion-v0.1.2`**, for the
+  layers per project, subproject and place level and the tray's image on a
+  Mac. Read here, none of it installed: the deb, the dmg and the exe hold
+  the agent's files and the build as this checkout's, byte for byte; the
+  rpm's files agree with their digests; the checksums and the update
+  files' digests are the files'; a 0.1.1 companion finds 0.1.2 on every
+  system. Found on the way: seven text files of one package carry CRLF —
+  as the package ships them, on every system alike; the record of the
+  second pre-release said that no text file did, and is corrected.
 - **2026-12-07, the layers per project, subproject and place level.** By
   the owner's word from Windows: `apflora_migrated_populations` was
   offered, one layer for every species. Since, a layer is a subproject's,
