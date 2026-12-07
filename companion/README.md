@@ -487,6 +487,19 @@ bar's size on a Mac (The shell). What was read of it, none of it installed:
   and the exe on Windows on x64; each address answers, with the published
   file's size.
 
+**0.1.2 does not start on a database that 0.1.1 made** — found by the owner
+on Linux the evening it was published. The window said `cannot change name
+of view column "level" to "subproject_id"`, and the agent was not started.
+The three views the layers read (`ps_gis.places_current`, `actions_current`,
+`checks_current`) had gained a column, the row's subproject, in the middle
+of two of them — and `CREATE OR REPLACE VIEW` adds a column at the end only
+(Connect a GIS). Every check before the release ran on an empty data
+directory, and the one test of an earlier companion wrote its rows onto the
+new views: no check had applied the file over what the release before left.
+The database is as 0.1.1 left it, for the file's statements hold in one
+transaction. Until the next release a companion with data from before
+starts only over an empty data directory: remove the local data first.
+
 **Not signed.** Windows shows SmartScreen's "unrecognized app" (More info →
 Run anyway); macOS Gatekeeper refuses at first — System Settings → Privacy &
 Security → Open Anyway is the way — and may ask for the keychain's password
@@ -563,6 +576,15 @@ and the first, which makes the views, 2.3 seconds — a round that looked at
 every view whatever had changed took 1.7 seconds each time. The window's list
 of the layers is read from the system catalogs: through `information_schema`
 it took a quarter of a minute.
+
+**The views the layers read.** Every layer reads one of three views of
+`ps_gis` — `places_current`, `actions_current`, `checks_current` —, a synced
+row next to its edit. The schema file is applied over the database as it is
+on every start, and makes these three through `ps_gis.replace_view`: a view
+is replaced, and made anew only where its columns would change — then with
+the layers that read it, which the first round makes again under their
+names. A new column goes last, so a database of the companion before is
+replaced in place and keeps its layers (Installers).
 
 A view has no declared primary key, so name the key column when adding the
 layer (in QGIS: the connection dialog's "Primary key", or the layer's data
@@ -699,7 +721,10 @@ directory whose path holds a space (`test/database.test.ts`); the layers,
 one per project, subproject and place level — made where rows are, kept
 while the app still names them, cut to what each view's ending leaves,
 numbered where they read alike, and brought in line by a round that asks
-first whether anything changed (`test/fieldViews.test.ts`); the window's
+first whether anything changed (`test/fieldViews.test.ts`); the schema
+applied over a database an earlier companion made — as 0.1.1 left one, and
+as 0.1.2 left one on empty data —, and over one of this companion's own,
+which it leaves as it is (`test/gis.test.ts`); the window's
 cards rendered in Node (`test/renderer/`); what an installed companion is
 told, and whether a newer one exists (`test/main/installation.test.ts`,
 `update.test.ts`, and the asking in `app.test.ts`); the image the tray is
@@ -800,6 +825,27 @@ reads is the largest,
 browser check over the 22 layers the preview user has, each looked at and
 loading. With 1,178 views, in a database of a script's, the browser lists
 them in 11 seconds (Connect a GIS).
+
+A third ran for the start over an earlier companion's database (7 December
+2026, Installers): the agent of `companion-v0.1.1`, from a worktree at the
+tag, signed in as the preview user and synced into a directory of a
+script's, and was stopped; the agent of this checkout opened the same
+directory — the layers of 0.1.1 dropped, a subproject's made, listening 2.3
+seconds after the start —, and the browser check passed over its 22 layers.
+The owner's own database was opened too, as a copy and with counts printed
+only: the first round took 141 ms there, for that directory holds five
+subprojects. With 586 species and 1,177 layers, in a database of a script's
+— made by the 0.1.1 code itself —, the first round takes 2.5 seconds on a
+disk.
+
+The shell's check passed too, ten of ten, on the build with the fix — after
+eight of ten had timed out at "Syncing — 0 of 7 stages" for want of the
+development stack's sync proxy (`npm run caddy:proxy`), which nothing starts
+for the check. Since, the check does not start where the stack does not
+answer: before anything is launched it asks the auth server, PostgREST and
+the sync proxy, and names each that does not answer, with how it is started
+(`test/desktop/setup.ts`, the configuration's `globalSetup`). Seen with the
+proxy down — it names only the proxy, in a second — and with it up.
 
 ## Layout
 

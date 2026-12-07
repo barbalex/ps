@@ -1664,6 +1664,60 @@ signed. Installed by the owner on 7 December 2026, on all three systems
   nothing newer for 0.1.2, and for a 0.1.1 companion the release's page
   on Linux, the dmg on Apple Silicon and the exe on Windows on x64, each
   address answering.
+- **0.1.2 did not start on a database that 0.1.1 had made (2026-12-07, the
+  same evening) — by the owner's hand, on Linux.** The window said `cannot
+  change name of view column "level" to "subproject_id"`, and the agent was
+  not started. The three views the layers read — `ps_gis.places_current`,
+  `actions_current`, `checks_current` — had gained the row's subproject for
+  the layers per subproject, in the middle of two of them. The schema file
+  is applied over the database as it is on every start, and `CREATE OR
+  REPLACE VIEW` adds a column at the end only. Every check before the
+  release ran on an empty data directory, and the one test of an earlier
+  companion wrote its rows onto the new views: no check had applied the file
+  over what the release before left. The database was as 0.1.1 left it, for
+  the file's statements hold in one transaction. Since:
+  - The column goes last in the three, and the three are made through
+    `ps_gis.replace_view`: replaced, and only where the columns would
+    change made anew, with the layers that read them — a round makes those
+    again under their names, and drops what is written down with `IF
+    EXISTS`, for the start may have taken the view. A database of 0.1.0 or
+    0.1.1 is replaced in place and keeps its layers; one that 0.1.2 made on
+    empty data has the column before the level's in two of the views, and
+    those two are made anew.
+  - Seen failing first, in `companion/test/gis.test.ts`: a database as
+    0.1.1 left it — its views, a layer per project and level, the registry
+    without a subproject, no state, the three-argument `ps_gis.layer` — did
+    not open, with the owner's message; with the schema alone, a database
+    as 0.1.2 left one on empty data failed in its first round, dropping a
+    view the start had taken. Both pass since, and a database of the
+    companion's own keeps every view's oid over a start. The condition the
+    function catches is `invalid_table_definition` — probed, for it is not
+    the one that looked the part.
+  - The owner's database itself, a copy of it under `/tmp` and counts
+    printed only: the schema in 129 ms, nothing taken; the first round
+    141 ms, eleven layers made and the seven of 0.1.1 dropped; the rounds
+    after 3 ms. That directory holds five subprojects and 1,543 places.
+  - At that scale with the real code of each release before, each in a
+    worktree at its tag: a database 0.1.1 made with 586 species — the schema
+    20 ms in memory and 67 ms on a disk, the first round 2.4 and 2.5 seconds
+    for 1,177 layers, the rounds after 3 to 8 ms; one that 0.1.2 made on
+    empty data — the two layers of actions and checks made again in 0.8
+    seconds, the other 1,175 untouched.
+  - Whole, with real agents: the agent of 0.1.1 signed in as the preview
+    user on the development stack and synced a directory of a script's, and
+    was stopped; the agent of the checkout opened the same directory — the
+    layers of 0.1.1 dropped, a subproject's made, listening 2.3 seconds
+    after the start —, and QGIS's browser check passed over its 22 layers.
+    The shell's check passed over the build with the fix, ten of ten — after
+    eight of ten had timed out at "Syncing — 0 of 7 stages" for want of the
+    development stack's sync proxy, which nothing starts for that check.
+    Since, the check asks the stack before anything starts — the auth
+    server, PostgREST and the proxy — and does not start where an address
+    does not answer, naming it: seen with the proxy down, naming only it,
+    in a second.
+  - For the releases after: a test holds the shape of each release before
+    (CLAUDE.md, Desktop companion), and before a release the database the
+    release before made is opened by hand, with the agents of both.
 - **Not yet.** The agent up by the owner's hand on macOS and on Windows,
   since the fix — `companion-v0.1.1` carries it; the tray's image on a Mac
   as sized for the menu bar since, by the owner's eye — `companion-v0.1.2`
@@ -2033,6 +2087,17 @@ result. The estimates are judgments.
 
 ## History
 
+- **2026-12-07, the same evening: 0.1.2 did not start on a database that
+  0.1.1 had made.** By the owner's hand, on Linux: `cannot change name of
+  view column "level" to "subproject_id"`. The three views the layers read
+  had gained a column in the middle of two of them, and `CREATE OR REPLACE
+  VIEW` adds a column at the end only; every check before the release had
+  run on an empty data directory. Since, the column goes last and the three
+  are made through `ps_gis.replace_view`, which makes a view anew only where
+  its columns would change; a test opens a database as 0.1.1 left it and
+  one as 0.1.2 left one on empty data, and the owner's own database, a copy,
+  and those the real code of both releases made at 586 species were opened
+  by the fix (part B). The database was as 0.1.1 left it.
 - **2026-12-07, the third pre-release: `companion-v0.1.2`**, for the
   layers per project, subproject and place level and the tray's image on a
   Mac. Read here, none of it installed: the deb, the dmg and the exe hold
