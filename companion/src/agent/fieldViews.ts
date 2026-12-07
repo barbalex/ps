@@ -811,8 +811,12 @@ export const syncFieldViews = async (db: Sql): Promise<FieldViewsChange> => {
     recreated: [],
     dropped: [...dropped].sort(),
   }
+  // IF EXISTS: the start may have taken a view already — with the view it
+  // reads, where that had to be made anew for its columns
+  // (ps_gis.replace_view, sql/gis-schema.sql). What is written down of it
+  // stays till here.
   for (const view of change.dropped) {
-    await db.exec(`DROP VIEW gis.${view}`)
+    await db.exec(`DROP VIEW IF EXISTS gis.${view}`)
     await db.exec(`DELETE FROM ${registry} WHERE view_name = '${quote(view)}'`)
   }
 

@@ -215,8 +215,30 @@ ALTER TABLE ps_gis.gis_layers ADD COLUMN IF NOT EXISTS subproject_id uuid;
 -- project, subproject and level, and filter on these — a plain comparison
 -- for every row, where the name of the layer is made once per view
 -- (ps_gis.layer).
+-- These three are made through ps_gis.replace_view, and a new column goes
+-- last. They are not what a GIS project is saved against, and their columns
+-- changed once — the subproject came, on 7 December 2026. CREATE OR REPLACE
+-- VIEW adds a column at the end and refuses any other change; companion
+-- 0.1.2 put the column in the middle of two of them, and did not start on a
+-- database that 0.1.1 had made.
 
-CREATE OR REPLACE VIEW ps_gis.places_current AS
+-- Makes a view, or replaces it — except where its columns would change: then
+-- it goes, with what depends on it, the typed views that read it, and is
+-- made anew. Those are made again by the round after the start, under their
+-- names (fieldViews.ts).
+CREATE OR REPLACE FUNCTION ps_gis.replace_view(view_name text, definition text)
+RETURNS void LANGUAGE plpgsql AS $$
+BEGIN
+  EXECUTE format('CREATE OR REPLACE VIEW %s AS %s', view_name, definition);
+EXCEPTION
+  -- cannot change name of view column; cannot change data type of view column
+  WHEN invalid_table_definition THEN
+    EXECUTE format('DROP VIEW %s CASCADE', view_name);
+    EXECUTE format('CREATE VIEW %s AS %s', view_name, definition);
+  END
+$$;
+
+SELECT ps_gis.replace_view('ps_gis.places_current', $query$
 SELECT
   p.place_id,
   p.name,
@@ -241,9 +263,10 @@ LEFT JOIN public.subprojects s
   ON s.subproject_id = COALESCE(p.subproject_id, parent.subproject_id)
 LEFT JOIN public.projects pr ON pr.project_id = s.project_id
 LEFT JOIN ps_gis.geometry_edits e
-  ON e.table_name = 'places' AND e.row_id = p.place_id;
+  ON e.table_name = 'places' AND e.row_id = p.place_id
+$query$);
 
-CREATE OR REPLACE VIEW ps_gis.actions_current AS
+SELECT ps_gis.replace_view('ps_gis.actions_current', $query$
 SELECT
   a.action_id,
   a.date,
@@ -259,8 +282,8 @@ SELECT
   pr.name AS project,
   s.name AS subproject,
   pr.project_id,
-  s.subproject_id,
-  p.level
+  p.level,
+  s.subproject_id
 FROM public.actions a
 LEFT JOIN public.places p ON p.place_id = a.place_id
 LEFT JOIN public.places parent ON parent.place_id = p.parent_id
@@ -268,9 +291,10 @@ LEFT JOIN public.subprojects s
   ON s.subproject_id = COALESCE(p.subproject_id, parent.subproject_id)
 LEFT JOIN public.projects pr ON pr.project_id = s.project_id
 LEFT JOIN ps_gis.geometry_edits e
-  ON e.table_name = 'actions' AND e.row_id = a.action_id;
+  ON e.table_name = 'actions' AND e.row_id = a.action_id
+$query$);
 
-CREATE OR REPLACE VIEW ps_gis.checks_current AS
+SELECT ps_gis.replace_view('ps_gis.checks_current', $query$
 SELECT
   c.check_id,
   c.date,
@@ -286,8 +310,8 @@ SELECT
   pr.name AS project,
   s.name AS subproject,
   pr.project_id,
-  s.subproject_id,
-  p.level
+  p.level,
+  s.subproject_id
 FROM public.checks c
 LEFT JOIN public.places p ON p.place_id = c.place_id
 LEFT JOIN public.places parent ON parent.place_id = p.parent_id
@@ -295,7 +319,8 @@ LEFT JOIN public.subprojects s
   ON s.subproject_id = COALESCE(p.subproject_id, parent.subproject_id)
 LEFT JOIN public.projects pr ON pr.project_id = s.project_id
 LEFT JOIN ps_gis.geometry_edits e
-  ON e.table_name = 'checks' AND e.row_id = c.check_id;
+  ON e.table_name = 'checks' AND e.row_id = c.check_id
+$query$);
 
 -- The project area is polygons only: import_own_geometries refuses another type
 CREATE OR REPLACE VIEW gis.projects AS
