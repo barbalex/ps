@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-import type { DataReport, EditView } from '../agent/protocol.ts'
+import type { AgentStatus, DataReport, EditView } from '../agent/protocol.ts'
 import type { CompanionView } from '../main/bridge.ts'
 import type { IdentityState } from '../main/identity.ts'
 import type { LogLine } from '../main/logs.ts'
@@ -105,6 +105,39 @@ export const About = () => (
       <p key={part}>{emphasised(part)}</p>
     ))}
   </div>
+)
+
+/**
+ * What runs here, and where the agent's data lives — and, where a newer
+ * companion exists, the way to it: the window's other link out, which the
+ * desktop's browser opens (src/main/outside.ts).
+ */
+export const Footer = ({
+  app,
+  status,
+}: {
+  app: CompanionView['app']
+  status: AgentStatus | null
+}) => (
+  <footer className="muted">
+    <div>{texts.about(app)}</div>
+    {status !== null && (
+      <div>{texts.agent(status.pid, clock(status.startedAt))}</div>
+    )}
+    <div>{texts.dataDir(app.dataDir)}</div>
+    {app.update !== null && (
+      <div className="update">
+        {texts.updateReady(app.update.version)}{' '}
+        <a
+          href={app.update.address}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {texts.download}
+        </a>
+      </div>
+    )}
+  </footer>
 )
 
 export const App = ({ api }: { api: CompanionApi | undefined }) => {
@@ -414,14 +447,10 @@ export const App = ({ api }: { api: CompanionApi | undefined }) => {
                 <Log lines={lines} />
               </div>
 
-              {/* what runs here, and where the agent's data lives */}
-              <footer className="muted">
-                <div>{texts.about(view.app)}</div>
-                {status !== null && (
-                  <div>{texts.agent(status.pid, clock(status.startedAt))}</div>
-                )}
-                <div>{texts.dataDir(view.app.dataDir)}</div>
-              </footer>
+              <Footer
+                app={view.app}
+                status={status}
+              />
             </>
           }
         </>

@@ -1,2 +1,6 @@
 # the agent's local database (synced rows and pending edits) and its status
 data/
+
+# what `npm run dist` makes: the installers and the app unpacked beside them
+# (build/electron-builder.yml)
+release/

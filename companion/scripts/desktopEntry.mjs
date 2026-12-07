@@ -10,9 +10,10 @@ import { fileURLToPath } from 'node:url'
  *
  * A window manager titles a window by the desktop entry whose name is the
  * window's class (src/main/index.ts: app.setDesktopName) — so the task
- * manager says "PS GIS companion", not "electron". An installer ships the
- * entry (build/ps-gis-companion.desktop, with Exec=ps-gis-companion); from a
- * checkout this puts a copy where the desktop keeps a user's own entries,
+ * manager says "PS GIS companion", not "electron". An installer's entry is
+ * made by the packaging tool under that name (build/electron-builder.yml);
+ * build/ps-gis-companion.desktop says what it is, and from a checkout this
+ * puts a copy where the desktop keeps a user's own entries,
  * `$XDG_DATA_HOME/applications` — `~/.local/share/applications` —, with Exec
  * starting the built shell of this checkout (`npm run build` makes it) and
  * Icon its rose:

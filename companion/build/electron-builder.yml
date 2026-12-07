@@ -1,0 +1,96 @@
+# The PS GIS companion's installers — local-postgis-sync-proposal.md, §12 (B,
+# the fourth part), §13 and §14.
+#
+#   npm run dist                      what runs here: Linux, deb and rpm
+#   npm run dist -- --linux deb       one of them
+#   npm run dist -- --mac --win       on macOS and on Windows
+#
+# The shell is built first (`npm run build`; `dist` does it). A release is cut
+# from a tag only: .github/workflows/companion-installers.yml.
+
+appId: app.promote-species.companion
+productName: PS GIS companion
+
+# The agent is not bundled. It runs from its own files under the Node Electron
+# brings (companion/src/agent), and that Node reads no asar — so nothing is
+# packed into one, and `files` names what ships
+asar: false
+
+# named the same in every release, with no version in the name: the guide
+# links to releases/latest/download/<file> (§14)
+artifactName: ps-gis-companion-${os}-${arch}.${ext}
+
+files:
+  # the main process, the preload and the window, as electron-vite builds them
+  - dist/**
+  # the agent with its SQL, and the files mirrored from the app — read from
+  # disk at run time (companion/src/agent/paths.ts)
+  - src/agent/**
+  - src/shared/**
+  - build/icon.png
+  - build/tray.png
+
+directories:
+  # the packaged app in linux-unpacked/ (mac-*/win-*) and the installers
+  # beside it — ignored by git, ESLint and Prettier (companion/.gitignore)
+  output: release/dist
+  buildResources: build
+
+# where the installers are published (§14) — and where an installed companion
+# looks for a newer one (src/main/update.ts)
+publish:
+  provider: github
+  owner: barbalex
+  repo: ps
+
+linux:
+  # the executable and the desktop entry's name — the window's class too
+  # (src/main/index.ts, app.setDesktopName). The entry's file name follows
+  # desktopName in package.json
+  executableName: ps-gis-companion
+  syncDesktopName: true
+  category: Science;Geography;
+  # what a menu shows under the name, and what the package says of itself —
+  # for users, unlike package.json's description
+  synopsis: A synced copy of your promote-species.app data on this computer, for your GIS
+  description: >-
+    The PS GIS companion keeps a copy of your promote-species.app data in a
+    PostGIS database on this computer, kept synchronized, so that you edit
+    its geometries in QGIS or another GIS with your roles and permissions.
+  maintainer: Alexander Gabriel <669783+barbalex@users.noreply.github.com>
+  target:
+    # the install script of both makes Chromium's sandbox work: the helper
+    # setuid root where the kernel denies unprivileged user namespaces
+    # (Ubuntu 24.04 and later), and an AppArmor profile
+    - target: deb
+      arch: [x64]
+    - target: rpm
+      arch: [x64]
+
+# where a package manager lists it (Debian's sections)
+deb:
+  packageCategory: science/geography
+
+mac:
+  category: public.app-category.utilities
+  target:
+    - target: dmg
+      arch: [arm64]
+  # what the first signed build needs: the identity from CSC_LINK, the
+  # notarization from APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD and APPLE_TEAM_ID
+  # — and `notarize: true` (companion/README.md, "The shell")
+  hardenedRuntime: true
+  gatekeeperAssess: false
+
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+
+# per user, without administrator rights. The uninstaller leaves the local
+# data and the kept sign-in where they are
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  deleteAppDataOnUninstall: false

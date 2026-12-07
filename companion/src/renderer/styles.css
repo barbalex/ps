@@ -478,3 +478,13 @@ button:disabled {
 footer {
   font-size: 12px;
 }
+
+/* a newer companion exists: said in the footer, where the rest is quiet —
+   with the window's other link out, to the installer */
+.update {
+  color: var(--ink);
+}
+
+footer a {
+  color: inherit;
+}

@@ -26,6 +26,10 @@ import { texts } from '../../src/renderer/texts.ts'
  *   npm run build && npm run test:desktop    the development stack must run
  *   PS_DESKTOP_NO_SANDBOX=1                  where Chromium's sandbox cannot
  *                                            start (README, The shell)
+ *   PS_DESKTOP_EXECUTABLE=<path>             a packaged companion instead of
+ *                                            the checkout's Electron: what an
+ *                                            installer unpacks (README, The
+ *                                            shell)
  *
  * The sign-in is the browser's (local-postgis-sync-proposal.md, §8): the
  * tests take the browser's part. The address the shell opens is caught — its
@@ -49,6 +53,8 @@ import { texts } from '../../src/renderer/texts.ts'
  */
 
 const companionDir = process.cwd()
+/** a packaged companion, where one is named: its executable, not the checkout's Electron */
+const packaged = process.env.PS_DESKTOP_EXECUTABLE?.trim() || null
 const AUTH = process.env.PS_AUTH_URL ?? 'http://localhost:3003'
 const APP = 'http://localhost:5176'
 /** the development stack's preview user (CLAUDE.md, Dev login) */
@@ -69,6 +75,11 @@ type Shell = Awaited<ReturnType<typeof startShell>>
 /**
  * The shell over directories of its own, as `npm run shell` starts it — with
  * the desktop's own store for the sign-in (the head of this file).
+ *
+ * Where PS_DESKTOP_EXECUTABLE names a packaged companion, that one is started
+ * — the same checks, against the same stack: a packaged companion speaks to
+ * the app itself by default (src/main/installation.ts), so the development
+ * stack's four addresses are handed to it here.
  */
 const startShell = async (
   scratch: string,
@@ -76,16 +87,27 @@ const startShell = async (
 ) => {
   const dataDir = join(scratch, 'data')
   const app = await electron.launch({
+    ...(packaged === null ? {} : { executablePath: packaged }),
     args: [
       `--user-data-dir=${join(scratch, 'profile')}`,
       // a development checkout's Electron: its sandbox helper is not setuid
+      // — and an installer's, where a package manager did not install it
       ...(process.env.PS_DESKTOP_NO_SANDBOX === '1' ? ['--no-sandbox'] : []),
-      companionDir,
+      // the checkout's Electron is told what to start; a packaged one knows
+      ...(packaged === null ? [companionDir] : []),
     ],
     env: Object.entries({
       ...process.env,
       PS_LANGUAGE: 'en',
       PS_PASSWORD_STORE: 'auto',
+      ...(packaged === null ?
+        {}
+      : {
+          PS_AUTH_URL: AUTH,
+          PS_ELECTRIC_URL: 'https://localhost:3001/v1/shape',
+          PS_POSTGREST_URL: 'http://localhost:3002',
+          PS_APP_ORIGIN: APP,
+        }),
       ...env,
       PS_DATA_DIR: dataDir,
     }).reduce<Record<string, string>>((kept, [name, value]) => {
@@ -441,8 +463,9 @@ test.describe('the shell as built', () => {
       await page.locator('details.how summary').click()
       await expect(page.locator('details.how')).toHaveJSProperty('open', true)
 
-      // the tester's guide: the window's one link out. The desktop's browser
-      // is asked for exactly the address shown; the window stays where it is
+      // the tester's guide: one of the window's two links out. The desktop's
+      // browser is asked for exactly the address shown; the window stays
+      // where it is
       await catchTheBrowser(shell)
       const guide = page.locator('details.how a', { hasText: 'English' })
       expect(await guide.getAttribute('href')).toBe(

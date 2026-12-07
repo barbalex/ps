@@ -7,13 +7,14 @@ import type {
   EditView,
   LayerView,
 } from '../../src/agent/protocol.ts'
-import { About, StateBadge, Why } from '../../src/renderer/App.tsx'
+import { About, Footer, StateBadge, Why } from '../../src/renderer/App.tsx'
 import {
   signedOutWhy,
   speak,
   stateLine,
   type Language,
 } from '../../src/main/state.ts'
+import type { CompanionView } from '../../src/main/bridge.ts'
 import type { SupervisorView } from '../../src/main/supervisor.ts'
 import {
   Connections,
@@ -138,6 +139,7 @@ describe('every word, in every language', () => {
     ],
     agent: [4242, '10:00:00'],
     dataDir: ['/home/me/.ps-companion'],
+    updateReady: ['0.1.1'],
   }
 
   /** every number in the sample as this one — for the singular */
@@ -398,6 +400,18 @@ const GEOMETRIES = {
   it: 'geometrie',
 } as const
 
+/** a newer companion, and the link's word */
+const NEWER_VERSION = {
+  de: 'Eine neue Version ist bereit: 0.1.1',
+  fr: 'Une mise à jour est prête: 0.1.1',
+  it: 'Un aggiornamento è pronto: 0.1.1',
+} as const
+const DOWNLOAD = {
+  de: 'Herunterladen',
+  fr: 'Télécharger',
+  it: 'Scarica',
+} as const
+
 describe('the window in German, French and Italian', () => {
   it.each(others)(
     'says the cards in %s as it says them in English',
@@ -475,6 +489,46 @@ describe('the window in German, French and Italian', () => {
       )
       expect(behind).toContain(of.pending(2, false))
       expect(behind).toContain(of.sent(1))
+    },
+  )
+
+  it.each(others)(
+    'says a newer companion in %s — one line, with the way to it; and names the companion as it is named in every language',
+    (language) => {
+      speak(language)
+      const app = {
+        version: '0.1.0',
+        electron: '45.6.1',
+        node: '24.23.0',
+        platform: 'linux x64',
+        dataDir: '/home/me/.local/share/ps-companion/data',
+        language,
+        update: {
+          version: '0.1.1',
+          address:
+            'https://github.com/barbalex/ps/releases/tag/companion-v0.1.1',
+        },
+      } satisfies CompanionView['app']
+      const markup = renderToStaticMarkup(
+        <Footer
+          app={app}
+          status={null}
+        />,
+      )
+      const shown = words(markup)
+      // the line, and the word of the link — only in that link
+      expect(shown).toContain(NEWER_VERSION[language])
+      expect(shown.split('\n')).toContain(DOWNLOAD[language])
+      expect(markup).toContain(
+        `<a href="${app.update.address}" target="_blank" rel="noopener noreferrer">${DOWNLOAD[language]}</a>`,
+      )
+      // the name is the product's, in every language
+      expect(shown).toContain(`PS GIS companion 0.1.0 · Electron 45.6.1`)
+      // and nothing of another language's words
+      for (const other of others.filter((spoken) => spoken !== language)) {
+        expect(shown).not.toContain(NEWER_VERSION[other])
+        expect(shown).not.toContain(DOWNLOAD[other])
+      }
     },
   )
 

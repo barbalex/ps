@@ -185,8 +185,11 @@ export const it: Texts = {
     node: string
     platform: string
   }) =>
-    `Compagno ${app.version} · Electron ${app.electron} · Node ${app.node} · ${app.platform}`,
+    `PS GIS companion ${app.version} · Electron ${app.electron} · Node ${app.node} · ${app.platform}`,
   agent: (pid: number, startedAt: string) =>
     `Agente ${pid}, avviato alle ${startedAt}`,
   dataDir: (dir: string) => `Directory dei dati: ${dir}`,
+  /** esiste una versione più recente di questa — una riga, con il collegamento al suo programma di installazione */
+  updateReady: (version: string) => `Un aggiornamento è pronto: ${version}`,
+  download: 'Scarica',
 }

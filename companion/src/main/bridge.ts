@@ -3,6 +3,7 @@ import type { IdentityState } from './identity.ts'
 import type { LogLine } from './logs.ts'
 import type { Language } from './state.ts'
 import type { SupervisorView } from './supervisor.ts'
+import type { Release } from './update.ts'
 
 /**
  * What the window may ask of the main process — local-postgis-sync-proposal.md,
@@ -44,6 +45,12 @@ export type CompanionView = {
     dataDir: string
     /** the language the companion speaks — the main process decided it (index.ts), and the window follows */
     language: Language
+    /**
+     * A newer companion than this one, where the repository's releases hold
+     * one — asked by the main process (update.ts), so that the window says
+     * so. Null where there is none, and in a checkout, which does not ask.
+     */
+    update: Release | null
   }
 }
 

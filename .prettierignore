@@ -13,3 +13,6 @@ spike/postgis-socket/out
 
 # the desktop companion's local database (companion/.gitignore has it too)
 companion/data
+
+# the desktop companion's installers, as `npm run dist` makes them
+companion/release

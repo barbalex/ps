@@ -216,10 +216,14 @@ export const en = {
     node: string
     platform: string
   }) =>
-    `Companion ${app.version} · Electron ${app.electron} · Node ${app.node} · ${app.platform}`,
+    `PS GIS companion ${app.version} · Electron ${app.electron} · Node ${app.node} · ${app.platform}`,
   agent: (pid: number, startedAt: string) =>
     `Agent ${pid}, started at ${startedAt}`,
   dataDir: (dir: string) => `Data directory: ${dir}`,
+  /** a newer companion than this one exists — one line, with the link to its installer */
+  updateReady: (version: string) => `An update is ready: ${version}`,
+  /** the link's word: the desktop's browser gets the installer */
+  download: 'Download',
 }
 
 /** every word of the window, as the English has it — what each other language is, in full */
