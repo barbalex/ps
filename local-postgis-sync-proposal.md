@@ -405,24 +405,34 @@ Provide a generated, versioned `gis` schema:
   UUIDs. _Changed in phase B, part 3 (2026-12-05), by the owner's decision:_
   the names are for recognition, not for stability. A view is named for what
   it holds, and renamed when the app renames it — below.
-- One view per **project, place level and geometry type**, so that a GIS user
-  recognises their data at once — where one view per table and shape mixed
-  every project and level. For example, a project's places at a level, where
-  they are polygons, derive `ST_Multi(ST_CollectionExtract(geometry, 3))`
-  with an explicit 4326 type. One source UUID per row in each view; no ids
-  invented from result ordering. The name is the project's, then the level's
-  as that project configured it, then the shape: `apflora_populations_points`,
-  `apflora_sub_populations_points`, and for actions and checks the level's
-  singular — `apflora_population_actions_points`. A view exists only where
-  rows are: made when the first row of that project, level and shape arrives,
-  and kept while the level is configured or carried by any row. The rule for
+- One view per **project, subproject, place level and geometry type**, so
+  that a GIS user recognises their data at once — where one view per table
+  and shape mixed every project and level, and one per project and level, as
+  until 2026-12-07, mixed every subproject's: in apflora a subproject is a
+  species. _Changed in phase B, part 3 (2026-12-05) to a project's level, and
+  on 2026-12-07 to a subproject's, by the owner's decision._ For example, a
+  species' places at a level, where they are polygons, derive
+  `ST_Multi(ST_CollectionExtract(geometry, 3))` with an explicit 4326 type.
+  One source UUID per row in each view; no ids invented from result
+  ordering. The name is the project's, then the subproject's, then the
+  level's as that project configured it, then the shape:
+  `apflora_migrated_pulsatilla_vulgaris_sub_populations_points`, and for
+  actions and checks the level's singular. The parts are cut to what a
+  view's own ending leaves of 63 characters — beside `_points` a species'
+  name whole, beside `_checks_polygons` cut: no view is cut further than its
+  ending forces. A view exists only where rows are: made when the first row
+  of that project, subproject, level and shape arrives, and kept while the
+  level is configured and the subproject is there, or carried by any row —
+  a subproject the sync takes away takes its layers with it. The rule for
   names lives once, in the database (`ps_gis.layer`,
   `companion/src/agent/sql/gis-schema.sql`): the level's name in English
-  first, then German, French, Italian; lower case ASCII; at most 63
-  characters; `_2` where two projects read alike. A project or a level
-  renamed in the app renames its views in the sync's next round — a GIS
-  project saved with the old name shows that layer as missing until it is
-  added anew. That price was the owner's to choose, and was chosen.
+  first, then German, French, Italian; lower case ASCII; `_2` where two
+  layers read alike. A project, a subproject or a level renamed in the app
+  renames its views in the sync's next round — a GIS project saved with the
+  old name shows that layer as missing until it is added anew. That price
+  was the owner's to choose, and was chosen. With a layer per subproject
+  there are many views, and the round that brings them in line asks first
+  whether anything changed (§12, part 4, 7 December 2026).
 - The configurable fields as typed columns, with the parent and subproject
   labels (phase A). One column per field of places, actions and checks that is
   not obsolete: `f_` and the field's name, typed by the field's type —
@@ -678,8 +688,8 @@ promote-species.app (phase A); they are a later step.
 
 ### The editable views
 
-One typed view per project, place level and geometry type (§5), for example
-`gis.apflora_populations_polygons`:
+One typed view per project, subproject, place level and geometry type (§5),
+for example `gis.apflora_migrated_pulsatilla_vulgaris_populations_polygons`:
 
 - The row's UUID as key, the typed geometry, `updated_at`, the labels a GIS
   user needs (project, subproject, parent place), the fields as typed columns
@@ -1130,6 +1140,15 @@ there is no installer.
   `state.ts` and `bridge.ts`. The parity test holds the same on the text,
   and that the bridge and its answers cover the allowlist whole. Each ESLint
   rule was seen failing on a file written to break it.
+- **Found by the owner's eye (2026-12-07), on a Mac: the tray's rose stood
+  nearly three times the menu bar's height.** The tray hands the system its
+  64-pixel image; Linux's and Windows' trays scale that themselves, a Mac's
+  menu bar draws it at its own size, in points. Since, a Mac is given the
+  image at 16 points — a round item's weight next to the system's own —,
+  with 32 pixels for a Retina display (`src/main/tray.ts`, `trayImage`):
+  made under Electron on this machine and looked at in the pictures it
+  gives, and a test holds the sizing. By the owner's eye with the next
+  release still to see.
 - **Not yet, and for part 4.** Chromium's sandbox. On the machine this was
   built on (Ubuntu 26.04, which denies unprivileged user namespaces) a
   checkout's Electron dies at start — `SIGTRAP` — because its sandbox helper
@@ -1365,7 +1384,8 @@ Italian, the desktop's language. Not for users yet: no installer.
   window, which opens on the Configurations tab. And the line on ArcGIS Pro
   above.
 - **The layers, one per project and place level — the owner's fourth point of
-  the day, after trying the window.** Before, one view per table and shape
+  the day, after trying the window.** _(Since 7 December 2026 one per project,
+  subproject and place level — part 4.)_ Before, one view per table and shape
   mixed every project and every level, and nothing in a GIS reminded a user
   of their own data. Since, a layer is named as the app names what it holds:
   the project, then the level as that project configured it — English first,
@@ -1562,9 +1582,74 @@ signed. Installed by the owner on 7 December 2026, on all three systems
   release check, its module run by a script here, finds nothing newer for
   0.1.1, and for a 0.1.0 companion the dmg on Apple Silicon and the exe on
   Windows on x64, each address answering.
+- **A layer per project, subproject and place level (2026-12-07), by the
+  owner's word after trying the companion on Windows.** "The layers offered
+  are not per subproject but per project: `apflora_migrated_populations` is
+  offered. I'd expect such a layer for every subproject — species, in
+  apflora's case — I have access to." Since, a layer is a subproject's: its
+  name the project's, then the subproject's, then the level's, then the
+  shape — `apflora_migrated_pulsatilla_vulgaris_sub_populations_points`. A
+  layer is kept while its level is configured and its subproject is there,
+  or a row carries it: a subproject the sync takes away takes its layers
+  with it. The layers of the companions before — a project's level over all
+  its subprojects — are dropped in the first round and made anew as a
+  subproject's. The rule lives once, in the database, in three functions
+  since (`ps_gis.layer_parts`, `layer_named`, `layer`): the parts of a name
+  made once for a layer, the name made for each view's room.
+- **The room a view's name has (the same day).** PostgreSQL takes 63
+  characters. A first rule kept 44 for the three parts of every view, for
+  the longest ending, `_checks_polygons`; on apf2's 600 species that left
+  eleven for the species beside the second level's name, and 158 species
+  read alike, told apart by a number. Since, each view takes what its own
+  ending leaves: 53 beside `_points`, 44 beside `_checks_polygons` — 24
+  characters for the species at the first level of `apflora_migrated`, 20
+  at the second. Of the 600 species, 588 have a name of their own at the
+  first level and 576 at the second; the rest differ by a number. apf2's
+  actions and checks carry no geometry, so apflora's layers are places'
+  points, where the most room is.
+- **Many views (the same day) — found by measuring, before a release.** A
+  layer per subproject makes many: `apflora_migrated`, with apf2's 586
+  species that have data, has 1,177 views for its places. With as many, in
+  a database of a script's, a round of `fieldViews.ts` — which the agent
+  runs every two seconds, inside the gate — took 1.7 seconds whatever had
+  changed, and the window's list of the layers 15 seconds. Since:
+  - A round asks first whether anything the views depend on changed — a
+    word per table: its rows, and the transaction that last wrote one; the
+    rule's functions' text too — and stops where the last round wrote both
+    words down as they are (`ps_gis.field_views_state`). A quiet round: 3
+    to 12 ms, with 32,000 places.
+  - The layers are named for all at once, through joins; the registry is
+    named anew only where the names changed; the views' columns are read a
+    row a view from the system catalogs, not a row a column from
+    `information_schema`. A round after a row arrived: 0.3 seconds; the
+    first, which makes 1,177 views: 2.3 seconds.
+  - The window's list reads the system catalogs: 17 ms.
+- **Found on the way.** (1) A number of two digits beginning with a 1 —
+  `_10` to `_19` — was not taken for a number: from the tenth of layers
+  that read alike, every round dropped the view and made it anew. With one
+  layer per project it could not show; apf2 has a genus with eleven species
+  that read alike. (2) A first cut of the shortcut dropped a layer whose
+  last row left while its level was still configured: "the app still names
+  the layer" and "the name it gives" are two things, and are asked apart
+  since. (3) QGIS's browser check gave up on a schema with a thousand
+  layers: a count unchanged for half a second said "filled", and QGIS shows
+  nothing for seconds while it asks. It waits for the item to be filled
+  since, looks at a sample of very many layers, and lets the model go
+  before QGIS exits — left to QGIS, QGIS crashed on exit. The real QGIS
+  3.40 lists all 1,178 views in 11 seconds, and every layer looked at
+  loads. The run-through and the browser check pass too against an agent
+  of the development stack's preview user, started by hand on a directory
+  and a port of its own: a species' layer is read, a place of it moved
+  through the view and back, and 22 layers, each looked at and loading.
+- **Not yet.** The layers by the owner's hand: every species of
+  `apflora_migrated` on the owner's account is more than a thousand in a
+  GIS's browser's list, which has no way to look for one — whether that
+  needs a search, the owner's use will say. The window's list of the layers
+  scrolls over as many.
 - **Not yet.** The agent up by the owner's hand on macOS and on Windows,
-  since the fix — `companion-v0.1.1` carries it; the rpm, installed by
-  nobody; signing and notarization;
+  since the fix — `companion-v0.1.1` carries it; the tray's image on a Mac
+  as sized for the menu bar since, by the owner's eye; the rpm, installed
+  by nobody; signing and notarization;
   "update needed" when the server refuses a shape, for the server sends no
   marker for it yet; and the line about a newer companion in the window by
   anyone's eye — it was there to see on the owner's Linux for a while, with
@@ -1929,6 +2014,20 @@ result. The estimates are judgments.
 
 ## History
 
+- **2026-12-07, the layers per project, subproject and place level.** By
+  the owner's word from Windows: `apflora_migrated_populations` was
+  offered, one layer for every species. Since, a layer is a subproject's,
+  named as the app names it — the project, the subproject, the level, the
+  shape —, each part cut to what the view's own ending leaves of 63
+  characters; it goes with its subproject. Measured at the owner's scale,
+  586 species: a quiet round of the generator takes 3 to 12 ms, where it
+  took 1.7 seconds, for the round asks first whether anything changed; the
+  window's list 17 ms, where 15 seconds. Found on the way: numbers from
+  `_10` on were not known as numbers, and views were remade every round.
+- **2026-12-07, the tray's image on a Mac.** Seen by the owner nearly three
+  times the menu bar's height: the tray's 64 pixels, which a Mac's menu bar
+  draws at their own size, where Linux's and Windows' trays scale them.
+  Since, a Mac is given 16 points, with 32 pixels for a Retina display.
 - **2026-12-07, the agent's data directory on a Mac.** Signed in by the
   owner's hand on macOS and on Windows since the deploy, the agent did not
   start: its data directory was handed to PGlite as a `file://` address,

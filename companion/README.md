@@ -173,6 +173,13 @@ does — nothing of it is bundled, and `npm start` is unchanged.
   Closing the window is not quitting — the agent goes on serving a GIS. It
   ends with Quit — the tray's, the desktop's own, or the signal a logout
   sends — and that ends the agent first.
+- **On a Mac, the tray's image is the menu bar's size.** Linux's and Windows'
+  trays scale an image themselves; a Mac's menu bar draws it at its own
+  size, in points, and with the tray's 64 pixels the rose stood nearly three
+  times the bar's height (the owner, 7 December 2026). There it is 16 points
+  — a round item's weight next to the system's own —, with 32 pixels for a
+  Retina display; elsewhere the image as it is (`src/main/tray.ts`,
+  `trayImage`).
 - **In the task manager, on Linux, it is "PS GIS companion", not "electron".**
   A window manager titles a window by the desktop entry its class matches,
   and a checkout's Electron asks for its binary's name. The main process
@@ -468,38 +475,68 @@ The configuration keeps the places for signing (Open).
 A PostgreSQL connection — host `127.0.0.1`, port `55432`, database `postgres`,
 user and password `postgres`. `psql` connects with its default settings.
 
-The `gis` schema holds one layer per **project and place level**, in WGS 84,
-each row under its UUID — so that a user recognises their data at once, and
-never sees every project and level mixed:
+The `gis` schema holds one layer per **project, subproject and place level**,
+in WGS 84, each row under its UUID — so that a user recognises their data at
+once, and never sees every project and level mixed. In apflora a subproject is
+a species, and each has layers of its own:
 
-| Rows          | Level named by | Layer                                | Key          |
-| ------------- | -------------- | ------------------------------------ | ------------ |
-| places        | the plural     | `apflora_populations_points`         | `place_id`   |
-| actions       | the singular   | `apflora_population_actions_points`  | `action_id`  |
-| checks        | the singular   | `apflora_population_checks_polygons` | `check_id`   |
-| project areas | —              | `projects`                           | `project_id` |
+- Places, named by the level's plural: `…_populations_points` (`place_id`).
+- Actions, by the singular: `…_population_actions_points` (`action_id`).
+- Checks, by the singular: `…_population_checks_polygons` (`check_id`).
+- The project areas: `projects` (`project_id`).
 
-The name is the project's, then the level's **as that project configured it**
-— in English first, then German, French, Italian —, then `_actions` or
-`_checks` for those, then the shape. Two projects that name a level
-differently get layers of their own: `apflora_populations_points`,
-`project2_theirnameforplaceslevel1_points`. Where the plural or the singular
-is missing, the other is used; a level without a name yet is `level N`
-(`scope_a_level_1_points`). The name is lower case and ASCII — umlauts as
-ae, oe, ue, ß as ss, other accents dropped, anything else `_` — and at most 63
-characters, what PostgreSQL takes: the project's part is cut at a word's end
-where that leaves twelve, and two projects that read alike get `_2` on the
-second. The rule lives once, in the database (`ps_gis.layer`,
+The name is the project's, then the subproject's, then the level's **as that
+project configured it** — in English first, then German, French, Italian —,
+then `_actions` or `_checks` for those, then the shape. The project's part is
+the same in every layer of a project, the subproject's in every layer of a
+subproject: in a list sorted by name, a project's layers stay together, and a
+species' too. Where the plural or the singular is missing, the other is used;
+a level without a name yet is `level N` (`scope_a_level_1_points`).
+
+The name is lower case and ASCII — umlauts as ae, oe, ue, ß as ss, other
+accents dropped, anything else `_` — and at most 63 characters, what
+PostgreSQL takes. Each part is cut at a word's end where that leaves twelve,
+else in the middle of a word: the project's and the level's at 24, the
+subproject's to what the view's own ending leaves of the rest — 53 characters
+for the three parts beside `_points`, 44 beside `_checks_polygons` — and never
+under 8; for less than that, the level's part gives way. So a species is named
+whole wherever it fits:
+
+- `apflora_migrated_pulsatilla_vulgaris_mill_populations_points`
+- `apflora_migrated_pulsatilla_vulgaris_sub_populations_points`
+
+and cut only beside a long ending, where the second word would not fit:
+
+- `apflora_migrated_pulsatilla_vulg_population_checks_polygons`
+
+Two layers that read alike get `_2` on the second, `_3` on the third — in
+apflora, species of one genus whose names cut alike: of apf2's 600 species, 43
+read alike at the second level. A view's rows carry the subproject's full name
+(`subproject`). The rule lives once, in the database (`ps_gis.layer`,
 `src/agent/sql/gis-schema.sql`).
 
-A layer is made when the first row of that project, level and shape arrives —
-a project without places of a shape has no layer — and stays while its level
-is still configured or carried by any row. A project or a level renamed in the
-app renames its layers in the sync's next round: a QGIS project saved with the
-old name shows that layer as missing until it is added anew. Which view holds
-what — its table, project, level and shape — is written down in
-`ps_gis.gis_layers`. The companion's window lists the layers of the database,
-each with its key, under "In QGIS".
+A layer is made when the first row of that project, subproject, level and
+shape arrives — a species without places of a shape has no layer — and stays
+while its level is still configured and its subproject is still there, or a
+row carries it: a subproject the sync takes away takes its layers with it. A
+project, a subproject or a level renamed in the app renames its layers in the
+sync's next round: a QGIS project saved with the old name shows that layer as
+missing until it is added anew. Which view holds what — its table, project,
+subproject, level and shape — is written down in `ps_gis.gis_layers`. The
+companion's window lists the layers of the database, each with its key, under
+"In QGIS".
+
+**Many views.** A layer per subproject makes many: `apflora_migrated`, with
+the 586 species of apf2 that have data, has more than a thousand. The agent
+brings the views in line on every round, every two seconds, inside the gate —
+so the round (`src/agent/fieldViews.ts`) asks first whether anything the views
+depend on changed, a word per table kept in `ps_gis.field_views_state`, and
+stops where nothing did. With 1,177 views and 32,000 places (7 December 2026):
+a round where nothing changed takes 12 ms, where one row arrived 0.35 seconds,
+and the first, which makes the views, 2.3 seconds — a round that looked at
+every view whatever had changed took 1.7 seconds each time. The window's list
+of the layers is read from the system catalogs: through `information_schema`
+it took a quarter of a minute.
 
 A view has no declared primary key, so name the key column when adding the
 layer (in QGIS: the connection dialog's "Primary key", or the layer's data
@@ -584,9 +621,10 @@ promote-species.app.
    `ps_gis.geometry_edits`, the trigger function, the read-only guard on every
    synced table (`src/agent/sql/gis-schema.sql`, `src/agent/gis.ts`) — anew on
    every start.
-4. Makes the typed views for places, actions and checks from the field
-   definitions the sync delivered, and brings them in line on every round
-   (`src/agent/fieldViews.ts`).
+4. Makes the typed views for places, actions and checks — one per project,
+   subproject and place level — from the field definitions the sync
+   delivered, and brings them in line on every round in which anything they
+   depend on changed (`src/agent/fieldViews.ts`).
 5. Serves the database through `@electric-sql/pglite-socket`.
 6. Every two seconds, sends pending edits to `import_own_geometries` — groups
    of 50, a refused group again row by row — and removes the sent ones whose
@@ -631,13 +669,18 @@ The shell's parts are tested without Electron: the supervisor over an agent
 process of the test's, with the clock in the test's hand; the sign-in over a
 vault and an auth server of the test's (`test/main/`); the agent's side of
 the channel, whose data a directory is, and its database kept in a
-directory whose path holds a space (`test/database.test.ts`); the window's
+directory whose path holds a space (`test/database.test.ts`); the layers,
+one per project, subproject and place level — made where rows are, kept
+while the app still names them, cut to what each view's ending leaves,
+numbered where they read alike, and brought in line by a round that asks
+first whether anything changed (`test/fieldViews.test.ts`); the window's
 cards rendered in Node (`test/renderer/`); what an installed companion is
 told, and whether a newer one exists (`test/main/installation.test.ts`,
-`update.test.ts`, and the asking in `app.test.ts`); and what the installers
-are decided to be, held on the text (`test/packaging.test.ts`). The whole
-suite passes under the Node that Electron brings, as it has to — the agent
-runs there:
+`update.test.ts`, and the asking in `app.test.ts`); the image the tray is
+given on a Mac, over stand-ins for Electron's (`test/main/tray.test.ts`);
+and what the installers are decided to be, held on the text
+(`test/packaging.test.ts`). The whole suite passes under the Node that
+Electron brings, as it has to — the agent runs there:
 
 ```bash
 ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron node_modules/vitest/vitest.mjs run
@@ -669,7 +712,10 @@ The third is the check behind what the window tells a user about QGIS: that
 it takes each layer's key by itself. It asks the model of QGIS's Browser
 panel for every view of `gis` — the key and the geometry type QGIS puts into
 the layer, and whether the layer loads, with the connection's SSL mode left
-at its default.
+at its default. Of more than fifty layers it tries the first and the last
+five and every fiftieth between them; and it waits for a schema to be
+filled, for QGIS shows nothing for seconds while it asks about a database
+of more than a thousand views (Open).
 
 The first is Playwright on the real Electron app. It builds first, then
 starts the shell over data directories and profiles of its own — every
@@ -719,6 +765,15 @@ sign-in") and one in the shell — a signed-out shell did not end on the
 signal a logout sends. All three are fixed and have their tests.
 
 The second moves one place and moves it back; both go through the server.
+
+Both ran once more on 7 December 2026, with a layer per subproject, against
+an agent of the development stack's preview user, started by hand on a
+directory and a port of its own: the run-through in full — the layer it
+reads is the largest,
+`apflora_migrated_pulsatilla_vulgaris_sub_populations_points` —, and the
+browser check over the 22 layers the preview user has, each looked at and
+loading. With 1,178 views, in a database of a script's, the browser lists
+them in 11 seconds (Connect a GIS).
 
 ## Layout
 
@@ -825,8 +880,23 @@ process the state in words and the bridge (the same two hold it).
   and the exe on Windows on x64. The window's line was not seen by anyone
   yet: it was there to see on the owner's Linux while 0.0.1 was installed
   and 0.1.0 published, until the update to 0.1.0. With `companion-v0.1.1`
-  published, the installed 0.1.0 companions on macOS and on Windows say so
-  at their next ask — by the owner's eye still to see.
+  published, the installed 0.1.0 companions say so at their next ask: seen
+  by the owner on macOS the same day ("it tells me of new download"); on
+  Windows and on Linux still to see.
+- **The tray on macOS**: its image is the menu bar's size since 7 December
+  2026 — by the owner's eye too large with `companion-v0.1.1`, nearly three
+  times the bar's height (The shell). Made here under Electron and looked
+  at in the pictures it gives; by the owner's eye since, still to see.
+- **A layer per subproject**: made on 7 December 2026, by the owner's word
+  from Windows — `apflora_migrated_populations` was offered, one layer for
+  every species (Connect a GIS). Measured here with 586 subprojects and
+  32,000 places, in a database of a script's; the real QGIS's browser
+  lists the 1,178 views such a database has — in 11 seconds, every layer
+  looked at loading —, against a database of a script's too. By the
+  owner's hand, on the owner's account — every species of
+  `apflora_migrated`, more than a thousand in the browser's list, which has
+  no way to look for one: whether that needs a search, the owner's use will
+  say —, still to see.
 - **What ships**: Electron with every language it comes with; the packages
   under Apache-2.0 and MIT, and PostGIS under GPL-2.0-or-later, inside
   `@electric-sql/pglite-postgis` — for the owner to look at before a
