@@ -66,8 +66,6 @@ React will try to recreate this component tree from scratch using the error boun
 
 ---
 
-companion icon title in task-manager: titled with 'electron', subtitle is 'PS GIS companion'. Can we skip the 'electron' part? (see image)
-
 ---
 
 ---
