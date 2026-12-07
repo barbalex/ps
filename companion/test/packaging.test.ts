@@ -1,0 +1,234 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+
+import { RELEASES_AT } from '../src/main/outside.ts'
+import { APP_NAME } from '../src/main/state.ts'
+import { newestOf } from '../src/main/update.ts'
+
+/**
+ * What the installers are decided to be — build/electron-builder.yml,
+ * package.json and .github/workflows/companion-installers.yml — held on the
+ * text, as tests/companionParity.test.ts holds the shell's boundaries: these
+ * fail by name where a decision is undone, or where the three drift apart.
+ */
+
+/** the companion package — the working directory of its tests —, and the repository around it */
+const companion = process.cwd()
+const root = join(companion, '..')
+const read = (...parts: string[]) =>
+  readFileSync(join(companion, ...parts), 'utf8')
+
+/** what a configuration says of a key, at the top of its block */
+const says = (block: string, key: string): string => {
+  const line = block
+    .split('\n')
+    .find((line) => line.trimStart().startsWith(`${key}: `))
+  expect(line, `${key} in:\n${block}`).toBeDefined()
+  return line!
+    .trimStart()
+    .slice(key.length + 2)
+    .trim()
+}
+
+/** a block of the configuration: from its name to the next one at its side */
+const block = (config: string, name: string): string => {
+  const start = config.indexOf(`\n${name}:\n`)
+  expect(start, `${name} in the configuration`).toBeGreaterThanOrEqual(0)
+  const rest = config.slice(start + name.length + 3)
+  const end = rest.search(/\n\S/)
+  return end === -1 ? rest : rest.slice(0, end)
+}
+
+/** what a block lists, line by line */
+const listed = (block: string): string[] =>
+  block
+    .split('\n')
+    .map((line) => line.match(/^\s*- (.*)$/)?.[1])
+    .filter((line): line is string => line !== undefined)
+
+/** the size of a PNG, from its header */
+const sizeOf = (file: string): [number, number] => {
+  const png = readFileSync(join(companion, 'build', file))
+  expect(png.subarray(1, 4).toString()).toBe('PNG')
+  return [png.readUInt32BE(16), png.readUInt32BE(20)]
+}
+
+describe('the installers (build/electron-builder.yml)', () => {
+  const config = read('build', 'electron-builder.yml')
+  const pkg = JSON.parse(read('package.json'))
+
+  it('are of one product, under one name on the desktop', () => {
+    expect(says(config, 'productName')).toBe(APP_NAME)
+    expect(says(config, 'appId')).toBe('app.promote-species.companion')
+    // the executable, the desktop entry and the window's class are one name
+    // — with the entry a checkout puts there (test/desktopEntry.test.ts)
+    expect(says(block(config, 'linux'), 'executableName')).toBe(
+      'ps-gis-companion',
+    )
+    expect(pkg.desktopName).toBe('ps-gis-companion.desktop')
+    // the entry's file name follows the package's, and the window's class
+    // does too (Electron reads desktopName): so the executable and the
+    // package have to say one name
+    expect(pkg.desktopName).toBe(
+      `${says(block(config, 'linux'), 'executableName')}.desktop`,
+    )
+    expect(read('src', 'main', 'index.ts')).toContain(
+      "app.setDesktopName('ps-gis-companion.desktop')",
+    )
+  })
+
+  it('ship the agent as its files, and pack nothing into an asar', () => {
+    // the agent runs under the Node Electron brings, which reads no asar
+    expect(says(config, 'asar')).toBe('false')
+    expect(listed(block(config, 'files'))).toEqual([
+      // the window, the preload and the main process
+      'dist/**',
+      // the agent, its SQL and the files mirrored from the app
+      'src/agent/**',
+      'src/shared/**',
+      'build/icon.png',
+      'build/tray.png',
+    ])
+    // what the agent reads from disk at run time lies under what ships
+    // (src/agent/paths.ts): its own SQL, and the files mirrored from the app
+    expect(readdirSync(join(companion, 'src', 'agent', 'sql'))).toEqual([
+      'gis-schema.sql',
+    ])
+    expect(
+      readdirSync(join(companion, 'src', 'shared', 'sql')).length,
+    ).toBeGreaterThan(0)
+  })
+
+  it('are named the same in every release, with no version in the name', () => {
+    const name = says(config, 'artifactName')
+    expect(name).toBe('ps-gis-companion-${os}-${arch}.${ext}')
+    expect(name).not.toContain('version')
+    // and by these names the companion finds its own installer (update.ts)
+    const asset = (file: string) => ({
+      name: file,
+      browser_download_url: `${RELEASES_AT}/download/companion-v1.0.0/${file}`,
+    })
+    for (const [system, file] of [
+      ['darwin-arm64', 'ps-gis-companion-mac-arm64.dmg'],
+      ['win32-x64', 'ps-gis-companion-win-x64.exe'],
+    ] as const) {
+      const found = newestOf(
+        [
+          {
+            tag_name: 'companion-v1.0.0',
+            html_url: `${RELEASES_AT}/tag/companion-v1.0.0`,
+            assets: [asset(file)],
+          },
+        ],
+        '0.0.1',
+        system,
+      )
+      expect(found?.address, system).toBe(
+        `${RELEASES_AT}/download/companion-v1.0.0/${file}`,
+      )
+    }
+  })
+
+  it('are made for the systems that can be tested, and installed per user where no administrator is needed', () => {
+    const linux = block(config, 'linux')
+    expect(listed(linux)).toEqual(
+      expect.arrayContaining(['target: deb', 'target: rpm']),
+    )
+    expect(linux.match(/arch: \[x64\]/g)).toHaveLength(2)
+    const mac = block(config, 'mac')
+    expect(listed(mac)).toContain('target: dmg')
+    expect(mac).toContain('arch: [arm64]')
+    expect(listed(block(config, 'win'))).toContain('target: nsis')
+    const nsis = block(config, 'nsis')
+    expect(says(nsis, 'perMachine')).toBe('false')
+    expect(says(nsis, 'oneClick')).toBe('false')
+    // what the companion owns stays: the local data and the kept sign-in
+    expect(says(nsis, 'deleteAppDataOnUninstall')).toBe('false')
+  })
+
+  it('are published where the companion looks for a newer one', () => {
+    const publish = block(config, 'publish')
+    expect(says(publish, 'provider')).toBe('github')
+    expect(says(publish, 'owner')).toBe('barbalex')
+    expect(says(publish, 'repo')).toBe('ps')
+    expect(RELEASES_AT).toBe('https://github.com/barbalex/ps/releases')
+  })
+
+  it('are made from the built shell, into a folder nothing else reads', () => {
+    expect(pkg.scripts.dist).toMatch(/^npm run build && /)
+    expect(pkg.scripts.dist).toContain('--config build/electron-builder.yml')
+    expect(says(block(config, 'directories'), 'output')).toBe('release/dist')
+    expect(read('.gitignore')).toContain('release/')
+    expect(readFileSync(join(root, '.prettierignore'), 'utf8')).toContain(
+      'companion/release',
+    )
+  })
+
+  it('carry the icon in every size a desktop asks for', () => {
+    expect(sizeOf('icon.png')).toEqual([1024, 1024])
+    const sizeOfName = (icon: string) => Number(icon.replace('.png', ''))
+    const icons = readdirSync(join(companion, 'build', 'icons')).sort(
+      (a, b) => sizeOfName(a) - sizeOfName(b),
+    )
+    expect(icons).toEqual([
+      '16.png',
+      '24.png',
+      '32.png',
+      '48.png',
+      '64.png',
+      '128.png',
+      '256.png',
+      '512.png',
+    ])
+    for (const icon of icons) {
+      expect(sizeOf(`icons/${icon}`)).toEqual([
+        sizeOfName(icon),
+        sizeOfName(icon),
+      ])
+    }
+  })
+})
+
+describe('the release (.github/workflows/companion-installers.yml)', () => {
+  const workflow = readFileSync(
+    join(root, '.github', 'workflows', 'companion-installers.yml'),
+    'utf8',
+  )
+
+  it('is cut from a tag only — a manual run builds, and publishes nothing', () => {
+    expect(workflow).toContain("tags: ['companion-v*']")
+    expect(workflow).toContain('workflow_dispatch:')
+    // the job that publishes stands behind the three that build, and only on a tag
+    expect(workflow).toMatch(
+      /needs: \[linux, macos, windows\]\s*\n(?:\s*#[^\n]*\n)*\s*if: startsWith\(github\.ref, 'refs\/tags\/companion-v'\)/,
+    )
+    expect(workflow.match(/contents: write/g)).toHaveLength(1)
+    expect(workflow).toMatch(/permissions:\s*\n\s*contents: read/)
+  })
+
+  it('builds on the three systems, from what the companion pins', () => {
+    expect(workflow).toContain('runs-on: ubuntu-latest')
+    expect(workflow).toContain('runs-on: macos-latest')
+    expect(workflow).toContain('runs-on: windows-latest')
+    expect(workflow.match(/node-version-file: \.nvmrc/g)).toHaveLength(4)
+    expect(workflow.match(/run: npm ci/g)).toHaveLength(3)
+    // what the configuration decides, not the command line
+    expect(workflow).toContain('npm run dist -- --linux deb rpm')
+    expect(workflow).toContain('npm run dist -- --mac dmg --arm64')
+    expect(workflow).toContain('npm run dist -- --win nsis --x64')
+  })
+
+  it('refuses a tag that names another version than the companion does, and lists the checksums', () => {
+    expect(workflow).toContain('tag="${GITHUB_REF_NAME#companion-v}"')
+    expect(workflow).toContain("require('./companion/package.json').version")
+    // a mismatch ends the job — before anything is published. (A plain
+    // pattern: one with a lazy loop over lines took minutes to fail.)
+    expect(workflow).toMatch(
+      /\[ "\$tag" != "\$own" \]; then\n\s+echo [^\n]+\n\s+exit 1\n\s+fi\n/,
+    )
+    expect(workflow).toContain('sha256sum *.deb *.rpm *.dmg *.exe > SHA256SUMS')
+    // a pre-release for the pilot: it does not count as "latest" (§14)
+    expect(workflow).toContain('--prerelease')
+  })
+})

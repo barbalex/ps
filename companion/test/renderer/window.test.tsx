@@ -8,11 +8,13 @@ import type {
   LayerView,
 } from '../../src/agent/protocol.ts'
 import type { IdentityState } from '../../src/main/identity.ts'
+import type { CompanionView } from '../../src/main/bridge.ts'
 import type { CompanionApi } from '../../src/main/preload.ts'
 import type { SupervisorView } from '../../src/main/supervisor.ts'
 import {
   About,
   App,
+  Footer,
   SignedIn,
   StateBadge,
   Why,
@@ -39,7 +41,7 @@ import {
   rememberHowToConnect,
   type Kept,
 } from '../../src/renderer/remember.ts'
-import { guideAddress } from '../../src/main/outside.ts'
+import { outsideAddress, releaseAddress } from '../../src/main/outside.ts'
 import { signedOutWhy } from '../../src/main/state.ts'
 import { texts } from '../../src/renderer/texts.ts'
 import { aStatus } from '../statusFixture.ts'
@@ -215,6 +217,72 @@ describe('the window’s corner', () => {
     expect(words(renderToStaticMarkup(<App api={undefined} />))).toBe(
       `${texts.title}\n${texts.noBridge}`,
     )
+  })
+
+  it('says in the footer what runs here — and, where a newer companion exists, the way to it', () => {
+    const app = {
+      version: '0.1.0',
+      electron: '45.6.1',
+      node: '24.23.0',
+      platform: 'linux x64',
+      dataDir: '/home/me/.local/share/ps-companion/data',
+      language: 'en',
+      update: null,
+    } satisfies CompanionView['app']
+    expect(
+      words(
+        renderToStaticMarkup(
+          <Footer
+            app={app}
+            status={null}
+          />,
+        ),
+      ),
+    ).toBe([texts.about(app), texts.dataDir(app.dataDir)].join('\n'))
+    // with the agent, where one serves
+    const serving = aStatus()
+    expect(
+      words(
+        renderToStaticMarkup(
+          <Footer
+            app={app}
+            status={serving}
+          />,
+        ),
+      ),
+    ).toContain(texts.agent(serving.pid, clock(serving.startedAt)))
+    // nothing said of an update where none is
+    expect(
+      words(
+        renderToStaticMarkup(
+          <Footer
+            app={app}
+            status={serving}
+          />,
+        ),
+      ),
+    ).not.toContain('update')
+
+    // a newer companion: one line, and the link to its installer — opened by
+    // the desktop's browser, never by the window, and one the main process
+    // lets out
+    const newer = {
+      ...app,
+      update: {
+        version: '0.1.1',
+        address: 'https://github.com/barbalex/ps/releases/tag/companion-v0.1.1',
+      },
+    }
+    const markup = renderToStaticMarkup(
+      <Footer
+        app={newer}
+        status={null}
+      />,
+    )
+    expect(markup).toContain(
+      `<div class="update">${texts.updateReady('0.1.1')} <a href="${newer.update.address}" target="_blank" rel="noopener noreferrer">${texts.download}</a></div>`,
+    )
+    expect(releaseAddress(newer.update.address)).toBe(newer.update.address)
   })
 
   it('says what it is, signed in or not', () => {
@@ -465,7 +533,7 @@ describe('what the window says of a status', () => {
     expect(words(table)).toContain('the tab Basic')
   })
 
-  it('links the tester’s guide — the window’s one link out, by language, to the addresses the main process lets out', () => {
+  it('links the tester’s guide — one of the window’s two links out, by language, to the addresses the main process lets out', () => {
     const markup = cards(aStatus())
     const shown = words(markup)
     expect(shown).toContain(texts.tryIt)
@@ -474,7 +542,7 @@ describe('what the window says of a status', () => {
       expect(shown).toContain(guide.language)
       // opened by the desktop's browser, never by the window
       expect(markup).toContain('target="_blank"')
-      expect(guideAddress(guide.address)).toBe(guide.address)
+      expect(outsideAddress(guide.address)).toBe(guide.address)
     }
   })
 

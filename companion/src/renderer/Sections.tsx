@@ -415,7 +415,7 @@ export const HowToConnect = ({
       </>
     )}
     <p>{texts.fromGis}</p>
-    {/* the one link out of the window: the desktop's browser opens it (src/main/outside.ts) */}
+    {/* one of the window’s two links out: the desktop’s browser opens it (src/main/outside.ts) */}
     <p>
       {texts.otherGis} {texts.tryIt}{' '}
       {texts.testersGuide.map((guide, at) => (

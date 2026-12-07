@@ -84,7 +84,9 @@ describe('the desktop entry of a checkout', () => {
       join(companion, 'build', `${NAME}.desktop`),
       'utf8',
     )
-    // an installer's entry: the executable, the icon and the class are its name
+    // as an installer's entry is, which the packaging tool makes under that
+    // name (test/packaging.test.ts): the executable, the icon and the class
+    // are its name
     expect(entry).toContain(`Exec=${NAME}\n`)
     expect(entry).toContain(`Icon=${NAME}\n`)
     expect(entry).toContain(`StartupWMClass=${NAME}\n`)

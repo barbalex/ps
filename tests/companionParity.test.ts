@@ -10,6 +10,7 @@ import {
   syncFieldViews,
 } from '../companion/src/agent/fieldViews.ts'
 import { applyGisSchema, editableTables } from '../companion/src/agent/gis.ts'
+import { addressesOf } from '../companion/src/main/installation.ts'
 import { GIS_KEYS, GIS_SHAPES } from '../companion/src/renderer/format.ts'
 import { createTestDb } from './helpers/createTestDb.ts'
 
@@ -347,6 +348,28 @@ describe('the Electron main process', () => {
   })
 })
 
+describe('an installed companion', () => {
+  it('speaks to the app at the web application’s own addresses', () => {
+    // The companion may not import the web application's modules (§13), so
+    // its addresses are held to their text. A checkout speaks to the
+    // development stack instead (companion/test/main/installation.test.ts).
+    const own = addressesOf(true, {})
+    const constants = read('src', 'modules', 'constants.ts')
+    expect(constants).toContain(`'${own.postgrest}'`)
+    expect(constants).toContain(`'${own.shape}'`)
+    expect(read('src', 'modules', 'authClient.ts')).toContain(`'${own.auth}'`)
+    // the app's own origin: where src/main.tsx sends a visit of a retired host
+    expect(read('src', 'main.tsx')).toContain(`${own.appOrigin}\${`)
+  })
+
+  it('is one of the releases only from an installer: a checkout does not look for a newer one', () => {
+    const index = read('companion', 'src', 'main', 'index.ts')
+    expect(index).toContain('const installed = app.isPackaged')
+    // the ask is given where the companion is installed, and nowhere else
+    expect(index).toMatch(/\.\.\.\(installed \?\s*\{\s*askForUpdate:/)
+  })
+})
+
 describe('the window', () => {
   const sources = walk(['companion', 'src', 'renderer']).filter((file) =>
     /\.tsx?$/.test(file),
@@ -407,16 +430,24 @@ describe('the window', () => {
       expect(window, setting).toContain(setting)
     }
     expect(window).toContain('will-navigate')
-    // Nothing opens a new window: the answer is deny, whatever came. The one
-    // way out is the tester's guide, handed to the desktop's browser — and
-    // only an address outside.ts knows for the guide's
+    // Nothing opens a new window: the answer is deny, whatever came. The two
+    // ways out are the tester's guide and the repository's releases, handed
+    // to the desktop's browser — and only an address outside.ts knows for
+    // either
     expect(window).toMatch(
-      /setWindowOpenHandler\(\(\{ url \}\) => \{\s*if \(guideAddress\(url\) !== null\) \{\s*shell\.openExternal\(url\)\.catch\(\(\) => undefined\)\s*\}\s*return \{ action: 'deny' \}\s*\}\)/,
+      /setWindowOpenHandler\(\(\{ url \}\) => \{\s*if \(outsideAddress\(url\) !== null\) \{\s*shell\.openExternal\(url\)\.catch\(\(\) => undefined\)\s*\}\s*return \{ action: 'deny' \}\s*\}\)/,
     )
     expect([...window.matchAll(/shell\.openExternal\(/g)]).toHaveLength(1)
     const outside = read('companion', 'src', 'main', 'outside.ts')
     expect(outside).toContain("protocol === 'https:'")
-    expect(outside).toContain('origin === guideOrigin')
+    expect(outside).toContain('asked.origin === origin')
+    // two addresses, under one rule: https, GitHub, and the one path
+    expect(outside).toMatch(/const guideAddress = under\(GUIDE_AT\)/)
+    expect(outside).toMatch(/const releaseAddress = under\(RELEASES_AT\)/)
+    expect(outside).toMatch(/guideAddress\(url\) \?\? releaseAddress\(url\)/)
+    expect(
+      [...outside.matchAll(/= under\((\w+)\)/g)].map(([, at]) => at),
+    ).toEqual(['GUIDE_AT', 'RELEASES_AT'])
   })
 })
 

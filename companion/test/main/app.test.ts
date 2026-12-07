@@ -6,6 +6,7 @@ import type { CompanionView } from '../../src/main/bridge.ts'
 import type { IdentityState } from '../../src/main/identity.ts'
 import type { LogLine } from '../../src/main/logs.ts'
 import { createSupervisor } from '../../src/main/supervisor.ts'
+import type { Release } from '../../src/main/update.ts'
 import { aStatus } from '../statusFixture.ts'
 import { fakeIdentity } from './fakeIdentity.ts'
 import { spawns } from './fakeAgent.ts'
@@ -67,10 +68,16 @@ const signedIn: IdentityState = {
   sessionOnly: false,
 }
 
+/** what a test may change of the app's — the tray, and what is faked above all, are its own choice here */
+type Overridden = Partial<
+  Omit<AppDeps, 'tray' | 'supervisor' | 'identity' | 'removal' | 'log'>
+>
+
 const harness = ({
   tray: withTray = true,
   left = signedIn,
-}: { tray?: boolean; left?: IdentityState } = {}) => {
+  ...extra
+}: { tray?: boolean; left?: IdentityState } & Overridden = {}) => {
   const { spawn, last, processes } = spawns()
   const supervisor = createSupervisor(spawn)
   const identityOf = fakeIdentity(left)
@@ -103,6 +110,7 @@ const harness = ({
     },
     tray: withTray ? tray : null,
     ...deps,
+    ...extra,
   } satisfies AppDeps)
   return {
     app,
@@ -138,7 +146,7 @@ describe('the companion as an application', () => {
     expect(told.at(-1)).toEqual({
       supervisor: expect.objectContaining({ phase: 'starting' }),
       identity: signedIn,
-      app: { ...info, dataDir: DATA_DIR },
+      app: { ...info, dataDir: DATA_DIR, update: null },
     })
     expect(await app.bridge.view()).toEqual(told.at(-1))
 
@@ -150,7 +158,7 @@ describe('the companion as an application', () => {
     expect(told.at(-1)).toEqual({
       supervisor: expect.objectContaining({ phase: 'running' }),
       identity: signedIn,
-      app: { ...info, dataDir: DATA_DIR },
+      app: { ...info, dataDir: DATA_DIR, update: null },
     })
     expect(await app.bridge.view()).toEqual(told.at(-1))
   })
@@ -547,5 +555,92 @@ describe('the companion as an application', () => {
     await settled()
     expect(processes).toHaveLength(0)
     expect(lines).toEqual([{ stream: 'stderr', text: '! EACCES: permission denied' }])
+  })
+})
+
+describe('a newer companion', () => {
+  const HOUR = 60 * 60 * 1000
+  const SIX_HOURS = 6 * HOUR
+  const NEWER: Release = {
+    version: '0.1.1',
+    address: 'https://github.com/barbalex/ps/releases/tag/companion-v0.1.1',
+  }
+
+  /** how often what was told changed its `app.update`, from where on */
+  const changesOf = (told: CompanionView[], from: number): number => {
+    let changes = 0
+    let last: Release | null | undefined
+    for (const view of told.slice(from)) {
+      if (view.app.update !== last) {
+        changes += 1
+        last = view.app.update
+      }
+    }
+    return changes
+  }
+
+  it('is asked for at start and then every few hours, and told where the answer changed', async () => {
+    const answers: (Release | null)[] = [null, NEWER, NEWER, null]
+    const askForUpdate = vi.fn(async () => answers.shift() ?? null)
+    const { app, told } = harness({ askForUpdate, every: SIX_HOURS })
+    app.start()
+    await settled()
+    expect(askForUpdate).toHaveBeenCalledTimes(1)
+    expect(app.view().app.update).toBeNull()
+    const from = told.length
+
+    // not before the hours went by
+    await vi.advanceTimersByTimeAsync(SIX_HOURS - 1)
+    expect(askForUpdate).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(askForUpdate).toHaveBeenCalledTimes(2)
+    expect(app.view().app.update).toEqual(NEWER)
+    expect(changesOf(told, from)).toBe(1)
+
+    // the same answer again is nothing new
+    await vi.advanceTimersByTimeAsync(SIX_HOURS)
+    expect(askForUpdate).toHaveBeenCalledTimes(3)
+    expect(changesOf(told, from)).toBe(1)
+
+    // and a release that is gone is offered no more
+    await vi.advanceTimersByTimeAsync(SIX_HOURS)
+    expect(askForUpdate).toHaveBeenCalledTimes(4)
+    expect(app.view().app.update).toBeNull()
+    expect(changesOf(told, from)).toBe(2)
+  })
+
+  it('is not said where the ask failed — and asked again sooner than in six hours', async () => {
+    const askForUpdate = vi
+      .fn<() => Promise<Release | null>>()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue(null)
+    const { app, told, lines } = harness({ askForUpdate, every: SIX_HOURS })
+    app.start()
+    await settled()
+    expect(askForUpdate).toHaveBeenCalledTimes(1)
+    const before = told.length
+
+    // a quarter of an hour later, not six: the next ask
+    await vi.advanceTimersByTimeAsync(15 * 60 * 1000 - 1)
+    expect(askForUpdate).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(askForUpdate).toHaveBeenCalledTimes(2)
+    expect(app.view().app.update).toBeNull()
+    expect(told).toHaveLength(before)
+    // the failure is in nobody’s words
+    expect(lines.filter((line) => line.text.includes('offline'))).toEqual([])
+  })
+
+  it('is left alone by a quit: nothing asks after the app ended', async () => {
+    const askForUpdate = vi.fn(async () => null)
+    const { app, last } = harness({ askForUpdate, every: HOUR })
+    app.start()
+    await settled()
+    last().report(aStatus())
+    const quitting = app.prepareQuit()
+    last().exit(0)
+    await quitting
+    await vi.advanceTimersByTimeAsync(3 * HOUR)
+    expect(askForUpdate).toHaveBeenCalledTimes(1)
   })
 })

@@ -5,6 +5,7 @@ import type { LogLine } from './logs.ts'
 import type { MenuId } from './menu.ts'
 import { inLanguage, signedOutWhy, stateLine, type Language } from './state.ts'
 import type { Supervisor, SupervisorView } from './supervisor.ts'
+import type { Release } from './update.ts'
 import type { Bridge, CompanionView } from './bridge.ts'
 
 /**
@@ -56,6 +57,16 @@ export type AppDeps = {
     /** the language the companion speaks — decided once (index.ts); the window follows it */
     language: Language
   }
+  /**
+   * Asks the repository's releases for a newer companion than this one —
+   * null where there is none; it throws where the list could not be had
+   * (update.ts). Asked at start and then every `every`. Where it is absent
+   * nobody asks — a checkout's companion is not one of the releases. The
+   * window says so in the view (`app.update`).
+   */
+  askForUpdate?(): Promise<Release | null>
+  /** how long to wait between two asks that went well; six hours */
+  every?: number
   /** tells the window the view, whenever it changes */
   tell(view: CompanionView): void
 }
@@ -79,13 +90,27 @@ const errorText = (error: unknown) =>
 /** the time of day, to the millisecond, as the agent stamps its lines (src/agent/main.ts) */
 const stamp = () => new Date().toISOString().slice(11, 23)
 
+/** between two asks for a newer companion that went well — and after one that failed */
+const EVERY = 6 * 60 * 60 * 1000
+const AGAIN = 15 * 60 * 1000
+
+/** whether two answers of the releases name the same — or both none */
+const sameRelease = (a: Release | null, b: Release | null): boolean =>
+  a === null || b === null ?
+    a === b
+  : a.version === b.version && a.address === b.address
+
 export const createApp = (deps: AppDeps): App => {
   const { supervisor, identity, log, tray } = deps
+
+  /** a newer companion, where the last ask found one: said in the view */
+  let update: Release | null = null
+  let asking: ReturnType<typeof setTimeout> | undefined
 
   const view = (): CompanionView => ({
     supervisor: supervisor.view,
     identity: identity.view,
-    app: { ...deps.info, dataDir: deps.dataDir },
+    app: { ...deps.info, dataDir: deps.dataDir, update },
   })
   const told = () => {
     tray?.update(supervisor.view)
@@ -97,6 +122,29 @@ export const createApp = (deps: AppDeps): App => {
       log.line('stderr', `! ${errorText(error)}`)
       told()
     })
+
+  /**
+   * Asks whether a newer companion exists, and says so where the answer
+   * changed. An ask that failed says nothing — neither that it failed — and
+   * is made again sooner.
+   */
+  const askForUpdate = async () => {
+    if (deps.askForUpdate === undefined) return
+    const askAgain = (milliseconds: number) => {
+      clearTimeout(asking)
+      asking = setTimeout(() => void askForUpdate(), milliseconds)
+    }
+    try {
+      const seen = await deps.askForUpdate()
+      if (!sameRelease(seen, update)) {
+        update = seen
+        told()
+      }
+      askAgain(deps.every ?? EVERY)
+    } catch {
+      askAgain(AGAIN)
+    }
+  }
 
   /** signs in through the browser, and starts the agent where it was not there for that */
   const signIn = async () => {
@@ -244,6 +292,8 @@ export const createApp = (deps: AppDeps): App => {
       })
       supervisor.onChange(told)
       identity.onChange(told)
+      // whether a newer companion exists — from the start, and then at times
+      void askForUpdate()
       // what the vault and the last sign-in left: signed in, the agent
       // starts; signed out, it is not there until the user signs in
       void identity
@@ -261,6 +311,10 @@ export const createApp = (deps: AppDeps): App => {
           told()
         })
     },
-    prepareQuit: () => supervisor.stop(),
+    // no ask is left on its own: the app may end
+    prepareQuit: () => {
+      clearTimeout(asking)
+      return supervisor.stop()
+    },
   }
 }
