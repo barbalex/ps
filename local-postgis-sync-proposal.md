@@ -659,6 +659,31 @@ lets an old desktop fail with "upgrade required" instead of applying
 incompatible schema changes. Add parity tests against the browser scopes and
 database policies when this step starts.
 
+**Not built (2026-12-08).** Asked for, and put aside by the owner's answer:
+the download is fast enough; what a topos manager needs is an easy way to
+work with fewer of apflora's 600 species. That is the working set, in the
+companion alone (§12, "State of phase C") — nothing on the server changes.
+Found while reading up, for if the download is to be narrowed after all:
+
+- The server's check of a shape (`/auth/electric/check`) compares a
+  request's `where` with its shape definitions, word for word. It knows a
+  token's user and no device: a narrowing per companion needs a selection
+  kept on the server, and a device's claim in the token — today's token is
+  the browser's.
+- The 69 shape definitions are built in the backend from the scopes, with
+  the dependency closure; narrowed ones would be built the same way, from
+  the same 69. Stage 1 of the seven is seven global tables, and would not
+  shorten at all.
+- The companion takes its definitions from the repository's mirror
+  (`companion/src/shared/`), not from the server. It would have to ask the
+  server for them, and an old companion would have to fail with "upgrade
+  required" rather than apply a narrower schema over wider data.
+- On production: SQL by hand, authorized on its own, and a deploy of the
+  backend.
+
+What it would buy is to be measured first — the time and the volume of a
+companion's first sync.
+
 ### The unavoidable offline boundary
 
 A person who receives a local database can copy it. Neither a read-only role
@@ -1766,10 +1791,10 @@ workflow — and a test account.
 **State of phase C, the companion's side (2026-12-08; its first pre-release,
 `companion-v0.1.4`, the same day).** Four of the five parts, built in
 `companion/` and run on Linux against the development stack. The fifth, the
-narrowing of the download (§8), is left for a plan of its own: it changes
-the auth server's check of every shape — the web application's own sync
-goes through it too —, it needs a deploy of the backend, and what it buys
-is to be seen on the production log first.
+narrowing of the download (§8), is not built: by the owner's answer that day
+the download is fast enough, and what a topos manager needs is fewer of a
+project's subprojects in the GIS — built the same day, after the release, as
+the working set, not released yet (the last bullet but one).
 
 - **"Update needed" when the server refuses a shape.** A 403 from
   `/auth/electric/check` means one thing: the companion asks for a table in
@@ -1821,7 +1846,8 @@ is to be seen on the production log first.
   "Zeitmaschine" on the home page. Built, and seen in a browser; on the
   branch `feat/desktop-gis-page`, not merged until the first regular
   release — their links go to `releases/latest/download/<file>`, which
-  leads nowhere while every release is a pre-release.
+  leads nowhere while every release is a pre-release. Its sentence on what
+  is downloaded names the working set since (below), in the four languages.
 - **Found by the runs.** The window ignored the sentence a choice returned
   — "… kept in …" was never shown —, and the switch's checkbox waited for
   the main process's answer, which undid a click's check for a moment. Both
@@ -1831,12 +1857,51 @@ is to be seen on the production log first.
   starts itself again as a child, and scripts that ended the process they
   had started left three agents on their port — seen in the list of
   processes at the end, ended by hand; the scripts end the child since.
+- **The working set** — the fifth part as the owner's answer re-aimed it,
+  built the same day after the release; not released yet. Asked what hurts
+  in the download, the owner said: it is fast enough; topos managers need an
+  easy way to work with fewer of apflora's 600 species. So nothing is
+  narrowed (§8): every row is downloaded as before, and which of a
+  project's subprojects the GIS offers is chosen in the window — under a
+  search one by one, or as names pasted one a line. A project is whole —
+  every subproject offered — until it is reduced, and where every
+  subproject is ticked, applying makes it whole rather than choosing them
+  all, so that a species new in the app is offered too. The choice lives in
+  the database, in `ps_gis.reduced_projects` and
+  `ps_gis.chosen_subprojects`, read through `ps_gis.in_working_set` in the
+  word a round compares first: a round never depends on who wrote it, and a
+  GIS client writing the two tables is followed all the same — seen by
+  hand, the agent's next round dropping the views a second after the write,
+  and making them again two seconds after the tables were cleared. The
+  write and the round are one transaction, answered once the layers are as
+  chosen. Nothing is deleted: the rows of a subproject chosen away stay
+  synced, and edits in them are sent. The real QGIS read and edited on the
+  reduced set, every check passing, and its browser listed 17 layers of
+  `gis` where it lists 21 with the project whole. Measured in a database of
+  a script's with 586 subprojects, two levels and 2,344 places: every
+  subproject in the GIS is 1,178 layers, which the real QGIS's browser
+  lists about 12 seconds after the connection; 20 chosen leave 44, there
+  within a second of the connection's schemas. The choice takes 0.8
+  seconds, the project whole again 2.2, and a round where nothing changed
+  6 ms either way; the picker's list of the 586 names, 9 to 15 ms. A
+  database `companion-v0.1.4` made — 22 views, 20 layers — is asked about
+  by the one run with every project whole, and adds no schema; opened by
+  this agent, it has the two tables and no layer moved, a choice on it is
+  followed, and QGIS passes on it. The shell's check has fifteen runs since,
+  and the allowlist of the window's calls nineteen. Found by the runs: a
+  round that only dropped views never rebuilt the column list — a fault
+  that was there before —; and a race in the window's picker, which kept
+  the draft of the time before under a fresh list. Noted on the way: the
+  real QGIS's check reads the layer with the most rows and expects rows
+  about the middle of its extent, which a layer of the development stack's
+  test data has not — the data's shape, not a fault.
 - **Not claimed.** The switch and the start by the system on macOS and on
   Windows are the owner's to see; on macOS the login item may silently not
   take while the app is unsigned, as Electron's documentation says. An
   uninstall leaves the Linux entry and the Windows login item, for the
   installers have no hook for it. The page's fourth step departs from
-  §14's outline: no choosing of projects yet.
+  §14's outline: no choosing of projects for the download — the working set
+  chooses subprojects for the GIS alone.
 
 ### D. Later, on demand
 
@@ -1978,10 +2043,12 @@ The installers have a workflow of their own since part 4
 (`.github/workflows/companion-installers.yml`): a manual run builds on the
 three systems and offers the installers as the run's artifacts — a trial,
 published nowhere —, and a pushed tag `companion-v<version>` makes a
-pre-release with them, `SHA256SUMS` and the update metadata. Until the
-signing accounts exist, the tag's installers are unsigned. It ran on 7
-December 2026 — by hand, then for the tag `companion-v0.1.0`, the first
-pre-release.
+release with them, `SHA256SUMS` and the update metadata. Until the signing
+accounts exist, the tag's installers are unsigned. It ran on 7 December
+2026 — by hand, then for the tag `companion-v0.1.0`, the first release, a
+pre-release as the five first were. From `companion-v0.1.5` on the releases
+are regular, by the owner's decision of 8 December 2026: the first of them
+carries the working set (§12, "State of phase C").
 
 ## 14. Finding the download, and the tile on the home page
 
@@ -2002,7 +2069,10 @@ GitHub keeps two stable addresses for them
 ([documentation](https://docs.github.com/en/repositories/releasing-projects-on-github/linking-to-releases)):
 `…/releases/latest` leads to the newest regular release, and
 `…/releases/latest/download/<file>` to one of its files. Pre-releases for the
-pilot do not count as latest. **The docs and the tile name no version and no
+pilot do not count as latest — the five first releases were —; from
+`companion-v0.1.5` on the companion's releases are regular (the owner, 8
+December 2026), so both addresses lead to them. **The docs and the tile
+name no version and no
 tag.** They use these addresses, so a new release is current without a web
 deploy.
 
@@ -2182,6 +2252,15 @@ result. The estimates are judgments.
 
 ## History
 
+- **2026-12-08, later: the working set** (§12, "State of phase C") — the
+  fifth part of phase C as the owner's answer re-aimed it: the download is
+  fast enough, and topos managers need fewer of apflora's 600 species in
+  the GIS. Not released yet; nothing narrowed on the server (§8, "Not
+  built"). Chosen in the window, kept in the companion's database, and
+  followed by the round whoever wrote it: with 20 of 586 species chosen, 44
+  layers where 1,178 were. The shell's check has fifteen runs since. Found
+  by the runs: the column list was not rebuilt by a round that only dropped
+  views, and the window's picker kept an old draft under a fresh list.
 - **2026-12-08, the same day: the fifth pre-release, `companion-v0.1.4`**,
   for the companion's side of phase C. Read here, none of it installed: the
   deb holds every file an installer ships under `src/` — the agent's 20 and

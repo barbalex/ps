@@ -11,7 +11,8 @@ desktop sign-in, made in the browser, the window that says what it is for,
 lists the edits one by one, and shows and removes the local data, and the
 installers: deb and rpm for Linux, a dmg for macOS on Apple Silicon and an
 installer for Windows on x64 — unsigned, made by the repository's
-workflow; the first pre-release is `companion-v0.1.0`.
+workflow; the first release is `companion-v0.1.0`, of 7 December 2026, a
+pre-release as the five first were.
 
 ## Status
 
@@ -69,9 +70,10 @@ dialogs, and a removal clicked once by a person (Open).
 **Phase B, part 4: the installers** (Installers). `npm run dist` makes a deb
 here; the rpm needs `rpmbuild`, which this machine has not. The repository's
 workflow makes both, a dmg for macOS on Apple Silicon and an installer for
-Windows on x64, and attaches them to a pre-release when a tag
+Windows on x64, and attaches them to a release when a tag
 `companion-v<version>` is pushed — run on 7 December 2026, on the three
-systems; `companion-v0.1.0` is the first pre-release. None is signed. An
+systems; `companion-v0.1.0` is the first release, a pre-release as the five
+first were. None is signed. An
 installed companion differs from a checkout in three things: it speaks to
 the app itself, it keeps its database where the system keeps a user's data,
 and it looks for a newer release — the window says so, with the way to the
@@ -88,9 +90,13 @@ deploy, and no agent came up after it in 0.0.1; the reason is fixed since
 (above, part 2), and what it does there by the owner's hand is still to see.
 
 **Phase C, the companion's side** (proposal, §12 C), from this checkout
-against the development stack, on 8 December 2026 — four of the five parts;
-the fifth, the narrowing of the download on the server, is left for a plan of
-its own (Open). (1) _Update needed_: where the server refuses a shape — 403,
+against the development stack, on 8 December 2026 — four of the five parts,
+released the same day as the pre-release `companion-v0.1.4` (Installers);
+installed by nobody yet. The fifth, the narrowing of the download, is not
+built: by the owner's word the download is fast enough, and what a topos
+manager needs is fewer of a project's subprojects in the GIS. That is _the
+working set_, built the same day, after the release, and not released yet
+(The shell, Open). (1) _Update needed_: where the server refuses a shape — 403,
 which it answers only to a request that is not what its shape definitions
 allow —, the sync ends its attempt for good, every stream unsubscribed and
 nothing tried again; the badge says so in red, and the line under it names
@@ -106,10 +112,9 @@ waiting again as pending — the removal's ask offers the file first. (4)
 _Start with the computer_: off by default, a switch in the window of an
 installed companion — an autostart entry on Linux, the login item on macOS
 and on Windows —, and a start by the system leaves the window closed while
-someone is signed in and there is a tray. The fifth part's page and tile are
-built too, on the branch `feat/desktop-gis-page` — not merged until the
-first regular release (Installers, Open). The four parts are released, as
-the pre-release `companion-v0.1.4` (Installers); installed by nobody yet.
+someone is signed in and there is a tray. The page and the tile built for
+the fifth part are on the branch `feat/desktop-gis-page` — not merged until
+the first regular release (Installers, Open).
 
 Not for users yet: the installers are not signed.
 
@@ -390,6 +395,38 @@ does — nothing of it is bundled, and `npm start` is unchanged.
   `--remove-data`, where no agent serves the directory. Signed in, the
   agent ends first and starts anew over the empty directory — a new
   download. The card is not shown where nothing is there.
+- **The working set** (`src/agent/workingSet.ts`): which of a project's
+  subprojects the GIS offers. The layers are one per subproject — in apflora
+  a species —, and a project of six hundred of them makes more than a
+  thousand (Connect a GIS, Many views). So each project's line in the card
+  ends with how many of its subprojects are in the GIS — `all in the GIS`,
+  or `1 of 2 in the GIS` —, and where an agent serves and the project has
+  two subprojects at least,
+  **Choose subprojects…** opens a picker under the line: every subproject by
+  name with its count of places, ticked where the GIS offers it; a search
+  that keeps the names holding each of its words, with **Choose the N
+  found**; **All** and **None**; and **Paste names, one a line** — the way
+  for a species list copied out of a document. Each line is matched to a
+  whole name, letting case and the space about and between the words go; two
+  that read alike are both named, and the lines that named no subproject are
+  said back. **Apply** sends the choice; the agent writes it and brings the
+  layers in line in one transaction, and answers once they are as chosen —
+  the notice says how many subprojects are in the GIS and how many layers
+  left or came. **Cancel** leaves everything as it was. A project is whole
+  — every subproject offered, as every companion before offered them —
+  until it is reduced; where every subproject is ticked, Apply makes it
+  whole again rather than choosing them all, so that a subproject new in the
+  app is offered too. A layer no subproject carries — the project areas — is
+  nobody's to choose, and stays. The choice lives in the database, with the
+  data: it outlives the agent, the shell and a sign-out, and goes when the
+  data is removed. The round reads it in the word it compares first
+  (`ps_gis.in_working_set`), so it never depends on who wrote it: a GIS
+  client may write the two tables, and the next round follows. Nothing is
+  downloaded less and nothing is deleted — the other subprojects' rows stay
+  synced, and their edits are sent all the same. A QGIS project saved with
+  the layers of a subproject that is not chosen shows them missing until it
+  is chosen again. Where more than twenty views go or come at once, the log
+  says how many, not every name.
 - **Paused, the database stays served.** The agent reads no shape and sends
   no edit until resumed; the database and the socket stay, so a GIS keeps its
   connection. Resuming subscribes the shapes anew.
@@ -403,12 +440,14 @@ does — nothing of it is bundled, and `npm start` is unchanged.
   `agent.log` under the user data directory (`~/.config/ps-companion/` on
   Linux): 5 MB at most, with one copy of what was.
 - **The window has no Node, no file system and no database.** It is sandboxed,
-  with context isolation, and reaches the main process through seventeen
+  with context isolation, and reaches the main process through nineteen
   calls and nothing else — the allowlist is `src/main/bridge.ts`, and
   `src/main/preload.ts` is the only bridge. Each call does one fixed thing;
   none takes anything from the window but a number of log lines, the id of a
   refused edit to discard, whether a removal may discard the edits that
-  wait, and whether the companion is to start with the computer. The
+  wait, whether the companion is to start with the computer, the id of a
+  project, and the ids of the subprojects chosen for the GIS — or nothing,
+  for all of them. The
   page's policy fetches nothing, and two links lead out of it: to the
   tester's guide, in this repository, and to the repository's releases
   where a newer companion exists — the desktop's browser opens either, and
@@ -510,10 +549,12 @@ second start shows the first's window.
 `.github/workflows/companion-installers.yml`. A manual run builds on the
 three systems and offers the installers as the run's artifacts — a trial,
 published nowhere. A pushed tag `companion-v<version>`, with the version
-that `package.json` names, makes a pre-release on the repository's releases
-page: the four installers, `SHA256SUMS` and the update metadata. A
-pre-release does not count as "latest" (proposal, §14) — the pilot's do not
-need to: its guides link to the release's page.
+that `package.json` names, makes a release on the repository's releases
+page: the four installers, `SHA256SUMS` and the update metadata. From
+`companion-v0.1.5` on the releases are regular — by the owner's word of
+8 December 2026 —, so each counts as "latest" (proposal, §14). The five
+before were pre-releases for the pilot, which do not count as latest: the
+pilot's guides link to the release's page.
 
 **The page and the tile wait for the first regular release** (proposal,
 §14). The docs page `desktop-gis` is written in the four languages and
@@ -725,7 +766,10 @@ read alike at the second level. A view's rows carry the subproject's full name
 A layer is made when the first row of that project, subproject, level and
 shape arrives — a species without places of a shape has no layer — and stays
 while its level is still configured and its subproject is still there, or a
-row carries it: a subproject the sync takes away takes its layers with it. A
+row carries it, and while its subproject is in the working set: a subproject
+the sync takes away takes its layers with it, and so does one chosen away in
+the companion's window — which brings them back when it is chosen again (The
+shell, The working set). A
 project, a subproject or a level renamed in the app renames its layers in the
 sync's next round: a QGIS project saved with the old name shows that layer as
 missing until it is added anew. Which view holds what — its table, project,
@@ -743,7 +787,9 @@ a round where nothing changed takes 12 ms, where one row arrived 0.35 seconds,
 and the first, which makes the views, 2.3 seconds — a round that looked at
 every view whatever had changed took 1.7 seconds each time. The window's list
 of the layers is read from the system catalogs: through `information_schema`
-it took a quarter of a minute.
+it took a quarter of a minute. The working set is the way with a project of that
+size (The shell): with 20 of the 586 species chosen, 44 layers remain,
+which the browser lists in a second (Tests).
 
 **The views the layers read.** Every layer reads one of three views of
 `ps_gis` — `places_current`, `actions_current`, `checks_current` —, a synced
@@ -888,11 +934,18 @@ the channel, whose data a directory is, and its database kept in a
 directory whose path holds a space (`test/database.test.ts`); the layers,
 one per project, subproject and place level — made where rows are, kept
 while the app still names them, cut to what each view's ending leaves,
-numbered where they read alike, and brought in line by a round that asks
-first whether anything changed (`test/fieldViews.test.ts`); the schema
+numbered where they read alike, brought in line by a round that asks
+first whether anything changed, and offered only where their subproject is
+in the working set — the project areas stay, a subproject new in a reduced
+project gets no layer, and a round that only dropped views rebuilds the
+column list (`test/fieldViews.test.ts`); the working set itself — the list
+of a project's subprojects, the choice of whole, some or none, an id of
+another project's refused whole, and the answer of a choice
+(`test/workingSet.test.ts`); the schema
 applied over a database an earlier companion made — as 0.1.1 left one, and
-as 0.1.2 left one on empty data —, and over one of this companion's own,
-which it leaves as it is (`test/gis.test.ts`); the refusal of a shape —
+as 0.1.2 left one on empty data —, over one of this companion's own,
+which it leaves as it is, and over one without the working set's tables
+(`test/gis.test.ts`); the refusal of a shape —
 told once, with its table, then nothing again — and what the sync knows
 of itself (`test/sync.test.ts`); the report for support, and what it never
 holds (`test/diagnostics.test.ts`, `test/main/diagnostics.test.ts`); a
@@ -1072,19 +1125,98 @@ over a directory and a port of its own:
   right, and the agents stayed on the port — seen in the list of processes
   at the end, and ended by hand.
 
+The working set made it fifteen runs (8 December 2026). The new one picks in
+the real window the project with the most layers among those with more than
+one subproject, opens the picker under its line — every subproject ticked
+—, keeps one that has a layer and sees the notice, the line's `1 of 3 in
+the GIS`, and a GIS's views fewer; pastes every name, one in capitals with
+space about, and a name that is none, and sees the one said back; takes the
+choice down to none; searches for what is not there and for what is;
+cancels, and nothing changed; restarts the agent, and the choice is where
+the data is; chooses all, which makes the project whole, and a GIS sees
+every view again. The run found three faults, each fixed. The first project
+with more than one subproject has no layer on the development stack's data,
+and the error of a connection left open hid the reason — the run picks its
+project from the registry now, and ends what it opens in a `finally`.
+`gis.field_columns`, a view without a geometry, was counted as a layer. And
+a race in the window: reopened, the picker was mounted at once over the
+list of the time before, and where the fresh list came before the "reading"
+step was drawn, it kept the old draft — three ticked where the agent said
+one. The list is cleared in the click that opens the picker now, with a
+unit test. Seen in a screenshot too: the button stood on projects with one
+subproject. From the checkout: fourteen of fifteen pass, the new run alone
+in 23 seconds — the switch's run is skipped there, for it needs an
+installed companion. On a deb of this code, built here and unpacked into a
+directory of its own: fifteen of fifteen, in 4.3 minutes.
+
+By hand for it, the same day, against an agent of a script's own on port
+55496 over a directory of a scratch's, against the development stack — the
+preview user's 36 projects, 55 subprojects and 1,611 places;
+`apflora_migrated` with three subprojects and six layers:
+
+- the choice written by a client: two `INSERT`s through psql into
+  `ps_gis.reduced_projects` and `ps_gis.chosen_subprojects`, nothing told
+  to the agent. Its next round, a second later, dropped the four views of
+  the subprojects not chosen — 22 views in `gis` before, 18 after; the
+  registry 20 before, 16 after; the project areas stayed — and logged the
+  four names. Two `DELETE`s made the project whole, and the round after
+  made the four views, two seconds later;
+- the real QGIS on the reduced set: every check passed — it read the layer
+  kept, 780 features with their geometry; moved a place, and the server's
+  row arrived in 3.4 seconds; moved it back —, and its browser listed 17
+  layers of `gis` where it lists 21 with the project whole. Whole again,
+  every check passed too. Afterwards the sync is up to date, with no error
+  and no edit waiting. The subproject kept is the one whose layer has the
+  most rows — the layer the check reads while the project is whole. With
+  another kept, the check read a layer whose rows lie at the two ends of
+  its extent, and its spatial filter — which expects rows about the middle
+  — found none, while that layer's read passed. That is the data's shape
+  and the check's assumption, not the reduction's;
+- the agent's own functions on the data the agent synced, with no agent
+  serving: the project's three subprojects listed in 5 ms; a choice — four
+  views dropped — in 106 ms; the project whole again in 84 ms; reduced
+  once more in 68 ms;
+- a database `companion-v0.1.4` made — its agent from a worktree at the
+  tag, over a directory of a scratch's, on another port; 22 views, 20
+  layers —. This checkout's one run over the directory, with no agent
+  serving, answers every project whole and adds no schema: asked afterwards
+  by opening the database and closing it, the working set's two tables are
+  not there. This checkout's agent over it logs `schema: exists`, listens
+  2.1 seconds after the start, has the two tables, and moves no layer. A
+  choice written by a client is followed by its round, the real QGIS passes
+  on the reduced set, and whole again brings the 22 views back.
+
+At the owner's scale, in a database of a script's — in memory, 586
+subprojects with names made up, two levels and four places on each, 2,344
+places —, through the agent's own functions and served to the real QGIS's
+browser on a port of a script's own (8 December 2026, on a quiet machine):
+
+- every subproject in the GIS: the first round makes 1,177 views in 2.3 to
+  2.8 seconds, a round where nothing changed takes 6 to 11 ms, the picker's
+  list of the 586 names 9 to 15 ms, the overview 30 to 43 ms — and the
+  browser lists the 1,178 layers about 12 seconds after the connection
+  opened (12 and 14 seconds in two runs; 11 on 7 December);
+- 20 chosen: 44 layers remain. The choice takes 0.8 seconds — 1,134 views
+  dropped, in the choice's own transaction —, the project whole again 2.2
+  seconds, reduced once more 0.8 seconds; a round where nothing changed
+  6 ms, the overview 9 ms; and the browser has the 44 layers a second
+  after the connection's schemas came, before its first look.
+
 ## Layout
 
 ```text
 src/agent/     the agent — main.ts is the entry point; protocol.ts and control.ts speak to the shell;
                overview.ts reads what a data directory holds, localData.ts inspects and removes it,
                diagnostics.ts reads what the sync committed,
-               keptEdits.ts lists the waiting edits for a file and reads one
+               keptEdits.ts lists the waiting edits for a file and reads one,
+               workingSet.ts is the working set: a project's subprojects chosen
 src/main/      the Electron main process: the supervisor, the identity, the vault, the tray, the window, the log, the bridge;
                dataRemoval.ts starts the agent's one run over the data directory; state.ts puts the agent's state into words, and decides the language once per process;
                keptFile.ts writes and reads the file of kept edits,
                diagnostics.ts writes the report for support,
                startUp.ts is the start with the computer
-src/renderer/  the window (React, plain CSS); texts.ts has every word in English, texts.de.ts, texts.fr.ts and texts.it.ts the same in full; remember.ts the one thing the window keeps between its starts
+src/renderer/  the window (React, plain CSS); texts.ts has every word in English, texts.de.ts, texts.fr.ts and texts.it.ts the same in full; remember.ts the one thing the window keeps between its starts;
+               SubprojectPicker.tsx the working set's picker
 src/shared/    generated: the files `npm run sync-sql` mirrors here. Never edited by hand
 build/         the icons, from the application's rose (scripts/icons.py); the desktop entry a checkout puts
                where the desktop looks; electron-builder.yml — the installers (Installers)
@@ -1213,6 +1345,15 @@ process the state in words and the bridge (the same two hold it).
   `apflora_migrated` — more than a thousand in the browser's list, which
   has no way to look for one: whether that needs a search, the owner's use
   will say —, still to see.
+- **The working set** (The shell) is the answer to that list, built on
+  8 December 2026 after `companion-v0.1.4` and not released. Seen on Linux
+  by the shell's check, in the real window, and by hand with an agent of a
+  script's — the choice written by a client, the real QGIS reading and
+  editing on the reduced set, its browser listing fewer. Not seen: on macOS
+  and on Windows; by a person's hand with six hundred species; a QGIS
+  project saved with the layers of a subproject chosen away, and chosen
+  again. The German, French and Italian words of the picker are the owner's
+  to read.
 - **Phase C, the companion's side** (proposal, §12 C; Status): built on
   8 December 2026 and released the same day, as `companion-v0.1.4`;
   installed by nobody yet. Not seen by a person: the switch and the start
@@ -1227,20 +1368,25 @@ process the state in words and the bridge (the same two hold it).
   alone, against a stand-in of a script's; the badge "Update needed" is
   rendered by the unit tests, and was not seen in a window against a real
   refusal.
-- **The narrowing of the download** (proposal, §8) is not built: it
-  changes the auth server's check of every shape, the web application's
-  own sync included, and needs a deploy of the backend. A plan of its own
-  comes first; what it buys is to be seen on the production log first.
+- **The narrowing of the download** (proposal, §8) is not built, and not
+  asked for now: by the owner's word (8 December 2026) the download is fast
+  enough, and what a topos manager needed was fewer subprojects in the GIS —
+  the working set. What a narrowing would take is written down in the
+  proposal, for if it is wanted after all: a selection kept on the server
+  and a device's claim in the token, narrowed shape definitions built in the
+  backend, the companion taking them from the server instead of the
+  repository's mirror, SQL by hand on production and a deploy of the
+  backend. What it would buy is to be measured first.
 - **The docs page and the tile** (Installers): built on the branch
   `feat/desktop-gis-page`, not merged. Their links go to
   `releases/latest/download/<file>`, which leads nowhere while every
   release is a pre-release; they go in with the first regular release. The
-  page's fourth step departs from the
-  proposal's outline (§14): no choosing of projects yet. Seen in a real
-  browser by a script's screenshots — the home page's tile and the page,
-  on a desktop's width and on a phone's, in German and in English; the
-  words of page, tile and window in German, French and Italian are the
-  owner's to read.
+  page's line on what is downloaded names the working set, in the four
+  languages. Its fourth step departs from the proposal's outline (§14): no
+  choosing of projects for the download. Seen in a real browser by a
+  script's screenshots — the home page's tile and the page, on a desktop's
+  width and on a phone's, in German and in English; the words of page, tile
+  and window in German, French and Italian are the owner's to read.
 - **What ships**: Electron with every language it comes with; the packages
   under Apache-2.0 and MIT, and PostGIS under GPL-2.0-or-later, inside
   `@electric-sql/pglite-postgis` — for the owner to look at before a
