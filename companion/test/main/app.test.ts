@@ -907,7 +907,7 @@ describe('starting with the computer', () => {
 
 describe('a newer companion', () => {
   const HOUR = 60 * 60 * 1000
-  const SIX_HOURS = 6 * HOUR
+  const FIVE_MINUTES = 5 * 60 * 1000
   const NEWER: Release = {
     version: '0.1.1',
     address: 'https://github.com/barbalex/ps/releases/tag/companion-v0.1.1',
@@ -926,48 +926,47 @@ describe('a newer companion', () => {
     return changes
   }
 
-  it('is asked for at start and then every few hours, and told where the answer changed', async () => {
+  it('notifies the running window of a new release on the next five-minute check', async () => {
     const answers: (Release | null)[] = [null, NEWER, NEWER, null]
     const askForUpdate = vi.fn(async () => answers.shift() ?? null)
-    const { app, told } = harness({ askForUpdate, every: SIX_HOURS })
+    const { app, told } = harness({ askForUpdate })
     app.start()
     await settled()
     expect(askForUpdate).toHaveBeenCalledTimes(1)
     expect(app.view().app.update).toBeNull()
     const from = told.length
 
-    // not before the hours went by
-    await vi.advanceTimersByTimeAsync(SIX_HOURS - 1)
+    await vi.advanceTimersByTimeAsync(FIVE_MINUTES - 1)
     expect(askForUpdate).toHaveBeenCalledTimes(1)
     await vi.advanceTimersByTimeAsync(1)
     expect(askForUpdate).toHaveBeenCalledTimes(2)
     expect(app.view().app.update).toEqual(NEWER)
+    expect(told.at(-1)?.app.update).toEqual(NEWER)
     expect(changesOf(told, from)).toBe(1)
 
     // the same answer again is nothing new
-    await vi.advanceTimersByTimeAsync(SIX_HOURS)
+    await vi.advanceTimersByTimeAsync(FIVE_MINUTES)
     expect(askForUpdate).toHaveBeenCalledTimes(3)
     expect(changesOf(told, from)).toBe(1)
 
     // and a release that is gone is offered no more
-    await vi.advanceTimersByTimeAsync(SIX_HOURS)
+    await vi.advanceTimersByTimeAsync(FIVE_MINUTES)
     expect(askForUpdate).toHaveBeenCalledTimes(4)
     expect(app.view().app.update).toBeNull()
     expect(changesOf(told, from)).toBe(2)
   })
 
-  it('is not said where the ask failed — and asked again sooner than in six hours', async () => {
+  it('backs off after a failed check without changing the notice', async () => {
     const askForUpdate = vi
       .fn<() => Promise<Release | null>>()
       .mockRejectedValueOnce(new Error('offline'))
       .mockResolvedValue(null)
-    const { app, told, lines } = harness({ askForUpdate, every: SIX_HOURS })
+    const { app, told, lines } = harness({ askForUpdate })
     app.start()
     await settled()
     expect(askForUpdate).toHaveBeenCalledTimes(1)
     const before = told.length
 
-    // a quarter of an hour later, not six: the next ask
     await vi.advanceTimersByTimeAsync(15 * 60 * 1000 - 1)
     expect(askForUpdate).toHaveBeenCalledTimes(1)
     await vi.advanceTimersByTimeAsync(1)
@@ -980,7 +979,7 @@ describe('a newer companion', () => {
 
   it('is left alone by a quit: nothing asks after the app ended', async () => {
     const askForUpdate = vi.fn(async () => null)
-    const { app, last } = harness({ askForUpdate, every: HOUR })
+    const { app, last } = harness({ askForUpdate })
     app.start()
     await settled()
     last().report(aStatus())

@@ -5,7 +5,7 @@ import { releaseAddress } from './outside.ts'
  * (local-postgis-sync-proposal.md, §10 and §14).
  *
  * The installers are the repository's releases. An installed companion asks
- * for the list at start and then every few hours (app.ts says when); where a
+ * for the list at start and periodically thereafter (app.ts says when); where a
  * release is newer than it, the window says so — one line, with the
  * installer of this system as its link, which the desktop's browser opens
  * (outside.ts). It installs nothing itself: on Linux the package manager
