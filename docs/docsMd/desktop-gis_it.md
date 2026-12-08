@@ -39,7 +39,7 @@ L'accesso resta su questo computer, dove il sistema ha un posto sicuro per lui. 
 
 **Avvia con il computer:** Sotto i pulsanti della finestra puoi attivare che il compagno si avvii a ogni accesso e si sincronizzi in background. La sua finestra resta chiusa; la apri dall'icona del compagno.
 
-Per ora il compagno scarica tutti i progetti che i tuoi ruoli raggiungono. Scegliere i progetti uno per uno verrà più avanti.
+Il compagno scarica tutti i progetti che i tuoi ruoli raggiungono. Quali sottoprogetti di un progetto il tuo GIS offre lo decidi tu: nella finestra, sotto **Dati locali**, **Scegli i sottoprogetti…** sotto un progetto — in apflora, le specie con cui lavori. I layer degli altri sottoprogetti lasciano il GIS; i loro dati restano.
 
 ## Collegare QGIS
 

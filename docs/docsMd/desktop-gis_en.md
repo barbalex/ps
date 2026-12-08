@@ -39,7 +39,7 @@ The sign-in stays on this computer where the system has a secure place for it. I
 
 **Start with the computer:** Under the buttons of the window you can turn on that the companion starts at every login and synchronizes in the background. Its window stays closed then; you open it from the companion's icon.
 
-For now the companion downloads every project your roles reach. Choosing single projects comes later.
+The companion downloads every project your roles reach. Which of a project's subprojects your GIS offers is yours to choose: in the window, under **Local data**, **Choose subprojects…** below a project — in apflora, the species you work with. The other subprojects' layers leave the GIS; their data stays.
 
 ## Connect QGIS
 

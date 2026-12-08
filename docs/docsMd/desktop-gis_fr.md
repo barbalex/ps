@@ -39,7 +39,7 @@ La connexion reste sur cet ordinateur, là où le système a une place sûre pou
 
 **Démarrer avec l'ordinateur :** Sous les boutons de la fenêtre, tu peux activer que le compagnon démarre à chaque ouverture de session et se synchronise en arrière-plan. Sa fenêtre reste fermée ; tu l'ouvres depuis l'icône du compagnon.
 
-Pour l'instant, le compagnon télécharge tous les projets que tes rôles atteignent. Choisir des projets un par un viendra plus tard.
+Le compagnon télécharge tous les projets que tes rôles atteignent. Les sous-projets d'un projet que ton SIG propose, c'est toi qui les choisis : dans la fenêtre, sous **Données locales**, **Choisir des sous-projets…** sous un projet — dans apflora, les espèces avec lesquelles tu travailles. Les couches des autres sous-projets quittent le SIG ; leurs données restent.
 
 ## Connecter QGIS
 

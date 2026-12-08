@@ -39,7 +39,7 @@ Die Anmeldung bleibt auf diesem Computer, wo das System einen sicheren Ort dafü
 
 **Mit dem Computer starten:** Unter den Schaltflächen des Fensters kannst du einschalten, dass der Begleiter bei jeder Anmeldung am Computer startet und im Hintergrund synchronisiert. Sein Fenster bleibt dabei zu; über das Symbol des Begleiters öffnest du es.
 
-Noch lädt der Begleiter alle Projekte herunter, die deine Rollen erreichen. Einzelne Projekte zu wählen, kommt später.
+Der Begleiter lädt alle Projekte herunter, die deine Rollen erreichen. Welche Teilprojekte eines Projekts dein GIS anbietet, bestimmst du: im Fenster unter **Lokale Daten** mit **Teilprojekte wählen…** unter einem Projekt — in apflora die Arten, mit denen du arbeitest. Die Layer der andern Teilprojekte verschwinden aus dem GIS; ihre Daten bleiben.
 
 ## QGIS verbinden
 
