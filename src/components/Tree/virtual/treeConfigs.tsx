@@ -707,6 +707,7 @@ export const treeConfigs: Record<string, TreeNodeConfig> = {
             placeId: p.placeId,
             placeId2: p.placeId2,
             checkId: p.nav.id,
+            tableViewId: p.tableViewId,
           },
         }),
       },
@@ -728,6 +729,7 @@ export const treeConfigs: Record<string, TreeNodeConfig> = {
             placeId: p.placeId,
             placeId2: p.placeId2,
             actionId: p.nav.id,
+            tableViewId: p.tableViewId,
           },
         }),
         taxa: (p) => ({
@@ -738,6 +740,7 @@ export const treeConfigs: Record<string, TreeNodeConfig> = {
             placeId: p.placeId,
             placeId2: p.placeId2,
             actionId: p.nav.id,
+            tableViewId: p.tableViewId,
           },
         }),
         files: (p) => ({
@@ -748,6 +751,7 @@ export const treeConfigs: Record<string, TreeNodeConfig> = {
             placeId: p.placeId,
             placeId2: p.placeId2,
             actionId: p.nav.id,
+            tableViewId: p.tableViewId,
           },
         }),
       },

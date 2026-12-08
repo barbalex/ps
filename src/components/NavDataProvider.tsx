@@ -320,7 +320,7 @@ export const NavDataProvider = ({ children }: { children: ReactNode }) => {
       level: number
     }
   >(`
-    SELECT project_id, level,
+    SELECT project_id, level, order_by,
       name_singular_de, name_plural_de, name_singular_en, name_plural_en,
       name_singular_fr, name_plural_fr, name_singular_it, name_plural_it,
       check_quantities, check_quantities_in_check, check_taxa,

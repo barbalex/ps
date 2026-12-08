@@ -14,7 +14,7 @@ import {
 import { sharedDir } from '../src/agent/paths.ts'
 
 describe('the local database', () => {
-  it('is set up on a first run with the files the browser runs, and left alone afterwards', async () => {
+  it('uses the browser schema on first run and preserves data when upgrading older shapes', async () => {
     const db = await openDatabase()
     expect(await hasSchema(db)).toBe(false)
 
@@ -38,7 +38,12 @@ describe('the local database', () => {
     await db.exec(
       `INSERT INTO projects (project_id, name) VALUES ('10000000-0000-7000-8000-000000000001', 'kept')`,
     )
+    await db.exec(`
+      ALTER TABLE place_levels DROP COLUMN order_by;
+      ALTER TABLE table_views DROP COLUMN order_by;
+    `)
     expect(await setupSchema(db)).toBe('exists')
+    await db.query('SELECT order_by FROM place_levels UNION ALL SELECT order_by FROM table_views')
     const kept = await db.query<{ name: string }>(
       `SELECT name FROM public.projects`,
     )

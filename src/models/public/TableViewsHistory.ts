@@ -45,6 +45,8 @@ export default interface TableViewsHistory {
   updated_by: string | null;
 
   label_recipe: unknown | null;
+
+  order_by: string | null;
 }
 
 /**
@@ -98,6 +100,8 @@ export interface TableViewsHistoryInitializer {
   updated_by?: string | null;
 
   label_recipe?: unknown | null;
+
+  order_by?: string | null;
 }
 
 /**
@@ -147,4 +151,6 @@ export interface TableViewsHistoryMutator {
   updated_by?: string | null;
 
   label_recipe?: unknown | null;
+
+  order_by?: string | null;
 }

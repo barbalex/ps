@@ -5,6 +5,7 @@ import { useIntl } from 'react-intl'
 
 import { createAction } from '../../modules/createRows.ts'
 import { siblingRecordPath } from '../../modules/siblingRecordPath.ts'
+import { viewSiblingQuery } from '../../modules/tableViewRowOrder.ts'
 import { FormHeader } from '../../components/FormHeader/index.tsx'
 import { Geometry } from '../../components/FormMenu/Geometry.tsx'
 import { HistoryToggleButton } from '../../components/shared/HistoryCompare/HistoryToggleButton.tsx'
@@ -22,11 +23,7 @@ export const Header = ({
   allInline?: boolean
 }) => {
   const { formatMessage, locale } = useIntl()
-  const isForm =
-    from ===
-      '/data/projects/$projectId_/subprojects/$subprojectId_/places/$placeId_/actions/$actionId_/action' ||
-    from ===
-      '/data/projects/$projectId_/subprojects/$subprojectId_/places/$placeId_/places/$placeId2_/actions/$actionId_/action'
+  const isForm = from.endsWith('/actions/$actionId_/action')
   const requestDelete = useRequestRowDelete()
 
   const { projectId, subprojectId, placeId, placeId2, tableViewId, actionId } = useParams({ strict: false })
@@ -34,7 +31,7 @@ export const Header = ({
   // names of the table view this action belongs to (if any)
   const resTableView = useLiveQuery(
     tableViewId
-      ? `SELECT name_singular_de, name_singular_en, name_singular_fr, name_singular_it, filter FROM table_views WHERE table_view_id = $1`
+      ? `SELECT name_singular_de, name_singular_en, name_singular_fr, name_singular_it, filter, label_recipe, label_by, order_by FROM table_views WHERE table_view_id = $1`
       : `SELECT 1 WHERE false`,
     tableViewId ? [tableViewId] : [],
   )
@@ -59,6 +56,10 @@ export const Header = ({
   const navigate = useNavigate()
 
   const db = usePGlite()
+  const siblings = () => {
+    const { sql, params } = viewSiblingQuery('actions', tableView, viewFilterString, (placeId2 ?? placeId)!)
+    return db.query<{ action_id: string }>(sql, params)
+  }
 
   // Keep a ref to the current actionId so it's always fresh in callbacks
   // without this users can only click toNext or toPrevious once
@@ -68,7 +69,8 @@ export const Header = ({
   }, [actionId])
 
   const countRes = useLiveQuery(
-    `SELECT COUNT(*) as count FROM actions WHERE place_id = '${placeId2 ?? placeId}'${hasViewFilter ? ` AND (${viewFilterString})` : ''}`,
+    `SELECT COUNT(*) as count FROM actions WHERE place_id = $1${hasViewFilter ? ` AND (${viewFilterString})` : ''}`,
+    [placeId2 ?? placeId],
   )
   const rowCount = (countRes?.rows?.[0]?.count as number | undefined) ?? 2
 
@@ -91,55 +93,22 @@ export const Header = ({
       navigateTo: isForm ? ('../..' as '..') : '..',
     })
 
-  const toNext = async () => {
+  const toSibling = async (direction: 1 | -1) => {
     try {
-      const res = await db.query<{ action_id: string }>(
-        `SELECT action_id FROM actions WHERE place_id = $1${hasViewFilter ? ` AND (${viewFilterString})` : ''} ORDER BY label`,
-        [placeId2 ?? placeId],
-      )
-      const actions = res?.rows
+      const { rows: actions } = await siblings()
       const len = actions.length
       const index = actions.findIndex(
         (p) => p.action_id === actionIdRef.current,
       )
-      const next = actions[(index + 1) % len]
-      navigate({
-        to: isForm ? `../../${next.action_id}/action` : `../${next.action_id}`,
-        params: (prev) => ({ ...prev, actionId: next.action_id }),
-      })
+      if (index < 0) return
+      const sibling = actions[(index + len + direction) % len]
+      navigate({ to: siblingRecordPath(basePath, sibling.action_id, isForm && !allInline ? 'action' : undefined) })
     } catch (error) {
-      console.error('Error navigating to next action:', error)
+      console.error('Error navigating to sibling action:', error)
     }
   }
 
-  const toPrevious = async () => {
-    try {
-      const res = await db.query<{ action_id: string }>(
-        `SELECT action_id FROM actions WHERE place_id = $1${hasViewFilter ? ` AND (${viewFilterString})` : ''} ORDER BY label`,
-        [placeId2 ?? placeId],
-      )
-      const actions = res?.rows
-      const len = actions.length
-      const index = actions.findIndex(
-        (p) => p.action_id === actionIdRef.current,
-      )
-      const previous = actions[(index + len - 1) % len]
-      navigate({
-        to: isForm
-          ? `../../${previous.action_id}/action`
-          : `../${previous.action_id}`,
-        params: (prev) => ({ ...prev, actionId: previous.action_id }),
-      })
-    } catch (error) {
-      console.error('Error navigating to previous action:', error)
-    }
-  }
-
-  // the form follows the header on the form routes: plain and in a table
-  // view (isForm covers the plain ones only)
-  const formDesignTable = from.endsWith('/actions/$actionId_/action') ?
-      'actions'
-    : undefined
+  const formDesignTable = isForm ? 'actions' : undefined
 
   return (
     <FormHeader
@@ -149,8 +118,8 @@ export const Header = ({
       }
       addRow={addRow}
       deleteRow={deleteRow}
-      toNext={toNext}
-      toPrevious={toPrevious}
+      toNext={() => toSibling(1)}
+      toPrevious={() => toSibling(-1)}
       toNextDisabled={rowCount <= 1}
       toPreviousDisabled={rowCount <= 1}
       tableName="action"

@@ -116,6 +116,7 @@ export const PlaceLevelHistoryCompare = () => {
   const visibleCurrentFields = new Set([
     'level',
     'label_recipe',
+    'order_by',
     'name_singular_de',
     'name_plural_de',
     'name_singular_en',
@@ -157,6 +158,7 @@ export const PlaceLevelHistoryCompare = () => {
     formatMessage,
     fieldLabelMap: {
       level: { id: 'Lv9nRx', defaultMessage: 'Stufe' },
+      order_by: { id: 'rowOrderTitle', defaultMessage: 'Zeilen sortieren nach' },
       name_singular_de: { id: 'bT3YsO', defaultMessage: 'Deutsch: Einzahl' },
       name_plural_de: { id: 'cU4ZtP', defaultMessage: 'Deutsch: Mehrzahl' },
       name_singular_en: { id: 'eW6BvR', defaultMessage: 'Englisch: Einzahl' },
