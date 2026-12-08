@@ -4,7 +4,12 @@
 # A manual run builds the installers and offers them as artifacts of the run:
 # a trial, published nowhere. A tag `companion-v<version>` is a release: the
 # three build, and a fourth job attaches what they made — with the checksums
-# — to a pre-release of github.com/barbalex/ps/releases.
+# — to a release on github.com/barbalex/ps/releases.
+#
+# A regular one: from companion-v0.1.5 on, by the owner's decision of
+# 8 December 2026 (proposal, §14). It counts as the latest, and the docs
+# page's download links depend on that. The five releases before it were
+# pre-releases for the pilot.
 #
 # Unsigned, until the signing accounts exist (companion/README.md, "The
 # shell"). The configuration keeps the places: the identity comes from
@@ -105,7 +110,7 @@ jobs:
           if-no-files-found: error
 
   release:
-    name: Pre-release
+    name: Release
     needs: [linux, macos, windows]
     # from a tag only: a manual run builds, and publishes nothing
     if: startsWith(github.ref, 'refs/tags/companion-v')
@@ -140,14 +145,14 @@ jobs:
           sha256sum *.deb *.rpm *.dmg *.exe > SHA256SUMS
           cat SHA256SUMS
 
-      - name: The pre-release
+      - name: The release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
           version="${TAG#companion-v}"
           cat > notes.md <<EOF
-          The PS GIS companion, version $version — a pre-release for the pilot.
+          The PS GIS companion, version $version.
 
           - Windows (x64): \`ps-gis-companion-win-x64.exe\`
           - macOS (Apple Silicon): \`ps-gis-companion-mac-arm64.dmg\`
@@ -158,6 +163,5 @@ jobs:
           \`SHA256SUMS\` holds the checksum of each installer.
           EOF
           gh release create "$TAG" installers/* \
-            --prerelease \
             --title "PS GIS companion $version" \
             --notes-file notes.md

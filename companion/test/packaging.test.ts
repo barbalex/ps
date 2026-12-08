@@ -240,7 +240,10 @@ describe('the release (.github/workflows/companion-installers.yml)', () => {
       /\[ "\$tag" != "\$own" \]; then\n\s+echo [^\n]+\n\s+exit 1\n\s+fi\n/,
     )
     expect(workflow).toContain('sha256sum *.deb *.rpm *.dmg *.exe > SHA256SUMS')
-    // a pre-release for the pilot: it does not count as "latest" (§14)
-    expect(workflow).toContain('--prerelease')
+    // a regular release, which counts as "latest" — the docs page's download
+    // links depend on it (§14). The owner's decision of 8 December 2026, from
+    // companion-v0.1.5 on; the five before were pre-releases for the pilot
+    expect(workflow).not.toContain('--prerelease')
+    expect(workflow).toContain('name: The release')
   })
 })
