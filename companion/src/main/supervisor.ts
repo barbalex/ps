@@ -2,16 +2,20 @@ import {
   askOf,
   isAgentStatus,
   isBroughtBack,
+  isChosen,
   isDiagnostics,
   isKeptEdits,
   isOverview,
+  isSubprojects,
   type AgentStatus,
   type AskWhat,
   type BroughtBack,
+  type Chosen,
   type Command,
   type Diagnostics,
   type KeptEdit,
   type Overview,
+  type SubprojectView,
   type ToldResult,
 } from '../agent/protocol.ts'
 import { inLanguage, signedOutWhy, type InLanguages } from './state.ts'
@@ -120,6 +124,13 @@ export type Supervisor = {
   importEdits(text: string): Promise<BroughtBack>
   /** has the agent discard the refused edits among these ids */
   discardEdits(ids: string[]): Promise<void>
+  /** a project’s subprojects by name — in apflora a species —, and whether the GIS offers each (agent/workingSet.ts) */
+  subprojectsOf(projectId: string): Promise<SubprojectView[]>
+  /** chooses a project’s subprojects for the GIS — null: all of them —, and says what it came to */
+  chooseSubprojects(
+    projectId: string,
+    subprojectIds: string[] | null,
+  ): Promise<Chosen>
   /**
    * The user signed out: what is there is ended as gently as stop() ends
    * it, and nothing is started again — until a start() after the next
@@ -244,6 +255,18 @@ const said = {
     de: 'der Agent hat nicht gesagt, wie viele Bearbeitungen zurückkamen',
     fr: 'l’agent n’a pas dit combien de modifications sont revenues',
     it: 'l’agente non ha detto quante modifiche sono tornate',
+  } satisfies InLanguages,
+  notSubprojects: {
+    en: 'the agent answered something that is not a list of subprojects',
+    de: 'der Agent hat etwas geantwortet, das keine Liste von Teilprojekten ist',
+    fr: 'l’agent a répondu autre chose qu’une liste de sous-projets',
+    it: 'l’agente ha risposto qualcosa che non è una lista di sottoprogetti',
+  } satisfies InLanguages,
+  notChosen: {
+    en: 'the agent did not say what the choice came to',
+    de: 'der Agent hat nicht gesagt, was aus der Wahl wurde',
+    fr: 'l’agent n’a pas dit ce que le choix a donné',
+    it: 'l’agente non ha detto cosa è venuto dalla scelta',
   } satisfies InLanguages,
 }
 
@@ -579,6 +602,30 @@ export const createSupervisor = (
     },
     discardEdits: async (ids) => {
       await ask('discardEdits', (id) => ({ id, command: 'discardEdits', ids }))
+    },
+    subprojectsOf: async (projectId) => {
+      const answer = await ask('subprojectsOf', (id) => ({
+        id,
+        command: 'subprojectsOf',
+        projectId,
+      }))
+      // the channel is the agent's — and only what is a list of subprojects goes on
+      if (!isSubprojects(answer)) {
+        throw new Error(inLanguage(said.notSubprojects))
+      }
+      return answer
+    },
+    chooseSubprojects: async (projectId, subprojectIds) => {
+      const answer = await ask('chooseSubprojects', (id) => ({
+        id,
+        command: 'chooseSubprojects',
+        projectId,
+        subprojectIds,
+      }))
+      if (!isChosen(answer)) {
+        throw new Error(inLanguage(said.notChosen))
+      }
+      return answer
     },
     stop,
     restart,

@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type {
+  Chosen,
   Diagnostics,
   KeptEdit,
   Overview,
+  SubprojectView,
 } from '../../src/agent/protocol.ts'
 import {
   ANSWER_TIMEOUT_MS,
@@ -158,6 +160,7 @@ describe('the supervisor of the agent', () => {
       errors: { refused: quiet, apply: quiet, timeout: quiet, other: quiet },
       rows: [],
       edits: { pending: 0, sent: 0, rejected: 0 },
+      workingSet: [],
     }
 
     const asking = supervisor.diagnostics()
@@ -177,6 +180,61 @@ describe('the supervisor of the agent', () => {
     await expect(supervisor.diagnostics()).rejects.toThrow(
       'the agent is not running',
     )
+  })
+
+  it('asks for a project’s subprojects, and hands a choice over — and lets only the right answers through', async () => {
+    const { spawn, last } = spawns()
+    const supervisor = running(spawn)
+    const listed: SubprojectView[] = [
+      { id: AN_EDIT, name: 'Abies alba Mill.', places: 12, inGis: true },
+    ]
+    const chosen: Chosen = { chosen: 1, dropped: 1100, created: 0 }
+
+    const asking = supervisor.subprojectsOf(AN_EDIT)
+    expect(last().sent).toEqual([
+      { id: 1, command: 'subprojectsOf', projectId: AN_EDIT },
+    ])
+    last().say({ id: 1, ok: true, result: listed })
+    await expect(asking).resolves.toBe(listed)
+
+    // the channel is the agent's: an answer that is no list of subprojects reaches no window
+    const again = supervisor.subprojectsOf(AN_EDIT)
+    last().say({ id: 2, ok: true, result: { subprojects: listed } })
+    await expect(again).rejects.toThrow(
+      'the agent answered something that is not a list of subprojects',
+    )
+
+    const choosing = supervisor.chooseSubprojects(AN_EDIT, [ANOTHER])
+    expect(last().sent.at(-1)).toEqual({
+      id: 3,
+      command: 'chooseSubprojects',
+      projectId: AN_EDIT,
+      subprojectIds: [ANOTHER],
+    })
+    last().say({ id: 3, ok: true, result: chosen })
+    await expect(choosing).resolves.toBe(chosen)
+
+    // null: every subproject, the project whole again
+    const wholing = supervisor.chooseSubprojects(AN_EDIT, null)
+    expect(last().sent.at(-1)).toEqual({
+      id: 4,
+      command: 'chooseSubprojects',
+      projectId: AN_EDIT,
+      subprojectIds: null,
+    })
+    last().say({ id: 4, ok: true, result: { chosen: 1, dropped: 0 } })
+    await expect(wholing).rejects.toThrow(
+      'the agent did not say what the choice came to',
+    )
+
+    // with no agent: refused
+    last().exit(0)
+    await expect(supervisor.subprojectsOf(AN_EDIT)).rejects.toThrow(
+      'the agent is not running',
+    )
+    await expect(
+      supervisor.chooseSubprojects(AN_EDIT, null),
+    ).rejects.toThrow('the agent is not running')
   })
 
   it('asks for the waiting edits, and hands a file’s text over — and lets only the right answers through', async () => {

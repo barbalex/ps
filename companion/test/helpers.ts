@@ -99,6 +99,23 @@ export const seed = (db: Pick<PGlite, 'exec'>) =>
   `,
   )
 
+/** a place as the app stores it: a geometry collection of one part */
+export const collection = (geometry: string) =>
+  `ST_ForceCollection(ST_SetSRID(ST_GeomFromText('${geometry}'), 4326))`
+
+/** a second subproject of the fixture's project — with one place once it arrived: its own layer */
+export const anotherSubproject = '20000000-0000-7000-8000-000000000002'
+
+/** it arrives, as the sync brings it */
+export const addAnotherSubproject = (db: Pick<PGlite, 'exec'>, name = 'B') =>
+  asSync(
+    db,
+    `INSERT INTO subprojects (subproject_id, project_id, name)
+       VALUES ('${anotherSubproject}', '${ids.project}', '${name}');
+     INSERT INTO places (place_id, subproject_id, level, name, geometry) VALUES
+       ('30000000-0000-7000-8000-000000000051', '${anotherSubproject}', 1, 'B’s point', ${collection(POINT)});`,
+  )
+
 /**
  * The configurable fields of two projects, as the sync delivers them: one of
  * each type, choices from lists, multi-selects, an obsolete one, one without
@@ -212,7 +229,8 @@ const oursSql = `
  * Empties the tables the fixture uses — and what refers to them — fills them
  * anew, and brings the layers in line: the views of the fixture exist, and
  * no other. A layer stays while its level is configured and its subproject is
- * there (fieldViews.ts), so what a test added is dropped here first.
+ * there (fieldViews.ts), so what a test added is dropped here first — and the
+ * working set is emptied: every project is whole again.
  */
 export const resetFixture = async (
   db: Pick<PGlite, 'query' | 'exec' | 'transaction'>,
@@ -222,7 +240,9 @@ export const resetFixture = async (
   await db.exec(`DELETE FROM ps_gis.gis_layers`)
   await db.exec(`
     TRUNCATE public.projects, public.subprojects, public.places, public.actions,
-      public.checks, ps_gis.geometry_edits CASCADE
+      public.checks, ps_gis.geometry_edits CASCADE;
+    DELETE FROM ps_gis.chosen_subprojects;
+    DELETE FROM ps_gis.reduced_projects;
   `)
   await seed(db)
   await db.transaction((tx) => syncFieldViews(tx))

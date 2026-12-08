@@ -4,6 +4,7 @@ import type { AgentDb } from './database.ts'
 import type { Diagnostics } from './protocol.ts'
 import type { ErrorsByKind } from './sync.ts'
 import { shapeDefinitions } from '../shared/shapeDefinitions.mjs'
+import { chosenOfProject, hasWorkingSet } from './workingSet.ts'
 
 /**
  * What the agent reads of its sync and its data for a diagnostics report
@@ -76,15 +77,45 @@ const editsOf = async (tx: Transaction): Promise<Diagnostics['edits']> => {
   return edits
 }
 
+/**
+ * The projects of the working set that are reduced, each with how many of its
+ * subprojects the GIS offers (workingSet.ts) — and no name: a report repeats
+ * none. None where the tables are not there — in a directory an earlier
+ * companion made.
+ */
+const workingSetOf = async (
+  tx: Transaction,
+): Promise<Diagnostics['workingSet']> => {
+  if (!(await hasWorkingSet(tx))) return []
+  const { rows } = await tx.query<{
+    chosen: number | null
+    subprojects: number
+  }>(
+    `
+    SELECT (${chosenOfProject(true)})::int AS chosen,
+      (SELECT count(*)::int FROM public.subprojects s
+        WHERE s.project_id = p.project_id) AS subprojects
+    FROM public.projects p
+    ORDER BY p.project_id
+  `,
+  )
+  return rows.flatMap(({ chosen, subprojects }) =>
+    chosen === null ? [] : [{ chosen, subprojects }],
+  )
+}
+
 export const diagnosticsOf = async (
   db: AgentDb,
   sync: SyncFacts,
 ): Promise<Diagnostics> => {
-  const [cursors, rows, edits] = await db.transaction(async (tx) => [
-    await cursorsOf(tx),
-    await rowsOf(tx),
-    await editsOf(tx),
-  ])
+  const [cursors, rows, edits, workingSet] = await db.transaction(
+    async (tx) => [
+      await cursorsOf(tx),
+      await rowsOf(tx),
+      await editsOf(tx),
+      await workingSetOf(tx),
+    ],
+  )
   return {
     cursors,
     lastAppliedAt:
@@ -94,5 +125,6 @@ export const diagnosticsOf = async (
     errors: sync.errorsByKind,
     rows,
     edits,
+    workingSet,
   }
 }

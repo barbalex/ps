@@ -38,6 +38,10 @@ const api: CompanionApi = {
   diagnostics: () => ipcRenderer.invoke(CHANNELS.diagnostics),
   keepEdits: () => ipcRenderer.invoke(CHANNELS.keepEdits),
   bringEdits: () => ipcRenderer.invoke(CHANNELS.bringEdits),
+  subprojects: (projectId) =>
+    ipcRenderer.invoke(CHANNELS.subprojects, projectId),
+  chooseSubprojects: (projectId, subprojectIds) =>
+    ipcRenderer.invoke(CHANNELS.chooseSubprojects, projectId, subprojectIds),
   startWithComputer: (on) => ipcRenderer.invoke(CHANNELS.startWithComputer, on),
   discardEdit: (id) => ipcRenderer.invoke(CHANNELS.discardEdit, id),
   removeData: (discardEdits) =>

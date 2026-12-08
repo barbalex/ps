@@ -1,5 +1,5 @@
 import type { EditTable } from '../agent/protocol.ts'
-import { GIS_SCHEMA } from './format.ts'
+import { GIS_SCHEMA, layersDone, saidLayers } from './format.ts'
 import { TESTERS_GUIDES } from './guides.ts'
 import type { Texts } from './texts.ts'
 
@@ -115,8 +115,15 @@ export const fr: Texts = {
   localDataHolds: (size: string, projects: number, places: number) =>
     `${size} sur cet ordinateur — ${fr.projects(projects)}, ${fr.places(places)}`,
   dataOf: (whose: string) => `Ce sont les données de ${whose}.`,
-  projectCounts: (subprojects: number, places: number) =>
-    `${fr.subprojects(subprojects)}, ${fr.places(places)}`,
+  projectCounts: (subprojects: number, places: number, chosen: number | null) =>
+    [
+      fr.subprojects(subprojects),
+      fr.places(places),
+      // combien d’entre eux le SIG offre (l’ensemble de travail) — rien à choisir là où un projet n’en a aucun
+      ...(subprojects === 0 ?
+        []
+      : [chosen === null ? fr.allInGis : fr.chosenInGis(chosen, subprojects)]),
+    ].join(', '),
   removeData: 'Retirer les données locales…',
   removeAsk: (whose: string | null) =>
     `${whose === null ? 'Les données locales' : `Les données de ${whose}`} sont retirées de cet ordinateur: chaque projet et chaque lieu, et les modifications que le serveur n’a pas encore acceptées.`,
@@ -137,6 +144,58 @@ export const fr: Texts = {
     signedIn ?
       'Pour les garder dans un fichier, démarre d’abord l’agent.'
     : 'Pour les garder dans un fichier, connecte-toi d’abord.',
+
+  /** l’ensemble de travail: quels sous-projets d’un projet le SIG offre (agent/workingSet.ts) — dans apflora, un sous-projet est une espèce. Rien n’est moins téléchargé: les lignes restent, les couches sont moins nombreuses */
+  allInGis: 'tous dans le SIG',
+  chosenInGis: (chosen: number, of: number) =>
+    `${chosen} sur ${of} dans le SIG`,
+  /** le bouton à côté d’un projet dans la carte des données locales, là où un agent sert */
+  chooseSubprojects: 'Choisir des sous-projets…',
+  /** ce qu’un choix signifie: dit dans la sélection, sous ce qui a été collé */
+  choiceWhat:
+    'Le SIG n’offre que les couches des sous-projets choisis. Les couches des autres le quittent — un projet QGIS qui les a enregistrées les perd jusqu’à ce qu’ils soient choisis à nouveau. Rien n’est supprimé, et les modifications sont envoyées tout de même.',
+  /** la sélection des sous-projets d’un projet (SubprojectPicker.tsx) */
+  readingSubprojects: 'Les sous-projets sont en cours de lecture…',
+  inTheGis: 'Sous-projets dans le SIG',
+  search: 'Chercher par nom',
+  noneFound: 'Aucun sous-projet de ce projet ne porte ce nom.',
+  chooseAll: 'Tous',
+  chooseNone: 'Aucun',
+  /** …de ceux que la recherche liste */
+  chooseFound: (count: number) => `Choisir les ${count} trouvés`,
+  /** le chemin pour une liste de noms — une liste d’espèces: collée, un par ligne, chacun reconnu sur son nom entier */
+  pasteNames: 'Colle des noms, un par ligne',
+  chooseThem: 'Les choisir',
+  pasted: (found: number, notFound: string[]) =>
+    [
+      `${found} sous-projet${found === 1 ? '' : 's'} choisi${found === 1 ? '' : 's'}.`,
+      notFound.length === 0 ?
+        null
+      : `${notFound.length === 1 ? 'Introuvable' : 'Introuvables'}: ${notFound.join(', ')}.`,
+    ]
+      .filter((part) => part !== null)
+      .join(' '),
+  chosenOf: (chosen: number, of: number) =>
+    `${chosen} sur ${of} choisi${chosen === 1 ? '' : 's'}`,
+  apply: 'Appliquer',
+  cancel: 'Annuler',
+  /** ce qu’un choix a donné — l’avis dès qu’il est fait */
+  choiceMade: (what: {
+    chosen: number | null
+    of: number
+    dropped: number
+    created: number
+  }) =>
+    what.chosen === null ?
+      `Chaque sous-projet du projet est de nouveau dans le SIG${what.created === 0 ? '' : ` — ${layersDone(what.created, 'couche faite', 'couches faites')}`}.`
+    : `${what.chosen} sur ${what.of} sous-projets dans le SIG${saidLayers([
+        what.dropped === 0 ?
+          null
+        : layersDone(what.dropped, 'couche partie', 'couches parties'),
+        what.created === 0 ?
+          null
+        : layersDone(what.created, 'couche faite', 'couches faites'),
+      ])}.`,
 
   connections: 'Connexions',
   inUse: (active: number, max: number, queued: number) =>

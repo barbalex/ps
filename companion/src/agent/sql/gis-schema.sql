@@ -208,6 +208,37 @@ CREATE TABLE IF NOT EXISTS ps_gis.gis_layers (
 ALTER TABLE ps_gis.gis_layers ADD COLUMN IF NOT EXISTS layer text;
 ALTER TABLE ps_gis.gis_layers ADD COLUMN IF NOT EXISTS subproject_id uuid;
 
+-- ── the working set: the subprojects the GIS is offered ────────────────────
+-- The typed views are one per subproject — in apflora a species —, and a
+-- project with hundreds of them makes more views than a GIS is glad to list:
+-- the 586 species of apflora make more than a thousand. So the user chooses
+-- which subprojects the GIS offers (the companion's window;
+-- src/agent/workingSet.ts). A project is in reduced_projects while it is
+-- reduced, and chosen_subprojects names the subprojects it offers; a project
+-- that is not reduced offers all of them. Nothing is downloaded less for it:
+-- the rows stay, the views are fewer, and choosing more is one round
+-- (fieldViews.ts, which asks in_working_set on every round). A layer no
+-- subproject carries — the project areas — is nobody's to choose, and stays.
+CREATE TABLE IF NOT EXISTS ps_gis.reduced_projects (
+  project_id uuid PRIMARY KEY
+);
+
+CREATE TABLE IF NOT EXISTS ps_gis.chosen_subprojects (
+  project_id uuid NOT NULL,
+  subproject_id uuid NOT NULL,
+  PRIMARY KEY (project_id, subproject_id)
+);
+
+-- whether a layer's subproject is in the working set: its project is not
+-- reduced, or the subproject is chosen; and one no subproject carries always is
+CREATE OR REPLACE FUNCTION ps_gis.in_working_set(project uuid, subproject uuid)
+RETURNS boolean LANGUAGE sql STABLE AS $$
+  SELECT subproject IS NULL
+    OR project IS NULL
+    OR NOT EXISTS (SELECT 1 FROM ps_gis.reduced_projects r WHERE r.project_id = project)
+    OR EXISTS (SELECT 1 FROM ps_gis.chosen_subprojects c WHERE c.subproject_id = subproject)
+$$;
+
 -- ── a synced row next to its edit: what the typed views read ──────────────
 -- The geometry is the edit's while the edit is pending or sent. A refused
 -- edit shows the row again and its state, for inspection. The project, the

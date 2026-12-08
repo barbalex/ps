@@ -334,6 +334,10 @@ describe('the Electron main process', () => {
       // the waiting edits, kept in a file and brought back (phase C): the window names no path
       'keepEdits',
       'bringEdits',
+      // the working set: which of a project's subprojects the GIS offers — the
+      // window names the project and the subprojects by their ids
+      'subprojects',
+      'chooseSubprojects',
       // whether the companion starts with the computer (phase C)
       'startWithComputer',
       'discardEdit',

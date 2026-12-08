@@ -5,11 +5,14 @@ import {
   idOf,
   isAgentStatus,
   isBroughtBack,
+  isChosen,
   isDataReport,
   isDiagnostics,
   isEditId,
   isKeptEdits,
   isOverview,
+  isSubprojects,
+  MAX_CHOSEN_SUBPROJECTS,
   MAX_KEPT_BYTES,
   MAX_LISTED_EDITS,
   messageOf,
@@ -31,7 +34,7 @@ const ANOTHER = 'a50b4c1e-0000-7000-8000-000000000002'
 const KEPT = '{"kind":"ps-companion-edits","version":1,"edits":[]}'
 
 describe('the local protocol of the agent', () => {
-  it('reads the nine commands', () => {
+  it('reads the eleven commands', () => {
     for (const command of [
       'status',
       'pause',
@@ -104,6 +107,64 @@ describe('the local protocol of the agent', () => {
     })
     expect(isEditId(AN_EDIT)).toBe(true)
     expect(isEditId('no')).toBe(false)
+  })
+
+  it('names a project by its id, and the subprojects by theirs — or by null, for all of them', () => {
+    const PROJECT = 'a50b4c1e-0000-7000-8000-0000000000a1'
+    const list = (projectId: unknown) =>
+      parseCommand({ id: 1, command: 'subprojectsOf', projectId })
+    expect(list(PROJECT)).toEqual({ id: 1, command: 'subprojectsOf', projectId: PROJECT })
+    for (const projectId of [undefined, null, 42, 'Test Project', 'a50b4c1e']) {
+      expect(() => list(projectId), String(projectId)).toThrow(
+        'subprojectsOf names the project by its id: a uuid',
+      )
+    }
+    const choose = (subprojectIds: unknown) =>
+      parseCommand({ id: 1, command: 'chooseSubprojects', projectId: PROJECT, subprojectIds })
+    expect(choose(null)).toEqual({
+      id: 1,
+      command: 'chooseSubprojects',
+      projectId: PROJECT,
+      subprojectIds: null,
+    })
+    expect(choose([AN_EDIT, ANOTHER])).toEqual({
+      id: 1,
+      command: 'chooseSubprojects',
+      projectId: PROJECT,
+      subprojectIds: [AN_EDIT, ANOTHER],
+    })
+    // none of a project's subprojects is a choice too
+    expect(choose([])).toEqual({
+      id: 1,
+      command: 'chooseSubprojects',
+      projectId: PROJECT,
+      subprojectIds: [],
+    })
+    // the most is allowed; a uuid is one in capitals too
+    expect(() => choose(Array.from({ length: MAX_CHOSEN_SUBPROJECTS }, () => AN_EDIT))).not.toThrow()
+    for (const subprojectIds of [
+      undefined,
+      'all',
+      {},
+      [AN_EDIT, 'no-uuid'],
+      [42],
+      [null],
+      [AN_EDIT, null],
+      Array.from({ length: MAX_CHOSEN_SUBPROJECTS + 1 }, () => AN_EDIT),
+    ]) {
+      expect(() => choose(subprojectIds), JSON.stringify(subprojectIds)).toThrow(
+        `chooseSubprojects names the subprojects by their id — uuids, at most ${MAX_CHOSEN_SUBPROJECTS} — or gives null for all of them`,
+      )
+    }
+    // the list is the agent's own: what was sent changes nothing after
+    const ids = [AN_EDIT]
+    const command = choose(ids) as { subprojectIds: string[] }
+    ids.push(ANOTHER)
+    expect(command.subprojectIds).toEqual([AN_EDIT])
+    // a project not named by its id
+    expect(() =>
+      parseCommand({ id: 1, command: 'chooseSubprojects', projectId: 'no', subprojectIds: null }),
+    ).toThrow('chooseSubprojects names the project by its id: a uuid')
   })
 
   it('keeps nothing of a message but the command and its id', () => {
@@ -321,7 +382,7 @@ describe('an overview as the agent answers one', () => {
   const overview: Overview = {
     present: true,
     bytes: 1234,
-    projects: [{ id: AN_EDIT, name: 'A project', subprojects: 1, places: 3 }],
+    projects: [{ id: AN_EDIT, name: 'A project', subprojects: 1, places: 3, chosen: null }],
     edits: [edit],
     layers: [
       {
@@ -333,6 +394,13 @@ describe('an overview as the agent answers one', () => {
 
   it('is one with every field in its place', () => {
     expect(isOverview(overview)).toBe(true)
+    // a project reduced: how many of its subprojects the GIS offers
+    expect(
+      isOverview({
+        ...overview,
+        projects: [{ ...overview.projects[0], subprojects: 586, chosen: 20 }],
+      }),
+    ).toBe(true)
     // nothing there yet is an overview too
     expect(
       isOverview({
@@ -362,6 +430,11 @@ describe('an overview as the agent answers one', () => {
       { ...overview, projects: {} },
       { ...overview, edits: [null] },
       { ...overview, projects: [{ ...overview.projects[0], places: '3' }] },
+      // how many subprojects the GIS offers: a whole number, or null where the project is whole
+      { ...overview, projects: [{ ...overview.projects[0], chosen: '1' }] },
+      { ...overview, projects: [{ ...overview.projects[0], chosen: 1.5 }] },
+      { ...overview, projects: [{ ...overview.projects[0], chosen: -1 }] },
+      { ...overview, projects: [{ ...overview.projects[0], chosen: undefined }] },
       { ...overview, edits: [{ ...edit, table: 'users' }] },
       { ...overview, edits: [{ ...edit, state: 'accepted' }] },
       { ...overview, edits: [{ ...edit, label: 7 }] },
@@ -431,11 +504,17 @@ describe('diagnostics as the agent answers', () => {
     errors: { refused: quiet, apply: quiet, timeout: quiet, other: quiet },
     rows: [{ table: 'projects', rows: 2 }],
     edits: { pending: 1, sent: 0, rejected: 0 },
+    workingSet: [],
     ...changes,
   })
 
   it('is one with every field in its place', () => {
     expect(isDiagnostics(diagnostics())).toBe(true)
+    // a project reduced: said, that nobody looks for the layers chosen away —
+    // and no name with it
+    expect(
+      isDiagnostics(diagnostics({ workingSet: [{ chosen: 20, subprojects: 586 }] })),
+    ).toBe(true)
     // a fresh agent: nothing committed, nothing applied, no rows
     expect(isDiagnostics(diagnostics({ cursors: [], rows: [] }))).toBe(true)
     // a stream that committed nothing yet has no handle and no offset
@@ -483,6 +562,15 @@ describe('diagnostics as the agent answers', () => {
       broken({ rows: [{ table: 'projects', rows: -1 }] }),
       broken({ rows: [{ table: 'projects' }] }),
       broken({ edits: { pending: 1, sent: 0 } }),
+      // the working set: the reduced projects only, with a whole number offered
+      broken({ workingSet: {} }),
+      broken({ workingSet: 'apflora_migrated: 20 of 586' }),
+      broken({ workingSet: [null] }),
+      broken({ workingSet: [{ chosen: null, subprojects: 586 }] }),
+      broken({ workingSet: [{ chosen: 20 }] }),
+      broken({ workingSet: [{ chosen: '20', subprojects: 586 }] }),
+      broken({ workingSet: [{ chosen: 20, subprojects: -1 }] }),
+      broken({ workingSet: [{ chosen: 1.5, subprojects: 586 }] }),
     ]) {
       expect(isDiagnostics(notDiagnostics)).toBe(false)
     }
@@ -575,6 +663,57 @@ describe('kept edits as the agent answers', () => {
       { kept: 1, broken: null },
     ]) {
       expect(isBroughtBack(notBrought)).toBe(false)
+    }
+  })
+})
+
+// What the agent answers of the working set (src/agent/workingSet.ts) — read
+// off the channel before the window offers a choice, or says what came of one.
+describe('the working set as the agent answers it', () => {
+  it('is a project’s subprojects, each with its name, its places, and whether the GIS offers it', () => {
+    expect(isSubprojects([])).toBe(true)
+    expect(
+      isSubprojects([
+        { id: AN_EDIT, name: 'Abies alba Mill.', places: 12, inGis: true },
+        { id: ANOTHER, name: ANOTHER, places: 0, inGis: false },
+      ]),
+    ).toBe(true)
+    for (const notSubprojects of [
+      null,
+      undefined,
+      {},
+      'subprojects',
+      [null],
+      ['Abies alba Mill.'],
+      [{ id: AN_EDIT, name: 'Abies alba Mill.', places: 12 }],
+      [{ id: AN_EDIT, name: 'Abies alba Mill.', places: 12, inGis: 'yes' }],
+      [{ id: 'no-uuid', name: 'Abies alba Mill.', places: 12, inGis: true }],
+      [{ id: AN_EDIT, name: 7, places: 12, inGis: true }],
+      [{ id: AN_EDIT, name: 'Abies alba Mill.', places: -1, inGis: true }],
+      [{ id: AN_EDIT, name: 'Abies alba Mill.', places: 1.5, inGis: true }],
+    ]) {
+      expect(isSubprojects(notSubprojects)).toBe(false)
+    }
+  })
+
+  it('is said what a choice came to: how many are offered — or null, the project whole —, and how many views went and came', () => {
+    expect(isChosen({ chosen: 20, dropped: 1100, created: 0 })).toBe(true)
+    expect(isChosen({ chosen: null, dropped: 0, created: 1100 })).toBe(true)
+    // none offered is a choice too
+    expect(isChosen({ chosen: 0, dropped: 1100, created: 0 })).toBe(true)
+    for (const notChosen of [
+      null,
+      undefined,
+      {},
+      'chosen',
+      { chosen: 20 },
+      { chosen: undefined, dropped: 0, created: 0 },
+      { chosen: '20', dropped: 0, created: 0 },
+      { chosen: 20, dropped: -1, created: 0 },
+      { chosen: 20, dropped: null, created: 0 },
+      { chosen: 20, dropped: 0, created: 1.5 },
+    ]) {
+      expect(isChosen(notChosen)).toBe(false)
     }
   })
 })

@@ -5,9 +5,11 @@ import type {
   DataReport,
   EditView,
   LayerView,
+  SubprojectView,
 } from '../agent/protocol.ts'
 import type { LogLine } from '../main/logs.ts'
 import { CONNECTION, clock, inSeconds, sizeOf } from './format.ts'
+import { SubprojectPicker } from './SubprojectPicker.tsx'
 import { texts } from './texts.ts'
 
 /**
@@ -245,18 +247,26 @@ export const Edits = ({
 /**
  * What is on this computer — the proposal's "see the projects being synced",
  * and the deliberate removal of the data (§6): asked in the card itself, for
- * the edits the server has not accepted are the user's work.
+ * the edits the server has not accepted are the user's work. And of each
+ * project how many of its subprojects the GIS offers — the working set
+ * (agent/workingSet.ts), chosen here where an agent serves.
  */
 export const LocalData = ({
   overview,
   mine,
   signedIn,
   canKeep,
+  canChoose,
+  picking,
+  subprojects,
   asking,
   busy,
   onAsk,
   onKeep,
   onKeepFile,
+  onPick,
+  onChoose,
+  onClosePicker,
   onRemove,
 }: {
   overview: DataReport | null
@@ -265,6 +275,12 @@ export const LocalData = ({
   signedIn: boolean
   /** whether an agent serves: only then can the waiting edits be kept in a file */
   canKeep: boolean
+  /** whether an agent serves: only then can a project’s subprojects be chosen for the GIS */
+  canChoose: boolean
+  /** the project whose subprojects are being chosen — its picker is open; null where none is */
+  picking: string | null
+  /** their list as the agent gives it; null while it is read, or where none is picked */
+  subprojects: SubprojectView[] | null
   /** whether the removal is asked about */
   asking: boolean
   busy: boolean
@@ -272,6 +288,14 @@ export const LocalData = ({
   onKeep(): void
   /** the waiting edits are kept in a file — asked where by the main process */
   onKeepFile(): void
+  /** the picker of a project’s subprojects opens */
+  onPick(projectId: string): void
+  /**
+   * The subprojects the GIS offers from now on — null: all of them. Said by
+   * what it came to.
+   */
+  onChoose(subprojectIds: string[] | null): void
+  onClosePicker(): void
   onRemove(discardEdits: boolean): void
 }) => {
   if (overview === null || !overview.present) return null
@@ -299,11 +323,47 @@ export const LocalData = ({
       {overview.projects.length > 0 && (
         <ul className="projects">
           {overview.projects.map((project) => (
-            <li key={project.id}>
-              {project.name}{' '}
-              <span className="muted">
-                ({texts.projectCounts(project.subprojects, project.places)})
-              </span>
+            <li
+              key={project.id}
+              className="project"
+            >
+              <div className="project__line">
+                <span>
+                  {project.name}{' '}
+                  <span className="muted">
+                    (
+                    {texts.projectCounts(
+                      project.subprojects,
+                      project.places,
+                      project.chosen,
+                    )}
+                    )
+                  </span>
+                </span>
+                {/* the working set: a choice where an agent serves, and the
+                    project has two subprojects at least to choose among */}
+                {canChoose &&
+                  project.subprojects > 1 &&
+                  picking !== project.id && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => onPick(project.id)}
+                    >
+                      {texts.chooseSubprojects}
+                    </button>
+                  )}
+              </div>
+              {picking === project.id &&
+                (subprojects === null ?
+                  <p className="muted">{texts.readingSubprojects}</p>
+                : <SubprojectPicker
+                    project={project}
+                    subprojects={subprojects}
+                    busy={busy}
+                    onApply={onChoose}
+                    onCancel={onClosePicker}
+                  />)}
             </li>
           ))}
         </ul>

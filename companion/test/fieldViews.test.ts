@@ -6,7 +6,10 @@ import { applyGisSchema } from '../src/agent/gis.ts'
 import {
   POINT,
   POLYGON,
+  addAnotherSubproject,
+  anotherSubproject,
   asSync,
+  collection,
   createAgentDb,
   ids,
   resetFixture,
@@ -125,21 +128,8 @@ const FIXTURE = [
   views.childPoints,
 ]
 
-/** a place as the app stores it: a geometry collection of one part */
-const collection = (geometry: string) =>
-  `ST_ForceCollection(ST_SetSRID(ST_GeomFromText('${geometry}'), 4326))`
-
-/** a second subproject of the fixture's project, with one place: its own layer */
-const ANOTHER = '20000000-0000-7000-8000-000000000002'
-
-const addAnotherSubproject = (name = 'B') =>
-  asSync(
-    db,
-    `INSERT INTO subprojects (subproject_id, project_id, name)
-       VALUES ('${ANOTHER}', '${ids.project}', '${name}');
-     INSERT INTO places (place_id, subproject_id, level, name, geometry) VALUES
-       ('30000000-0000-7000-8000-000000000051', '${ANOTHER}', 1, 'B’s point', ${collection(POINT)});`,
-  )
+/** the second subproject of the fixture's project (helpers.ts) */
+const ANOTHER = anotherSubproject
 
 describe('the layers', () => {
   it('are one per project, subproject and place level, for the shapes the rows have — and nothing else', async () => {
@@ -185,7 +175,7 @@ describe('the layers', () => {
   })
 
   it('are one per subproject: each shows its subproject’s rows only — a child in its parent’s', async () => {
-    await addAnotherSubproject()
+    await addAnotherSubproject(db)
     expect((await sync()).created).toEqual([
       'test_project_b_populations_points',
     ])
@@ -222,7 +212,7 @@ describe('the layers', () => {
   })
 
   it('go with their subproject: one the sync takes away takes its layers, though the level stays configured', async () => {
-    await addAnotherSubproject()
+    await addAnotherSubproject(db)
     await sync()
     // as the sync brings it: the subproject's rows go, and the subproject
     await asSync(
@@ -773,7 +763,8 @@ describe('the layers', () => {
     // a word for the names, a word for the rest. Each table's word is its
     // rows and the transaction that last wrote one: the fixture has two
     // projects, a subproject, two levels, four places, one action, one check;
-    // the rule's functions are a word too, and this file's part of the rule
+    // the rule's functions are a word too, and this file's part of the rule.
+    // The working set's two tables are in it, empty here
     const [names, rest] = [rows[0]!.names.split(' '), rows[0]!.rest.split(' ')]
     expect(names).toHaveLength(5)
     expect(names.slice(0, 3)).toEqual([
@@ -794,10 +785,12 @@ describe('the layers', () => {
       '0',
       '5',
       '7',
+      '0',
+      '0',
     ])
 
     // a row that arrives is seen, and looked after
-    await addAnotherSubproject()
+    await addAnotherSubproject(db)
     statements.length = 0
     expect((await counted()).created).toEqual([
       'test_project_b_populations_points',
@@ -914,6 +907,150 @@ describe('the layers', () => {
     expect(change.dropped).toEqual(['actions_polygons', 'places_points'])
     expect(await inGis()).toEqual(FIXTURE)
     // once: nothing is left to do
+    expect(await sync()).toEqual(NOTHING)
+  })
+})
+
+/** the fixture's five layers, without the project areas */
+const OURS = FIXTURE.filter((view) => view !== 'projects')
+
+/** the fixture's project, reduced to these subprojects — written as the agent writes it (workingSet.ts) */
+const reduceTo = (...subprojects: string[]) =>
+  db.exec(`
+    INSERT INTO ps_gis.reduced_projects (project_id) VALUES ('${ids.project}');
+    INSERT INTO ps_gis.chosen_subprojects (project_id, subproject_id)
+      SELECT '${ids.project}', unnest(ARRAY[${uuids(subprojects)}]::uuid[]);
+  `)
+
+/** subprojects chosen in the fixture's project, which stays reduced as it is */
+const choose = (...subprojects: string[]) =>
+  db.exec(`
+    INSERT INTO ps_gis.chosen_subprojects (project_id, subproject_id)
+      SELECT '${ids.project}', unnest(ARRAY[${uuids(subprojects)}]::uuid[])
+      ON CONFLICT DO NOTHING
+  `)
+
+/** subprojects no longer chosen in the fixture's project */
+const unchoose = (...subprojects: string[]) =>
+  db.exec(`
+    DELETE FROM ps_gis.chosen_subprojects
+     WHERE project_id = '${ids.project}' AND subproject_id = ANY(ARRAY[${uuids(subprojects)}]::uuid[])
+  `)
+
+const uuids = (idsOf: string[]) => idsOf.map((id) => `'${id}'::uuid`).join(', ')
+
+/** the fixture's project whole again: every subproject offered */
+const makeWhole = () =>
+  db.exec(`
+    DELETE FROM ps_gis.chosen_subprojects WHERE project_id = '${ids.project}';
+    DELETE FROM ps_gis.reduced_projects WHERE project_id = '${ids.project}';
+  `)
+
+/** how many rows the column list (gis.field_columns) holds of these views */
+const lookupRowsOf = async (viewsOf: string[]) =>
+  (
+    await db.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM gis.field_columns
+       WHERE view_name = ANY($1::text[])`,
+      [viewsOf.map((view) => `gis.${view}`)],
+    )
+  ).rows[0]!.n
+
+const placesIn = async () =>
+  (await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM places`))
+    .rows[0]!.n
+
+const restWord = async () =>
+  (
+    await db.query<{ rest: string }>(
+      `SELECT rest FROM ps_gis.field_views_state`,
+    )
+  ).rows[0]!.rest
+
+describe('the working set — the subprojects the GIS is offered', () => {
+  const B = 'test_project_b_populations_points'
+
+  it('offers every subproject while the project is not reduced', async () => {
+    await addAnotherSubproject(db)
+    expect((await sync()).created).toEqual([B])
+    expect(await inGis()).toEqual([...FIXTURE, B].sort())
+  })
+
+  it('offers the chosen ones alone once the project is reduced: their layers go, though their level is configured and their subproject is there', async () => {
+    await addAnotherSubproject(db)
+    await sync()
+    await reduceTo(ANOTHER)
+    expect((await sync()).dropped).toEqual([...OURS].sort())
+    // B’s layer stays — and the project areas: no subproject carries them,
+    // they are nobody’s to choose
+    expect(await inGis()).toEqual(['projects', B])
+    expect((await registered()).map((row) => row.subproject_id)).toEqual([
+      ANOTHER,
+    ])
+    // nothing is left of a view that went, not in the list a GIS reads
+    expect(await lookupRowsOf(OURS)).toBe(0)
+    expect(await lookupRowsOf([B])).toBeGreaterThan(0)
+    // the rows are all there: nothing is downloaded less
+    expect(await placesIn()).toBe(5)
+    // once
+    expect(await sync()).toEqual(NOTHING)
+  })
+
+  it('make a layer again where its subproject is chosen, and take it where one is not', async () => {
+    // reduced to a subproject that has no rows yet: everything of the fixture goes
+    await reduceTo(ANOTHER)
+    expect((await sync()).dropped).toEqual([...OURS].sort())
+    expect(await inGis()).toEqual(['projects'])
+    // chosen: the five views come back under their names — the rows were
+    // there all along, nothing is waited for
+    await choose(ids.subproject)
+    expect([...(await sync()).created].sort()).toEqual([...OURS].sort())
+    expect(await inGis()).toEqual(FIXTURE)
+    expect(await lookupRowsOf(OURS)).toBeGreaterThan(0)
+    // out again
+    await unchoose(ids.subproject)
+    expect((await sync()).dropped).toEqual([...OURS].sort())
+    expect(await inGis()).toEqual(['projects'])
+    expect(await sync()).toEqual(NOTHING)
+  })
+
+  it('give a subproject new in a reduced project no layer, until it is chosen', async () => {
+    await reduceTo(ids.subproject)
+    await sync()
+    await addAnotherSubproject(db)
+    expect(await sync()).toEqual(NOTHING)
+    expect(await inGis()).toEqual(FIXTURE)
+    await choose(ANOTHER)
+    expect((await sync()).created).toEqual([B])
+    expect(await inGis()).toEqual([...FIXTURE, B].sort())
+  })
+
+  it('offer every subproject again where the project is made whole', async () => {
+    await addAnotherSubproject(db)
+    await sync()
+    await reduceTo(ids.subproject)
+    expect((await sync()).dropped).toEqual([B])
+    expect(await inGis()).toEqual(FIXTURE)
+    await makeWhole()
+    expect((await sync()).created).toEqual([B])
+    expect(await inGis()).toEqual([...FIXTURE, B].sort())
+  })
+
+  it('are in the word a round compares first — a round never depends on who wrote the choice', async () => {
+    const before = await restWord()
+    // reduced to a subproject that is not there: every layer of the fixture goes
+    await reduceTo(ANOTHER)
+    // the word is as the last round wrote it until a round ran
+    expect(await restWord()).toBe(before)
+    expect((await sync()).dropped).toEqual([...OURS].sort())
+    const reduced = await restWord()
+    expect(reduced).not.toBe(before)
+    // made whole: the word again is another, and the views come back
+    await makeWhole()
+    expect(await restWord()).toBe(reduced)
+    expect((await sync()).created.sort()).toEqual([...OURS].sort())
+    expect(await restWord()).not.toBe(reduced)
+    // nothing else moved: one round, and the next has nothing to do
     expect(await sync()).toEqual(NOTHING)
   })
 })

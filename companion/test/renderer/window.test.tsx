@@ -6,6 +6,7 @@ import type {
   DataReport,
   EditView,
   LayerView,
+  SubprojectView,
 } from '../../src/agent/protocol.ts'
 import type { IdentityState } from '../../src/main/identity.ts'
 import type { CompanionView } from '../../src/main/bridge.ts'
@@ -24,10 +25,13 @@ import {
 import {
   GIS_KEYS,
   GIS_SHAPES,
+  choiceOf,
   clock,
   connectionUri,
   featureOf,
+  foundUnder,
   inSeconds,
+  namedBy,
   noticeOf,
   said,
   sizeOf,
@@ -39,6 +43,7 @@ import {
   LocalData,
   Sync,
 } from '../../src/renderer/Sections.tsx'
+import { SubprojectPicker } from '../../src/renderer/SubprojectPicker.tsx'
 import {
   howToConnectStands,
   rememberHowToConnect,
@@ -407,6 +412,12 @@ describe('the window’s corner', () => {
       diagnostics: async () => '',
       keepEdits: async () => ({ waiting: 0, kept: 0, path: null }),
       bringEdits: async () => null,
+      subprojects: async () => [],
+      chooseSubprojects: async () => ({
+        chosen: null,
+        dropped: 0,
+        created: 0,
+      }),
       startWithComputer: async () => undefined,
       discardEdit: async () => undefined,
       removeData: async () => undefined,
@@ -845,21 +856,32 @@ describe('the edits, one by one', () => {
   })
 })
 
+const A_PROJECT = '10000000-0000-7000-8000-000000000001'
+const THIRD = 'a50b4c1e-0000-7000-8000-000000000003'
+
+/** a project’s subprojects as the agent lists them, by name — two offered to the GIS, one not */
+const THE_SUBPROJECTS: SubprojectView[] = [
+  { id: AN_EDIT, name: 'Abies alba Mill.', places: 12, inGis: true },
+  { id: ANOTHER, name: 'Pulsatilla vulgaris', places: 3, inGis: true },
+  { id: THIRD, name: 'Carex digitata', places: 0, inGis: false },
+]
 const A_REPORT: DataReport = {
   present: true,
   bytes: 333_000_000,
   projects: [
     {
-      id: '10000000-0000-7000-8000-000000000001',
+      id: A_PROJECT,
       name: 'A project',
       subprojects: 2,
       places: 14,
+      chosen: null,
     },
     {
       id: '10000000-0000-7000-8000-000000000002',
       name: 'Another',
       subprojects: 0,
       places: 0,
+      chosen: null,
     },
   ],
   edits: [],
@@ -886,6 +908,12 @@ const dataCard = (
     asking?: boolean
     /** whether an agent serves: the waiting edits can be kept in a file then */
     canKeep?: boolean
+    /** whether an agent serves: a project’s subprojects can be chosen for the GIS then */
+    canChoose?: boolean
+    /** the project whose picker is open */
+    picking?: string | null
+    /** its subprojects as the agent lists them */
+    subprojects?: SubprojectView[] | null
   } = {},
 ) =>
   renderToStaticMarkup(
@@ -894,11 +922,17 @@ const dataCard = (
       mine={changes.mine ?? true}
       signedIn={changes.signedIn ?? true}
       canKeep={changes.canKeep ?? true}
+      canChoose={changes.canChoose ?? true}
+      picking={changes.picking ?? null}
+      subprojects={changes.subprojects ?? null}
       asking={changes.asking ?? false}
       busy={false}
       onAsk={() => undefined}
       onKeep={() => undefined}
       onKeepFile={() => undefined}
+      onPick={() => undefined}
+      onChoose={() => undefined}
+      onClosePicker={() => undefined}
       onRemove={() => undefined}
     />,
   )
@@ -915,17 +949,65 @@ describe('the local data', () => {
     const shown = words(dataCard(A_REPORT))
     expect(shown).toContain(texts.localDataHolds(sizeOf(A_REPORT.bytes), 2, 14))
     expect(sizeOf(A_REPORT.bytes)).toBe('318 MB')
-    // the name, and its counts beside it
+    // the name, and its counts beside it — and how many of its subprojects
+    // the GIS offers: all, where the project is whole; nothing said of it
+    // where a project has none
     expect(shown.split('\n').map((word) => word.trim())).toEqual(
       expect.arrayContaining([
         'A project',
-        '(2 subprojects, 14 places)',
+        '(2 subprojects, 14 places, all in the GIS)',
         'Another',
         '(0 subprojects, 0 places)',
       ]),
     )
     expect(shown).toContain(texts.removeData)
     expect(shown).not.toContain(texts.removeAsk(null))
+  })
+
+  it('says of a reduced project how many of its subprojects the GIS offers — and offers the choice where an agent serves', () => {
+    const [first, second] = A_REPORT.projects as [
+      DataReport['projects'][number],
+      DataReport['projects'][number],
+    ]
+    const reduced = {
+      ...A_REPORT,
+      projects: [{ ...first, chosen: 1 }, second],
+    }
+    expect(words(dataCard(reduced))).toContain(
+      '(2 subprojects, 14 places, 1 of 2 in the GIS)',
+    )
+    // the way to the choice: a button per project that has subprojects — one here
+    const buttons = (markup: string) =>
+      markup.match(new RegExp(`>${texts.chooseSubprojects}<`, 'g')) ?? []
+    expect(buttons(dataCard(A_REPORT))).toHaveLength(1)
+    // not where no agent serves — nothing could be asked
+    expect(buttons(dataCard(A_REPORT, { canChoose: false }))).toHaveLength(0)
+    // nor where a project has one subproject: nothing to choose among
+    expect(
+      buttons(
+        dataCard({
+          ...A_REPORT,
+          projects: [{ ...first, subprojects: 1 }, second],
+        }),
+      ),
+    ).toHaveLength(0)
+  })
+
+  it('opens the picker under the project’s line: its subprojects while they are read, and their picker once they came', () => {
+    const reading = dataCard(A_REPORT, { picking: A_PROJECT })
+    expect(words(reading)).toContain(texts.readingSubprojects)
+    // the project’s button gives way to the picker
+    expect(reading).not.toContain(`>${texts.chooseSubprojects}<`)
+    // another project’s stays
+    const open = dataCard(A_REPORT, {
+      picking: A_PROJECT,
+      subprojects: THE_SUBPROJECTS,
+    })
+    expect(open).toContain('class="picker"')
+    expect(open).toContain(`${texts.inTheGis} — A project`)
+    expect(open).toContain(`>${texts.apply}<`)
+    // the picker on its own is below
+    expect(words(open)).toContain(texts.chosenOf(2, THE_SUBPROJECTS.length))
   })
 
   it('asks before the removal: what goes, what is lost, what stays', () => {
@@ -1090,5 +1172,129 @@ describe('the window’s small calculations', () => {
     expect(noticeOf(42, 'the given')).toBe('the given')
     expect(noticeOf({ kept: 2 }, null)).toBeNull()
     expect(noticeOf(['a', 'b'], null)).toBeNull()
+  })
+})
+
+// the working set: which of a project's subprojects the GIS offers
+// (agent/workingSet.ts) — the picker (SubprojectPicker.tsx)
+describe('the picker of a project’s subprojects', () => {
+  const project = A_REPORT.projects[0]!
+  const picker = () =>
+    renderToStaticMarkup(
+      <SubprojectPicker
+        project={project}
+        subprojects={THE_SUBPROJECTS}
+        busy={false}
+        onApply={() => undefined}
+        onCancel={() => undefined}
+      />,
+    )
+
+  it('lists every subproject by name with its places — what the GIS offers now is ticked', () => {
+    const markup = picker()
+    const shown = words(markup)
+    expect(shown).toContain(`${texts.inTheGis} — A project`)
+    for (const { name } of THE_SUBPROJECTS) expect(shown).toContain(name)
+    expect(shown).toContain(`(${texts.places(12)})`)
+    expect(shown).toContain(`(${texts.places(3)})`)
+    expect(shown).toContain(texts.chosenOf(2, THE_SUBPROJECTS.length))
+    // three ticked boxes, two of them ticked
+    expect(markup.match(/type="checkbox"/g)).toHaveLength(3)
+    expect(markup.match(/checked=""/g)).toHaveLength(2)
+    // nothing is searched yet: the way to choose what a search finds is not offered
+    expect(shown).not.toContain(texts.noneFound)
+  })
+
+  it('offers three ways to choose — one by one, all or none, and names pasted one a line — and says what the choice means', () => {
+    const markup = picker()
+    const shown = words(markup).split('\n')
+    expect(shown).toContain(texts.chooseAll)
+    expect(shown).toContain(texts.chooseNone)
+    // the way for a list of names: a box to paste them into, and what it does
+    expect(markup).toContain(`placeholder="${texts.pasteNames}"`)
+    expect(markup).toContain(`aria-label="${texts.pasteNames}"`)
+    expect(shown).toContain(texts.chooseThem)
+    // what it means, said before it is made
+    expect(shown).toContain(texts.choiceWhat)
+    expect(shown).toContain(texts.apply)
+    expect(shown).toContain(texts.cancel)
+    expect(markup).toContain('role="group"')
+  })
+
+  it('waits with the window: everything in it is disabled while a choice is made', () => {
+    const waiting = words(picker())
+    const still = renderToStaticMarkup(
+      <SubprojectPicker
+        project={project}
+        subprojects={THE_SUBPROJECTS}
+        busy
+        onApply={() => undefined}
+        onCancel={() => undefined}
+      />,
+    )
+    expect(still.match(/<button[^>]*disabled=""/g)).toHaveLength(5)
+    expect(still.match(/<input[^>]*disabled=""/g)).toHaveLength(4)
+    expect(still.match(/<textarea[^>]*disabled=""/g)).toHaveLength(1)
+    expect(words(still)).toBe(waiting)
+  })
+
+  it('applies the ids chosen — and null where every subproject is: the project whole again', () => {
+    const all = new Set(THE_SUBPROJECTS.map(({ id }) => id))
+    expect(choiceOf(all, THE_SUBPROJECTS.length)).toBeNull()
+    expect(choiceOf(new Set([AN_EDIT]), THE_SUBPROJECTS.length)).toEqual([
+      AN_EDIT,
+    ])
+    // none is a choice too
+    expect(choiceOf(new Set(), THE_SUBPROJECTS.length)).toEqual([])
+  })
+
+  it('lists under a search the subprojects whose name holds every word of it — letting case go', () => {
+    const ids = (search: string) =>
+      foundUnder(THE_SUBPROJECTS, search).map(({ id }) => id)
+    // nothing searched: every one
+    expect(ids('')).toEqual([AN_EDIT, ANOTHER, THIRD])
+    expect(ids('   ')).toEqual([AN_EDIT, ANOTHER, THIRD])
+    expect(ids('alba')).toEqual([AN_EDIT])
+    // the words in any order: a species is typed as it comes to mind
+    expect(ids('mill ABIES')).toEqual([AN_EDIT])
+    expect(ids('carex')).toEqual([THIRD])
+    expect(ids('abies carex')).toEqual([])
+    expect(ids('Fichte')).toEqual([])
+  })
+
+  it('takes names pasted, one a line — each matched on its whole name, and the ones matched by none named back', () => {
+    // as a list comes out of a document: space around, a tab within, a line empty, twice over
+    const pasted =
+      '  abies alba mill. \nCarex\t\u00a0digitata\r\n\nPulsatilla VULGARIS\nFichte\nfichte\n\u00a0'
+    expect(namedBy(THE_SUBPROJECTS, pasted)).toEqual({
+      chosen: [THE_SUBPROJECTS[0], THE_SUBPROJECTS[2], THE_SUBPROJECTS[1]],
+      notFound: ['Fichte', 'fichte'],
+    })
+    // the same name twice: chosen once
+    expect(
+      namedBy(THE_SUBPROJECTS, 'Abies alba Mill.\nABIES ALBA MILL.'),
+    ).toEqual({
+      chosen: [THE_SUBPROJECTS[0]],
+      notFound: [],
+    })
+    // nothing pasted: nothing chosen, nothing missed
+    expect(namedBy(THE_SUBPROJECTS, ' \n\u00a0')).toEqual({
+      chosen: [],
+      notFound: [],
+    })
+    // a word of a name names none: the list is matched whole, that a genus chooses no species
+    expect(namedBy(THE_SUBPROJECTS, 'Abies')).toEqual({
+      chosen: [],
+      notFound: ['Abies'],
+    })
+    // two that read alike are both named
+    const twin = 'a50b4c1e-0000-7000-8000-000000000009'
+    const twins: SubprojectView[] = [
+      ...THE_SUBPROJECTS,
+      { ...THE_SUBPROJECTS[0]!, id: twin },
+    ]
+    expect(
+      namedBy(twins, 'Abies alba Mill.').chosen.map(({ id }) => id),
+    ).toEqual([AN_EDIT, twin])
   })
 })

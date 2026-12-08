@@ -1,6 +1,11 @@
 import { useEffect, useState } from 'react'
 
-import type { AgentStatus, DataReport, EditView } from '../agent/protocol.ts'
+import type {
+  AgentStatus,
+  DataReport,
+  EditView,
+  SubprojectView,
+} from '../agent/protocol.ts'
 import type { CompanionView } from '../main/bridge.ts'
 import type { IdentityState } from '../main/identity.ts'
 import type { LogLine } from '../main/logs.ts'
@@ -53,6 +58,7 @@ type Busy =
   | 'keepEdits'
   | 'bringEdits'
   | 'startWithComputer'
+  | 'chooseSubprojects'
   | null
 
 /** the agent's state in the window's corner, in its colour */
@@ -263,6 +269,10 @@ export const App = ({ api }: { api: CompanionApi | undefined }) => {
   const [askingRemove, setAskingRemove] = useState(false)
   /** asked again after a choice of the window's, which the status alone does not tell of */
   const [again, setAgain] = useState(0)
+  /** the project whose subprojects are being chosen for the GIS — its picker is open (the working set) */
+  const [picking, setPicking] = useState<string | null>(null)
+  /** their list as the agent gives it: null while it is read, and where none is picked */
+  const [subprojects, setSubprojects] = useState<SubprojectView[] | null>(null)
   /** the way from QGIS: open at first, and then as it was left (remember.ts) */
   const [howOpen, setHowOpen] = useState(() => howToConnectStands(kept()))
 
@@ -335,7 +345,40 @@ export const App = ({ api }: { api: CompanionApi | undefined }) => {
     if (askingRemove && overview !== null && !overview.present) {
       setAskingRemove(false)
     }
-  }, [overview, askingDiscard, askingRemove])
+    // nor a picker of a project the data has no more
+    if (
+      picking !== null &&
+      overview !== null &&
+      !overview.projects.some((project) => project.id === picking)
+    ) {
+      setPicking(null)
+    }
+  }, [overview, askingDiscard, askingRemove, picking])
+
+  // the subprojects of the project being chosen for the GIS: asked of the
+  // agent when the picker opens, and only then. The list of the time before
+  // was cleared as the picker opened (onPick) — not here: the picker would
+  // mount over it, and where the new list came before the window drew the
+  // step between, it kept what was ticked then (found by the shell's check
+  // on 8 December 2026)
+  useEffect(() => {
+    if (!api || picking === null) return
+    let live = true
+    api.subprojects(picking).then(
+      (listed) => {
+        if (live) setSubprojects(listed)
+      },
+      (error: unknown) => {
+        // the picker closes: said, as a choice that went wrong is
+        if (!live) return
+        setNotice(said(error))
+        setPicking(null)
+      },
+    )
+    return () => {
+      live = false
+    }
+  }, [api, picking])
 
   /**
    * One of the window's choices, and what to say once it is done. What went
@@ -381,6 +424,27 @@ export const App = ({ api }: { api: CompanionApi | undefined }) => {
     setAgain((count) => count + 1)
     // a desktop that was given no file: nothing was asked of the agent
     return brought === null ? null : texts.broughtBack(brought)
+  }
+
+  /**
+   * The subprojects of a project the GIS offers from now on — null: all of
+   * them (bridge.ts, the working set). What to say once it is done: how many
+   * are offered now, and how many layers went and came with it.
+   */
+  const chooseSubprojects = async (
+    subprojectIds: string[] | null,
+  ): Promise<string | null> => {
+    if (api === undefined || picking === null) return null
+    const of = overview?.projects.find((project) => project.id === picking)
+    const chosen = await api.chooseSubprojects(picking, subprojectIds)
+    setAgain((count) => count + 1)
+    setPicking(null)
+    return texts.choiceMade({
+      chosen: chosen.chosen,
+      of: of?.subprojects ?? chosen.chosen ?? 0,
+      dropped: chosen.dropped,
+      created: chosen.created,
+    })
   }
 
   const supervisor = view?.supervisor ?? null
@@ -551,6 +615,9 @@ export const App = ({ api }: { api: CompanionApi | undefined }) => {
                     mine={mine}
                     signedIn={signedIn}
                     canKeep={serving}
+                    canChoose={serving}
+                    picking={picking}
+                    subprojects={subprojects}
                     asking={askingRemove}
                     busy={busy !== null}
                     onAsk={() => setAskingRemove(true)}
@@ -560,6 +627,18 @@ export const App = ({ api }: { api: CompanionApi | undefined }) => {
                       setAskingRemove(false)
                       void choose('keepEdits', keepEdits)
                     }}
+                    onPick={(projectId) => {
+                      // opened over the list read now, never the one of the
+                      // time before: both in the one step the click makes
+                      setSubprojects(null)
+                      setPicking(projectId)
+                    }}
+                    onChoose={(subprojectIds) =>
+                      void choose('chooseSubprojects', () =>
+                        chooseSubprojects(subprojectIds),
+                      )
+                    }
+                    onClosePicker={() => setPicking(null)}
                     onRemove={(discardEdits) =>
                       void choose(
                         'remove',

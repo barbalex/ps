@@ -142,6 +142,34 @@ const errorsOf = (errors: Diagnostics['errors']) =>
     })
     .join('; ')
 
+/**
+ * The working set (agent/workingSet.ts): the projects that are reduced, each
+ * with how many of its subprojects the GIS offers — that nobody looks for the
+ * layers that were chosen away. Of what the data directory holds where that
+ * was read; else of what the agent knows. No name comes with it.
+ */
+const workingSetOf = (
+  report: DataReport | null,
+  agent: Diagnostics | null,
+): string => {
+  const reduced: { chosen: number; subprojects: number }[] =
+    report === null ?
+      (agent?.workingSet ?? [])
+    : report.projects.flatMap(({ chosen, subprojects }) =>
+        chosen === null ? [] : [{ chosen, subprojects }],
+      )
+  if (report === null && agent === null) return 'not read'
+  if (reduced.length === 0) {
+    return 'every project whole — all its subprojects in the GIS'
+  }
+  return `${reduced.length} project(s) reduced — ${reduced
+    .map(
+      ({ chosen, subprojects }) =>
+        `${chosen} of ${subprojects} subprojects in the GIS`,
+    )
+    .join('; ')}`
+}
+
 /** the report, as one text: a line per fact, and the log's tail under it */
 export const diagnosticsText = ({
   view,
@@ -237,6 +265,9 @@ export const diagnosticsText = ({
       ),
     )
   }
+  // the working set: counts, and no name — where the layers are fewer than
+  // the subprojects, this says why
+  out.push(line('working set', workingSetOf(report, agent)))
   // what was not to be had is said: a report that leaves something out without a word misleads
   for (const lacking of notHad) out.push(line('not to be had', lacking))
   out.push(`log, the last ${lines.length} line(s):`)

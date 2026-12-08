@@ -38,6 +38,13 @@ import type { Sql } from './gis.ts'
  * which follows the project's, the subproject's and the level's — any of the
  * three renamed in the app renames its layers.
  *
+ * Which of them the GIS is offered is the user's choice, the working set
+ * (ps_gis.reduced_projects and ps_gis.chosen_subprojects, sql/gis-schema.sql;
+ * src/agent/workingSet.ts): a project that is reduced offers its chosen
+ * subprojects alone. Their views go with the round after the choice, and come
+ * again where one is chosen — the rows stayed all the while, so nothing is
+ * waited for. A layer no subproject carries is nobody's to choose.
+ *
  * A round is quick where there is nothing to do. The agent asks on every
  * round, and with a layer per subproject there are many views: the 586
  * species of apflora make more than a thousand, and a round that looked at
@@ -122,6 +129,8 @@ type Registered = Layer & {
   layer: string | null
   /** the app still names the layer's level: it is configured, and the subproject is still there */
   still: boolean
+  /** the layer's subproject is in the working set (ps_gis.in_working_set) */
+  inSet: boolean
   /**
    * the name the app gives the layer now — where it still names it, and the
    * names changed since the round before; null otherwise
@@ -233,7 +242,13 @@ export type FieldViewsChange = {
   extended: string[]
   /** views rebuilt: a column had to go, or changed its type */
   recreated: string[]
-  /** views that went: nothing carries their layer and the app no longer names it — its level is not configured, or its subproject is gone; or it was renamed — as the layers of an earlier companion are, a project's level over all its subprojects, for a layer is a subproject's now */
+  /**
+   * views that went: nothing carries their layer and the app no longer names
+   * it — its level is not configured, or its subproject is gone; or their
+   * subproject is not in the working set; or the view was renamed — as the
+   * layers of an earlier companion are, a project's level over all its
+   * subprojects, for a layer is a subproject's now
+   */
   dropped: string[]
 }
 
@@ -454,7 +469,11 @@ const levelsSql = `
     ORDER BY project_id, level, place_level_id
   )`
 
-/** what the rows of a table say of the layers: which shapes have rows, and the layer's names */
+/**
+ * What the rows of a table say of the layers: which shapes have rows, and the
+ * layer's names — of the layers in the working set alone. Asked once per
+ * layer, after the rows are grouped, and not once per row.
+ */
 const carriedSql = (table: FieldTable, plural: boolean) => `
   WITH ${levelsSql},
   carried AS MATERIALIZED (
@@ -478,6 +497,7 @@ const carriedSql = (table: FieldTable, plural: boolean) => `
   LEFT JOIN public.subprojects s ON s.subproject_id = c.subproject_id
   LEFT JOIN levels l ON l.project_id = c.project_id AND l.level IS NOT DISTINCT FROM c.level
   CROSS JOIN LATERAL ps_gis.layer_parts(pr.name, s.name, l.plural, l.singular, c.level, ${plural}) AS parts
+  WHERE ps_gis.in_working_set(c.project_id, c.subproject_id)
 `
 
 /** every view the database has, as the registry says */
@@ -495,7 +515,8 @@ const registeredSql = `
  * name it gives now — cut as there is room beside that view's ending — by
  * that a rename is seen. Where the names are as they were, no layer was
  * renamed: the views keep the names they have, and making them anew is what
- * is left out.
+ * is left out. And whether each one's layer is in the working set: one that
+ * is not goes, though the app still names its layer.
  */
 const namedSql = (table: FieldTable, plural: boolean, named: boolean) => `
   WITH ${levelsSql}
@@ -503,6 +524,7 @@ const namedSql = (table: FieldTable, plural: boolean, named: boolean) => `
     r.project_id::text AS project_id, r.subproject_id::text AS subproject_id,
     r.level, r.shape, r.layer,
     (l.project_id IS NOT NULL AND s.subproject_id IS NOT NULL) AS still,
+    ps_gis.in_working_set(r.project_id, r.subproject_id) AS "inSet",
     ${
       named ?
         `CASE WHEN l.project_id IS NOT NULL AND s.subproject_id IS NOT NULL
@@ -558,7 +580,8 @@ const wordOf = (table: string) =>
  * What the views depend on, a word for each: the tables the names are made
  * from, the rule that makes them; the tables that carry layers, the fields',
  * the edits (a pending one is what a view shows), the registry and the views
- * themselves — so that a view dropped by hand is made again.
+ * themselves — so that a view dropped by hand is made again —, and the working
+ * set: a round never depends on who wrote the choice.
  */
 const fingerprintSql = `
   SELECT
@@ -566,7 +589,21 @@ const fingerprintSql = `
     (SELECT md5(string_agg(p.prosrc, '|' ORDER BY p.proname)) FROM pg_proc p
       JOIN pg_namespace n ON n.oid = p.pronamespace
       WHERE n.nspname = 'ps_gis' AND p.proname = ANY($1)) AS rule,
-    ${['public.places', 'public.actions', 'public.checks', 'public.fields', 'public.field_types', 'public.widget_types', 'public.lists', 'ps_gis.geometry_edits', registry].map(wordOf).join(',\n    ')},
+    ${[
+      'public.places',
+      'public.actions',
+      'public.checks',
+      'public.fields',
+      'public.field_types',
+      'public.widget_types',
+      'public.lists',
+      'ps_gis.geometry_edits',
+      registry,
+      'ps_gis.reduced_projects',
+      'ps_gis.chosen_subprojects',
+    ]
+      .map(wordOf)
+      .join(',\n    ')},
     (SELECT count(*)::text || ':' || coalesce(max(c.oid)::text, '') FROM pg_class c
       JOIN pg_namespace n ON n.oid = c.relnamespace
       WHERE n.nspname = 'gis' AND c.relkind = 'v') AS views
@@ -593,6 +630,8 @@ const restOf = (fingerprint: Fingerprint) =>
     fingerprint.geometry_edits,
     fingerprint.gis_layers,
     fingerprint.views,
+    fingerprint.reduced_projects,
+    fingerprint.chosen_subprojects,
   ].join(' ')
 
 type State = {
@@ -742,7 +781,8 @@ export const syncFieldViews = async (db: Sql): Promise<FieldViewsChange> => {
 
     // the layers a view is wanted for, and for which shapes: those with rows
     // of the shape — and those the database has, where the app still names
-    // their layer or a row carries it. The rest goes.
+    // their layer or a row carries it, and where the layer is in the working
+    // set (the carried ones are, every one). The rest goes.
     const wanted = new Map<string, { layer: Layer; shapes: Set<Shape> }>()
     const want = (layer: Layer, shape: Shape) => {
       const key = keyOf(layer)
@@ -755,7 +795,7 @@ export const syncFieldViews = async (db: Sql): Promise<FieldViewsChange> => {
     }
     for (const row of mine) {
       const key = keyOf(row)
-      if (carried.has(key) || row.still) want(row, row.shape)
+      if (carried.has(key) || (row.still && row.inSet)) want(row, row.shape)
     }
 
     // the layers in a fixed order: their names, shape by shape, then their
@@ -797,7 +837,8 @@ export const syncFieldViews = async (db: Sql): Promise<FieldViewsChange> => {
       }
     }
     // what is there and not planned: nothing carries its layer and the app no
-    // longer names it — its subproject went —, or it was renamed
+    // longer names it — its subproject went —, or its subproject is not in the
+    // working set, or it was renamed
     for (const row of mine) if (!keep.has(row.view)) dropped.add(row.view)
   }
 
@@ -829,7 +870,10 @@ export const syncFieldViews = async (db: Sql): Promise<FieldViewsChange> => {
 
   const catalogTypeOf = (column: FieldColumn) => catalogType[column.type]
 
-  let lookupStale = !catalog.has(lookupView)
+  // the column list is made of the views planned: a view that went is out of
+  // it — a round that only dropped some rebuilds it too, for until 8 December
+  // 2026 it kept their rows
+  let lookupStale = change.dropped.length > 0 || !catalog.has(lookupView)
 
   for (const { view, table, shape, layer: name, ...key } of planned) {
     const wanted = columns.get(table)!

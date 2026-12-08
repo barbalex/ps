@@ -1,5 +1,5 @@
 import type { EditTable } from '../agent/protocol.ts'
-import { GIS_SCHEMA } from './format.ts'
+import { GIS_SCHEMA, layersDone, saidLayers } from './format.ts'
 import { TESTERS_GUIDES } from './guides.ts'
 import type { Texts } from './texts.ts'
 
@@ -115,8 +115,15 @@ export const de: Texts = {
   localDataHolds: (size: string, projects: number, places: number) =>
     `${size} auf diesem Computer — ${de.projects(projects)}, ${de.places(places)}`,
   dataOf: (whose: string) => `Das sind die Daten von ${whose}.`,
-  projectCounts: (subprojects: number, places: number) =>
-    `${de.subprojects(subprojects)}, ${de.places(places)}`,
+  projectCounts: (subprojects: number, places: number, chosen: number | null) =>
+    [
+      de.subprojects(subprojects),
+      de.places(places),
+      // wie viele davon das GIS anbietet (der Arbeitsvorrat) — nichts zu wählen, wo ein Projekt keine hat
+      ...(subprojects === 0 ?
+        []
+      : [chosen === null ? de.allInGis : de.chosenInGis(chosen, subprojects)]),
+    ].join(', '),
   removeData: 'Lokale Daten entfernen…',
   removeAsk: (whose: string | null) =>
     `${whose === null ? 'Die lokalen Daten' : `Die Daten von ${whose}`} werden von diesem Computer entfernt: jedes Projekt und jeder Ort, und die Änderungen, die der Server noch nicht angenommen hat.`,
@@ -137,6 +144,54 @@ export const de: Texts = {
     signedIn ?
       'Um sie in einer Datei zu behalten, starte zuerst den Agenten.'
     : 'Um sie in einer Datei zu behalten, melde dich zuerst an.',
+
+  /** der Arbeitsvorrat: welche Teilprojekte eines Projekts das GIS anbietet (agent/workingSet.ts) — in apflora ist ein Teilprojekt eine Art. Nichts wird weniger heruntergeladen: die Zeilen bleiben, es werden weniger Layer */
+  allInGis: 'alle im GIS',
+  chosenInGis: (chosen: number, of: number) => `${chosen} von ${of} im GIS`,
+  /** die Schaltfläche neben einem Projekt in der Karte der lokalen Daten, wo ein Agent dient */
+  chooseSubprojects: 'Teilprojekte wählen…',
+  /** was eine Wahl bedeutet: gesagt in der Auswahl, unter dem Eingefügten */
+  choiceWhat:
+    'Das GIS bietet nur die Layer der gewählten Teilprojekte. Die Layer der anderen verlassen es — ein QGIS-Projekt, das sie gespeichert hat, verliert sie, bis sie wieder gewählt sind. Nichts wird gelöscht, und Bearbeitungen werden trotzdem gesendet.',
+  /** die Auswahl der Teilprojekte eines Projekts (SubprojectPicker.tsx) */
+  readingSubprojects: 'Die Teilprojekte werden gelesen…',
+  inTheGis: 'Teilprojekte im GIS',
+  search: 'Nach Namen suchen',
+  noneFound: 'Kein Teilprojekt dieses Projekts heisst so.',
+  chooseAll: 'Alle',
+  chooseNone: 'Keine',
+  /** …von denen, die die Suche auflistet */
+  chooseFound: (count: number) => `Die ${count} gefundenen wählen`,
+  /** der Weg für eine Liste von Namen — eine Artenliste: eingefügt, einen pro Zeile, jeder mit seinem ganzen Namen getroffen */
+  pasteNames: 'Namen einfügen, einen pro Zeile',
+  chooseThem: 'Sie wählen',
+  pasted: (found: number, notFound: string[]) =>
+    [
+      `${found} Teilprojekt${found === 1 ? '' : 'e'} gewählt.`,
+      notFound.length === 0 ? null : `Nicht gefunden: ${notFound.join(', ')}.`,
+    ]
+      .filter((part) => part !== null)
+      .join(' '),
+  chosenOf: (chosen: number, of: number) => `${chosen} von ${of} gewählt`,
+  apply: 'Anwenden',
+  cancel: 'Abbrechen',
+  /** wozu eine Wahl kam — der Hinweis, sobald sie gemacht ist */
+  choiceMade: (what: {
+    chosen: number | null
+    of: number
+    dropped: number
+    created: number
+  }) =>
+    what.chosen === null ?
+      `Jedes Teilprojekt des Projekts ist wieder im GIS${what.created === 0 ? '' : ` — ${layersDone(what.created, 'Layer gemacht', 'Layer gemacht')}`}.`
+    : `${what.chosen} von ${what.of} Teilprojekten im GIS${saidLayers([
+        what.dropped === 0 ?
+          null
+        : layersDone(what.dropped, 'Layer weg', 'Layer weg'),
+        what.created === 0 ?
+          null
+        : layersDone(what.created, 'Layer gemacht', 'Layer gemacht'),
+      ])}.`,
 
   connections: 'Verbindungen',
   inUse: (active: number, max: number, queued: number) =>
