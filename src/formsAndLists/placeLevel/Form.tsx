@@ -7,7 +7,7 @@ import { RadioGroupField } from '../../components/shared/RadioGroupField.tsx'
 import { Section } from '../../components/shared/Section.tsx'
 import { SectionLevel2 } from '../../components/shared/SectionLevel2.tsx'
 import { SectionDescription } from '../../components/shared/SectionDescription.tsx'
-import { LabelRecipeEditor } from '../../components/shared/LabelRecipeEditor.tsx'
+import { RowPresentationEditor } from '../../components/shared/RowPresentationEditor.tsx'
 import type { LabelElement } from '../../components/shared/LabelCreator/index.tsx'
 import type PlaceLevels from '../../models/public/PlaceLevels.ts'
 
@@ -44,8 +44,8 @@ export const PlaceLevelForm = ({
 }: Props) => {
   const { formatMessage, locale } = useIntl()
   const lang = locale.split('-')[0]
-  const projectResult = useLiveQuery<{ places_label_by: string | null; places_label_recipe: unknown }>(
-    'SELECT places_label_by, places_label_recipe FROM projects WHERE project_id = $1',
+  const projectResult = useLiveQuery<{ places_label_by: string | null; places_label_recipe: unknown; places_order_by: string | null }>(
+    'SELECT places_label_by, places_label_recipe, places_order_by FROM projects WHERE project_id = $1',
     [row.project_id],
   )
   const project = projectResult?.rows[0]
@@ -114,7 +114,7 @@ export const PlaceLevelForm = ({
         validationMessage={validations?.level?.message}
       />
       {project && (
-        <LabelRecipeEditor
+        <RowPresentationEditor
           projectId={row.project_id}
           table="places"
           level={row.level}
@@ -122,6 +122,10 @@ export const PlaceLevelForm = ({
           recipe={row.label_recipe ?? project.places_label_recipe ?? legacyRecipe}
           onChange={(_event, data) => onChangeLabelRecipe(data?.value ?? [])}
           validation={validations?.label_recipe}
+          orderBy={row.order_by}
+          inheritedOrder={project.places_order_by}
+          onOrderChange={onChange}
+          orderValidation={validations?.order_by}
         />
       )}
       <Section title={formatMessage({ id: 'XkV5yZ', defaultMessage: 'Name' })}>

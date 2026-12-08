@@ -8,7 +8,7 @@ const { Dropdown, Field, Option, Input } = fluentUiReactComponents
 import { TextField } from '../../components/shared/TextField.tsx'
 import { Section } from '../../components/shared/Section.tsx'
 import { SectionDescription } from '../../components/shared/SectionDescription.tsx'
-import { LabelRecipeEditor } from '../../components/shared/LabelRecipeEditor.tsx'
+import { RowPresentationEditor } from '../../components/shared/RowPresentationEditor.tsx'
 import { tableViewTables, tableViewTableLabel, singleRowTableViewTables } from '../../modules/tableViewTables.ts'
 import { uniqFieldsByName } from '../../modules/fieldTableLabel.ts'
 import { legacyTableViewRecipe } from '../../modules/tableViewLabel.ts'
@@ -174,13 +174,16 @@ export const TableViewForm = ({
         {!isSingleRowTable && (
           <>
             {(row.table_name == null || row.table_name === 'checks' || row.table_name === 'actions') && (
-              <LabelRecipeEditor
+              <RowPresentationEditor
                 projectId={row.project_id}
                 table={row.table_name === 'actions' ? 'actions' : 'checks'}
                 name="label_recipe"
                 recipe={row.label_recipe ?? legacyTableViewRecipe(row.label_by)}
                 onChange={(event, data) => onChange(event, { value: data?.value ?? [] })}
                 validation={validations.label_recipe}
+                orderBy={row.order_by}
+                onOrderChange={onChange}
+                orderValidation={validations.order_by}
               />
             )}
           </>

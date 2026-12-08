@@ -27,6 +27,7 @@ export const firstRunSql: readonly string[] = [
   'ownVectorLayers.sql',
   'triggers.sql',
   'labelRecipes.sql',
+  'rowOrder.sql',
   'projectAreaLayer.sql',
   'mapProviders.sql',
   'writeAccessHelpers.sql',
@@ -73,11 +74,14 @@ export const hasSchema = async (db: Pick<PGlite, 'query'>) => {
   return rows[0]?.oid != null
 }
 
-/** sets a database up the way the browser's first run does; a no-op afterwards */
+/** Sets up a new database or adds columns required by newer sync shapes. */
 export const setupSchema = async (
   db: Pick<PGlite, 'query' | 'exec'>,
 ): Promise<'created' | 'exists'> => {
-  if (await hasSchema(db)) return 'exists'
+  if (await hasSchema(db)) {
+    await db.exec(readFileSync(join(sharedDir, 'sql', 'rowOrder.sql'), 'utf8'))
+    return 'exists'
+  }
   for (const entry of firstRunSql) {
     await db.exec(
       entry === 'postgis extension' ? postgisExtension : (

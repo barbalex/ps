@@ -72,6 +72,7 @@ export type NavProjectRow = {
 }
 
 export type NavPlaceLevelRow = {
+  order_by: string | null
   place_roles_in_place: boolean | null
   place_files: boolean | null
   place_files_in_place: boolean | null

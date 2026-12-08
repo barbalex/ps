@@ -4,6 +4,8 @@ import { useRef, useEffect } from 'react'
 
 import { createPlace } from '../../modules/createRows.ts'
 import { ensurePlacesLayer } from '../../modules/ensurePlacesLayer.ts'
+import { useNavRollups } from '../../modules/navRollupsContext.ts'
+import { placeRowOrder } from '../../modules/rowOrder.ts'
 import { siblingRecordPath } from '../../modules/siblingRecordPath.ts'
 import { FormHeader } from '../../components/FormHeader/index.tsx'
 import { Geometry } from '../../components/FormMenu/Geometry.tsx'
@@ -32,6 +34,18 @@ export const Header = ({ autoFocusRef, from, nameSingular }: Props) => {
   const { projectId, subprojectId, placeId, placeId2 } = useParams({ strict: false })
 
   const db = usePGlite()
+  const rollups = useNavRollups()
+  const order = placeRowOrder(
+    rollups.placeLevel(projectId!, placeId2 ? 2 : 1)?.order_by,
+    rollups.projectRow(projectId!)?.places_order_by,
+  )
+  const siblings = () => db.query<{ place_id: string }>(
+    `SELECT place_id FROM places
+     WHERE subproject_id = $${order.params.length + 1}
+       AND parent_id IS NOT DISTINCT FROM $${order.params.length + 2}::uuid
+     ORDER BY ${order.sql}`,
+    [...order.params, subprojectId, placeId2 ? placeId : null],
+  )
   const basePath = placeId2
     ? `/data/projects/${projectId}/subprojects/${subprojectId}/places/${placeId}/places/${placeId2}`
     : `/data/projects/${projectId}/subprojects/${subprojectId}/places/${placeId}`
@@ -65,63 +79,14 @@ export const Header = ({ autoFocusRef, from, nameSingular }: Props) => {
       navigateTo: isForm ? ('../..' as '..') : '..',
     })
 
-  const toNext = async () => {
+  const toSibling = async (direction: 1 | -1) => {
     try {
-      const res = await db.query(
-        `
-      SELECT place_id 
-      FROM places 
-      WHERE 
-        parent_id ${placeId2 ? `= '${placeId}'` : `IS NULL`} 
-        AND subproject_id = $1 
-      ORDER BY label
-      `,
-        [subprojectId],
-      )
-      const placeIds = (res?.rows ?? []) as { place_id: string }[]
+      const { rows: placeIds } = await siblings()
       const len = placeIds.length
       const index = placeIds.findIndex((p) => p.place_id === placeIdRef.current)
-      const next = placeIds[(index + 1) % len]
-      const idName = placeId2 ? 'placeId2' : 'placeId'
-      navigate({
-        to: isForm ? `../../${next.place_id}/place` : `../${next.place_id}`,
-        params: (prev) => ({
-          ...prev,
-          [idName]: next.place_id,
-        }),
-      })
-    } catch (error) {
-      console.error(error)
-    }
-  }
-
-  const toPrevious = async () => {
-    try {
-      const res = await db.query(
-        `
-      SELECT place_id 
-      FROM places 
-      WHERE 
-        parent_id ${placeId2 ? `= '${placeId}'` : `IS NULL`} 
-        AND subproject_id = $1 
-      ORDER BY label
-      `,
-        [subprojectId],
-      )
-      const placeIds = (res?.rows ?? []) as { place_id: string }[]
-      const len = placeIds.length
-      const index = placeIds.findIndex((p) => p.place_id === placeIdRef.current)
-      const previous = placeIds[(index + len - 1) % len]
-      const idName = placeId2 ? 'placeId2' : 'placeId'
-      navigate({
-        to: isForm
-          ? `../../${previous.place_id}/place`
-          : `../${previous.place_id}`,
-        params: (prev) => ({
-          ...prev,
-          [idName]: previous.place_id,
-        }),
-      })
+      if (index < 0) return
+      const sibling = placeIds[(index + len + direction) % len]
+      navigate({ to: siblingRecordPath(basePath, sibling.place_id, isForm ? 'place' : undefined) })
     } catch (error) {
       console.error(error)
     }
@@ -132,8 +97,8 @@ export const Header = ({ autoFocusRef, from, nameSingular }: Props) => {
       title={nameSingular ?? 'Place'}
       addRow={addRow}
       deleteRow={deleteRow}
-      toNext={toNext}
-      toPrevious={toPrevious}
+      toNext={() => toSibling(1)}
+      toPrevious={() => toSibling(-1)}
       tableName={nameSingular}
       formDesignTable={isForm ? 'places' : undefined}
       siblings={

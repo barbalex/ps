@@ -2,6 +2,7 @@ import { useUrlFilter } from './useUrlFilter.ts'
 import { useProjectAreaFilter } from './useProjectAreaFilter.ts'
 import { andFilters } from './projectAreaFilter.ts'
 import { spatialListQuery } from './spatialListQuery.ts'
+import { placeRowOrder } from './rowOrder.ts'
 import { useLiveQuery } from '@electric-sql/pglite-react'
 import { useAtom } from 'jotai'
 import { useLocation } from '@tanstack/react-router'
@@ -69,36 +70,15 @@ export const usePlacesNavData = ({
   const levelNames = rollups.placeLevel(projectId, placeId ? 2 : 1)
 
   const projectType = project?.type
-  // configured place ordering: names of data fields, applied before the
-  // label fallback. Values may come as jsonb array, comma string or
-  // postgres array literal, depending on who wrote them
-  const placesOrderByRaw = project?.places_order_by
-  const placesOrderBy: string[] =
-    Array.isArray(placesOrderByRaw) ?
-      placesOrderByRaw.map(String).filter(Boolean)
-    : typeof placesOrderByRaw === 'string' ?
-      placesOrderByRaw
-        .replace(/^\{|\}$/g, '')
-        .split(',')
-        .map((field) => field.trim())
-        .filter(Boolean)
-    : []
-  // numeric values sort numerically ("2" < "10"), text values lexically
-  const orderBySql = [
-    ...placesOrderBy.flatMap((field) => [
-      `(case when data->>'${field}' ~ '^[0-9]+([.][0-9]+)?$' then (data->>'${field}')::numeric end) asc nulls last`,
-      `(data->>'${field}') asc nulls last`,
-    ]),
-    'label',
-  ].join(', ')
+  const order = placeRowOrder(levelNames?.order_by, project?.places_order_by, 3)
 
   const sql = spatialListQuery({
-    open: isOpen, select: `place_id AS id, label${placesOrderBy.length ? ', data' : ''}`,
+    open: isOpen, select: ['place_id AS id', 'label', ...order.sourceColumns].join(', '),
     from: 'places',
-    where: `subproject_id = '${subprojectId}' AND parent_id ${placeId ? `= '${placeId}'` : 'IS NULL'}`,
-    filter: filterString, orderBy: orderBySql,
+    where: 'subproject_id = $1 AND parent_id IS NOT DISTINCT FROM $2::uuid',
+    filter: filterString, orderBy: order.sql, labelsOnly: true,
   })
-  const res = useLiveQuery(sql)
+  const res = useLiveQuery(sql, [subprojectId, placeId ?? null, ...(isOpen ? order.params : [])])
 
   const level = placeId ? 2 : 1
   const { singular: nameSingular, plural: namePlural } =

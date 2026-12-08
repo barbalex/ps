@@ -9,7 +9,7 @@ import { filterStringFromFilter } from './filterStringFromFilter.ts'
 import { useProjectAreaFilter } from './useProjectAreaFilter.ts'
 import { andFilters } from './projectAreaFilter.ts'
 import { buildNavLabel } from './buildNavLabel.ts'
-import { tableViewLabel } from './tableViewLabel.ts'
+import { viewListQuery } from './tableViewRowOrder.ts'
 import { treeOpenNodesSetAtom, languageAtom } from '../store.ts'
 import type { TableRowFilter } from '../store.ts'
 
@@ -26,6 +26,7 @@ type ViewData = {
   table_name: string | null
   filter: unknown
   label_by: unknown
+  order_by: string | null
   label_recipe: unknown
   name_singular_de: string | null
   name_singular_en: string | null
@@ -81,7 +82,6 @@ export const useTableChecksNavData = ({
   // the view's static filter defines which rows belong to it
   const viewFilter = (view?.filter ?? []) as TableRowFilter[]
   const viewFilterString = filterStringFromFilter(viewFilter)
-  const hasViewFilter = !!viewFilterString
 
   // the user's runtime filter on top of the view
   const [filter] = useUrlFilter(`tableView-${tableViewId}`)
@@ -92,42 +92,14 @@ export const useTableChecksNavData = ({
   )
   const isFiltered = !!filterString
 
-  const viewLabel = tableViewLabel('checks', view)
-
-  const sql =
-    isOpen ?
-      `
-      WITH
-        count_unfiltered AS (SELECT count(*) FROM checks WHERE place_id = '${placeId2 ?? placeId}'${hasViewFilter ? ` AND (${viewFilterString})` : ''}),
-        count_filtered AS (SELECT count(*) FROM checks WHERE place_id = '${placeId2 ?? placeId}'${hasViewFilter ? ` AND (${viewFilterString})` : ''}${isFiltered ? ` AND (${filterString})` : ''})
-      SELECT
-        check_id AS id,
-        ${viewLabel.sql} AS label,
-        count_unfiltered.count AS count_unfiltered,
-        count_filtered.count AS count_filtered
-      FROM checks, count_unfiltered, count_filtered
-      WHERE
-        place_id = '${placeId2 ?? placeId}'
-        ${hasViewFilter ? `AND (${viewFilterString})` : ''}
-        ${isFiltered ? `AND (${filterString})` : ''}
-      ORDER BY label
-    `
-    : `
-      WITH
-        count_unfiltered AS (SELECT count(*) FROM checks WHERE place_id = '${placeId2 ?? placeId}'${hasViewFilter ? ` AND (${viewFilterString})` : ''}),
-        count_filtered AS (SELECT count(*) FROM checks WHERE place_id = '${placeId2 ?? placeId}'${hasViewFilter ? ` AND (${viewFilterString})` : ''}${isFiltered ? ` AND (${filterString})` : ''})
-      SELECT
-        count_unfiltered.count AS count_unfiltered,
-        count_filtered.count AS count_filtered
-      FROM count_unfiltered, count_filtered
-    `
-  const res = useLiveQuery<NavData[number]>(sql, isOpen ? viewLabel.params : [])
+  const { sql, params } = viewListQuery('checks', view, placeId2 ?? placeId, isOpen, viewFilterString, filterString)
+  const res = useLiveQuery<NavData[number]>(sql, params)
 
   const loading = res === undefined
 
-  const navs: NavData = res?.rows ?? []
-  const countUnfiltered = navs[0]?.count_unfiltered ?? 0
-  const countFiltered = navs[0]?.count_filtered ?? 0
+  const navs: NavData = res?.rows.filter((row) => row.id) ?? []
+  const countUnfiltered = res?.rows[0]?.count_unfiltered ?? 0
+  const countFiltered = res?.rows[0]?.count_filtered ?? 0
 
   const urlPath = location.pathname.split('/').filter((p) => p !== '')
   const isInActiveNodeArray = ownArray.every((part, i) => urlPath[i] === part)

@@ -10,7 +10,6 @@ import { TextField } from '../../../components/shared/TextField.tsx'
 import { TextFieldInactive } from '../../../components/shared/TextFieldInactive.tsx'
 import { RadioGroupField } from '../../../components/shared/RadioGroupField.tsx'
 import { LabelBy } from '../../../components/shared/LabelBy.tsx'
-import { FieldList } from '../../../components/shared/FieldList/index.tsx'
 import { SwitchField } from '../../../components/shared/SwitchField.tsx'
 import { Section } from '../../../components/shared/Section.tsx'
 import { SectionLevel2 } from '../../../components/shared/SectionLevel2.tsx'
@@ -820,19 +819,6 @@ export const Configuration = ({ from }: { from: string }) => {
             value={row.goal_reports_label_by ?? ''}
             onChange={onChange}
             extraFieldNames={['id']}
-            from={from}
-          />
-          <FieldList
-            label={formatMessage({
-              id: 'fK0LmN',
-              defaultMessage: 'Orte sortieren nach',
-            })}
-            name="places_order_by"
-            table="projects"
-            fieldsTable="places"
-            id={projectId!}
-            idField="project_id"
-            value={row.places_order_by}
             from={from}
           />
           <TextFieldInactive
