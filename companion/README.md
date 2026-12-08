@@ -525,7 +525,7 @@ would die at start.
   `~/.local/share/ps-companion/data`, `~/Library/Application Support/ps-companion/data`,
   `%LOCALAPPDATA%\ps-companion\data` — on Windows the local one, not the
   roaming profile's, for a database can grow to gigabytes;
-- it asks the repository's releases, at start and then every six hours,
+- it asks the repository's releases at startup and then every five minutes (after a failed check, it waits fifteen minutes)
   whether a newer companion exists; where one does, the window's footer says
   so with the version and the link to the installer of this system — on
   Linux to the release's page, where deb and rpm both are. It installs

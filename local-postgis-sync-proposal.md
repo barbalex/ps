@@ -1530,7 +1530,7 @@ signed. Installed by the owner on 7 December 2026, on all three systems
   `~/Library/Application Support/ps-companion/data`,
   `%LOCALAPPDATA%\ps-companion\data` — on Windows the local one, not the
   roaming profile's, for a database can grow to gigabytes. And it asks the
-  repository's releases, at start and then every six hours, whether a newer
+  repository's releases, at start and then every five minutes, whether a newer
   companion exists. Every address, and the directory, is overridden by its
   variable wherever the companion runs — which is how the shell's check runs
   a packaged app against the development stack.
