@@ -29,7 +29,7 @@
 </tr>
 </tbody></table>
 <p>I link portano sempre alla versione attuale. Non c&#39;è un programma di installazione per i Mac con processore Intel. Le versioni precedenti e le somme di controllo di tutti i file (<code>SHA256SUMS</code>) si trovano sulla <a href="https://github.com/barbalex/ps/releases" target="_blank">pagina delle release</a>.</p>
-<p>Il compagno ti dice da solo quando esiste una nuova versione: in fondo alla sua finestra, con il link al download.</p>
+<p>Quando è disponibile una nuova versione, il compagno ti avvisa in fondo alla finestra e mostra il link per scaricarla.</p>
 <h2>Installare</h2>
 <ul>
 <li><strong>Windows:</strong> Avvia il programma di installazione. Installa il compagno per il tuo account utente, senza diritti di amministratore. Finché il compagno non è firmato, Windows avverte (SmartScreen): sotto <strong>Altre informazioni</strong> puoi eseguirlo comunque.</li>
@@ -45,7 +45,7 @@
 <p>Quanto dura il primo download dipende dalla quantità dei tuoi dati. Da quel momento il compagno tiene la copia aggiornata.</p>
 <p>L&#39;accesso resta su questo computer, dove il sistema ha un posto sicuro per lui. Nelle impostazioni di promote-species.app vedi i compagni del tuo account e puoi porre fine al loro accesso.</p>
 <p><strong>Avvia con il computer:</strong> Sotto i pulsanti della finestra puoi attivare che il compagno si avvii a ogni accesso e si sincronizzi in background. La sua finestra resta chiusa; la apri dall&#39;icona del compagno.</p>
-<p>Il compagno scarica tutti i progetti che i tuoi ruoli raggiungono. Quali sottoprogetti di un progetto il tuo GIS offre lo decidi tu: nella finestra, sotto <strong>Dati locali</strong>, <strong>Scegli i sottoprogetti…</strong> sotto un progetto — in apflora, le specie con cui lavori. I layer degli altri sottoprogetti lasciano il GIS; i loro dati restano.</p>
+<p>Il compagno scarica tutti i progetti a cui i tuoi ruoli utente ti consentono di accedere. Quali sottoprogetti di un progetto il tuo GIS offre lo decidi tu: nella finestra, sotto <strong>Dati locali</strong>, <strong>Scegli i sottoprogetti…</strong> sotto un progetto — in apflora, le specie con cui lavori. I layer degli altri sottoprogetti lasciano il GIS; i loro dati restano.</p>
 <h2>Collegare QGIS</h2>
 <ol>
 <li>La finestra del compagno mostra sotto <strong>Connessioni</strong> i valori del database: host, porta, database, utente e password. <strong>Copia stringa di connessione</strong> li dà come un&#39;unica stringa, per i programmi che li vogliono così.</li>
@@ -53,19 +53,19 @@
 <li><strong>Connetti</strong>, apri lo schema <code>gis</code>, spunta i layer, <strong>Aggiungi</strong>.</li>
 </ol>
 <p>La finestra del compagno mostra gli stessi passi sotto <strong>In QGIS</strong>, con ogni campo della finestra di connessione di QGIS, e nomina ogni layer del database con la sua chiave.</p>
-<p>Lo schema <code>gis</code> contiene un layer per progetto, sotto-progetto e livello di luogo: i luoghi, le azioni, i controlli — e le aree dei progetti. QGIS prende da solo la chiave di un layer; dove chiede una chiave primaria, è quella che la finestra del compagno indica accanto al layer.</p>
-<p>Testato: QGIS 3.40. ArcGIS Pro non è testato. Una <a href="https://github.com/barbalex/ps/blob/main/companion/testing/arcgis-pro_en.md" target="_blank">guida per testare ArcGIS Pro</a> ci porta in dieci passi (in inglese).</p>
+<p>Per ogni progetto, sottoprogetto e livello di luogo, lo schema <code>gis</code> offre fino a tre layer per ciascuna categoria (luoghi, azioni e controlli): uno per i punti, uno per le linee e uno per i poligoni. Compaiono solo i tipi di geometria presenti nei dati. Le aree dei progetti sono elencate a parte. QGIS seleziona automaticamente la chiave di ogni layer; dove chiede una chiave primaria, è quella che la finestra del compagno indica accanto al layer.</p>
+<p>Testato: QGIS 3.40. Non è stato possibile testare ArcGIS Pro per mancanza di licenze. Una <a href="https://github.com/barbalex/ps/blob/main/companion/testing/arcgis-pro_en.md" target="_blank">guida per testare ArcGIS Pro</a> ci porta in dieci passi (in inglese).</p>
 <h2>Cosa puoi modificare — e cosa no</h2>
 <ul>
 <li><strong>Solo le geometrie.</strong> Nel SIG modifichi la geometria di luoghi, azioni e controlli. Tutto il resto lo cambi in promote-species.app: creare ed eliminare righe, modificare altri campi. Una scrittura su un altro campo viene rifiutata dal database, che dice dove va fatta.</li>
-<li><strong>Con i tuoi ruoli e i tuoi permessi.</strong> Ciò che puoi vedere e modificare in promote-species.app vale nello stesso modo nel database. Una modifica rifiutata dal server compare nella finestra sotto <strong>Modifiche</strong>, con le parole del server — per esempio quando il tuo ruolo non consente la modifica. Lì puoi scartarla.</li>
-<li><strong>Vince la modifica più recente.</strong> Una modifica che nel GIS attende ancora di essere inviata non viene sovrascritta da una modifica fatta nell&#39;app. Altrimenti prevale lo stato più recente, come in promote-species.app stesso.</li>
-<li><strong>Una copia resta finché non la rimuovi.</strong> Ciò che viene eliminato in promote-species.app, o esce dalla tua portata, il compagno lo rimuove da solo. Un computer spento conserva il suo stato fino alla sincronizzazione successiva. La copia su questo computer la rimuovi nella finestra, sotto <strong>Dati locali</strong>; le modifiche che attendono ancora puoi prima conservarle in un file.</li>
+<li><strong>Cosa consentono i tuoi ruoli utente.</strong> Ciò che puoi vedere e modificare in promote-species.app vale nello stesso modo nel database. Una modifica rifiutata dal server compare nella finestra sotto <strong>Modifiche</strong>, con le parole del server — per esempio quando il tuo ruolo non consente la modifica. Lì puoi scartarla.</li>
+<li><strong>Vince l’ultima modifica.</strong> Se la stessa geometria viene modificata nel compagno e nell’app, viene conservata la modifica che arriva per ultima al server.</li>
+<li><strong>Una copia resta finché non la rimuovi.</strong> Il compagno rimuove automaticamente i dati eliminati in promote-species.app o non più accessibili perché i tuoi ruoli utente sono stati limitati. Un computer spento conserva il suo stato fino alla sincronizzazione successiva. La copia su questo computer la rimuovi nella finestra, sotto <strong>Dati locali</strong>; le modifiche che attendono ancora puoi prima conservarle in un file.</li>
 </ul>
 <h2>Quando non funziona</h2>
 <ul>
-<li><strong>Aggiornamento necessario</strong> compare in rosso nella finestra: il compagno e il server non sono allo stesso punto. Scarica la versione attuale e installala sopra la vecchia. Le modifiche che attendono restano.</li>
-<li><strong>QGIS non si collega:</strong> Il compagno è in esecuzione — <strong>Aggiornato</strong>, <strong>In aggiornamento</strong> o <strong>In pausa</strong>? Da fermo, il database non è raggiungibile. Prendi porta e password esattamente come li dà la finestra.</li>
+<li><strong>Aggiornamento necessario</strong> compare in rosso nella finestra: il compagno e il server non sono allo stesso punto. Scarica la versione attuale e installala sopra la vecchia. Le modifiche ai dati non ancora sincronizzate vengono conservate.</li>
+<li><strong>QGIS non si collega:</strong> Il compagno è in esecuzione — <strong>Aggiornato</strong>, <strong>In aggiornamento</strong> o <strong>In pausa</strong>? Da fermo, il database non è raggiungibile. Verifica che la porta e la password corrispondano ai valori mostrati nella finestra del compagno.</li>
 <li><strong>Il compagno non si avvia perché un altro usa la stessa directory dei dati:</strong> la finestra lo dice e si riavvia da solo appena è libera.</li>
 <li><strong>Diagnostica per l&#39;assistenza:</strong> In fondo alla finestra, <strong>Copia la diagnostica per l&#39;assistenza</strong> copia negli appunti un rapporto: le versioni, lo stato della sincronizzazione e la fine del log. Non contiene alcun token, alcuna geometria e alcuna riga dei tuoi dati.</li>
 <li>Altrimenti: <a href="/docs/issues" target="_blank">Feedback e problemi</a>.</li>

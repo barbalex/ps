@@ -19,7 +19,7 @@ Le programme existe pour Windows, macOS et Linux. Il ne demande ni conteneur ni 
 
 Les liens mènent toujours à la version actuelle. Il n'y a pas d'installateur pour les Mac à processeur Intel. Les versions plus anciennes et les sommes de contrôle de tous les fichiers (`SHA256SUMS`) se trouvent sur la [page des versions](https://github.com/barbalex/ps/releases).
 
-Le compagnon te dit de lui-même quand une nouvelle version existe : en bas de sa fenêtre, avec le lien vers le téléchargement.
+Le compagnon te signale toute nouvelle version en bas de sa fenêtre, avec un lien de téléchargement.
 
 ## Installer
 
@@ -39,7 +39,7 @@ La connexion reste sur cet ordinateur, là où le système a une place sûre pou
 
 **Démarrer avec l'ordinateur :** Sous les boutons de la fenêtre, tu peux activer que le compagnon démarre à chaque ouverture de session et se synchronise en arrière-plan. Sa fenêtre reste fermée ; tu l'ouvres depuis l'icône du compagnon.
 
-Le compagnon télécharge tous les projets que tes rôles atteignent. Les sous-projets d'un projet que ton SIG propose, c'est toi qui les choisis : dans la fenêtre, sous **Données locales**, **Choisir des sous-projets…** sous un projet — dans apflora, les espèces avec lesquelles tu travailles. Les couches des autres sous-projets quittent le SIG ; leurs données restent.
+Le compagnon télécharge tous les projets auxquels tes rôles d’utilisateur te donnent accès. Les sous-projets d'un projet que ton SIG propose, c'est toi qui les choisis : dans la fenêtre, sous **Données locales**, **Choisir des sous-projets…** sous un projet — dans apflora, les espèces avec lesquelles tu travailles. Les couches des autres sous-projets quittent le SIG ; leurs données restent.
 
 ## Connecter QGIS
 
@@ -49,21 +49,21 @@ Le compagnon télécharge tous les projets que tes rôles atteignent. Les sous-p
 
 La fenêtre du compagnon montre les mêmes étapes sous **Dans QGIS**, avec chaque champ de la fenêtre de connexion de QGIS, et nomme chaque couche de la base avec sa clé.
 
-Le schéma `gis` contient une couche par projet, sous-projet et niveau de lieu : les lieux, les actions, les contrôles — et les périmètres des projets. QGIS prend de lui-même la clé d'une couche ; là où il demande une clé primaire, c'est celle que la fenêtre du compagnon nomme à côté de la couche.
+Pour chaque projet, sous-projet et niveau de lieu, le schéma `gis` propose jusqu’à trois couches pour chacune des catégories (lieux, actions et contrôles) : une pour les points, une pour les lignes et une pour les polygones. Seuls les types de géométrie présents dans les données apparaissent. Les périmètres des projets figurent à part. QGIS sélectionne automatiquement la clé de chaque couche ; là où il demande une clé primaire, c'est celle que la fenêtre du compagnon nomme à côté de la couche.
 
-Testé : QGIS 3.40. ArcGIS Pro n'est pas testé. Un [guide pour tester ArcGIS Pro](https://github.com/barbalex/ps/blob/main/companion/testing/arcgis-pro_en.md) y mène en dix étapes (en anglais).
+Testé : QGIS 3.40. Faute de licences, ArcGIS Pro n’a pas pu être testé. Un [guide pour tester ArcGIS Pro](https://github.com/barbalex/ps/blob/main/companion/testing/arcgis-pro_en.md) y mène en dix étapes (en anglais).
 
 ## Ce que tu peux modifier — et ce que tu ne peux pas
 
 - **Les géométries seulement.** Dans le SIG, tu modifies la géométrie des lieux, des actions et des contrôles. Tout le reste se change dans promote-species.app : créer et supprimer des lignes, modifier d'autres champs. Une écriture sur un autre champ est refusée par la base, qui dit où elle a sa place.
-- **Avec tes rôles et tes droits.** Ce que tu peux voir et modifier dans promote-species.app vaut dans la base de la même manière. Une modification refusée par le serveur figure dans la fenêtre sous **Modifications**, avec les mots du serveur — par exemple quand ton rôle ne permet pas la modification. Tu peux l'y abandonner.
-- **La modification la plus récente l'emporte.** Une modification qui attend encore d'être envoyée depuis le SIG n'est pas écrasée par une modification faite dans l'app. Sinon, l'état le plus récent l'emporte, comme dans promote-species.app lui-même.
-- **Une copie reste jusqu'à ce que tu la retires.** Ce qui est supprimé dans promote-species.app, ou sort de ta portée, le compagnon le retire de lui-même. Un ordinateur éteint garde son état jusqu'à la synchronisation suivante. Tu retires la copie de cet ordinateur dans la fenêtre, sous **Données locales** ; les modifications qui attendent encore, tu peux d'abord les garder dans un fichier.
+- **Ce que tes rôles d’utilisateur autorisent.** Ce que tu peux voir et modifier dans promote-species.app vaut dans la base de la même manière. Une modification refusée par le serveur figure dans la fenêtre sous **Modifications**, avec les mots du serveur — par exemple quand ton rôle ne permet pas la modification. Tu peux l'y abandonner.
+- **La dernière modification l’emporte.** Si la même géométrie est modifiée dans le compagnon et dans l’application, la modification qui arrive en dernier sur le serveur est conservée.
+- **Une copie reste jusqu'à ce que tu la retires.** Le compagnon retire automatiquement les données supprimées dans promote-species.app ou devenues inaccessibles parce que tes rôles d’utilisateur ont été restreints. Un ordinateur éteint garde son état jusqu'à la synchronisation suivante. Tu retires la copie de cet ordinateur dans la fenêtre, sous **Données locales** ; les modifications qui attendent encore, tu peux d'abord les garder dans un fichier.
 
 ## Quand cela ne marche pas
 
-- **Mise à jour nécessaire** s'affiche en rouge dans la fenêtre : le compagnon et le serveur ne sont pas au même niveau. Télécharge la version actuelle et installe-la par-dessus l'ancienne. Les modifications qui attendent restent.
-- **QGIS ne se connecte pas :** Le compagnon tourne-t-il — **À jour**, **Rattrapage** ou **En pause** ? Arrêté, la base n'est pas accessible. Prends le port et le mot de passe exactement comme la fenêtre les donne.
+- **Mise à jour nécessaire** s'affiche en rouge dans la fenêtre : le compagnon et le serveur ne sont pas au même niveau. Télécharge la version actuelle et installe-la par-dessus l'ancienne. Les modifications de données qui ne sont pas encore synchronisées sont conservées.
+- **QGIS ne se connecte pas :** Le compagnon tourne-t-il — **À jour**, **Rattrapage** ou **En pause** ? Arrêté, la base n'est pas accessible. Vérifie que le port et le mot de passe correspondent aux valeurs affichées dans la fenêtre du compagnon.
 - **Le compagnon ne démarre pas parce qu'un autre utilise le même répertoire de données :** la fenêtre le dit et redémarre de lui-même dès qu'il est libre.
 - **Diagnostic pour l'assistance :** En bas de la fenêtre, **Copier le diagnostic pour l'assistance** copie un rapport dans le presse-papiers : les versions, l'état de la synchronisation et la fin du journal. Il ne contient aucun jeton, aucune géométrie et aucune ligne de tes données.
 - Sinon : [Commentaires et problèmes](/docs/issues).

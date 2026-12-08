@@ -29,7 +29,7 @@
 </tr>
 </tbody></table>
 <p>The links always lead to the current version. There is no installer for Macs with an Intel processor. Older versions and the checksums of every file (<code>SHA256SUMS</code>) are on the <a href="https://github.com/barbalex/ps/releases" target="_blank">releases page</a>.</p>
-<p>The companion tells you by itself when a new version exists: at the bottom of its window, with the link to the download.</p>
+<p>When a new version is available, the companion notifies you at the bottom of its window and provides a download link.</p>
 <h2>Install</h2>
 <ul>
 <li><strong>Windows:</strong> Run the installer. It installs the companion for your user account, without administrator rights. As long as the companion is not signed, Windows warns (SmartScreen): under <strong>More info</strong> you can run it all the same.</li>
@@ -45,7 +45,7 @@
 <p>How long the first download takes depends on how much data you have. From then on the companion keeps the copy up to date.</p>
 <p>The sign-in stays on this computer where the system has a secure place for it. In the settings of promote-species.app you see the companions of your account and can end their sign-in.</p>
 <p><strong>Start with the computer:</strong> Under the buttons of the window you can turn on that the companion starts at every login and synchronizes in the background. Its window stays closed then; you open it from the companion&#39;s icon.</p>
-<p>The companion downloads every project your roles reach. Which of a project&#39;s subprojects your GIS offers is yours to choose: in the window, under <strong>Local data</strong>, <strong>Choose subprojects…</strong> below a project — in apflora, the species you work with. The other subprojects&#39; layers leave the GIS; their data stays.</p>
+<p>The companion downloads every project your user roles allow you to access. Which of a project&#39;s subprojects your GIS offers is yours to choose: in the window, under <strong>Local data</strong>, <strong>Choose subprojects…</strong> below a project — in apflora, the species you work with. The other subprojects&#39; layers leave the GIS; their data stays.</p>
 <h2>Connect QGIS</h2>
 <ol>
 <li>The companion&#39;s window shows the database&#39;s values under <strong>Connections</strong>: host, port, database, user and password. <strong>Copy connection string</strong> gives them as one string, for programs that expect them so.</li>
@@ -53,19 +53,19 @@
 <li><strong>Connect</strong>, open the schema <code>gis</code>, tick the layers, <strong>Add</strong>.</li>
 </ol>
 <p>The companion&#39;s window shows the same steps under <strong>In QGIS</strong>, with every field of QGIS&#39;s connection window, and names every layer of the database with its key.</p>
-<p>The schema <code>gis</code> holds one layer per project, subproject and place level: the places, the actions, the checks — and the project areas. QGIS takes a layer&#39;s key by itself; where it asks for a primary key, it is the one the companion&#39;s window names beside the layer.</p>
-<p>Tested is QGIS 3.40. ArcGIS Pro is not tested. A <a href="https://github.com/barbalex/ps/blob/main/companion/testing/arcgis-pro_en.md" target="_blank">guide to testing ArcGIS Pro</a> leads through in ten steps.</p>
+<p>For each project, subproject and place level, the <code>gis</code> schema offers up to three layers each for places, actions and checks: one for points, one for lines and one for polygons. Only geometry types present in the data appear. Project areas are listed separately. QGIS selects a layer&#39;s key automatically; where it asks for a primary key, it is the one the companion&#39;s window names beside the layer.</p>
+<p>Tested is QGIS 3.40. ArcGIS Pro could not be tested because no licenses were available. A <a href="https://github.com/barbalex/ps/blob/main/companion/testing/arcgis-pro_en.md" target="_blank">guide to testing ArcGIS Pro</a> leads through in ten steps.</p>
 <h2>What you can edit — and what not</h2>
 <ul>
 <li><strong>Geometries only.</strong> In the GIS you edit the geometry of places, actions and checks. Everything else you change in promote-species.app: creating and deleting rows, editing other fields. A write to another field is refused by the database, which says where it belongs.</li>
-<li><strong>With your roles and permissions.</strong> What you may see and edit in promote-species.app holds in the database just the same. A change the server refuses is listed in the window under <strong>Edits</strong>, with the server&#39;s words — for example when your role does not allow the edit. There you can discard it.</li>
-<li><strong>The later change wins.</strong> A change that still waits in the GIS to be sent is not overwritten by a change in the app. Otherwise the later state prevails, as in promote-species.app itself.</li>
-<li><strong>A copy stays until you remove it.</strong> What is deleted in promote-species.app, or leaves your reach, the companion removes by itself. A computer that is switched off keeps its state until the next synchronization. You remove the copy on this computer in the window under <strong>Local data</strong>; changes that still wait you can keep in a file first.</li>
+<li><strong>What your user roles allow.</strong> What you may see and edit in promote-species.app holds in the database just the same. A change the server refuses is listed in the window under <strong>Edits</strong>, with the server&#39;s words — for example when your role does not allow the edit. There you can discard it.</li>
+<li><strong>The last change wins.</strong> If the same geometry is edited in the companion and in the app, the edit that reaches the server last is kept.</li>
+<li><strong>A copy stays until you remove it.</strong> The companion automatically removes data deleted in promote-species.app or no longer accessible to you because your user roles have been restricted. A computer that is switched off keeps its state until the next synchronization. You remove the copy on this computer in the window under <strong>Local data</strong>; changes that still wait you can keep in a file first.</li>
 </ul>
 <h2>When it does not work</h2>
 <ul>
-<li><strong>Update needed</strong> stands in red in the window: the companion and the server are not on the same stand. Download the current version and install it over the old one. The changes that wait stay.</li>
-<li><strong>QGIS does not connect:</strong> Is the companion running — <strong>Up to date</strong>, <strong>Catching up</strong> or <strong>Paused</strong>? When it is stopped, the database cannot be reached. Take port and password exactly as the window says.</li>
+<li><strong>Update needed</strong> stands in red in the window: the companion and the server are not on the same stand. Download the current version and install it over the old one. Any data changes that have not yet synced are preserved.</li>
+<li><strong>QGIS does not connect:</strong> Is the companion running — <strong>Up to date</strong>, <strong>Catching up</strong> or <strong>Paused</strong>? When it is stopped, the database cannot be reached. Make sure the port and password match the values shown in the companion window.</li>
 <li><strong>The companion does not start because another one uses the same data directory:</strong> the window says so, and starts again by itself once it is free.</li>
 <li><strong>Diagnostics for support:</strong> At the bottom of the window, <strong>Copy diagnostics for support</strong> copies a report to the clipboard: versions, the state of the sync and the end of the log. It holds no token, no geometry and no row of your data.</li>
 <li>Otherwise: <a href="/docs/issues" target="_blank">Feedback and Issues</a>.</li>

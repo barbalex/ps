@@ -19,7 +19,7 @@ The program exists for Windows, macOS and Linux. It needs neither a container no
 
 The links always lead to the current version. There is no installer for Macs with an Intel processor. Older versions and the checksums of every file (`SHA256SUMS`) are on the [releases page](https://github.com/barbalex/ps/releases).
 
-The companion tells you by itself when a new version exists: at the bottom of its window, with the link to the download.
+When a new version is available, the companion notifies you at the bottom of its window and provides a download link.
 
 ## Install
 
@@ -39,7 +39,7 @@ The sign-in stays on this computer where the system has a secure place for it. I
 
 **Start with the computer:** Under the buttons of the window you can turn on that the companion starts at every login and synchronizes in the background. Its window stays closed then; you open it from the companion's icon.
 
-The companion downloads every project your roles reach. Which of a project's subprojects your GIS offers is yours to choose: in the window, under **Local data**, **Choose subprojects…** below a project — in apflora, the species you work with. The other subprojects' layers leave the GIS; their data stays.
+The companion downloads every project your user roles allow you to access. Which of a project's subprojects your GIS offers is yours to choose: in the window, under **Local data**, **Choose subprojects…** below a project — in apflora, the species you work with. The other subprojects' layers leave the GIS; their data stays.
 
 ## Connect QGIS
 
@@ -49,21 +49,21 @@ The companion downloads every project your roles reach. Which of a project's sub
 
 The companion's window shows the same steps under **In QGIS**, with every field of QGIS's connection window, and names every layer of the database with its key.
 
-The schema `gis` holds one layer per project, subproject and place level: the places, the actions, the checks — and the project areas. QGIS takes a layer's key by itself; where it asks for a primary key, it is the one the companion's window names beside the layer.
+For each project, subproject and place level, the `gis` schema offers up to three layers each for places, actions and checks: one for points, one for lines and one for polygons. Only geometry types present in the data appear. Project areas are listed separately. QGIS selects a layer's key automatically; where it asks for a primary key, it is the one the companion's window names beside the layer.
 
-Tested is QGIS 3.40. ArcGIS Pro is not tested. A [guide to testing ArcGIS Pro](https://github.com/barbalex/ps/blob/main/companion/testing/arcgis-pro_en.md) leads through in ten steps.
+Tested is QGIS 3.40. ArcGIS Pro could not be tested because no licenses were available. A [guide to testing ArcGIS Pro](https://github.com/barbalex/ps/blob/main/companion/testing/arcgis-pro_en.md) leads through in ten steps.
 
 ## What you can edit — and what not
 
 - **Geometries only.** In the GIS you edit the geometry of places, actions and checks. Everything else you change in promote-species.app: creating and deleting rows, editing other fields. A write to another field is refused by the database, which says where it belongs.
-- **With your roles and permissions.** What you may see and edit in promote-species.app holds in the database just the same. A change the server refuses is listed in the window under **Edits**, with the server's words — for example when your role does not allow the edit. There you can discard it.
-- **The later change wins.** A change that still waits in the GIS to be sent is not overwritten by a change in the app. Otherwise the later state prevails, as in promote-species.app itself.
-- **A copy stays until you remove it.** What is deleted in promote-species.app, or leaves your reach, the companion removes by itself. A computer that is switched off keeps its state until the next synchronization. You remove the copy on this computer in the window under **Local data**; changes that still wait you can keep in a file first.
+- **What your user roles allow.** What you may see and edit in promote-species.app holds in the database just the same. A change the server refuses is listed in the window under **Edits**, with the server's words — for example when your role does not allow the edit. There you can discard it.
+- **The last change wins.** If the same geometry is edited in the companion and in the app, the edit that reaches the server last is kept.
+- **A copy stays until you remove it.** The companion automatically removes data deleted in promote-species.app or no longer accessible to you because your user roles have been restricted. A computer that is switched off keeps its state until the next synchronization. You remove the copy on this computer in the window under **Local data**; changes that still wait you can keep in a file first.
 
 ## When it does not work
 
-- **Update needed** stands in red in the window: the companion and the server are not on the same stand. Download the current version and install it over the old one. The changes that wait stay.
-- **QGIS does not connect:** Is the companion running — **Up to date**, **Catching up** or **Paused**? When it is stopped, the database cannot be reached. Take port and password exactly as the window says.
+- **Update needed** stands in red in the window: the companion and the server are not on the same stand. Download the current version and install it over the old one. Any data changes that have not yet synced are preserved.
+- **QGIS does not connect:** Is the companion running — **Up to date**, **Catching up** or **Paused**? When it is stopped, the database cannot be reached. Make sure the port and password match the values shown in the companion window.
 - **The companion does not start because another one uses the same data directory:** the window says so, and starts again by itself once it is free.
 - **Diagnostics for support:** At the bottom of the window, **Copy diagnostics for support** copies a report to the clipboard: versions, the state of the sync and the end of the log. It holds no token, no geometry and no row of your data.
 - Otherwise: [Feedback and Issues](/docs/issues).
