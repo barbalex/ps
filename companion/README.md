@@ -108,7 +108,8 @@ installed companion — an autostart entry on Linux, the login item on macOS
 and on Windows —, and a start by the system leaves the window closed while
 someone is signed in and there is a tray. The fifth part's page and tile are
 built too, on the branch `feat/desktop-gis-page` — not merged until the
-first regular release (Installers, Open). None of it is released.
+first regular release (Installers, Open). The four parts are released, as
+the pre-release `companion-v0.1.4` (Installers); installed by nobody yet.
 
 Not for users yet: the installers are not signed.
 
@@ -640,6 +641,33 @@ of it installed:
   made, listening 2.1 seconds after the start; a GIS connection read its 22
   layers. And the shell's check on the extracted app: ten of ten.
 
+The fifth is `companion-v0.1.4`, of 8 December 2026: the companion's side of
+phase C (Status). What was read of it, none of it installed:
+
+- The deb holds every file an installer ships under `src/` — the agent's 20
+  and the 26 shared — and its whole build — five files — as this checkout's,
+  byte for byte, and its app says 0.1.4. No text file of the app's own
+  carries CRLF; seven of one package do, as before.
+- The exe holds the same app as the deb: 458 files, byte for byte, none
+  only on one side.
+- The dmg holds the same 51 files, byte for byte; its app says 0.1.4, for
+  macOS 13 and later, and all fifteen of its binaries are arm64.
+- The rpm: `ps-companion` 0.1.4-1, 540 files, every one agreeing with the
+  digest in its header; the agent's files and the build as this checkout's;
+  its install scripts have the deb's lines.
+- Every checksum in `SHA256SUMS` agrees with its file, and the sha512 and
+  the size in each of the three update files are its file's.
+- The main process's release check finds nothing newer for 0.1.4, and for a
+  0.1.3, a 0.1.2, a 0.1.1 and a 0.1.0 companion the release's page on
+  Linux, the dmg on Apple Silicon and the exe on Windows on x64; each
+  address answers, and the dmg's and the exe's serve the published files —
+  fetched whole, their checksums are `SHA256SUMS`'.
+- The agent as shipped — the published deb's files, under the Electron it
+  ships with — opened a directory that the agent of 0.1.3 had synced on the
+  development stack: `schema: exists`, listening 1.9 seconds after the
+  start, no layer dropped or made anew; the real QGIS passes on it. And the
+  shell's check on the extracted app: fourteen of fourteen.
+
 **Not signed.** Windows shows SmartScreen's "unrecognized app" (More info →
 Run anyway); macOS Gatekeeper refuses at first — System Settings → Privacy &
 Security → Open Anyway is the way — and may ask for the keychain's password
@@ -1013,8 +1041,9 @@ edits were kept, and where, was returned and dropped —, and the switch's
 checkbox waited for the main process's answer, which undid a click's check
 for a moment. From the checkout: thirteen pass, and the switch's run is
 skipped, for it needs an installed companion. On a deb of this code, built
-here and unpacked: fourteen of fourteen. The whole suite — 37 files, 500
-tests — passes under Electron's Node too.
+here and unpacked: fourteen of fourteen — and on the published
+`companion-v0.1.4`'s extracted app, the same. The whole suite — 37 files,
+500 tests — passes under Electron's Node too.
 
 By hand the same day, each against an agent or a shell of a script's own,
 over a directory and a port of its own:
@@ -1165,7 +1194,8 @@ process the state in words and the bridge (the same two hold it).
   the installed 0.1.1 companions say so at their next ask — on no system
   seen yet. With `companion-v0.1.3` published, the owner updated Linux and
   the Mac the same evening; whether the window's line said so first is not
-  said.
+  said. With `companion-v0.1.4` published, the installed 0.1.3 companions
+  say so at their next ask — on no system seen yet.
 - **The tray on macOS**: its image is the menu bar's size since 7 December
   2026 — by the owner's eye too large with `companion-v0.1.1`, nearly three
   times the bar's height (The shell). Made here under Electron and looked
@@ -1184,11 +1214,12 @@ process the state in words and the bridge (the same two hold it).
   has no way to look for one: whether that needs a search, the owner's use
   will say —, still to see.
 - **Phase C, the companion's side** (proposal, §12 C; Status): built on
-  8 December 2026; not released. Not seen by a person: the switch and the
-  start by the system on macOS and on
-  Windows — there the login item is Electron's, and on macOS it may
-  silently not take while the app is unsigned, as its documentation says;
-  on Linux both were run by the check and by hand. The two dialogs — where
+  8 December 2026 and released the same day, as `companion-v0.1.4`;
+  installed by nobody yet. Not seen by a person: the switch and the start
+  by the system on macOS and on Windows — there the login item is
+  Electron's, and on macOS it may silently not take while the app is
+  unsigned, as its documentation says; on Linux both were run by the check
+  and by hand. The two dialogs — where
   a file of kept edits is written, and which one is brought back — were
   played by the check, the desktop's answers replaced. An uninstall leaves
   the Linux autostart entry and the Windows login item: the installers

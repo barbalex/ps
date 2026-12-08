@@ -1763,12 +1763,13 @@ nothing of this project, what to write down at each, and what to send back.
 It needs the Windows installer — made since part 4, by the repository's
 workflow — and a test account.
 
-**State of phase C, the companion's side (2026-12-08).** Four of the five
-parts, built in `companion/` and run on Linux against the development
-stack. The fifth, the narrowing of the download (§8), is left for a plan of
-its own: it changes the auth server's check of every shape — the web
-application's own sync goes through it too —, it needs a deploy of the
-backend, and what it buys is to be seen on the production log first.
+**State of phase C, the companion's side (2026-12-08; its first pre-release,
+`companion-v0.1.4`, the same day).** Four of the five parts, built in
+`companion/` and run on Linux against the development stack. The fifth, the
+narrowing of the download (§8), is left for a plan of its own: it changes
+the auth server's check of every shape — the web application's own sync
+goes through it too —, it needs a deploy of the backend, and what it buys
+is to be seen on the production log first.
 
 - **"Update needed" when the server refuses a shape.** A 403 from
   `/auth/electric/check` means one thing: the companion asks for a table in
@@ -2181,6 +2182,20 @@ result. The estimates are judgments.
 
 ## History
 
+- **2026-12-08, the same day: the fifth pre-release, `companion-v0.1.4`**,
+  for the companion's side of phase C. Read here, none of it installed: the
+  deb holds every file an installer ships under `src/` — the agent's 20 and
+  the 26 shared — and its whole build as this checkout's, byte for byte;
+  the exe holds the same app as the deb, 458 files; the dmg holds the same
+  51 files, its app 0.1.4, all fifteen binaries arm64; the rpm's 540 files
+  agree with their digests; every checksum and every sha512 and size in the
+  update files is its file's; the update check finds 0.1.4 for a 0.1.3
+  companion on every system, and each address answers. The agent as shipped
+  opened a directory that the agent of 0.1.3 had synced — `schema: exists`,
+  listening 1.9 seconds after the start —, and the shell's check passed on
+  the extracted app, fourteen of fourteen. The docs page and the tile wait
+  on their branch for the first regular release. By nobody's hand
+  installed yet.
 - **2026-12-08, phase C, the companion's side: four of the five parts,
   built and run on Linux** (§12, "State of phase C"). "Update needed" where
   the server refuses a shape; diagnostics for support; the waiting edits
