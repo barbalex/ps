@@ -224,6 +224,67 @@ test('a link to another document opens it in the same tab', async ({
   expect(page.context().pages().length).toBe(pages)
 })
 
+// the desktop companion's page (local-postgis-sync-proposal.md, §14): listed
+// with the user docs, and reached from a tile on the home page. Its links
+// name no version and no tag — the repository's releases answer with the
+// current one
+const RELEASE = 'https://github.com/barbalex/ps/releases/latest/download/'
+const INSTALLERS = [
+  'ps-gis-companion-win-x64.exe',
+  'ps-gis-companion-mac-arm64.dmg',
+  'ps-gis-companion-linux-amd64.deb',
+  'ps-gis-companion-linux-x86_64.rpm',
+]
+
+test('the page for using one’s own GIS is listed, and opens', async ({
+  page,
+}) => {
+  await page.goto('/docs')
+  await rowFace(page, 'Das eigene GIS nutzen').click()
+  await expect(page).toHaveURL(/\/docs\/desktop-gis$/)
+  await expectCurrentRow(page, 'Das eigene GIS nutzen', LIGHT)
+
+  const doc = page.locator('.doc')
+  await expect(doc.getByRole('heading', { level: 1 })).toHaveText(
+    'Das eigene GIS nutzen',
+  )
+  // one link per system, straight to the installer
+  for (const file of INSTALLERS) {
+    await expect(
+      doc.getByRole('link', { name: file, exact: true }),
+    ).toHaveAttribute('href', `${RELEASE}${file}`)
+  }
+})
+
+test('the tile on the home page leads to the page, in a tab of its own', async ({
+  page,
+}) => {
+  await page.goto('/')
+  const tile = page.getByRole('heading', { level: 3, name: 'Eigenes GIS' })
+  await expect(tile).toBeVisible()
+  // where the proposal puts it: after "Zeitmaschine", in its neighbours' form
+  const names = (await page.locator('h3').allTextContents()).map((name) =>
+    name.trim(),
+  )
+  expect(names.indexOf('Eigenes GIS')).toBe(names.indexOf('Zeitmaschine') + 1)
+
+  const link = page.getByRole('link', {
+    name: 'Anleitung und Download',
+    exact: true,
+  })
+  await expect(link).toHaveAttribute('href', '/docs/desktop-gis')
+  // the tab opens during the click: it is expected before it
+  const popupPromise = page.waitForEvent('popup')
+  await link.click()
+  const popup = await popupPromise
+  await expect(popup).toHaveURL(/\/docs\/desktop-gis$/)
+  // the docs page has headings of its own beside the document
+  await expect(
+    popup.locator('.doc').getByRole('heading', { level: 1 }),
+  ).toHaveText('Das eigene GIS nutzen')
+  await expectCurrentRow(popup, 'Das eigene GIS nutzen', LIGHT)
+})
+
 test('on a phone the way back is the arrow alone, beside the home link', async ({
   page,
 }) => {

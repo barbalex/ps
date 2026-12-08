@@ -1,0 +1,74 @@
+<h1>Utiliser votre propre SIG</h1>
+<p><em>Dernière mise à jour : 8 décembre 2026</em></p>
+<hr>
+<p>Le <strong>PS GIS companion</strong> garde une copie de tes données de promote-species.app sur ton ordinateur, sous forme de base de données PostGIS, gardée synchronisée. QGIS ou un autre SIG se connecte à cette base. Tu modifies ainsi les géométries de tes lieux, contrôles et actions directement dans le SIG, avec tes rôles et tes droits. Le compagnon envoie chaque modification à promote-species.app.</p>
+<p>Le programme existe pour Windows, macOS et Linux. Il ne demande ni conteneur ni serveur de base de données.</p>
+<h2>Télécharger</h2>
+<table>
+<thead>
+<tr>
+<th>Système</th>
+<th>Fichier</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Windows (x64)</td>
+<td><a href="https://github.com/barbalex/ps/releases/latest/download/ps-gis-companion-win-x64.exe" target="_blank">ps-gis-companion-win-x64.exe</a></td>
+</tr>
+<tr>
+<td>macOS sur Apple Silicon, à partir de macOS 13</td>
+<td><a href="https://github.com/barbalex/ps/releases/latest/download/ps-gis-companion-mac-arm64.dmg" target="_blank">ps-gis-companion-mac-arm64.dmg</a></td>
+</tr>
+<tr>
+<td>Debian et Ubuntu (x64)</td>
+<td><a href="https://github.com/barbalex/ps/releases/latest/download/ps-gis-companion-linux-amd64.deb" target="_blank">ps-gis-companion-linux-amd64.deb</a></td>
+</tr>
+<tr>
+<td>Fedora et openSUSE (x64)</td>
+<td><a href="https://github.com/barbalex/ps/releases/latest/download/ps-gis-companion-linux-x86_64.rpm" target="_blank">ps-gis-companion-linux-x86_64.rpm</a></td>
+</tr>
+</tbody></table>
+<p>Les liens mènent toujours à la version actuelle. Il n&#39;y a pas d&#39;installateur pour les Mac à processeur Intel. Les versions plus anciennes et les sommes de contrôle de tous les fichiers (<code>SHA256SUMS</code>) se trouvent sur la <a href="https://github.com/barbalex/ps/releases" target="_blank">page des versions</a>.</p>
+<p>Le compagnon te dit de lui-même quand une nouvelle version existe : en bas de sa fenêtre, avec le lien vers le téléchargement.</p>
+<h2>Installer</h2>
+<ul>
+<li><strong>Windows :</strong> Lance l&#39;installateur. Il installe le compagnon pour ton compte d&#39;utilisateur, sans droits d&#39;administrateur. Tant que le compagnon n&#39;est pas signé, Windows avertit (SmartScreen) : sous <strong>Informations complémentaires</strong>, tu peux l&#39;exécuter quand même.</li>
+<li><strong>macOS :</strong> Ouvre l&#39;image disque et fais glisser « PS GIS companion » dans le dossier « Applications ». Tant que le compagnon n&#39;est pas signé, macOS refuse la première ouverture : dans les Réglages Système, sous <strong>Confidentialité et sécurité</strong>, tu peux choisir <strong>Ouvrir quand même</strong>. macOS peut demander le mot de passe de ton trousseau quand le compagnon y dépose ta connexion.</li>
+<li><strong>Linux :</strong> Installe le deb (Debian, Ubuntu) ou le rpm (Fedora, openSUSE). Les deux demandent une fois le mot de passe de l&#39;administrateur, parce que leur script d&#39;installation met en place le bac à sable de Chromium. Ensuite, tu lances « PS GIS companion » depuis le menu des applications.</li>
+</ul>
+<h2>Se connecter</h2>
+<ol>
+<li>Lance le compagnon. Choisis <strong>Se connecter</strong> dans sa fenêtre.</li>
+<li>Le navigateur ouvre promote-species.app : connecte-toi là et autorise le compagnon.</li>
+<li>Le compagnon télécharge tes données. Sa fenêtre dit où il en est — <strong>Synchronisation — 3 étapes sur 7</strong> — et, quand la copie est à jour : <strong>À jour</strong>.</li>
+</ol>
+<p>La durée du premier téléchargement dépend de la quantité de tes données. Ensuite, le compagnon garde la copie à jour.</p>
+<p>La connexion reste sur cet ordinateur, là où le système a une place sûre pour elle. Dans les paramètres de promote-species.app, tu vois les compagnons de ton compte et tu peux mettre fin à leur connexion.</p>
+<p><strong>Démarrer avec l&#39;ordinateur :</strong> Sous les boutons de la fenêtre, tu peux activer que le compagnon démarre à chaque ouverture de session et se synchronise en arrière-plan. Sa fenêtre reste fermée ; tu l&#39;ouvres depuis l&#39;icône du compagnon.</p>
+<p>Pour l&#39;instant, le compagnon télécharge tous les projets que tes rôles atteignent. Choisir des projets un par un viendra plus tard.</p>
+<h2>Connecter QGIS</h2>
+<ol>
+<li>La fenêtre du compagnon montre sous <strong>Connexions</strong> les valeurs de la base : hôte, port, base de données, utilisateur et mot de passe. <strong>Copier la chaîne de connexion</strong> les donne en une seule chaîne, pour les programmes qui les attendent ainsi.</li>
+<li>Dans QGIS : <strong>Couche ▸ Ajouter une couche ▸ Ajouter des couches PostGIS…</strong>, puis <strong>Nouveau</strong>. Donne un nom, saisis l&#39;hôte, le port et la base, et sous <strong>Authentification</strong>, dans l&#39;onglet <strong>De base</strong>, le nom d&#39;utilisateur et le mot de passe — avec <strong>Stocker</strong> coché pour les deux, sinon QGIS les demande à chaque démarrage. <strong>Tester la connexion</strong>, puis <strong>OK</strong>.</li>
+<li><strong>Connecter</strong>, ouvrir le schéma <code>gis</code>, cocher les couches, <strong>Ajouter</strong>.</li>
+</ol>
+<p>La fenêtre du compagnon montre les mêmes étapes sous <strong>Dans QGIS</strong>, avec chaque champ de la fenêtre de connexion de QGIS, et nomme chaque couche de la base avec sa clé.</p>
+<p>Le schéma <code>gis</code> contient une couche par projet, sous-projet et niveau de lieu : les lieux, les actions, les contrôles — et les périmètres des projets. QGIS prend de lui-même la clé d&#39;une couche ; là où il demande une clé primaire, c&#39;est celle que la fenêtre du compagnon nomme à côté de la couche.</p>
+<p>Testé : QGIS 3.40. ArcGIS Pro n&#39;est pas testé. Un <a href="https://github.com/barbalex/ps/blob/main/companion/testing/arcgis-pro_en.md" target="_blank">guide pour tester ArcGIS Pro</a> y mène en dix étapes (en anglais).</p>
+<h2>Ce que tu peux modifier — et ce que tu ne peux pas</h2>
+<ul>
+<li><strong>Les géométries seulement.</strong> Dans le SIG, tu modifies la géométrie des lieux, des actions et des contrôles. Tout le reste se change dans promote-species.app : créer et supprimer des lignes, modifier d&#39;autres champs. Une écriture sur un autre champ est refusée par la base, qui dit où elle a sa place.</li>
+<li><strong>Avec tes rôles et tes droits.</strong> Ce que tu peux voir et modifier dans promote-species.app vaut dans la base de la même manière. Une modification refusée par le serveur figure dans la fenêtre sous <strong>Modifications</strong>, avec les mots du serveur — par exemple quand ton rôle ne permet pas la modification. Tu peux l&#39;y abandonner.</li>
+<li><strong>La modification la plus récente l&#39;emporte.</strong> Une modification qui attend encore d&#39;être envoyée depuis le SIG n&#39;est pas écrasée par une modification faite dans l&#39;app. Sinon, l&#39;état le plus récent l&#39;emporte, comme dans promote-species.app lui-même.</li>
+<li><strong>Une copie reste jusqu&#39;à ce que tu la retires.</strong> Ce qui est supprimé dans promote-species.app, ou sort de ta portée, le compagnon le retire de lui-même. Un ordinateur éteint garde son état jusqu&#39;à la synchronisation suivante. Tu retires la copie de cet ordinateur dans la fenêtre, sous <strong>Données locales</strong> ; les modifications qui attendent encore, tu peux d&#39;abord les garder dans un fichier.</li>
+</ul>
+<h2>Quand cela ne marche pas</h2>
+<ul>
+<li><strong>Mise à jour nécessaire</strong> s&#39;affiche en rouge dans la fenêtre : le compagnon et le serveur ne sont pas au même niveau. Télécharge la version actuelle et installe-la par-dessus l&#39;ancienne. Les modifications qui attendent restent.</li>
+<li><strong>QGIS ne se connecte pas :</strong> Le compagnon tourne-t-il — <strong>À jour</strong>, <strong>Rattrapage</strong> ou <strong>En pause</strong> ? Arrêté, la base n&#39;est pas accessible. Prends le port et le mot de passe exactement comme la fenêtre les donne.</li>
+<li><strong>Le compagnon ne démarre pas parce qu&#39;un autre utilise le même répertoire de données :</strong> la fenêtre le dit et redémarre de lui-même dès qu&#39;il est libre.</li>
+<li><strong>Diagnostic pour l&#39;assistance :</strong> En bas de la fenêtre, <strong>Copier le diagnostic pour l&#39;assistance</strong> copie un rapport dans le presse-papiers : les versions, l&#39;état de la synchronisation et la fin du journal. Il ne contient aucun jeton, aucune géométrie et aucune ligne de tes données.</li>
+<li>Sinon : <a href="/docs/issues" target="_blank">Commentaires et problèmes</a>.</li>
+</ul>
+<h2>Ce qui est testé</h2>
+<p>Testé : le compagnon avec QGIS 3.40 sur Linux. À la main, il a été vérifié sur Linux et macOS ; sur Windows, la connexion a été vérifiée. Pas vérifiés avec un SIG : Windows et ArcGIS Pro.</p>

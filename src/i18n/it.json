@@ -1913,5 +1913,8 @@
   "settings.desktopCompanions.cancel": "Annulla",
   "settings.desktopCompanions.signOutConfirm": "Disconnetti il compagno",
   "settings.desktopCompanions.pleaseWait": "Attendere...",
-  "filePreviewMicrosoftViewerNote": "Il servizio online di Microsoft mostra questo documento. Per farlo riceve l'URL del file e lo scarica. Funziona solo online."
+  "filePreviewMicrosoftViewerNote": "Il servizio online di Microsoft mostra questo documento. Per farlo riceve l'URL del file e lo scarica. Funziona solo online.",
+  "homeOwnGisTitle": "Usare il proprio GIS",
+  "homeOwnGisText": "Modifica le geometrie dei tuoi luoghi, controlli e azioni direttamente in QGIS o in un altro SIG, con i tuoi ruoli e i tuoi permessi. I tuoi dati stanno sul tuo computer come database PostGIS, tenuto sincronizzato. {anleitungUndDownload}",
+  "homeOwnGisText.anleitungUndDownload": "Guida e download"
 }

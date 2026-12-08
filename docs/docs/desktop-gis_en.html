@@ -1,0 +1,74 @@
+<h1>Use your own GIS</h1>
+<p><em>Last updated: 8 December 2026</em></p>
+<hr>
+<p>The <strong>PS GIS companion</strong> keeps a copy of your promote-species.app data on your computer as a PostGIS database, kept synchronized. QGIS or another GIS connects to this database. So you edit the geometries of your places, checks and actions directly in the GIS, with your roles and permissions. The companion sends every change to promote-species.app.</p>
+<p>The program exists for Windows, macOS and Linux. It needs neither a container nor a database server.</p>
+<h2>Download</h2>
+<table>
+<thead>
+<tr>
+<th>System</th>
+<th>File</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Windows (x64)</td>
+<td><a href="https://github.com/barbalex/ps/releases/latest/download/ps-gis-companion-win-x64.exe" target="_blank">ps-gis-companion-win-x64.exe</a></td>
+</tr>
+<tr>
+<td>macOS on Apple Silicon, from macOS 13</td>
+<td><a href="https://github.com/barbalex/ps/releases/latest/download/ps-gis-companion-mac-arm64.dmg" target="_blank">ps-gis-companion-mac-arm64.dmg</a></td>
+</tr>
+<tr>
+<td>Debian and Ubuntu (x64)</td>
+<td><a href="https://github.com/barbalex/ps/releases/latest/download/ps-gis-companion-linux-amd64.deb" target="_blank">ps-gis-companion-linux-amd64.deb</a></td>
+</tr>
+<tr>
+<td>Fedora and openSUSE (x64)</td>
+<td><a href="https://github.com/barbalex/ps/releases/latest/download/ps-gis-companion-linux-x86_64.rpm" target="_blank">ps-gis-companion-linux-x86_64.rpm</a></td>
+</tr>
+</tbody></table>
+<p>The links always lead to the current version. There is no installer for Macs with an Intel processor. Older versions and the checksums of every file (<code>SHA256SUMS</code>) are on the <a href="https://github.com/barbalex/ps/releases" target="_blank">releases page</a>.</p>
+<p>The companion tells you by itself when a new version exists: at the bottom of its window, with the link to the download.</p>
+<h2>Install</h2>
+<ul>
+<li><strong>Windows:</strong> Run the installer. It installs the companion for your user account, without administrator rights. As long as the companion is not signed, Windows warns (SmartScreen): under <strong>More info</strong> you can run it all the same.</li>
+<li><strong>macOS:</strong> Open the disk image and drag “PS GIS companion” to the Applications folder. As long as the companion is not signed, macOS refuses the first opening: in the System Settings, under <strong>Privacy &amp; Security</strong>, you can choose <strong>Open Anyway</strong>. macOS may ask for your keychain&#39;s password when the companion keeps your sign-in there.</li>
+<li><strong>Linux:</strong> Install the deb (Debian, Ubuntu) or the rpm (Fedora, openSUSE). Both ask for the administrator password once, because their install script sets up Chromium&#39;s sandbox. Then you start “PS GIS companion” from the applications menu.</li>
+</ul>
+<h2>Sign in</h2>
+<ol>
+<li>Start the companion. Choose <strong>Sign in</strong> in its window.</li>
+<li>The browser opens promote-species.app: sign in there and allow the companion.</li>
+<li>The companion downloads your data. Its window says how far it is — <strong>Syncing — 3 of 7 stages</strong> — and, once the copy is current: <strong>Up to date</strong>.</li>
+</ol>
+<p>How long the first download takes depends on how much data you have. From then on the companion keeps the copy up to date.</p>
+<p>The sign-in stays on this computer where the system has a secure place for it. In the settings of promote-species.app you see the companions of your account and can end their sign-in.</p>
+<p><strong>Start with the computer:</strong> Under the buttons of the window you can turn on that the companion starts at every login and synchronizes in the background. Its window stays closed then; you open it from the companion&#39;s icon.</p>
+<p>For now the companion downloads every project your roles reach. Choosing single projects comes later.</p>
+<h2>Connect QGIS</h2>
+<ol>
+<li>The companion&#39;s window shows the database&#39;s values under <strong>Connections</strong>: host, port, database, user and password. <strong>Copy connection string</strong> gives them as one string, for programs that expect them so.</li>
+<li>In QGIS: <strong>Layer ▸ Add Layer ▸ Add PostGIS Layers…</strong>, then <strong>New</strong>. Give a name, enter host, port and database, and under <strong>Authentication</strong>, on the tab <strong>Basic</strong>, user name and password — with <strong>Store</strong> ticked beside both, or QGIS asks for them at every start. <strong>Test Connection</strong>, then <strong>OK</strong>.</li>
+<li><strong>Connect</strong>, open the schema <code>gis</code>, tick the layers, <strong>Add</strong>.</li>
+</ol>
+<p>The companion&#39;s window shows the same steps under <strong>In QGIS</strong>, with every field of QGIS&#39;s connection window, and names every layer of the database with its key.</p>
+<p>The schema <code>gis</code> holds one layer per project, subproject and place level: the places, the actions, the checks — and the project areas. QGIS takes a layer&#39;s key by itself; where it asks for a primary key, it is the one the companion&#39;s window names beside the layer.</p>
+<p>Tested is QGIS 3.40. ArcGIS Pro is not tested. A <a href="https://github.com/barbalex/ps/blob/main/companion/testing/arcgis-pro_en.md" target="_blank">guide to testing ArcGIS Pro</a> leads through in ten steps.</p>
+<h2>What you can edit — and what not</h2>
+<ul>
+<li><strong>Geometries only.</strong> In the GIS you edit the geometry of places, actions and checks. Everything else you change in promote-species.app: creating and deleting rows, editing other fields. A write to another field is refused by the database, which says where it belongs.</li>
+<li><strong>With your roles and permissions.</strong> What you may see and edit in promote-species.app holds in the database just the same. A change the server refuses is listed in the window under <strong>Edits</strong>, with the server&#39;s words — for example when your role does not allow the edit. There you can discard it.</li>
+<li><strong>The later change wins.</strong> A change that still waits in the GIS to be sent is not overwritten by a change in the app. Otherwise the later state prevails, as in promote-species.app itself.</li>
+<li><strong>A copy stays until you remove it.</strong> What is deleted in promote-species.app, or leaves your reach, the companion removes by itself. A computer that is switched off keeps its state until the next synchronization. You remove the copy on this computer in the window under <strong>Local data</strong>; changes that still wait you can keep in a file first.</li>
+</ul>
+<h2>When it does not work</h2>
+<ul>
+<li><strong>Update needed</strong> stands in red in the window: the companion and the server are not on the same stand. Download the current version and install it over the old one. The changes that wait stay.</li>
+<li><strong>QGIS does not connect:</strong> Is the companion running — <strong>Up to date</strong>, <strong>Catching up</strong> or <strong>Paused</strong>? When it is stopped, the database cannot be reached. Take port and password exactly as the window says.</li>
+<li><strong>The companion does not start because another one uses the same data directory:</strong> the window says so, and starts again by itself once it is free.</li>
+<li><strong>Diagnostics for support:</strong> At the bottom of the window, <strong>Copy diagnostics for support</strong> copies a report to the clipboard: versions, the state of the sync and the end of the log. It holds no token, no geometry and no row of your data.</li>
+<li>Otherwise: <a href="/docs/issues" target="_blank">Feedback and Issues</a>.</li>
+</ul>
+<h2>What is tested</h2>
+<p>Tested is the companion with QGIS 3.40 on Linux. By hand it was checked on Linux and macOS; on Windows the sign-in was checked. Not checked with a GIS are Windows and ArcGIS Pro.</p>

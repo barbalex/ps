@@ -1,6 +1,6 @@
 # Ebenen für ein GIS publizieren
 
-_Zuletzt aktualisiert am 02.12.2026_
+_Zuletzt aktualisiert am 08.12.2026_
 
 ---
 
@@ -29,3 +29,4 @@ Eine Ebene kann mehrmals publiziert werden. Jede Publikation ist eine eigene Sam
 - Änderungen an deinen Daten erreichen das GIS beim nächsten Laden.
 - Eine Ebene löschen löscht auch ihre Publikationen. Du wirst vorher gefragt.
 - Publizieren geht auch offline: Die Sammlung wird ausgeliefert, sobald die Änderung synchronisiert ist.
+- Du liest die Daten lieber direkt aus einer Datenbank auf deinem Computer und bearbeitest dort die Geometrien? Der Weg dorthin steht unter [Das eigene GIS nutzen](/docs/desktop-gis).
