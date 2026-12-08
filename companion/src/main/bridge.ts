@@ -1,4 +1,4 @@
-import type { DataReport } from '../agent/protocol.ts'
+import type { BroughtBack, DataReport } from '../agent/protocol.ts'
 import type { IdentityState } from './identity.ts'
 import type { LogLine } from './logs.ts'
 import type { Language } from './state.ts'
@@ -27,6 +27,10 @@ export const CHANNELS = {
   signIn: 'companion:sign-in',
   signOut: 'companion:sign-out',
   overview: 'companion:overview',
+  diagnostics: 'companion:diagnostics',
+  keepEdits: 'companion:keep-edits',
+  bringEdits: 'companion:bring-edits',
+  startWithComputer: 'companion:start-with-computer',
   discardEdit: 'companion:discard-edit',
   removeData: 'companion:remove-data',
   quit: 'companion:quit',
@@ -45,12 +49,28 @@ export type CompanionView = {
     dataDir: string
     /** the language the companion speaks — the main process decided it (index.ts), and the window follows */
     language: Language
+    /** whether this companion came from an installer — one of the releases — or runs from a checkout (index.ts) */
+    installed: boolean
     /**
      * A newer companion than this one, where the repository's releases hold
      * one — asked by the main process (update.ts), so that the window says
      * so. Null where there is none, and in a checkout, which does not ask.
      */
     update: Release | null
+    /**
+     * The repository's releases, where the newest companion is: the window's
+     * way there where the server refused a shape (an update is due) and no
+     * newer release is known.
+     */
+    releases: string
+    /**
+     * Whether the companion starts with the computer — off by default, the
+     * user's choice (startUp.ts). Null where that is not offered here: a
+     * checkout is not started by any desktop.
+     */
+    startWithComputer: boolean | null
+    /** whether the desktop has a place for a tray: then a window closed is not the end */
+    tray: boolean
   }
 }
 
@@ -74,6 +94,35 @@ export type Bridge = {
    * size —, whose it is, and how many edits the server has not accepted yet
    */
   overview(): Promise<DataReport>
+  /**
+   * The report for whoever supports a user — versions, the sign-in, the
+   * state, the sync, sizes and positions, and the log's end. It takes nothing
+   * from the window, and never holds a token, a geometry or a row
+   * (src/main/diagnostics.ts).
+   */
+  diagnostics(): Promise<string>
+  /**
+   * Keeps the edits that wait — those the server has not accepted yet — in a
+   * file the desktop is asked for. Says how many waited at the agent's, how
+   * many were kept, and where; the path is null where none was chosen, and
+   * then nothing was kept.
+   */
+  keepEdits(): Promise<{
+    waiting: number
+    kept: number
+    path: string | null
+  }>
+  /**
+   * Brings back the edits of a file the desktop is asked for: how many wait
+   * again, and how many could not be read — or null, where none was chosen.
+   */
+  bringEdits(): Promise<BroughtBack | null>
+  /**
+   * Turns on or off that the companion starts with the computer — refused
+   * where that is not offered here (a checkout). The view says how it stands
+   * afterwards.
+   */
+  startWithComputer(on: boolean): Promise<void>
   /** discards one refused edit — its geometry is lost unless it was copied */
   discardEdit(id: string): Promise<void>
   /**

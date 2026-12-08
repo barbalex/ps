@@ -105,3 +105,12 @@ export const said = (error: unknown): string => {
     '',
   )
 }
+
+/**
+ * What a choice of the window's says once it is done: what it says of itself
+ * — a string it returns —, else what was given for it. Null says nothing.
+ */
+export const noticeOf = (
+  cameOfIt: unknown,
+  given: string | null,
+): string | null => (typeof cameOfIt === 'string' ? cameOfIt : given)

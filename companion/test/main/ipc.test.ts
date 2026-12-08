@@ -48,6 +48,10 @@ const view: CompanionView = {
     dataDir: '/home/me/.ps-companion',
     language: 'en',
     update: null,
+    releases: 'https://github.com/barbalex/ps/releases',
+    installed: true,
+    startWithComputer: false,
+    tray: true,
   },
 }
 
@@ -72,6 +76,14 @@ const harness = () => {
     signIn: vi.fn(async () => undefined),
     signOut: vi.fn(async () => undefined),
     overview: vi.fn(async () => aReport),
+    diagnostics: vi.fn(async () => 'the report'),
+    keepEdits: vi.fn(async () => ({
+      waiting: 2,
+      kept: 2,
+      path: '/home/me/kept.json',
+    })),
+    bringEdits: vi.fn(async () => ({ kept: 2, broken: 0 })),
+    startWithComputer: vi.fn(async () => undefined),
     discardEdit: vi.fn(async () => undefined),
     removeData: vi.fn(async () => undefined),
     quit: vi.fn(async () => undefined),
@@ -91,7 +103,7 @@ describe('the window’s calls', () => {
   it('are the allowlist, and no channel beside it', () => {
     const { handlers } = harness()
     expect([...handlers.keys()].sort()).toEqual(Object.values(CHANNELS).sort())
-    expect(Object.values(CHANNELS)).toHaveLength(13)
+    expect(Object.values(CHANNELS)).toHaveLength(17)
     for (const channel of Object.values(CHANNELS)) {
       expect(channel.startsWith('companion:')).toBe(true)
     }
@@ -106,6 +118,10 @@ describe('the window’s calls', () => {
       signIn: 'companion:sign-in',
       signOut: 'companion:sign-out',
       overview: 'companion:overview',
+      diagnostics: 'companion:diagnostics',
+      keepEdits: 'companion:keep-edits',
+      bringEdits: 'companion:bring-edits',
+      startWithComputer: 'companion:start-with-computer',
       discardEdit: 'companion:discard-edit',
       removeData: 'companion:remove-data',
       quit: 'companion:quit',
@@ -135,11 +151,28 @@ describe('the window’s calls', () => {
       expect(vi.mocked(done).mock.calls[0]).toEqual([])
     }
 
-    // the overview is the one call that answers with more than nothing
+    // the overview is the one call that answers with more than nothing — and
+    // the diagnostics, which takes nothing for it
     expect(await handler(CHANNELS.overview)(own, 'anything', 42)).toEqual(
       aReport,
     )
     expect(vi.mocked(bridge.overview).mock.calls).toEqual([[]])
+    expect(await handler(CHANNELS.diagnostics)(own, 'anything', 42)).toBe(
+      'the report',
+    )
+    expect(vi.mocked(bridge.diagnostics).mock.calls).toEqual([[]])
+    // and the kept edits, both ways: the window names no path
+    expect(await handler(CHANNELS.keepEdits)(own, '/etc/passwd')).toEqual({
+      waiting: 2,
+      kept: 2,
+      path: '/home/me/kept.json',
+    })
+    expect(vi.mocked(bridge.keepEdits).mock.calls).toEqual([[]])
+    expect(await handler(CHANNELS.bringEdits)(own, '/etc/passwd')).toEqual({
+      kept: 2,
+      broken: 0,
+    })
+    expect(vi.mocked(bridge.bringEdits).mock.calls).toEqual([[]])
 
     expect(
       await handler(CHANNELS.logs)(own, 25, 'anything', { count: 0 }),
@@ -244,5 +277,27 @@ describe('the window’s calls', () => {
       ).rejects.toThrow('whether to discard waiting edits: true or false')
     }
     expect(bridge.removeData).toHaveBeenCalledTimes(2)
+  })
+
+  it('take a yes or no for starting with the computer — and nothing else', async () => {
+    const { bridge, own, handler } = harness()
+    for (const yesOrNo of [true, false]) {
+      await expect(
+        handler(CHANNELS.startWithComputer)(own, yesOrNo, 'anything'),
+      ).resolves.toBeUndefined()
+    }
+    expect(vi.mocked(bridge.startWithComputer).mock.calls).toEqual([
+      [true],
+      [false],
+    ])
+
+    for (const notYesOrNo of ['on', 'true', 1, null, undefined, { on: true }]) {
+      await expect(
+        handler(CHANNELS.startWithComputer)(own, notYesOrNo),
+      ).rejects.toThrow(
+        'whether the companion starts with the computer: true or false',
+      )
+    }
+    expect(bridge.startWithComputer).toHaveBeenCalledTimes(2)
   })
 })

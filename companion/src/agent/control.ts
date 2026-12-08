@@ -5,7 +5,10 @@ import {
   tellOf,
   type AgentStatus,
   type AskWhat,
+  type BroughtBack,
   type Command,
+  type Diagnostics,
+  type KeptEdit,
   type Overview,
   type ToParent,
   type ToldResult,
@@ -34,6 +37,12 @@ export type Handlers = {
   stop: () => void
   /** what the local data holds: the projects, the edits, the size (overview.ts) */
   overview: () => Promise<Overview> | Overview
+  /** what the agent knows of its sync and its data, for a diagnostics report (diagnostics.ts) */
+  diagnostics: () => Promise<Diagnostics> | Diagnostics
+  /** the edits that wait, for a file to keep them in (keptEdits.ts) */
+  exportEdits: () => Promise<KeptEdit[]> | KeptEdit[]
+  /** brings back the edits a kept-edits file's text holds */
+  importEdits: (text: string) => Promise<BroughtBack> | BroughtBack
   /** discards the refused edits among these ids */
   discardEdits: (ids: string[]) => Promise<void> | void
 }
@@ -136,6 +145,27 @@ export const attachControl = (transport: Transport): Control => {
               id: command.id,
               ok: true,
               result: await current.overview(),
+            })
+            return
+          case 'diagnostics':
+            await post({
+              id: command.id,
+              ok: true,
+              result: await current.diagnostics(),
+            })
+            return
+          case 'exportEdits':
+            await post({
+              id: command.id,
+              ok: true,
+              result: await current.exportEdits(),
+            })
+            return
+          case 'importEdits':
+            await post({
+              id: command.id,
+              ok: true,
+              result: await current.importEdits(command.text),
             })
             return
           case 'discardEdits':

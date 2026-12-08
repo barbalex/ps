@@ -14,8 +14,10 @@ import type { SupervisorView } from '../../src/main/supervisor.ts'
 import {
   About,
   App,
+  Diagnostics,
   Footer,
   SignedIn,
+  StartUp,
   StateBadge,
   Why,
 } from '../../src/renderer/App.tsx'
@@ -26,6 +28,7 @@ import {
   connectionUri,
   featureOf,
   inSeconds,
+  noticeOf,
   said,
   sizeOf,
 } from '../../src/renderer/format.ts'
@@ -41,8 +44,12 @@ import {
   rememberHowToConnect,
   type Kept,
 } from '../../src/renderer/remember.ts'
-import { outsideAddress, releaseAddress } from '../../src/main/outside.ts'
-import { signedOutWhy } from '../../src/main/state.ts'
+import {
+  RELEASES_AT,
+  outsideAddress,
+  releaseAddress,
+} from '../../src/main/outside.ts'
+import { refusedWhy, signedOutWhy } from '../../src/main/state.ts'
 import { texts } from '../../src/renderer/texts.ts'
 import { aStatus } from '../statusFixture.ts'
 
@@ -88,6 +95,8 @@ const cards = (status: AgentStatus) =>
         onCopy={() => undefined}
         onAskDiscard={() => undefined}
         onKeep={() => undefined}
+        onKeepFile={() => undefined}
+        onBringEdits={() => undefined}
         onDiscard={() => undefined}
       />
       <Connections
@@ -168,6 +177,58 @@ describe('the window’s corner', () => {
     )
   })
 
+  // the server refused a shape (§13): the badge says what to do, and the line
+  // under it leads to the newest companion — opened by the desktop's browser
+  it('says “update needed” when the server refused a shape — with the way to the newest release', () => {
+    const refused = seen('running', {
+      status: aStatus({
+        sync: {
+          ...aStatus().sync,
+          applied: false,
+          appliedStages: 4,
+          upToDate: false,
+          refused: { table: 'actions' },
+        },
+      }),
+    })
+    expect(renderToStaticMarkup(<StateBadge supervisor={refused} />)).toBe(
+      '<span class="state state--bad">Update needed</span>',
+    )
+    const link = (address: string) =>
+      `<a href="${address}" target="_blank" rel="noopener noreferrer">${texts.newestRelease}</a>`
+    // the releases where no newer companion is known
+    expect(
+      renderToStaticMarkup(
+        <Why
+          supervisor={refused}
+          release={RELEASES_AT}
+        />,
+      ),
+    ).toBe(`<p class="why">${refusedWhy('actions')} ${link(RELEASES_AT)}</p>`)
+    expect(releaseAddress(RELEASES_AT)).toBe(RELEASES_AT)
+    // the update's own address where one is
+    const update =
+      'https://github.com/barbalex/ps/releases/tag/companion-v0.1.1'
+    expect(
+      renderToStaticMarkup(
+        <Why
+          supervisor={refused}
+          release={update}
+        />,
+      ),
+    ).toBe(`<p class="why">${refusedWhy('actions')} ${link(update)}</p>`)
+    // no refusal, no link
+    expect(
+      renderToStaticMarkup(
+        <Why
+          supervisor={seen('running', { status: aStatus() })}
+          release={RELEASES_AT}
+        />,
+      ),
+    ).toBe('')
+    expect(outsideAddress(RELEASES_AT)).toBe(RELEASES_AT)
+  })
+
   it('says why nobody is signed in — quietly, for it is no fault', () => {
     const signedOut = seen('signedOut', {
       reason: signedOutWhy('ended'),
@@ -219,6 +280,30 @@ describe('the window’s corner', () => {
     )
   })
 
+  // the way to the report for support (proposal, §10): one button, and what
+  // the report holds — and does not
+  it('offers the diagnostics for support, saying what they hold', () => {
+    const offered = renderToStaticMarkup(
+      <Diagnostics
+        busy={false}
+        onCopy={() => undefined}
+      />,
+    )
+    expect(words(offered)).toBe(
+      `${texts.copyDiagnostics}\n \n${texts.diagnosticsWhat}`,
+    )
+    expect(offered).toContain('<button type="button">')
+    // while the window waits for something, the button waits too
+    expect(
+      renderToStaticMarkup(
+        <Diagnostics
+          busy
+          onCopy={() => undefined}
+        />,
+      ),
+    ).toContain('<button type="button" disabled="">')
+  })
+
   it('says in the footer what runs here — and, where a newer companion exists, the way to it', () => {
     const app = {
       version: '0.1.0',
@@ -228,6 +313,10 @@ describe('the window’s corner', () => {
       dataDir: '/home/me/.local/share/ps-companion/data',
       language: 'en',
       update: null,
+      releases: RELEASES_AT,
+      installed: true,
+      startWithComputer: null,
+      tray: true,
     } satisfies CompanionView['app']
     expect(
       words(
@@ -315,6 +404,10 @@ describe('the window’s corner', () => {
         unsent: 0,
         layers: [],
       }),
+      diagnostics: async () => '',
+      keepEdits: async () => ({ waiting: 0, kept: 0, path: null }),
+      bringEdits: async () => null,
+      startWithComputer: async () => undefined,
       discardEdit: async () => undefined,
       removeData: async () => undefined,
       quit: async () => undefined,
@@ -328,6 +421,42 @@ describe('the window’s corner', () => {
     // and nothing of it outside the companion
     expect(words(renderToStaticMarkup(<App api={undefined} />))).not.toContain(
       'This companion enables you',
+    )
+  })
+})
+
+// whether the companion starts with the computer (proposal, §6): off by
+// default, the user's choice
+describe('the switch for starting with the computer', () => {
+  const theSwitch = (on: boolean | null, tray = true, busy = false) =>
+    renderToStaticMarkup(
+      <StartUp
+        on={on}
+        tray={tray}
+        busy={busy}
+        onChoose={() => undefined}
+      />,
+    )
+
+  it('is not shown where the companion says nothing of it — a checkout', () => {
+    expect(theSwitch(null)).toBe('')
+  })
+
+  it('is a checkbox, as the companion says it stands', () => {
+    const off = theSwitch(false)
+    expect(off).toContain('<input type="checkbox"')
+    expect(off).not.toContain('checked')
+    expect(theSwitch(true)).toContain('checked=""')
+    // the window waits for something: the switch waits too
+    expect(theSwitch(true, true, true)).toContain('disabled=""')
+  })
+
+  it('says what it means — with a tray, and without one', () => {
+    expect(words(theSwitch(false))).toBe(
+      [texts.startWithComputer, texts.startWithComputerHow(true)].join('\n'),
+    )
+    expect(words(theSwitch(false, false))).toContain(
+      texts.startWithComputerHow(false),
     )
   })
 })
@@ -359,6 +488,7 @@ describe('what the window says of a status', () => {
             lastError: 'the service cannot be reached',
             restarts: 2,
             retryAt,
+            refused: null,
           },
           scope: {
             at: '2026-12-05T10:00:07.000Z',
@@ -633,6 +763,8 @@ const editsCard = (
       onCopy={() => undefined}
       onAskDiscard={() => undefined}
       onKeep={() => undefined}
+      onKeepFile={() => undefined}
+      onBringEdits={() => undefined}
       onDiscard={() => undefined}
     />,
   )
@@ -663,14 +795,36 @@ describe('the edits, one by one', () => {
   })
 
   it('list nothing where nothing was listed yet', () => {
+    // the way back from a file is offered always: nothing waits, and one may
     expect(words(editsCard(aStatus(), null))).toBe(
       [
         texts.edits,
         texts.pending(0, false),
         texts.sent(0),
         texts.rejected(0),
+        texts.bringEdits,
       ].join('\n'),
     )
+  })
+
+  // the waiting edits kept in a file, and brought back (proposal, §10)
+  it('offer the file where edits wait — and the way back from one, always', () => {
+    const waiting = editsCard(WITH_EDITS, [SENT, REFUSED, WAITING])
+    expect(waiting.match(new RegExp(`>${texts.keepEdits}<`))).toHaveLength(1)
+    expect(waiting.match(new RegExp(`>${texts.bringEdits}<`))).toHaveLength(1)
+    // a sent edit is the server’s already: nothing to keep
+    const sentOnly = editsCard(
+      aStatus({ edits: { pending: 0, sent: 1, rejected: 0 } }),
+      [SENT],
+    )
+    expect(sentOnly).not.toContain(texts.keepEdits)
+    expect(sentOnly).toContain(`>${texts.bringEdits}<`)
+    // refused only: the file is for them too
+    const refusedOnly = editsCard(
+      aStatus({ edits: { pending: 0, sent: 0, rejected: 1 } }),
+      [REFUSED],
+    )
+    expect(refusedOnly).toContain(`>${texts.keepEdits}<`)
   })
 
   it('offer the geometry to copy for what waits or was refused, and a discard for a refused one — asked first', () => {
@@ -726,17 +880,25 @@ const A_REPORT: DataReport = {
 /** the Local data card, as the window gives it what the data holds */
 const dataCard = (
   overview: DataReport | null,
-  changes: { mine?: boolean; signedIn?: boolean; asking?: boolean } = {},
+  changes: {
+    mine?: boolean
+    signedIn?: boolean
+    asking?: boolean
+    /** whether an agent serves: the waiting edits can be kept in a file then */
+    canKeep?: boolean
+  } = {},
 ) =>
   renderToStaticMarkup(
     <LocalData
       overview={overview}
       mine={changes.mine ?? true}
       signedIn={changes.signedIn ?? true}
+      canKeep={changes.canKeep ?? true}
       asking={changes.asking ?? false}
       busy={false}
       onAsk={() => undefined}
       onKeep={() => undefined}
+      onKeepFile={() => undefined}
       onRemove={() => undefined}
     />,
   )
@@ -779,6 +941,33 @@ describe('the local data', () => {
     // not the plain removal: the button says what it discards
     expect(shown.split('\n')).not.toContain(texts.removeIt)
     expect(asked).toContain('role="alertdialog"')
+    // the file first: an agent serves here, and can list what waits
+    expect(asked).toContain(`>${texts.removeKeepFirst}<`)
+    expect(words(asked)).not.toContain(texts.removeKeepHow(true))
+  })
+
+  it('says, where no agent serves, how the waiting edits can be kept first — signed in or not', () => {
+    // the agent could be started
+    const idle = dataCard(A_REPORT, { asking: true, canKeep: false })
+    expect(idle).not.toContain(texts.removeKeepFirst)
+    expect(words(idle)).toContain(texts.removeKeepHow(true))
+    // nobody is signed in: the way to the edits is the sign-in
+    const signedOut = dataCard(A_REPORT, {
+      asking: true,
+      canKeep: false,
+      signedIn: false,
+    })
+    expect(words(signedOut)).toContain(texts.removeKeepHow(false))
+    // nothing waits to be lost: nothing said of a file, whoever serves
+    for (const canKeep of [true, false]) {
+      const nothing = dataCard(
+        { ...A_REPORT, unsent: 0 },
+        { asking: true, canKeep },
+      )
+      expect(words(nothing)).not.toContain(texts.removeKeepFirst)
+      expect(words(nothing)).not.toContain(texts.removeKeepHow(true))
+      expect(words(nothing)).not.toContain(texts.removeKeepHow(false))
+    }
   })
 
   it('names another account’s data as whose it is, before anything is asked — and asks nothing of a download where nobody is signed in', () => {
@@ -880,5 +1069,26 @@ describe('the window’s small calculations', () => {
     expect(said('a string')).toBe('a string')
     expect(said(42)).toBe('42')
     expect(said(undefined)).toBe('undefined')
+  })
+
+  // found by the shell's check on 8 December 2026: keeping the edits in a
+  // file worked, and the window said nothing — the sentence the choice
+  // returned was never read
+  it('say of a choice what it says of itself — and only else what was given for it', () => {
+    expect(noticeOf('3 edits kept in /home/me/kept.json', 'the given')).toBe(
+      '3 edits kept in /home/me/kept.json',
+    )
+    // a desktop that was given no file: the choice says nothing, and nothing given says nothing
+    expect(noticeOf(null, null)).toBeNull()
+    expect(noticeOf(undefined, null)).toBeNull()
+    // nothing said of itself: what was given
+    expect(
+      noticeOf(undefined, 'Signed out. The local database stays where it is.'),
+    ).toBe('Signed out. The local database stays where it is.')
+    expect(noticeOf(null, 'the given')).toBe('the given')
+    // anything else that came of it is not a sentence
+    expect(noticeOf(42, 'the given')).toBe('the given')
+    expect(noticeOf({ kept: 2 }, null)).toBeNull()
+    expect(noticeOf(['a', 'b'], null)).toBeNull()
   })
 })

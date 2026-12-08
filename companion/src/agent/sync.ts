@@ -1,13 +1,18 @@
-import type { PGlite } from '@electric-sql/pglite'
+import type { PGlite, Transaction } from '@electric-sql/pglite'
 import type {
   SyncShapesToTablesOptions,
   SyncShapesToTablesResult,
 } from '@electric-sql/pglite-sync'
 
+import type { ErrorCount, ErrorKind } from './protocol.ts'
 import { shapeDefinitions } from '../shared/shapeDefinitions.mjs'
 import { buildSyncShapes } from '../shared/syncShapes.ts'
 import { dependencyLevels, untilApplied } from '../shared/syncStages.ts'
-import { stageKey, startMoveOuts } from '../shared/syncMoveOuts.ts'
+import {
+  stageKey,
+  startMoveOuts,
+  type SyncMessage,
+} from '../shared/syncMoveOuts.ts'
 
 // pglite-sync registers syncShapesToTables under the `electric` namespace;
 // PGlite's type does not know the extension, so the namespace is declared here
@@ -36,7 +41,57 @@ export type SyncOptions = {
   ) => void
   /** a stream error, or a stage that did not apply in time; 409s excepted */
   onError?: (message: string, error: unknown) => void
+  /** the server refused a shape: the sync is at an end until it is started anew */
+  onRefused?: (refusal: Refusal) => void
 }
+
+/**
+ * The server refused a shape — with HTTP 403, which it answers only where a
+ * request's table, `where`, parameters or columns are not what its shape
+ * definitions allow (backend/auth/shapeDefinitions.mjs). So this companion is
+ * out of step with the server, and no attempt of its own mends that:
+ * local-postgis-sync-proposal.md, §13 — it needs an update.
+ */
+export type Refusal = {
+  /** the table whose shape was refused; not its name where the request's address does not say */
+  table: string
+}
+
+const noTable = '(unknown table)'
+
+/** the table a shape request names, as its address says */
+const tableOf = (url: unknown): string => {
+  if (typeof url !== 'string') return noTable
+  try {
+    return new URL(url).searchParams.get('table') ?? noTable
+  } catch {
+    return noTable
+  }
+}
+
+/**
+ * A refusal where the error is one, and null for every other error: the
+ * library's answer to a shape request the server turned away with 403 — it
+ * carries the status and the address it asked.
+ */
+export const refusalOf = (error: unknown): Refusal | null => {
+  if (typeof error !== 'object' || error === null) return null
+  const { status, url } = error as { status?: unknown; url?: unknown }
+  return status === 403 ? { table: tableOf(url) } : null
+}
+
+/**
+ * The kind an error of a sync belongs to: a refusal by the server; an apply
+ * that failed — the repository's patch of the library names it
+ * (scripts/patch-pglite-sync.mjs) —; anything else of a stream. (A stage that
+ * did not apply in time is known where it is caught, and needs no error.)
+ */
+const kindOf = (error: unknown): ErrorKind =>
+  refusalOf(error) !== null ? 'refused'
+  : (error as { name?: unknown } | null)?.name === 'SyncApplyError' ? 'apply'
+  : 'other'
+
+const quiet = (): ErrorCount => ({ count: 0, last: null })
 
 export type Sync = {
   /** the stages, each with the tables it subscribes */
@@ -54,8 +109,24 @@ export type Sync = {
   readonly restarts: number
   /** the next such attempt is due at, while one is pending */
   readonly retryAt: number | null
+  /**
+   * The shape the server refused, once one did: from then on nothing is
+   * subscribed, and no attempt is made — the companion is out of step with the
+   * server (Refusal). Null where nothing was refused.
+   */
+  readonly refused: Refusal | null
+  /**
+   * When a commit of the server's changes was applied last — the first
+   * download's included; null where none was.
+   */
+  readonly lastAppliedAt: number | null
+  /** the errors so far by kind, each with the last one's words */
+  readonly errorsByKind: ErrorsByKind
   unsubscribe(): void
 }
+
+/** the errors of a sync, by kind (protocol.ts): what a diagnostics report counts */
+export type ErrorsByKind = Record<ErrorKind, ErrorCount>
 
 /** 409: a shape's handle expired and the client library reads its snapshot anew */
 const describe = (error: unknown): string | null => {
@@ -73,6 +144,9 @@ const describe = (error: unknown): string | null => {
  * mostly — ends the attempt: the stages are subscribed anew after a growing
  * pause, from the persisted state. The streams of a running stage reconnect
  * on their own.
+ *
+ * A shape the server refuses ends the sync for good (Refusal): every stream
+ * is let go, and no attempt follows — only starting anew asks again.
  */
 export const startSync = async (
   db: PGlite,
@@ -118,6 +192,19 @@ export const startSync = async (
   let consecutiveFailures = 0
   let retryTimer: ReturnType<typeof setTimeout> | null = null
   let retryAt: number | null = null
+  let refused: Refusal | null = null
+  let lastAppliedAt: number | null = null
+  const byKind: ErrorsByKind = {
+    refused: quiet(),
+    apply: quiet(),
+    timeout: quiet(),
+    other: quiet(),
+  }
+  /** an error of the sync, counted where it belongs and remembered by its words */
+  const counted = (kind: ErrorKind, message: string) => {
+    byKind[kind].count += 1
+    byKind[kind].last = message
+  }
   let announced = false
   let resolveReady!: () => void
   let rejectReady!: (error: unknown) => void
@@ -125,6 +212,21 @@ export const startSync = async (
     resolveReady = resolve
     rejectReady = reject
   })
+
+  /**
+   * A refusal ends the attempt: what this companion asks for is not what the
+   * server gives, and a new attempt would be refused the same way. Every
+   * stream is let go, and none is started again.
+   */
+  const endForRefusal = (refusal: Refusal) => {
+    refused = refusal
+    if (retryTimer) clearTimeout(retryTimer)
+    retryTimer = null
+    retryAt = null
+    for (const sync of syncs) sync.unsubscribe()
+    syncs = []
+    options.onRefused?.(refusal)
+  }
 
   const startStage = async (index: number) => {
     const level = levels[index]!
@@ -142,7 +244,14 @@ export const startSync = async (
       // the repository's patch of the library calls them
       // (scripts/patch-pglite-sync.mjs)
       onMessages: moveOuts.onMessages,
-      onApplied: moveOuts.onApplied,
+      onApplied: async (
+        tx: Transaction,
+        applied: Map<string, SyncMessage[]>,
+      ) => {
+        // inside the commit: a change of the server is being applied
+        lastAppliedAt = Date.now()
+        await moveOuts.onApplied(tx, applied)
+      },
       onInitialSync: () => {
         // called again on every expired handle that was read anew
         if (stageApplied[index]) return
@@ -157,14 +266,30 @@ export const startSync = async (
       },
       onError: (error: unknown) => {
         if (stopped) return
+        // told once: the other shapes of a stage are refused in the same breath
+        const refusal = refusalOf(error)
+        if (refusal !== null) {
+          if (refused !== null) return
+          const message = describe(error)
+          if (message !== null) {
+            errors += 1
+            lastError = message
+            counted('refused', message)
+            options.onError?.(message, error)
+          }
+          endForRefusal(refusal)
+          return
+        }
         const message = describe(error)
         if (message === null) return
         errors += 1
         lastError = message
+        counted(kindOf(error), message)
         options.onError?.(message, error)
       },
     } as SyncShapesToTablesOptions)
-    if (stopped) {
+    // ended while this stage was subscribed: it is let go too
+    if (stopped || refused !== null) {
       sync.unsubscribe()
       return
     }
@@ -172,8 +297,12 @@ export const startSync = async (
   }
 
   const attempt = async () => {
+    if (stopped || refused !== null) return
     syncs = []
     stageApplied.length = 0
+    // what the catch meets: a stage that was not applied in time, or a stage
+    // that could not be subscribed
+    let waiting = false
     try {
       // the tags as last committed: the attempt before may have stopped
       // with a commit that did not go through
@@ -185,20 +314,24 @@ export const startSync = async (
         resolveReady()
       }
       for (let index = 1; index < levels.length; index++) {
+        waiting = true
         await untilApplied(
           () => stopped || stageApplied[index - 1] === true,
           `${index}/${levels.length}`,
         )
+        waiting = false
         if (stopped) return
         await startStage(index)
       }
     } catch (error) {
-      if (stopped) return
+      // refused in the meantime: ended for good already, and nothing to count
+      if (stopped || refused !== null) return
       for (const sync of syncs) sync.unsubscribe()
       syncs = []
       const message = describe(error) ?? String(error)
       errors += 1
       lastError = message
+      counted(waiting ? 'timeout' : kindOf(error), message)
       options.onError?.(message, error)
       if (!announced) {
         // the first stage could not be subscribed: the agent cannot start
@@ -243,6 +376,15 @@ export const startSync = async (
     },
     get retryAt() {
       return retryAt
+    },
+    get refused() {
+      return refused
+    },
+    get lastAppliedAt() {
+      return lastAppliedAt
+    },
+    get errorsByKind() {
+      return byKind
     },
     unsubscribe: () => {
       stopped = true

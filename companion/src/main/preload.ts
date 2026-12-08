@@ -35,6 +35,10 @@ const api: CompanionApi = {
   signIn: () => ipcRenderer.invoke(CHANNELS.signIn),
   signOut: () => ipcRenderer.invoke(CHANNELS.signOut),
   overview: () => ipcRenderer.invoke(CHANNELS.overview),
+  diagnostics: () => ipcRenderer.invoke(CHANNELS.diagnostics),
+  keepEdits: () => ipcRenderer.invoke(CHANNELS.keepEdits),
+  bringEdits: () => ipcRenderer.invoke(CHANNELS.bringEdits),
+  startWithComputer: (on) => ipcRenderer.invoke(CHANNELS.startWithComputer, on),
   discardEdit: (id) => ipcRenderer.invoke(CHANNELS.discardEdit, id),
   removeData: (discardEdits) =>
     ipcRenderer.invoke(CHANNELS.removeData, discardEdits),

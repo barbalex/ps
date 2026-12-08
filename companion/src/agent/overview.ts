@@ -70,6 +70,22 @@ type EditRow = Omit<EditView, 'createdAt' | 'sentAt'> & {
 }
 
 /**
+ * An edit's row, by its name — a project's, a place's, an action's, a check's
+ * — where its synced row is still there. The window lists it (editsOf), and
+ * a file of kept edits holds it (keptEdits.ts): the user recognises their work
+ * by it.
+ */
+export const EDIT_LABEL_SQL = `
+  CASE e.table_name
+    WHEN 'projects' THEN (SELECT COALESCE(NULLIF(p.label, ''), NULLIF(p.name, ''), p.project_id::text)
+      FROM public.projects p WHERE p.project_id = e.row_id)
+    WHEN 'places' THEN (SELECT COALESCE(NULLIF(p.label, ''), NULLIF(p.name, ''), p.place_id::text)
+      FROM public.places p WHERE p.place_id = e.row_id)
+    WHEN 'actions' THEN (SELECT a.label FROM public.actions a WHERE a.action_id = e.row_id)
+    WHEN 'checks' THEN (SELECT c.label FROM public.checks c WHERE c.check_id = e.row_id)
+  END`
+
+/**
  * The edits of the outbox, the newest first — with the row's name where its
  * synced row is still there, and the geometry as GeoJSON: the work is the
  * user's, and the window lets them keep it before discarding an edit. A
@@ -84,14 +100,7 @@ export const editsOf = async (tx: Transaction): Promise<EditView[]> => {
       to_char(e.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS created_at,
       to_char(e.sent_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS sent_at,
       ST_AsGeoJSON(e.geometry)::text AS geojson,
-      CASE e.table_name
-        WHEN 'projects' THEN (SELECT COALESCE(NULLIF(p.label, ''), NULLIF(p.name, ''), p.project_id::text)
-          FROM public.projects p WHERE p.project_id = e.row_id)
-        WHEN 'places' THEN (SELECT COALESCE(NULLIF(p.label, ''), NULLIF(p.name, ''), p.place_id::text)
-          FROM public.places p WHERE p.place_id = e.row_id)
-        WHEN 'actions' THEN (SELECT a.label FROM public.actions a WHERE a.action_id = e.row_id)
-        WHEN 'checks' THEN (SELECT c.label FROM public.checks c WHERE c.check_id = e.row_id)
-      END AS label
+      ${EDIT_LABEL_SQL} AS label
     FROM ps_gis.geometry_edits e
     ORDER BY e.created_at DESC, e.id DESC
     LIMIT $1

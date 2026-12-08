@@ -103,6 +103,26 @@ export const en = {
   keepIt: 'Keep it',
   discarded: 'The refused edit is discarded.',
 
+  /** the waiting edits, kept in a file and brought back from one (proposal, §10) */
+  keepEdits: 'Keep them in a file',
+  bringEdits: 'Bring edits back from a file…',
+  /** what was kept, and where — they wait here still: keeping is not removing */
+  keptEdits: (count: number, path: string) =>
+    `${count} edit${count === 1 ? '' : 's'} kept in ${path}. They still wait here to be sent.`,
+  keptNothing: 'Nothing waits to be kept.',
+  /** what came back from a file: it waits to be sent anew — and what could not be read */
+  broughtBack: ({ kept, broken }: { kept: number; broken: number }) =>
+    [
+      kept === 0 ?
+        'No edit was brought back.'
+      : `${kept} edit${kept === 1 ? ' was' : 's were'} brought back — ${kept === 1 ? 'it waits' : 'they wait'} to be sent.`,
+      broken === 0 ? null : (
+        `${broken} edit${broken === 1 ? ' could not be read and was' : 's could not be read and were'} left out.`
+      ),
+    ]
+      .filter((part) => part !== null)
+      .join(' '),
+
   /** the local data: what is on this computer, and its removal (proposal, §6) */
   localData: 'Local data',
   localDataHolds: (size: string, projects: number, places: number) =>
@@ -113,8 +133,9 @@ export const en = {
   removeData: 'Remove local data…',
   removeAsk: (whose: string | null) =>
     `${whose === null ? 'The local data' : `The data of ${whose}`} is removed from this computer: every project and place, and the edits the server has not accepted yet.`,
+  /** what goes with the removal — the way to keep it is said right after, in the ask */
   removeLoses: (count: number) =>
-    `${count} edit${count === 1 ? '' : 's'} the server has not accepted ${count === 1 ? 'is' : 'are'} lost with it: copy ${count === 1 ? 'its' : 'their'} geometry under Edits first.`,
+    `${count} edit${count === 1 ? '' : 's'} the server has not accepted ${count === 1 ? 'is' : 'are'} lost with it.`,
   removeAnew: 'The companion then downloads your data anew.',
   removeKeeps:
     'You stay signed in. A GIS connected to this database loses its connection.',
@@ -122,6 +143,13 @@ export const en = {
   removeDiscarding: (count: number) =>
     `Remove it, discarding ${count} edit${count === 1 ? '' : 's'}`,
   removed: 'The local data is removed.',
+  /** the ask, where edits would be lost: the file first — asked where by the desktop */
+  removeKeepFirst: 'Keep them in a file first',
+  /** …and where no agent serves, so that nothing can be kept from here */
+  removeKeepHow: (signedIn: boolean): string =>
+    signedIn ?
+      'To keep them in a file, start the agent first.'
+    : 'To keep them in a file, sign in first.',
 
   connections: 'Connections',
   inUse: (active: number, max: number, queued: number) =>
@@ -182,6 +210,14 @@ export const en = {
   restart: 'Restart agent',
   openData: 'Open data directory',
 
+  /** whether the companion starts with the computer — off by default, the user's choice (proposal, §6) */
+  startWithComputer: 'Start with the computer',
+  /** what it means: the companion works on at every login — unseen where there is a tray */
+  startWithComputerHow: (tray: boolean): string =>
+    tray ?
+      'At every login the companion starts and syncs in the background; its window stays closed and opens from the tray.'
+    : 'At every login the companion starts in a window and syncs.',
+
   /** the sign-in — local-postgis-sync-proposal.md, §8 */
   signIn: 'Sign in',
   /** on the button while the browser is open on the consent page */
@@ -210,6 +246,12 @@ export const en = {
   log: 'Log',
   nothingSaid: 'The agent said nothing yet.',
 
+  /** the report for whoever supports a user (proposal, §10): copied, never shown */
+  copyDiagnostics: 'Copy diagnostics for support',
+  diagnosticsWhat:
+    'Versions, the state of the sync and the end of the log — no token, no geometry, no data of a row.',
+  diagnosticsCopied: 'The diagnostics are on the clipboard.',
+
   about: (app: {
     version: string
     electron: string
@@ -224,6 +266,8 @@ export const en = {
   updateReady: (version: string) => `An update is ready: ${version}`,
   /** the link's word: the desktop's browser gets the installer */
   download: 'Download',
+  /** where the server refused a shape and no newer companion is known: the way to the repository's releases */
+  newestRelease: 'Newest release',
 }
 
 /** every word of the window, as the English has it — what each other language is, in full */

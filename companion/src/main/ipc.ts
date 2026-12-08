@@ -55,6 +55,10 @@ export const registerIpc = (
   one(CHANNELS.signIn, bridge.signIn)
   one(CHANNELS.signOut, bridge.signOut)
   one(CHANNELS.overview, bridge.overview)
+  one(CHANNELS.diagnostics, bridge.diagnostics)
+  // the waiting edits, kept and brought back: the window names no path
+  one(CHANNELS.keepEdits, bridge.keepEdits)
+  one(CHANNELS.bringEdits, bridge.bringEdits)
   one(CHANNELS.quit, bridge.quit)
   withArgument(
     CHANNELS.logs,
@@ -73,5 +77,11 @@ export const registerIpc = (
     isYesOrNo,
     'whether to discard waiting edits: true or false',
     bridge.removeData,
+  )
+  withArgument(
+    CHANNELS.startWithComputer,
+    isYesOrNo,
+    'whether the companion starts with the computer: true or false',
+    bridge.startWithComputer,
   )
 }

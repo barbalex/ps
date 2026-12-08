@@ -1,10 +1,16 @@
 import {
   askOf,
   isAgentStatus,
+  isBroughtBack,
+  isDiagnostics,
+  isKeptEdits,
   isOverview,
   type AgentStatus,
   type AskWhat,
+  type BroughtBack,
   type Command,
+  type Diagnostics,
+  type KeptEdit,
   type Overview,
   type ToldResult,
 } from '../agent/protocol.ts'
@@ -106,6 +112,12 @@ export type Supervisor = {
   restart(): Promise<void>
   /** what the local data holds — the projects, the edits one by one, the size — as the agent lists them */
   overview(): Promise<Overview>
+  /** what the agent knows of its sync and its data — positions and counts, for a diagnostics report */
+  diagnostics(): Promise<Diagnostics>
+  /** the edits that wait — pending and rejected — as a file of kept edits holds them (agent/keptEdits.ts) */
+  exportEdits(): Promise<KeptEdit[]>
+  /** brings back the edits a kept-edits file's text holds: how many wait again, and how many could not be read */
+  importEdits(text: string): Promise<BroughtBack>
   /** has the agent discard the refused edits among these ids */
   discardEdits(ids: string[]): Promise<void>
   /**
@@ -214,6 +226,24 @@ const said = {
     de: 'der Agent hat etwas geantwortet, das keine Übersicht ist',
     fr: 'l’agent a répondu autre chose qu’un aperçu',
     it: 'l’agente ha risposto qualcosa che non è una panoramica',
+  } satisfies InLanguages,
+  notDiagnostics: {
+    en: 'the agent answered something that is not diagnostics',
+    de: 'der Agent hat etwas geantwortet, das keine Diagnose ist',
+    fr: 'l’agent a répondu autre chose qu’un diagnostic',
+    it: 'l’agente ha risposto qualcosa che non è una diagnostica',
+  } satisfies InLanguages,
+  notKeptEdits: {
+    en: 'the agent answered something that is not a list of edits',
+    de: 'der Agent hat etwas geantwortet, das keine Liste von Bearbeitungen ist',
+    fr: 'l’agent a répondu autre chose qu’une liste de modifications',
+    it: 'l’agente ha risposto qualcosa che non è una lista di modifiche',
+  } satisfies InLanguages,
+  notBroughtBack: {
+    en: 'the agent did not say how many edits came back',
+    de: 'der Agent hat nicht gesagt, wie viele Bearbeitungen zurückkamen',
+    fr: 'l’agent n’a pas dit combien de modifications sont revenues',
+    it: 'l’agente non ha detto quante modifiche sono tornate',
   } satisfies InLanguages,
 }
 
@@ -511,6 +541,39 @@ export const createSupervisor = (
       // what is an overview
       if (!isOverview(answer)) {
         throw new Error(inLanguage(said.notAnOverview))
+      }
+      return answer
+    },
+    diagnostics: async () => {
+      const answer = await ask('diagnostics', (id) => ({
+        id,
+        command: 'diagnostics',
+      }))
+      // the channel is the agent's — and only what is a diagnostics report goes on
+      if (!isDiagnostics(answer)) {
+        throw new Error(inLanguage(said.notDiagnostics))
+      }
+      return answer
+    },
+    exportEdits: async () => {
+      const answer = await ask('exportEdits', (id) => ({
+        id,
+        command: 'exportEdits',
+      }))
+      // only what is a list of edits goes into a file
+      if (!isKeptEdits(answer)) {
+        throw new Error(inLanguage(said.notKeptEdits))
+      }
+      return answer
+    },
+    importEdits: async (text) => {
+      const answer = await ask('importEdits', (id) => ({
+        id,
+        command: 'importEdits',
+        text,
+      }))
+      if (!isBroughtBack(answer)) {
+        throw new Error(inLanguage(said.notBroughtBack))
       }
       return answer
     },

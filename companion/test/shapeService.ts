@@ -49,6 +49,14 @@ export type ShapeService = {
   /** the table's stream answers nothing until it is released: it stays behind */
   hold(table: string): void
   release(table: string): void
+  /**
+   * The table's shape is refused from now on, as the server refuses a request
+   * that is not what its shape definitions allow: 403, with the body the
+   * auth server sends (backend/auth/server.mjs)
+   */
+  refuse(table: string): void
+  /** how many requests of the table's shape the service had */
+  requests(table: string): number
   close(): Promise<void>
 }
 
@@ -90,6 +98,8 @@ export const row = (
 export const startShapeService = async (): Promise<ShapeService> => {
   const tables = new Map<string, Table>()
   const held = new Set<string>()
+  const refused = new Set<string>()
+  const asked = new Map<string, number>()
   /** the requests of held tables: answered when they are released */
   const paused = new Map<string, [IncomingMessage, ServerResponse][]>()
   let lsn = 100n
@@ -157,6 +167,14 @@ export const startShapeService = async (): Promise<ShapeService> => {
     const table = tables.get(name)
     if (!table) {
       response.writeHead(404).end()
+      return
+    }
+    asked.set(name, (asked.get(name) ?? 0) + 1)
+    if (refused.has(name)) {
+      response.writeHead(403, {
+        'content-type': 'application/json; charset=utf-8',
+      })
+      response.end(JSON.stringify({ error: 'FORBIDDEN' }))
       return
     }
     if (held.has(name)) {
@@ -251,6 +269,10 @@ export const startShapeService = async (): Promise<ShapeService> => {
       }
       paused.delete(name)
     },
+    refuse: (name) => {
+      refused.add(name)
+    },
+    requests: (name) => asked.get(name) ?? 0,
     close: () =>
       new Promise<void>((resolve) => {
         server.closeAllConnections()

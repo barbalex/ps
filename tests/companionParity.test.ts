@@ -329,6 +329,13 @@ describe('the Electron main process', () => {
       'signOut',
       // the local data (phase B, part 3): what it holds, the edits, its removal
       'overview',
+      // the report for support (phase C)
+      'diagnostics',
+      // the waiting edits, kept in a file and brought back (phase C): the window names no path
+      'keepEdits',
+      'bringEdits',
+      // whether the companion starts with the computer (phase C)
+      'startWithComputer',
       'discardEdit',
       'removeData',
       'quit',
