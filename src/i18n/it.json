@@ -1885,6 +1885,7 @@
   "offlineMapsIncompleteTitle": "Download incompleto",
   "offlineMapsIncompleteBody": "{failed} tile di «{name}» mancano. Verificare la connessione e aggiornare la mappa.",
   "wmsInfoNeedsConnection": "Le informazioni dei livelli WMS richiedono una connessione",
+  "wmsLayerDisplayOnly": "{layer}: il servizio cartografico mostra questo livello, ma non fornisce dettagli sugli oggetti al clic.",
   "offlineMapsLayerNotReadable": "Questo fornitore non consente all'app di leggere le sue tile. Il download non funziona; sulla mappa il livello resta visibile.",
   "offlineMapsIncompleteBodyFeatures": "{failed} tile o oggetti di «{name}» mancanti. Verificare la connessione e aggiornare la mappa.",
   "offlineMapsCounting": "conteggio…",

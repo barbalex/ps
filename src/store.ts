@@ -96,6 +96,7 @@ export interface MapInfoLayer {
 }
 
 export interface MapInfo {
+  displayOnlyWmsLayers?: string[]
   selectedHit?: number
   browsing?: boolean
   lat: number

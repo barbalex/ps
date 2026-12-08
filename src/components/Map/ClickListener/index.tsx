@@ -83,6 +83,7 @@ const hitsExternalFeature = (
 
 // rows of the wms_layers/layer_presentations/wms_services join below
 type WmsLayerRow = {
+  queryable: boolean
   wms_service_layer_name: string
   label: string | null
   info_format: string | null
@@ -338,7 +339,7 @@ export const ClickListener = () => {
     // 1. WMS Layers
     // TODO: move sort to layer_presentations
     const filterString = filterStringFromFilter(wmsLayersFilter, 'wl')
-    const resWmsLayers = await db.query(
+    const resWmsLayers = await db.query<WmsLayerRow>(
       `
         SELECT 
           wl.wms_service_layer_name,
@@ -348,7 +349,13 @@ export const ClickListener = () => {
           ws.image_format,
           lp.transparent,
           ws.version, 
-          ws.url
+          ws.url,
+          NOT EXISTS (
+            SELECT 1 FROM wms_service_layers sl
+            WHERE sl.wms_service_id = wl.wms_service_id
+              AND sl.name = wl.wms_service_layer_name
+              AND sl.queryable IS FALSE
+          ) AS queryable
         FROM wms_layers wl 
           INNER JOIN layer_presentations lp ON lp.wms_layer_id = wl.wms_layer_id
           INNER JOIN wms_services ws ON ws.wms_service_id = wl.wms_service_id
@@ -357,18 +364,15 @@ export const ClickListener = () => {
           AND ($3 OR lp.active)
           AND wl.project_id = $1
           AND NULLIF(trim(wl.wms_service_layer_name), '') IS NOT NULL
-          AND NOT EXISTS (
-            SELECT 1 FROM wms_service_layers sl
-            WHERE sl.wms_service_id = wl.wms_service_id
-              AND sl.name = wl.wms_service_layer_name
-              AND sl.queryable IS FALSE
-          )
           ${filterString ? `AND (${filterString})` : ''}
         ORDER BY wl.label
       `,
       [projectId, layers, isOverridden],
     )
-    const wmsLayers = (resWmsLayers?.rows ?? []) as WmsLayerRow[]
+    const wmsLayers = resWmsLayers.rows.filter((layer) => layer.queryable)
+    mapInfo.displayOnlyWmsLayers = [...new Set(resWmsLayers.rows
+      .filter((layer) => !layer.queryable)
+      .map((layer) => layer.label || layer.wms_service_layer_name))]
 
     // offline no WMS can answer: the server works out which feature lies
     // under the pixel per click, there is nothing stored to ask. Skip the

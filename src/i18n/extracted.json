@@ -4508,6 +4508,9 @@
   "wmsInfoNeedsConnection": {
     "defaultMessage": "Info von WMS-Ebenen braucht eine Verbindung"
   },
+  "wmsLayerDisplayOnly": {
+    "defaultMessage": "{layer}: Der Kartendienst zeigt diese Ebene an, bietet aber keine Objektinformationen per Klick."
+  },
   "wmsLayerNoLayerChosen": {
     "defaultMessage": "Kein Layer gewählt"
   },
