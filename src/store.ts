@@ -82,6 +82,7 @@ export interface ViewportBounds {
 }
 
 export interface MapInfoLayer {
+  serviceFeatureId?: string
   label: string
   projectId?: string
   formActive?: boolean

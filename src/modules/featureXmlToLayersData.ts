@@ -144,7 +144,7 @@ const propertiesOf = (feature: Element): [string, unknown][] => {
 
 export const featureXmlToLayersData = (
   xml: Document,
-): { label?: string; properties: [string, unknown][] }[] =>
+): { label?: string; serviceFeatureId?: string; properties: [string, unknown][] }[] =>
   Array.from(xml.getElementsByTagName('*'))
     .filter(isOutermostFeatureContainer)
     .flatMap((container) => {
@@ -154,8 +154,13 @@ export const featureXmlToLayersData = (
         group && localName(group).endsWith('_layer') ?
           textOf(childNamed(group, 'name'))
         : ''
-      return featureElements(container).map((feature) => ({
-        ...(label ? { label } : {}),
-        properties: propertiesOf(feature),
-      }))
+      return featureElements(container).map((feature) => {
+        const properties = propertiesOf(feature)
+        const id = attributeValue(feature, 'id') ?? attributeValue(feature, 'fid')
+        return {
+          ...(label ? { label } : {}),
+          ...(!properties.length && id ? { serviceFeatureId: id } : {}),
+          properties,
+        }
+      })
     })

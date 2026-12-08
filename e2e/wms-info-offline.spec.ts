@@ -96,8 +96,8 @@ test.describe('WMS info offline', () => {
         requests.info++
         return route.fulfill({
           status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({ features: [] }),
+          contentType: 'text/xml',
+          body: '<GetFeatureInfoResponse><Layer title="Forstreviere"><Feature id="15"><BoundingBox minx="8.9476" miny="46.9252" maxx="9.0811" maxy="47.0131" CRS="EPSG:4326"/></Feature></Layer></GetFeatureInfoResponse>',
         })
       }
       return route.fulfill({
@@ -126,6 +126,9 @@ test.describe('WMS info offline', () => {
       page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
     await clickMap()
     await expect.poll(() => requests.info).toBeGreaterThan(0)
+    await expect(page.getByText(
+      'Feature 15 found. The map service returned no further details about this feature.',
+    )).toBeVisible()
     const asked = requests.info
 
     // offline — the header's cloud icon says so, after two failed probes.

@@ -1,5 +1,6 @@
 import { Fragment, type ReactNode } from 'react'
 import Linkify from 'linkify-react'
+import { useIntl } from 'react-intl'
 
 import type { MapInfoLayer } from '../../../../store.ts'
 import { SafeHtml } from '../../../shared/SafeHtml.tsx'
@@ -41,9 +42,21 @@ const Properties = ({ properties = [], text, json, html, ownId }: LayerData) => 
 }
 
 export const Layer = ({ layerData, subprojectLabel, onChoose }: { layerData: LayerData; subprojectLabel?: string; onChoose?: () => void }) => {
+  const { formatMessage } = useIntl()
   const { ownId, ownTable } = layerData
   const id = layerData.ownObservationId ?? ownId
   const table = layerData.ownObservationId ? 'observation' : ownTable
+  if (!id && layerData.properties?.length === 0 && !layerData.html && !layerData.json && !layerData.text) {
+    return <p className={styles.text}>{layerData.serviceFeatureId ?
+      formatMessage({
+        id: 'mapInfoHitIdOnly',
+        defaultMessage: 'Objekt {id} gefunden. Der Kartendienst hat keine weiteren Angaben zu diesem Objekt zurückgegeben.',
+      }, { id: layerData.serviceFeatureId })
+    : formatMessage({
+        id: 'mapInfoHitOnly',
+        defaultMessage: 'Objekt gefunden. Der Kartendienst hat keine weiteren Angaben zu diesem Objekt zurückgegeben.',
+      })}</p>
+  }
   const properties = <Properties {...layerData} />
   const title = (
     <>

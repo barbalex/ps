@@ -3535,7 +3535,9 @@ between sessions:
   GetMap format and styles (including an empty default style). For EPSG:4326,
   WMS 1.3 uses latitude-first bounds and I/J pixels; 1.1 uses longitude-first
   bounds and X/Y. A visible layer marked non-queryable by the service is named
-  as display-only in the Info drawer, without sending a request. While the app is offline, or the
+  as display-only in the Info drawer, without sending a request. A feature returned
+  without attributes is still a hit: the drawer shows its ID if supplied and
+  explains that the response contained no further details. While the app is offline, or the
   map's state is `offline`, a click on the map skips those requests and shows
   one hint instead of an error per layer (`ClickListener`,
   `e2e/wms-info-offline.spec.ts`). A layer that is also offered as WFS gets
@@ -3659,7 +3661,9 @@ models. A rebuilt dev database gets both from its init chain.
   (`FetchWmsCapabilities` / `FetchWfsCapabilities`), or the one the layer form
   offers for a service that has no layers on the device
   (`components/shared/ServiceLayersNotLoaded.tsx`) — the picker does not ask
-  for a choice until there is one to make. What one device fetched is the
+  for a choice until there is one to make. The WMS layer form keeps the
+  button available after loading so cached layer bounds can be refreshed.
+  What one device fetched is the
   server's by the next sync, so everyone else gets the layers. Until
   2026-12-02 the app fetched every service without layers at every load
   (`AutoFetchCapabilities`): about 23 MB and a stall on the first open of a
@@ -3689,6 +3693,11 @@ models. A rebuilt dev database gets both from its init chain.
   federal service keeps its orthophoto and the wildlife rest zones inside
   groups of their own name. The listing used to stop at the top level (132
   of Ticino's 1'215).
+- Zoom to a WMS layer reads its cached longitude/latitude extent. In WMS
+  1.3, an EPSG:4326 `BoundingBox` is latitude-first; CRS:84 and the explicit
+  geographic extent are longitude-first. Newly fetched extents carry their
+  axis order. On zoom, older 1.3 extents still work but the drawer advises
+  fetching capabilities again if they put the layer in the wrong place.
 - Asked without a version, a server may answer in WMS 1.1.1 — the parser
   gives its layers no CRS, so none would be listed.
   `getWmsCapabilitiesData` asks such a server once more for 1.3.0, quietly (a

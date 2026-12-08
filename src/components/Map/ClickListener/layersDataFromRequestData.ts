@@ -7,6 +7,7 @@ import type { OgcException } from '../../../modules/ogcException.ts'
 export type LayersDatum = {
   label?: unknown
   featureLabel?: string
+  serviceFeatureId?: string
   properties?: [string, unknown][]
   html?: string
   json?: unknown
@@ -111,6 +112,8 @@ export const layersDataFromRequestData = ({
     return {
       layersData: features.map((feature) => ({
         featureLabel: 'Feature',
+        ...(typeof feature.id === 'number' || typeof feature.id === 'string' ?
+          { serviceFeatureId: String(feature.id) } : {}),
         properties: propertiesOf(feature, Array.isArray(requestData)),
       })),
     }
