@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useIntl } from 'react-intl'
 
 import { version as appVersion } from '../../../package.json'
-import { prepareAppUpdate } from './prepareAppUpdate.ts'
+import { prepareAppUpdate, updateOfflineShell } from './prepareAppUpdate.ts'
 
 import styles from './index.module.css'
 
@@ -58,9 +58,8 @@ const isUpdateInFlight = (pending: PendingUpdate | null): boolean =>
  * worker update. Stale clients otherwise fail silently against
  * the api. Ported from apflora (apf2).
  *
- * The new page is fetched directly into the current document
- * (prepareAppUpdate.ts); the worker catches up in the background. The
- * handshake survives document replacement in localStorage and gives up
+ * A network navigation starts a fresh page; the worker catches up in the
+ * background. The handshake survives navigation in localStorage and gives up
  * after MAX_UPDATE_ATTEMPTS.
  *
  * A dismissed banner only hides it for as long as this bundle runs —
@@ -95,16 +94,26 @@ export const VersionCheck = () => {
     if (!pending) return
     if (!isUpdateInFlight(pending)) {
       localStorage.removeItem(UPDATE_PENDING_KEY)
+      if (pending.target === appVersion) {
+        void updateOfflineShell().catch((error: unknown) =>
+          console.error('Offline app update failed', error),
+        )
+      } else {
+        pendingVersionRef.current = null
+        setAvailableVersion(pending.target)
+        setDismissed(false)
+        setUpdateFailed(true)
+      }
       setPending(null)
       return
     }
     let active = true
-    preparing.current ??= prepareAppUpdate()
+    if (!preparing.current) {
+      writePendingUpdate({ ...pending, attempts: pending.attempts + 1 })
+      preparing.current = prepareAppUpdate()
+    }
     void preparing.current.then(
-      () => {
-        if (!active) return
-        writePendingUpdate({ ...pending, attempts: pending.attempts + 1 })
-      },
+      undefined,
       (error: unknown) => {
         if (!active) return
         console.error('App update failed', error)

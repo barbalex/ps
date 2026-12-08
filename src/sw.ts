@@ -74,10 +74,27 @@ registerRoute(
 // serves the precached SPA shell instead, the authorization code never
 // reaches the backend and the router shows its 404 page. '/auth'
 // itself (the SPA login page, no trailing slash) keeps the fallback.
+const cachedShell = createHandlerBoundToURL('index.html')
 registerRoute(
-  new NavigationRoute(createHandlerBoundToURL('index.html'), {
-    denylist: [/^\/auth\//],
-  }),
+  new NavigationRoute(
+    async (options) => {
+      if (options.url.searchParams.get('__ps_update') === '1') {
+        try {
+          const fresh = await fetch(options.request, { cache: 'no-store' })
+          if (
+            fresh.ok &&
+            fresh.headers.get('content-type')?.includes('text/html')
+          ) {
+            return fresh
+          }
+        } catch {
+          // The connection can drop between the banner's probe and navigation.
+        }
+      }
+      return cachedShell(options)
+    },
+    { denylist: [/^\/auth\//] },
+  ),
 )
 
 // Offline files (src/modules/offlineFiles.ts): files marked offline (by a
