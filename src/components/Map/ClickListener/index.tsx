@@ -10,7 +10,7 @@ import type {
   LatLng,
   LatLngBounds,
   Layer,
-  LeafletMouseEvent,
+  LeafletPointerEvent,
   Point,
 } from 'leaflet'
 import proj4 from 'proj4'
@@ -67,7 +67,7 @@ type ClickableLayer = Layer & {
 // or a hit anywhere inside the bounding box of all its parts.
 const hitsExternalFeature = (
   layer: ClickableLayer,
-  event: LeafletMouseEvent,
+  event: LeafletPointerEvent,
   map: LeafletMap,
 ): boolean => {
   if (layer.getLayers) {
@@ -163,7 +163,7 @@ export const ClickListener = () => {
   const map = useMap()
   const db = usePGlite()
 
-  const onClick = async (event: LeafletMouseEvent) => {
+  const onClick = async (event: LeafletPointerEvent) => {
     if (event.originalEvent.target instanceof Element &&
       event.originalEvent.target.closest('.marker-cluster')) return
     if (store.get(mapCreationAtom)) return
