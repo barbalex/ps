@@ -19,7 +19,7 @@ Das Programm gibt es für Windows, macOS und Linux. Es braucht weder einen Conta
 
 Die Links führen immer zur aktuellen Version. Für Macs mit Intel-Prozessor gibt es kein Installationsprogramm. Ältere Versionen und die Prüfsummen aller Dateien (`SHA256SUMS`) stehen auf der [Seite der Veröffentlichungen](https://github.com/barbalex/ps/releases).
 
-Der Begleiter sagt dir von selbst, wenn es eine neue Version gibt: unten in seinem Fenster, mit dem Link zum Download.
+Der Begleiter informiert dich, wenn es eine neue Version gibt: unten in seinem Fenster, mit dem Link zum Download.
 
 ## Installieren
 
@@ -39,7 +39,7 @@ Die Anmeldung bleibt auf diesem Computer, wo das System einen sicheren Ort dafü
 
 **Mit dem Computer starten:** Unter den Schaltflächen des Fensters kannst du einschalten, dass der Begleiter bei jeder Anmeldung am Computer startet und im Hintergrund synchronisiert. Sein Fenster bleibt dabei zu; über das Symbol des Begleiters öffnest du es.
 
-Der Begleiter lädt alle Projekte herunter, die deine Rollen erreichen. Welche Teilprojekte eines Projekts dein GIS anbietet, bestimmst du: im Fenster unter **Lokale Daten** mit **Teilprojekte wählen…** unter einem Projekt — in apflora die Arten, mit denen du arbeitest. Die Layer der andern Teilprojekte verschwinden aus dem GIS; ihre Daten bleiben.
+Der Begleiter lädt alle Projekte herunter, die deine Benutzer-Rollen erlauben. Welche Teilprojekte eines Projekts dein GIS anbietet, bestimmst du: im Fenster unter **Lokale Daten** mit **Teilprojekte wählen…** unter einem Projekt — in apflora die Arten, mit denen du arbeitest. Die Layer der andern Teilprojekte verschwinden aus dem GIS; ihre Daten bleiben.
 
 ## QGIS verbinden
 
@@ -49,21 +49,21 @@ Der Begleiter lädt alle Projekte herunter, die deine Rollen erreichen. Welche T
 
 Das Fenster des Begleiters zeigt unter **In QGIS** dieselben Schritte mit jedem Feld von QGIS' Verbindungsfenster und nennt jeden Layer der Datenbank mit seinem Schlüssel.
 
-Das Schema `gis` hält einen Layer pro Projekt, Teilprojekt und Ortsebene: die Orte, die Massnahmen, die Kontrollen – und die Projektflächen. QGIS nimmt den Schlüssel eines Layers von selbst; wo es einen Primärschlüssel verlangt, ist es der, den das Fenster des Begleiters neben dem Layer nennt.
+Im Schema `gis` gibt es pro Projekt, Teilprojekt und Ortsebene für Orte, Massnahmen und Kontrollen jeweils bis zu drei Layer: einen für Punkte, einen für Linien und einen für Polygone. Du siehst nur Layer für Geometrietypen, die in den Daten vorkommen. Die Projektflächen findest du separat. QGIS wählt den Schlüssel eines Layers von selbst; wo es einen Primärschlüssel verlangt, ist es der, den das Fenster des Begleiters neben dem Layer nennt.
 
-Getestet ist QGIS 3.40. ArcGIS Pro ist nicht getestet. Ein [Leitfaden zum Test mit ArcGIS Pro](https://github.com/barbalex/ps/blob/main/companion/testing/arcgis-pro_de.md) führt in zehn Schritten hindurch.
+Getestet ist QGIS 3.40. ArcGIS Pro konnte mangels Lizenzen nicht getestet werden. Ein [Leitfaden zum Test mit ArcGIS Pro](https://github.com/barbalex/ps/blob/main/companion/testing/arcgis-pro_de.md) führt in zehn Schritten hindurch.
 
 ## Was du bearbeiten kannst – und was nicht
 
 - **Nur Geometrien.** Im GIS bearbeitest du die Geometrie von Orten, Massnahmen und Kontrollen. Alles andere änderst du in promote-species.app: Zeilen erstellen und löschen, andere Felder bearbeiten. Ein Schreiben an einem anderen Feld verweigert die Datenbank und sagt, wo es hingehört.
-- **Mit deinen Rollen und Rechten.** Was du in promote-species.app sehen und bearbeiten darfst, gilt in der Datenbank genauso. Eine Änderung, die der Server ablehnt, steht im Fenster unter **Änderungen** mit den Worten des Servers – etwa wenn dir die Rolle zum Bearbeiten fehlt. Dort kannst du sie verwerfen.
-- **Die spätere Änderung gewinnt.** Eine Änderung, die im GIS noch auf ihren Versand wartet, wird von einer Änderung in der App nicht überschrieben. Sonst setzt sich der spätere Stand durch, wie in promote-species.app selbst.
-- **Eine Kopie bleibt, bis du sie entfernst.** Was in promote-species.app gelöscht wird oder aus deiner Reichweite verschwindet, entfernt der Begleiter von selbst. Ein ausgeschalteter Computer behält seinen Stand bis zur nächsten Synchronisation. Die Kopie auf diesem Computer entfernst du im Fenster unter **Lokale Daten**; Änderungen, die noch warten, kannst du vorher in einer Datei behalten.
+- **Was deine Benutzer-Rollen erlauben.** Was du in promote-species.app sehen und bearbeiten darfst, gilt in der Datenbank genauso. Eine Änderung, die der Server ablehnt, steht im Fenster unter **Änderungen** mit den Worten des Servers – etwa wenn dir die Rolle zum Bearbeiten fehlt. Dort kannst du sie verwerfen.
+- **Die letzte Änderung gewinnt.** Wird dieselbe Geometrie im Begleiter und in der App geändert, bleibt diejenige erhalten, welche zuletzt beim Server ankommt.
+- **Eine Kopie bleibt, bis du sie entfernst.** Was in promote-species.app gelöscht wird oder aus deiner Reichweite verschwindet (wenn deine Benutzer-Rollen eingeschränkt werden), entfernt der Begleiter von selbst. Ein ausgeschalteter Computer behält seinen Stand bis zur nächsten Synchronisation. Die Kopie auf diesem Computer entfernst du im Fenster unter **Lokale Daten**; Änderungen, die noch warten, kannst du vorher in einer Datei behalten.
 
 ## Wenn es nicht geht
 
-- **Aktualisierung nötig** steht rot im Fenster: Begleiter und Server sind nicht auf demselben Stand. Lade die aktuelle Version herunter und installiere sie über die alte. Was an Änderungen wartet, bleibt dabei.
-- **QGIS verbindet sich nicht:** Läuft der Begleiter – **Aktuell**, **Holt auf** oder **Pausiert**? Ist er beendet, ist die Datenbank nicht erreichbar. Nimm Port und Passwort genau wie im Fenster.
+- **Aktualisierung nötig** steht rot im Fenster: Begleiter und Server sind nicht auf demselben Stand. Lade die aktuelle Version herunter und installiere sie über die alte. Noch nicht synchronisierte Daten-Änderungen bleiben erhalten.
+- **QGIS verbindet sich nicht:** Läuft der Begleiter – **Aktuell**, **Holt auf** oder **Pausiert**? Ist er beendet, ist die Datenbank nicht erreichbar. Stelle sicher, dass Port und Passwort den im Fenster angezeigten Werten entsprechen.
 - **Der Begleiter startet nicht, weil ein anderer dasselbe Datenverzeichnis benützt:** Das Fenster sagt es und startet von selbst neu, sobald es frei ist.
 - **Diagnose für den Support:** Unten im Fenster kopiert **Diagnose für den Support kopieren** einen Bericht in die Zwischenablage: Versionen, den Zustand der Synchronisation und das Ende des Logs. Darin steht kein Token, keine Geometrie und keine Zeile deiner Daten.
 - Sonst: [Rückmeldungen und Fehler](/docs/issues).
