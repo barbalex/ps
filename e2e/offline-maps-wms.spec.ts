@@ -165,6 +165,9 @@ const wmsRoute = async (page: Page, png: Buffer) => {
     }
     requests.getmap++
     requests.urls.push(request.url())
+    if (new URL(request.url()).searchParams.get('crs') === 'EPSG:3857') {
+      return route.fulfill({ contentType: 'text/xml', body: '<ServiceExceptionReport><ServiceException code="InvalidSRS">Unsupported CRS</ServiceException></ServiceExceptionReport>' })
+    }
     if (requests.failing) {
       return route.fulfill({
         status: 200,
@@ -302,7 +305,7 @@ test.describe('offline maps for WMS layers', () => {
       expect(params.get('request')).toBe('GetMap')
       expect(params.get('layers')).toBe(LAYER_NAME)
       expect(params.get('version')).toBe('1.3.0')
-      expect(params.get('crs')).toBe('EPSG:3857')
+      expect(params.get('crs')).toBe('EPSG:4326')
       expect(params.get('bbox')).toMatch(/^[\d.,-]+$/)
     }
 

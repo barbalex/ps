@@ -3,10 +3,17 @@
 // tiles is built, and the sample of tiles the download view measures a layer
 // with.
 
-import { EPSG3857, Map as LeafletMapClass, Point, WMSTileLayer } from 'leaflet'
+import {
+  EPSG3857,
+  EPSG4326,
+  Map as LeafletMapClass,
+  Point,
+  WMSTileLayer,
+} from 'leaflet'
 import type { CRS, Coords, LeafletMap } from 'leaflet'
 
 import { classifyFetchError, RequestScheduler } from './requestScheduler.ts'
+import type { ScheduledFetchOptions } from './requestScheduler.ts'
 import { hashString, normalizeTemplate } from './tileKeys.ts'
 import { tileRange } from './tileMath.ts'
 import type { TileCoords } from './tileMath.ts'
@@ -96,7 +103,8 @@ class DetachedWMSTileLayer extends WMSTileLayer {
     // what onAdd(map) would set: the CRS to ask in, and a map to compute with
     this._crs = this.options.crs ?? crs
     this._updateCrsParam()
-    this._map = standInMap(this._crs)
+    // Both requests cover a tile of the displayed Web Mercator grid.
+    this._map = standInMap(EPSG3857)
   }
 }
 
@@ -108,17 +116,63 @@ const toCoords = ({ z, x, y }: TileCoords): Coords => {
 
 // the layers that build the urls, by config: constructing one is not free
 const builders = new Map<string, DetachedWMSTileLayer>()
+const geographicLayers = new Set<string>()
+const layerKey = (config: WmsConfig) =>
+  JSON.stringify([config.url, config.layers, config.version])
 
 // the url of a tile of a WMS layer: the very one the layer on the map
 // requests, built by Leaflet itself for a layer on no map
-export const wmsTileUrl = (config: WmsConfig, coords: TileCoords): string => {
-  const key = JSON.stringify(config)
+export const wmsTileUrl = (
+  config: WmsConfig,
+  coords: TileCoords,
+  geographic = geographicLayers.has(layerKey(config)),
+): string => {
+  const key = JSON.stringify([config, geographic])
   let builder = builders.get(key)
   if (!builder) {
-    builder = new DetachedWMSTileLayer(config.url, config)
+    builder = new DetachedWMSTileLayer(
+      config.url,
+      config,
+      geographic ? EPSG4326 : EPSG3857,
+    )
     builders.set(key, builder)
   }
   return builder.getTileUrl(toCoords(coords))
+}
+
+// Older synced capabilities don't record a CRS per layer. Ask in the map's
+// CRS first; only a WMS projection refusal warrants a different request.
+export const fetchWmsTile = async (
+  config: WmsConfig,
+  coords: TileCoords,
+  scheduler: RequestScheduler,
+  options: ScheduledFetchOptions,
+  onUrl?: (url: string) => void,
+): Promise<Response> => {
+  const key = layerKey(config)
+  const request = (geographic: boolean) => {
+    const url = wmsTileUrl(config, coords, geographic)
+    onUrl?.(url)
+    return scheduler.fetch(url, options)
+  }
+  if (geographicLayers.has(key)) return request(true)
+  const first = await request(false)
+  if (!/xml|text\/plain|ogc\.se/i.test(first.headers.get('content-type') ?? ''))
+    return first
+  const report = await first.clone().text()
+  if (
+    !/\b(?:code|exceptionCode)\s*=\s*["']Invalid(?:CRS|SRS)["']/i.test(report)
+  )
+    return first
+  const second = await request(true)
+  if (
+    second.status === 304 ||
+    (second.ok &&
+      (second.headers.get('content-type')?.startsWith('image/') ||
+        (await readImage(second.clone()))?.kind === 'image'))
+  )
+    geographicLayers.add(key)
+  return second
 }
 
 // the download view measures a WMS layer on this many tiles of the view,
@@ -179,7 +233,7 @@ export const sampleWms = async (
   const answers = await Promise.all(
     coords.map(async (tile) => {
       try {
-        const response = await scheduler.fetch(wmsTileUrl(config, tile), {
+        const response = await fetchWmsTile(config, tile, scheduler, {
           timeoutMs,
         })
         if (!response.ok) return { readable: true, bytes: 0 }
