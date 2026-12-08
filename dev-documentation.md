@@ -2228,9 +2228,12 @@ The app is already installable: `VitePWA` in
 [vite.config.ts](vite.config.ts) (manifest `display: standalone`, SW
 precache incl. the PGlite wasm); SW-driven updates are handled by
 [VersionCheck](src/components/VersionCheck/index.tsx). The banner fetches the
-new HTML and replaces the current document without navigating through the old
-worker's cached page. The replacement worker can finish precaching and take
-control in the background; the update does not delete the running worker's
+new HTML to check reachability, then starts a real navigation to the same URL
+with `__ps_update=1`. The worker fetches this navigation from the network
+(falling back to the offline page if connectivity drops), and the
+page removes the marker before the router starts. Unlike `document.write`,
+this gives the new app fresh module instances. The new page checks for the
+replacement worker and lets it finish precaching in the background; the update does not delete the running worker's
 cache or files marked for offline use. Boot requests persistent storage
 ([requestPersistentStorage.ts](src/modules/requestPersistentStorage.ts),
 called from `main.tsx`), and

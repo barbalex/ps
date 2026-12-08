@@ -11,7 +11,7 @@ describe('prepareAppUpdate', () => {
     replacePage.mockReset()
   })
 
-  it('replaces the current document with the reachable new page', async () => {
+  it('starts navigation only after probing the network for HTML', async () => {
     const fetchMock = vi.fn(
       async () =>
         new Response('<!doctype html><h1>new</h1>', {
@@ -22,7 +22,7 @@ describe('prepareAppUpdate', () => {
 
     await prepareAppUpdate(replacePage)
 
-    expect(replacePage).toHaveBeenCalledWith('<!doctype html><h1>new</h1>')
+    expect(replacePage).toHaveBeenCalledOnce()
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
     expect([String(url).replace(/\d+$/, ''), init.cache]).toEqual([
       '/index.html?update=',

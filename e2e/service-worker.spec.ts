@@ -208,6 +208,11 @@ test.describe('the built service worker', () => {
       )
       await page.waitForFunction(() => !!navigator.serviceWorker.controller)
 
+      const updatingTab = await context.newPage()
+      await updatingTab.goto(`${origin}/sw-test?tab=map&__ps_update=1`)
+      await expect(updatingTab).toHaveTitle('service worker test')
+      await updatingTab.close()
+
       // first use: from the network, and into the service worker's cache
       expect(await request(bundleUrl)).toEqual({
         ok: true,
