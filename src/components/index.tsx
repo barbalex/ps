@@ -259,6 +259,32 @@ export const Home = () => {
           <div className={styles.card}>
             <h3 className={styles.cardTitle}>
               <FormattedMessage
+                id="homeAnalysisTitle"
+                defaultMessage="Daten mit deinem Lieblingswerkzeug auswerten"
+              />
+            </h3>
+            <FormattedMessage
+              id="homeAnalysisText"
+              defaultMessage="Wie viele Kontrollen gab es pro Jahr? Erstelle eigene Diagramme in Excel, Calc oder R. {guide}"
+              values={{
+                guide: (
+                  <Link
+                    to="/docs/$docId"
+                    params={{ docId: 'spreadsheet-analysis' }}
+                    target="_blank"
+                  >
+                    <FormattedMessage
+                      id="homeAnalysisGuide"
+                      defaultMessage="Zur Anleitung für die Datenauswertung"
+                    />
+                  </Link>
+                ),
+              }}
+            />
+          </div>
+          <div className={styles.card}>
+            <h3 className={styles.cardTitle}>
+              <FormattedMessage
                 id="homeWorkflowTitle"
                 defaultMessage="Wähle deine bevorzugte Arbeitsweise"
               />

@@ -1,3 +1,17 @@
+.docsList:global(.list-container) :global(.row) {
+  height: auto;
+  line-height: 1.35;
+}
+
+.docTitle {
+  display: grid;
+  align-content: center;
+  min-height: 100%;
+  box-sizing: border-box;
+  padding: 6px 10px;
+  overflow-wrap: anywhere;
+}
+
 .filterContainer {
   padding: 6px 10px;
   display: flex;

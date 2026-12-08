@@ -81,6 +81,14 @@ export const docsMeta: DocMeta[] = [
     isTechnical: false,
   },
   {
+    id: 'spreadsheet-analysis',
+    label_de: 'Eigene Auswertungen mit Excel oder Calc',
+    label_en: 'Analyse your data in Excel or Calc',
+    label_fr: 'Analyser tes données avec Excel ou Calc',
+    label_it: 'Analizzare i dati con Excel o Calc',
+    isTechnical: false,
+  },
+  {
     id: 'user-accounts',
     label_de: 'Benutzerkonten',
     label_en: 'User Accounts',

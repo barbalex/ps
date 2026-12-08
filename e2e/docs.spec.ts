@@ -105,6 +105,25 @@ test('the open document is the current row, and the row follows the document', a
   await expectCurrentRow(page, 'Offline arbeiten', LIGHT)
 })
 
+test('a long title wraps fully inside its row in the docs sidebar', async ({ page }) => {
+  await openDocs(page, 'spreadsheet-analysis')
+  const row = currentRow(page)
+  await row.scrollIntoViewIfNeeded()
+  const layout = await row.evaluate((face) => {
+    const range = document.createRange()
+    range.selectNodeContents(face.querySelector('span')!)
+    const lines = [...range.getClientRects()]
+    const bounds = face.closest('.row')!.getBoundingClientRect()
+    return {
+      lines: lines.length,
+      fits: lines.every(line => line.left >= bounds.left && line.right <= bounds.right &&
+        line.top >= bounds.top && line.bottom <= bounds.bottom),
+    }
+  })
+  expect(layout.lines).toBeGreaterThan(1)
+  expect(layout.fits).toBe(true)
+})
+
 test("the type filter's plain buttons carry the list's text colour", async ({
   page,
 }) => {
@@ -267,6 +286,17 @@ test('the tile on the home page leads to the page, in a tab of its own', async (
     name.trim(),
   )
   expect(names.indexOf('Eigenes GIS')).toBe(names.indexOf('Zeitmaschine') + 1)
+  expect(names[names.indexOf('Eigenes GIS') + 1]).toBe(
+    'Daten mit deinem Lieblingswerkzeug auswerten',
+  )
+
+  const analysis = page.getByRole('link', { name: 'Zur Anleitung für die Datenauswertung' })
+  const guideOpened = page.waitForEvent('popup')
+  await analysis.click()
+  const guide = await guideOpened
+  await expect(guide).toHaveURL(/\/docs\/spreadsheet-analysis$/)
+  await expect(guide.locator('.doc h1')).toHaveText('Eigene Auswertungen mit Excel oder Calc')
+  await guide.close()
 
   const link = page.getByRole('link', {
     name: 'Anleitung und Download',
