@@ -35,8 +35,6 @@
 
 ---
 
-View form (example: /data/projects/0195a101-0000-7000-8000-000000000101/table-views/checks/4c6d5ab9-a1cc-7dcd-85ab-49a93f755adc), Field group: the ui seems weird: there is a green area half covered by the Field group input. What is wrong here? Could it be that the green area is supposed to be a header for the Custom row label and Sort value inputs?
-
 ---
 
 order_by: does it allow ordering by multiple fields where custom row labels can be created?
@@ -53,16 +51,6 @@ order_by: does it allow ordering by multiple fields where custom row labels can 
 ---
 
 ---
-
-appbar: it is possible to remove the last area (tree, data, map). This makes no sense and it results in this error:
-
-react-dom_client.js?v=0b121ab8:5220 RangeError: Invalid array length
-at defaultPaneSizes (Main.tsx:33:8)
-at Main.tsx:81:7
-
-The above error occurred in the <Main> component.
-
-React will try to recreate this component tree from scratch using the error boundary you provided, CatchBoundary.
 
 ---
 
