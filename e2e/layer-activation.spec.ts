@@ -253,6 +253,11 @@ test('vector layer: checkbox, Active section, pane — and back', async ({
   await expect(
     page.locator(`.leaflet-pane[class*="${VECTOR_NAME}-pane"]`),
   ).toHaveCount(0)
+
+  // Reusing the same pane name after unmount must also restore its renderer.
+  await toggleOf(page, VECTOR_NAME).click()
+  await expect(page.locator(`.leaflet-${VECTOR_NAME}-pane .marker-cluster`)).toHaveText('2')
+  await expect(page.locator(`.leaflet-${VECTOR_NAME}-pane path[stroke="#842f62"]`)).toHaveCount(1)
 })
 
 test('wms layer: checkbox, Active section, pane — and back', async ({

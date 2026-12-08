@@ -9,7 +9,7 @@ import { length as turfLength } from '@turf/length'
 import { area as turfArea } from '@turf/area'
 import { lineString, polygon as turfPolygon } from '@turf/helpers'
 import { useIntl } from 'react-intl'
-import type { LatLng, LeafletMouseEvent } from 'leaflet'
+import type { LatLng, LeafletPointerEvent } from 'leaflet'
 import type { Feature, LineString, Polygon as PolygonGeometry } from 'geojson'
 
 import styles from './index.module.css'
@@ -182,11 +182,11 @@ export const MeasureButton = () => {
       }
     }
 
-    const onClick = (e: LeafletMouseEvent) => {
+    const onClick = (e: LeafletPointerEvent) => {
       latlngsRef.current.push(e.latlng)
       redraw()
     }
-    const onPointerMove = (e: LeafletMouseEvent) => {
+    const onPointerMove = (e: LeafletPointerEvent) => {
       const latlngs = latlngsRef.current
       redraw(e.latlng)
       if (!latlngs.length) return

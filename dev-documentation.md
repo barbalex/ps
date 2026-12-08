@@ -3260,6 +3260,12 @@ offline_max_tiles integer DEFAULT NULL -- tiles one area may take; NULL: no budg
 
 ## Serving
 
+React Leaflet 6 beta.1 and its core 4 beta.1 use Leaflet 2 without a postinstall
+patch. Their published peer dependency is Leaflet 2 beta.5; the app keeps
+beta.6 through its existing Leaflet override. When changing this combination,
+check pane remounting (`e2e/layer-activation.spec.ts`), geometry editing
+(`e2e/choose-geometry.spec.ts`) and the three `e2e/offline-maps*.spec.ts` suites.
+
 `OfflineTileLayer` (a Leaflet `TileLayer` subclass behind a react-leaflet
 wrapper) answers the backgrounds and the tile layers — `Background.tsx`,
 `TilesLayer.tsx`. `OfflineWMSTileLayer` (Leaflet's `WMSTileLayer` behind its
