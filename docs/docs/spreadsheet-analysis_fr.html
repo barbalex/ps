@@ -1,0 +1,30 @@
+<h1>Analyser tes données avec Excel ou Calc</h1>
+<p>Combien de contrôles avons-nous enregistrés cette année ? Quels sites avons-nous visités le plus souvent ? Un tableur permet d’explorer ces questions sans rien changer dans l’application. Il suffit de pouvoir consulter les données ; tu n’as besoin ni de droits de modification, ni de connaissances en SIG ou en SQL.</p>
+<h2>À qui cela peut-il servir ?</h2>
+<ul>
+<li><strong>Aux équipes qui coordonnent le terrain</strong>, pour comparer les visites par site et par année avant de planifier la saison suivante.</li>
+<li><strong>Aux responsables d’espèces ou de projets</strong>, pour reprendre le graphique du rapport annuel sans devoir le reconstruire à partir d’un nouveau fichier.</li>
+<li><strong>Aux personnes à l’aise avec les tableaux croisés dynamiques</strong>, pour essayer un filtre ou un regroupement sans faire modifier un graphique partagé dans l’application.</li>
+</ul>
+<p>Pour une <strong>question ponctuelle</strong>, le plus simple est un <a href="/docs/exports" target="_blank">export pour tableur</a> : ouvre le fichier <code>.xlsx</code> ou <code>.ods</code>. Pour un <strong>rapport périodique</strong>, tu peux relier ton classeur au <a href="/docs/desktop-gis" target="_blank">compagnon PS GIS</a>. La requête, le tableau croisé et le graphique restent dans le classeur ; la fois suivante, il suffit d’actualiser les données.</p>
+<h2>Exemple : représenter le nombre de contrôles par année</h2>
+<ol>
+<li>Démarre le compagnon sur le même ordinateur, connecte-toi et attends que les données soient à jour. Sous <strong>Connexions</strong>, relève l’hôte, le port, la base, l’utilisateur et le mot de passe. Utilise ce mot de passe, pas celui de l’application.</li>
+<li>Connecte ton tableur :<ul>
+<li><strong>Excel pour Windows :</strong> sous <strong>Données → Obtenir des données → À partir d’une base de données</strong>, choisis <strong>PostgreSQL</strong> si ton édition le propose. Saisis le serveur sous la forme <code>hôte:port</code>, puis la base et ses identifiants. Dans le schéma <code>gis</code>, choisis une couche de contrôles. Utilise <strong>Transformer les données</strong> pour garder <code>check_id</code>, <code>date</code> et <code>place</code>, puis <strong>Fermer et charger</strong>. Consulte le <a href="https://learn.microsoft.com/fr-fr/power-query/connectors/postgresql" target="_blank">guide de Microsoft</a> pour les pilotes nécessaires.</li>
+<li><strong>LibreOffice Calc :</strong> dans <strong>Base</strong>, crée un document de base de données connecté à une base <strong>PostgreSQL</strong> existante. Saisis les paramètres, référence la base dans LibreOffice et enregistre le fichier <code>.odb</code>. Crée une requête qui sélectionne <code>check_id</code>, <code>date</code> et <code>place</code> dans une couche de contrôles du schéma <code>gis</code>. Dans Calc, ouvre <strong>Affichage → Sources de données</strong> et fais glisser la requête enregistrée sur la feuille. Voir l’<a href="https://help.libreoffice.org/latest/fr/text/sdatabase/dabawiz02pgsql.html" target="_blank">aide de LibreOffice</a>.</li>
+</ul>
+</li>
+<li>Crée un tableau croisé dynamique. Place <code>date</code> en lignes et regroupe les dates par année. Dans les valeurs, <strong>compte</strong> les <code>check_id</code>. Présente les contrôles sans date à part. Ajoute <code>place</code> comme filtre pour examiner un site. Crée un graphique en colonnes à partir des effectifs.</li>
+<li>La saison suivante, laisse le compagnon se synchroniser, actualise la requête dans Excel ou la plage importée dans Calc, puis actualise le tableau croisé.</li>
+</ol>
+<p><strong>Que compte le graphique ?</strong> Une couche couvre un sous-projet, un niveau de lieu et un type de géométrie. Une couche de points exclut les contrôles sans point, y compris ceux sans géométrie. Pour les compter aussi, choisis plutôt un export basé sur la table des contrôles. Plus de contrôles signifie plus de visites enregistrées, pas nécessairement plus d’individus d’une espèce.</p>
+<p><strong>Que reste-t-il dans le classeur ?</strong> Les lignes importées sont des copies. Modifier une cellule ne change pas les données de l’application. Retirer un droit d’accès ne rappelle pas un classeur déjà enregistré. Si tu veux partager uniquement le graphique, transmets-le plutôt que le classeur avec ses données sources et ses paramètres de connexion.</p>
+<p>Ces méthodes utilisent la connexion PostgreSQL des logiciels de bureau. Ni Excel ni Calc n’ont encore été testés de bout en bout avec le compagnon.</p>
+<h2>Quand préférer un autre outil ?</h2>
+<ul>
+<li><strong>R / RStudio Desktop</strong> convient aux écologues qui veulent répéter une analyse statistique et régénérer les figures d’un rapport. <a href="https://rpostgres.r-dbi.org/" target="_blank">RPostgres</a> relie R à PostgreSQL ; le script garde la trace des contrôles retenus.</li>
+<li><strong>Python / Jupyter</strong> permet de combiner les relevés avec une autre source, par exemple un fichier météo local. Un notebook peut <a href="https://pandas.pydata.org/docs/reference/api/pandas.read_sql_query.html" target="_blank">lire une requête dans pandas</a> via une connexion PostgreSQL de SQLAlchemy et présenter le calcul à côté du graphique.</li>
+<li><strong>Power BI Desktop</strong> convient aux responsables qui préfèrent un rapport avec des filtres interactifs par site et par année. Son <a href="https://learn.microsoft.com/fr-fr/power-query/connectors/postgresql" target="_blank">connecteur PostgreSQL</a> permet d’importer les colonnes utiles.</li>
+</ul>
+<p>Ce sont des pistes à explorer, pas des logiciels testés avec le compagnon. Lance le programme ou le noyau du notebook <strong>sur l’ordinateur du compagnon</strong>. Un notebook ou un tableau de bord hébergé en ligne ne peut pas atteindre le <code>localhost</code> de cet ordinateur. Publier un rapport peut aussi en divulguer les données.</p>

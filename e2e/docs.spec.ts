@@ -267,6 +267,17 @@ test('the tile on the home page leads to the page, in a tab of its own', async (
     name.trim(),
   )
   expect(names.indexOf('Eigenes GIS')).toBe(names.indexOf('Zeitmaschine') + 1)
+  expect(names[names.indexOf('Eigenes GIS') + 1]).toBe(
+    'Daten mit deinem Lieblingswerkzeug auswerten',
+  )
+
+  const analysis = page.getByRole('link', { name: 'Zur Anleitung für die Datenauswertung' })
+  const guideOpened = page.waitForEvent('popup')
+  await analysis.click()
+  const guide = await guideOpened
+  await expect(guide).toHaveURL(/\/docs\/spreadsheet-analysis$/)
+  await expect(guide.locator('.doc h1')).toHaveText('Eigene Auswertungen mit Excel oder Calc')
+  await guide.close()
 
   const link = page.getByRole('link', {
     name: 'Anleitung und Download',

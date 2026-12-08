@@ -43,6 +43,8 @@ Le compagnon télécharge tous les projets auxquels tes rôles d’utilisateur t
 
 ## Connecter QGIS
 
+Tu préfères un graphique pour ton rapport annuel à une carte ? Consulte [Analyser tes données avec Excel ou Calc](/docs/spreadsheet-analysis).
+
 1. La fenêtre du compagnon montre sous **Connexions** les valeurs de la base : hôte, port, base de données, utilisateur et mot de passe. **Copier la chaîne de connexion** les donne en une seule chaîne, pour les programmes qui les attendent ainsi.
 2. Dans QGIS : **Couche ▸ Ajouter une couche ▸ Ajouter des couches PostGIS…**, puis **Nouveau**. Donne un nom, saisis l'hôte, le port et la base, et sous **Authentification**, dans l'onglet **De base**, le nom d'utilisateur et le mot de passe — avec **Stocker** coché pour les deux, sinon QGIS les demande à chaque démarrage. **Tester la connexion**, puis **OK**.
 3. **Connecter**, ouvrir le schéma `gis`, cocher les couches, **Ajouter**.

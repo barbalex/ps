@@ -1,0 +1,30 @@
+<h1>Analyse your data in Excel or Calc</h1>
+<p>How many checks did we record this year, and which sites did we visit most often? You can explore questions like these in a spreadsheet without changing anything in the app. You need access to the data, but not permission to edit it. No GIS or SQL knowledge is needed.</p>
+<h2>Who is it for?</h2>
+<ul>
+<li><strong>Field coordinators</strong> can compare visits by site and year to see where survey effort went before planning the next season.</li>
+<li><strong>Species and project managers</strong> can reuse a chart for their annual report rather than rebuilding it from a new file each year.</li>
+<li><strong>Colleagues who already use pivot tables</strong> can try a different grouping or filter without asking a designer to change a shared chart.</li>
+</ul>
+<p>For a <strong>one-off question</strong>, a <a href="/docs/exports" target="_blank">spreadsheet export</a> is simplest: open the <code>.xlsx</code> or <code>.ods</code> file and start exploring. For a <strong>recurring report</strong>, connect your workbook to the <a href="/docs/desktop-gis" target="_blank">PS GIS companion</a>. Keep the query, pivot table and chart; refresh the data next time.</p>
+<h2>Example: chart checks by year</h2>
+<ol>
+<li>Start the companion on the same computer, sign in and wait for <strong>Up to date</strong>. Under <strong>Connections</strong> you’ll find the host, port, database, user and password. Use those details, not your app password.</li>
+<li>Connect from your spreadsheet:<ul>
+<li><strong>Excel for Windows:</strong> In <strong>Data → Get Data → From Database</strong>, choose <strong>PostgreSQL</strong> if your edition offers it. Enter <code>host:port</code>, database and credentials. Select a checks layer in the <code>gis</code> schema. Choose <strong>Transform Data</strong> to keep just <code>check_id</code>, <code>date</code> and <code>place</code>, then <strong>Close &amp; Load</strong>. See <a href="https://learn.microsoft.com/en-us/power-query/connectors/postgresql" target="_blank">Microsoft’s connector guide</a> for driver requirements.</li>
+<li><strong>LibreOffice Calc:</strong> In <strong>Base</strong>, create a database document connected to an existing <strong>PostgreSQL</strong> database. Enter the connection details, register the database with LibreOffice and save the <code>.odb</code> file. Create a query on a checks layer in <code>gis</code> selecting <code>check_id</code>, <code>date</code> and <code>place</code>. In Calc, open <strong>View → Data Sources</strong> and drag the saved query onto the sheet. See <a href="https://help.libreoffice.org/latest/en-US/text/sdatabase/dabawiz02pgsql.html" target="_blank">LibreOffice’s connection guide</a>.</li>
+</ul>
+</li>
+<li>Make a pivot table. Put <code>date</code> in the rows, group by year and <strong>count</strong> <code>check_id</code> in the values. Keep undated checks separate. Use <code>place</code> as a filter to look at one site. Make a column chart from the counts.</li>
+<li>Next season, let the companion sync. Refresh the query in Excel or the imported data range in Calc, then refresh the pivot table. There is no need to re-enter the data.</li>
+</ol>
+<p><strong>What does the chart count?</strong> One layer covers one subproject, place level and geometry type. A points layer misses checks without a point, including checks with no geometry at all. For a total that includes those checks, use an export based on the checks table instead. More checks mean more recorded visits, not necessarily more individuals of a species.</p>
+<p><strong>What stays in the workbook?</strong> Imported rows are copies. Editing cells does not update the app, and removing access later cannot recall a saved workbook. If someone only needs the chart, share the chart rather than the workbook with its underlying records and connection details.</p>
+<p>These are desktop PostgreSQL workflows. Neither spreadsheet client has yet been tested end to end with the companion.</p>
+<h2>When another tool is a better fit</h2>
+<ul>
+<li><strong>R / RStudio Desktop</strong> suits ecologists who want to repeat a statistical analysis and regenerate the figures for a report. <a href="https://rpostgres.r-dbi.org/" target="_blank">RPostgres</a> connects R to PostgreSQL; an R script can record exactly which checks you included.</li>
+<li><strong>Python / Jupyter</strong> suits analysts who want to combine their records with another dataset, such as a local weather file. A notebook can <a href="https://pandas.pydata.org/docs/reference/api/pandas.read_sql_query.html" target="_blank">read a query into pandas</a> through a PostgreSQL SQLAlchemy connection and keep the chart alongside the calculation.</li>
+<li><strong>Power BI Desktop</strong> suits coordinators who want a report with interactive filters for sites and years rather than a static chart. Its <a href="https://learn.microsoft.com/en-us/power-query/connectors/postgresql" target="_blank">PostgreSQL connector</a> can import selected columns.</li>
+</ul>
+<p>These are candidates to try, not clients tested with the companion. Run the program (or notebook kernel) <strong>on the computer running the companion</strong>: a hosted notebook or online dashboard cannot reach your computer’s <code>localhost</code>. Publishing a report may also publish the data it contains.</p>

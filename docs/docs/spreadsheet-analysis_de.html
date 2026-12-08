@@ -1,0 +1,30 @@
+<h1>Eigene Auswertungen mit Excel oder Calc</h1>
+<p>Wie viele Kontrollen haben wir dieses Jahr erfasst? Welche Orte haben wir besonders oft besucht? Solchen Fragen kannst du in einer Tabellenkalkulation nachgehen, ohne in der App etwas zu ändern. Du brauchst Zugriff auf die Daten, aber weder Schreibrechte noch GIS- oder SQL-Kenntnisse.</p>
+<h2>Für wen lohnt sich das?</h2>
+<ul>
+<li><strong>Wer Feldarbeiten koordiniert</strong>, kann Besuche nach Ort und Jahr vergleichen: Wo wurde viel kontrolliert, und wo lohnt sich nächste Saison ein Besuch?</li>
+<li><strong>Artverantwortliche und Projektleitungen</strong> können ein Diagramm für den Jahresbericht weiterverwenden, statt es jedes Jahr aus einer neuen Datei aufzubauen.</li>
+<li><strong>Wer mit Pivot-Tabellen vertraut ist</strong>, kann eine andere Gruppierung oder einen Filter ausprobieren, ohne ein gemeinsames Diagramm in der App ändern zu lassen.</li>
+</ul>
+<p>Für eine <strong>einmalige Frage</strong> ist ein <a href="/docs/exports" target="_blank">Tabellenexport</a> am einfachsten: Öffne die <code>.xlsx</code>- oder <code>.ods</code>-Datei und leg los. Für einen <strong>wiederkehrenden Bericht</strong> kannst du deine Arbeitsmappe mit dem <a href="/docs/desktop-gis" target="_blank">PS GIS-Begleiter</a> verbinden. Abfrage, Pivot-Tabelle und Diagramm bleiben erhalten; beim nächsten Mal aktualisierst du die Daten.</p>
+<h2>Beispiel: Kontrollen pro Jahr als Diagramm</h2>
+<ol>
+<li>Starte den Begleiter auf demselben Computer, melde dich an und warte, bis die Daten aktuell sind. Unter <strong>Verbindungen</strong> findest du Host, Port, Datenbank, Benutzer und Passwort. Verwende diese Angaben, nicht dein App-Passwort.</li>
+<li>Verbinde die Tabellenkalkulation:<ul>
+<li><strong>Excel für Windows:</strong> Wähle unter <strong>Daten → Daten abrufen → Aus Datenbank</strong> die Option <strong>PostgreSQL</strong>, sofern deine Ausgabe sie anbietet. Gib den Server als <code>Host:Port</code> ein, danach Datenbank und Zugangsdaten. Wähle im Schema <code>gis</code> einen Kontroll-Layer. Behalte über <strong>Daten transformieren</strong> nur <code>check_id</code>, <code>date</code> und <code>place</code>. Mit <strong>Schließen &amp; laden</strong> übernimmst du sie ins Blatt. Hinweise zum Treiber stehen in <a href="https://learn.microsoft.com/de-de/power-query/connectors/postgresql" target="_blank">Microsofts Anleitung</a>.</li>
+<li><strong>LibreOffice Calc:</strong> Erstelle in <strong>Base</strong> ein Datenbankdokument mit Verbindung zu einer bestehenden <strong>PostgreSQL</strong>-Datenbank. Gib die Verbindungsdaten ein, melde die Datenbank in LibreOffice an und speichere die <code>.odb</code>-Datei. Erstelle für einen Kontroll-Layer im Schema <code>gis</code> eine Abfrage mit den Spalten <code>check_id</code>, <code>date</code> und <code>place</code>. Öffne in Calc <strong>Ansicht → Datenquellen</strong> und ziehe die gespeicherte Abfrage ins Blatt. Siehe <a href="https://help.libreoffice.org/latest/de/text/sdatabase/dabawiz02pgsql.html" target="_blank">LibreOffice-Hilfe zur Verbindung</a>.</li>
+</ul>
+</li>
+<li>Erstelle eine Pivot-Tabelle. Ziehe <code>date</code> in die Zeilen und gruppiere nach Jahr. Wähle für <code>check_id</code> im Wertebereich <strong>Anzahl</strong>. Weise undatierte Kontrollen separat aus. Mit <code>place</code> als Filter kannst du einen einzelnen Ort betrachten. Erstelle aus den Anzahlen ein Säulendiagramm.</li>
+<li>Lass den Begleiter in der nächsten Saison erst synchronisieren. Aktualisiere dann die Abfrage in Excel bzw. den importierten Datenbereich in Calc und anschliessend die Pivot-Tabelle. Die Daten musst du nicht neu eingeben.</li>
+</ol>
+<p><strong>Was zählt das Diagramm?</strong> Ein Layer umfasst ein Teilprojekt, eine Ortsebene und einen Geometrietyp. In einem Punkt-Layer fehlen Kontrollen ohne Punkt, also auch Kontrollen ganz ohne Geometrie. Sollen sie mitzählen, verwende stattdessen einen Export auf Basis der Kontrolltabelle. Mehr Kontrollen bedeuten mehr erfasste Besuche – nicht unbedingt mehr Individuen einer Art.</p>
+<p><strong>Was bleibt in der Arbeitsmappe?</strong> Importierte Zeilen sind Kopien. Änderungen an Zellen ändern nichts in der App. Auch ein späterer Entzug von Zugriffsrechten ruft eine gespeicherte Datei nicht zurück. Möchtest du nur das Diagramm teilen, gib das Diagramm weiter, nicht die Arbeitsmappe mit den zugrunde liegenden Daten und Verbindungsangaben.</p>
+<p>Diese Wege nutzen die PostgreSQL-Anbindung der Desktop-Programme. Mit dem Begleiter wurden Excel und Calc noch nicht durchgehend getestet.</p>
+<h2>Wann ein anderes Werkzeug besser passt</h2>
+<ul>
+<li><strong>R / RStudio Desktop</strong> eignet sich für Fachleute, die eine statistische Auswertung wiederholen und die Abbildungen für einen Bericht neu erzeugen möchten. <a href="https://rpostgres.r-dbi.org/" target="_blank">RPostgres</a> verbindet R mit PostgreSQL. Im Skript bleibt nachvollziehbar, welche Kontrollen du berücksichtigt hast.</li>
+<li><strong>Python / Jupyter</strong> ist nützlich, wenn du deine Daten etwa mit lokalen Wetterdaten kombinieren möchtest. Über eine PostgreSQL-Verbindung mit SQLAlchemy kannst du <a href="https://pandas.pydata.org/docs/reference/api/pandas.read_sql_query.html" target="_blank">eine Abfrage in pandas einlesen</a>. Berechnung und Diagramm stehen im selben Notebook.</li>
+<li><strong>Power BI Desktop</strong> eignet sich für Projektleitungen, die im Bericht interaktiv nach Ort und Jahr filtern möchten. Mit dem <a href="https://learn.microsoft.com/de-de/power-query/connectors/postgresql" target="_blank">PostgreSQL-Konnektor</a> kannst du ausgewählte Spalten importieren.</li>
+</ul>
+<p>Das sind Möglichkeiten zum Ausprobieren, keine mit dem Begleiter getesteten Programme. Starte das Programm bzw. den Notebook-Kernel <strong>auf dem Computer mit dem Begleiter</strong>. Ein Notebook oder Dashboard in der Cloud erreicht dessen <code>localhost</code> nicht. Wer einen Bericht veröffentlicht, gibt unter Umständen auch die darin enthaltenen Daten weiter.</p>

@@ -43,6 +43,8 @@ The companion downloads every project your user roles allow you to access. Which
 
 ## Connect QGIS
 
+Prefer a table to a map? See [Analyse your data in Excel or Calc](/docs/spreadsheet-analysis) for a chart you can refresh after each field season.
+
 1. The companion's window shows the database's values under **Connections**: host, port, database, user and password. **Copy connection string** gives them as one string, for programs that expect them so.
 2. In QGIS: **Layer ▸ Add Layer ▸ Add PostGIS Layers…**, then **New**. Give a name, enter host, port and database, and under **Authentication**, on the tab **Basic**, user name and password — with **Store** ticked beside both, or QGIS asks for them at every start. **Test Connection**, then **OK**.
 3. **Connect**, open the schema `gis`, tick the layers, **Add**.

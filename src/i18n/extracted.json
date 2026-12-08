@@ -2303,6 +2303,15 @@
   "hideProjectAreaDiscard": {
     "defaultMessage": "Projektgebiet ausblenden und die Bearbeitung beenden? Eine nicht abgeschlossene Zeichnung geht verloren."
   },
+  "homeAnalysisGuide": {
+    "defaultMessage": "Zur Anleitung für die Datenauswertung"
+  },
+  "homeAnalysisText": {
+    "defaultMessage": "Wie viele Kontrollen gab es pro Jahr? Erstelle eigene Diagramme in Excel, Calc oder R. {guide}"
+  },
+  "homeAnalysisTitle": {
+    "defaultMessage": "Daten mit deinem Lieblingswerkzeug auswerten"
+  },
   "homeMoreInfoText": {
     "defaultMessage": "...findest du in der {link}."
   },
