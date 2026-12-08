@@ -3667,7 +3667,9 @@ models. A rebuilt dev database gets both from its init chain.
   the event's target. The filter is `modules/filterOptions.ts`.
 - It is the layer dropdown of the WMS and the WFS form
   (`ServiceLayerPicker.tsx`), and — `filterable` on `DropdownField` — the
-  service dropdown of both forms. Every other `DropdownField` of the app
+  service dropdown of both forms. Each lists only the layer's project's
+  services (the route's project in a list filter): a shared URL in another
+  synced project belongs to a different service row. Every other `DropdownField` of the app
   stays a plain dropdown.
 - `listableWmsLayers` (`getWmsCapabilitiesData.ts`) offers every named layer
   at any depth that renders in EPSG:4326, each once — with the coordinate

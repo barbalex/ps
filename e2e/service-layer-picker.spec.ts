@@ -23,6 +23,7 @@ const E2E_EMAIL =
 const E2E_PASSWORD = process.env.E2E_PASSWORD ?? 'e2e-test-password-123'
 
 const PROJECT_ID = '76000000-0000-7000-8000-000000000001'
+const OTHER_PROJECT_ID = '76000000-0000-7000-8000-000000000031'
 const PLACE_LEVEL_ID = '76000000-0000-7000-8000-000000000002'
 const SUBPROJECT_ID = '76000000-0000-7000-8000-000000000003'
 const PLACE_ID = '76000000-0000-7000-8000-000000000004'
@@ -110,6 +111,13 @@ async function ensureE2eData() {
   psql(`
     SET electric.syncing TO 'true';
 
+    INSERT INTO projects (project_id, name) VALUES ('${OTHER_PROJECT_ID}', 'e2e other service project')
+    ON CONFLICT DO NOTHING;
+    INSERT INTO wms_services (wms_service_id, project_id, url) VALUES
+      ('76000000-0000-7000-8000-000000000032', '${OTHER_PROJECT_ID}', '${WMS_URL}'),
+      ('76000000-0000-7000-8000-000000000033', '${OTHER_PROJECT_ID}', '${WMS_URL}-other-project')
+    ON CONFLICT DO NOTHING;
+
     INSERT INTO wms_services (wms_service_id, project_id, url, version, image_format, image_formats)
     VALUES ('${SERVICE_ID}', '${PROJECT_ID}', '${WMS_URL}', '1.3.0', 'image/png', '["image/png"]')
     ON CONFLICT (wms_service_id) DO NOTHING;
@@ -157,6 +165,7 @@ async function ensureE2eData() {
       label = '${NOT_LOADED_LABEL}', updated_at = now()
     WHERE wms_layer_id = '${NOT_LOADED_LAYER_ID}';
   `)
+  await grantRoles({ email: E2E_EMAIL, userId, projectId: OTHER_PROJECT_ID, role: 'read-all' })
 }
 
 test.use({ locale: 'de-CH' })
@@ -195,6 +204,11 @@ test.describe('service layer picker', () => {
       name: 'Web Map Service (WMS)',
     })
     await expect(service).toHaveValue(WMS_URL)
+    await service.click()
+    await service.fill(WMS_URL)
+    await expect(page.getByRole('option', { name: WMS_URL, exact: true })).toHaveCount(1)
+    await expect(page.getByRole('option', { name: `${WMS_URL}-other-project`, exact: true })).toHaveCount(0)
+    await service.press('Escape')
     // typed into the closed field: the list opens, the service stands
     await service.fill('nothing-of-the-sort')
     await expect(service).toHaveAttribute('aria-expanded', 'true')
