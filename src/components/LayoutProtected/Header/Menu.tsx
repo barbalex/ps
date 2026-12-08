@@ -1,7 +1,7 @@
 import * as fluentUiReactComponents from '@fluentui/react-components'
 import type { TooltipProps } from '@fluentui/react-components'
 import { useEffect, useState } from 'react'
-import type { ComponentType, MouseEvent, ReactNode } from 'react'
+import type { ComponentType, ReactNode } from 'react'
 import { MdLogin, MdHome, MdMenuBook } from 'react-icons/md'
 import { useNavigate, useLocation } from '@tanstack/react-router'
 import { useAtom } from 'jotai'
@@ -143,18 +143,7 @@ export const Menu = () => {
 
   const onClickEnter = () => navigate({ to: '/data/projects' })
 
-  const onClickMapView = (e: MouseEvent) => {
-    // prevent toggling map tab
-    e.stopPropagation()
-
-    // if map is not included in the active tabs, add it
-    if (!tabsToDisplay.includes('map')) {
-      setTabs(isMobileView ? ['map'] : [...tabsToDisplay, 'map'])
-    }
-
-    // toggle map maximized
-    setMapIsMaximized(!mapIsMaximized)
-  }
+  const onClickMapView = () => setMapIsMaximized(!mapIsMaximized)
 
   const onClickHome = () => navigate({ to: '/' })
 

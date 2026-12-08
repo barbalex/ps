@@ -37,7 +37,10 @@ export const useUrlPanes = () => {
   // memoized so callers re-render only when the param value actually
   // changes (the parsed array identity would otherwise be new each render)
   const urlPanes = useMemo(() => parsePanes(search.panes), [search.panes])
-  const panes = urlPanes ?? (tabs as Pane[])
+  const panes = useMemo(
+    () => urlPanes ?? parsePanes(Array.isArray(tabs) ? tabs.join(',') : null) ?? DEFAULT_PANES,
+    [urlPanes, tabs],
+  )
 
   // stable on purpose: the navigation lands asynchronously, so the panes a
   // caller reads only change a render or two after it called setPanes. A new
@@ -46,6 +49,7 @@ export const useUrlPanes = () => {
   // over, until React stopped the loop ("Maximum update depth exceeded")
   const setPanes = useCallback(
     (nextPanes: string[]) => {
+      if (!nextPanes.length) return
       setTabs(nextPanes)
       const isDefault =
         nextPanes.length === DEFAULT_PANES.length &&

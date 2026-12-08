@@ -2127,7 +2127,7 @@ link and survives reloads. Identity is in routes (as before); everything
 | --- | --- | --- | --- |
 | `f-<key>` (e.g. `f-checks1`, `f-tableView-<id>`) | list/table-view filters (JSON or-filter array) | `useUrlFilter` | url only |
 | `c`, `z` | map center/zoom | `useUrlMapViewport` | url wins, `mapCenter`/`mapZoom` atoms are the persisted fallback |
-| `panes` | visible layout panes (`tree,data,map`) | `useUrlPanes` | url wins, `tabsAtom` fallback; the default layout produces no param |
+| `panes` | visible layout panes (`tree,data,map`) | `useUrlPanes` | At least one stays open. The URL wins over `tabsAtom`; an empty saved selection uses the default (tree + data), which produces no param. |
 | `layers` | the map's render list (layer presentation IDs and the chosen background ID), in draw order | `useUrlLayers` | URL override; otherwise the design flags and `mapLayerSorting`. Light appearance defaults to Positron, dark to Dark Matter. Changing appearance swaps only the previous theme's background; other selections stay put. |
 | `designing` | design mode (`designing=1`) | `useUrlDesigning` | url wins for the session, the per-project `designingAtom` map persists; the hook mirrors an explicit url value into the map so the atom readers stay unchanged |
 | `<page>Label`, `<page>OnlyWithResults` | label filter / only-with-results toggle of the qcs/exports run pages | `useUrlSearchParam` (`useStringSearchParam`/`useBooleanSearchParam`) | url only |
