@@ -3260,6 +3260,13 @@ offline_max_tiles integer DEFAULT NULL -- tiles one area may take; NULL: no budg
 
 ## Serving
 
+WMS tiles use the map's EPSG:3857 first. If the service explicitly rejects
+that CRS (`InvalidSRS` or `InvalidCRS`), the map, download sampler and download
+engine retry the same tile in EPSG:4326 and remember a successful choice for
+that service, layer and version for the session. Leaflet computes both BBOXes
+from the same Mercator tile grid. Other WMS exceptions are not retried in
+another CRS; an unrelated layer on the same server keeps its own choice.
+
 React Leaflet 6 beta.1 and its core 4 beta.1 use Leaflet 2 without a postinstall
 patch. Their published peer dependency is Leaflet 2 beta.5; the app keeps
 beta.6 through its existing Leaflet override. When changing this combination,

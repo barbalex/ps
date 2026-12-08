@@ -6,6 +6,7 @@
 // Tiles enter the store only through here (offline-maps-proposal.md, rule 2).
 
 import { planRefresh, urlOfItem } from './plan.ts'
+import { fetchWmsTile } from './wms.ts'
 import { RequestScheduler } from './requestScheduler.ts'
 import type { OfflineMapsStore } from './store/types.ts'
 import { readImage } from './tileImage.ts'
@@ -172,17 +173,18 @@ export class DownloadEngine {
     // tiles at the tile servers' pace, WMS at a service's
     // never from the browser's cache: a download that revalidated a tile the
     // map layer showed would get a 304 for a tile that is not stored
-    const fetchTile = (item: QueueItem, headers: Record<string, string>) =>
-      (item.kind === 'wms' ? this.wmsScheduler : this.scheduler).fetch(
-        urlOfItem(item),
-        {
-          timeoutMs: FETCH_TIMEOUT_MS,
-          signal: controller.signal,
-          priority: 'low',
-          headers,
-          cache: 'no-store',
-        },
-      )
+    const fetchTile = (item: QueueItem, headers: Record<string, string>) => {
+      const options = {
+        timeoutMs: FETCH_TIMEOUT_MS,
+        signal: controller.signal,
+        priority: 'low',
+        headers,
+        cache: 'no-store',
+      } as const
+      return item.kind === 'wms' ?
+          fetchWmsTile(item.wms, item, this.wmsScheduler, options)
+        : this.scheduler.fetch(urlOfItem(item), options)
+    }
 
     // validates and stores the response; its bytes, or null — a WMS answers
     // an exception report with status 200: not a tile, a failed one

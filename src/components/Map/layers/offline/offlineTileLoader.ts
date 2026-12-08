@@ -32,8 +32,13 @@ import {
 import { isRetina } from '../../../../modules/offlineMaps/tileKeys.ts'
 import { readImage } from '../../../../modules/offlineMaps/tileImage.ts'
 import type { OfflineTileHost } from '../../../../modules/offlineMaps/tileHost.ts'
+import {
+  fetchWmsTile,
+  type WmsConfig,
+} from '../../../../modules/offlineMaps/wms.ts'
 
 export type OfflineTileLoaderOptions = {
+  wms?: WmsConfig
   // while online, ask the server first and let the device answer where the
   // server does not — for layers whose pictures change
   networkFirst?: boolean
@@ -298,11 +303,24 @@ export class OfflineTileLoader {
     const controller = new AbortController()
     this.aborts.set(el, controller)
     try {
-      const response = await host.scheduler.fetch(context.url, {
+      const options = {
         timeoutMs: host.timeoutMs(),
         signal: controller.signal,
         priority: 'low',
-      })
+      } as const
+      const response =
+        this.options.wms ?
+          await fetchWmsTile(
+            this.options.wms,
+            context.coords,
+            host.scheduler,
+            options,
+            (url) => {
+              context.url = url
+              el.dataset.tileUrl = url
+            },
+          )
+        : await host.scheduler.fetch(context.url, options)
       // the tile left the map while its request ran: Leaflet forgot it
       if (controller.signal.aborted) return
       if (!response.ok) {
