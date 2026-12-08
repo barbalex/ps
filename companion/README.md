@@ -81,10 +81,34 @@ files. Read here too, none installed: the rpm inside out, the app on the
 dmg, the files in the exe (Installers). Then installed by the owner, on
 7 December 2026, on all three systems: the deb on Linux, the dmg on
 macOS — Gatekeeper lifted by a command —, the exe on Windows (Open,
-"Installed by hand"). It works on Linux. On macOS and on Windows the
-sign-in works since the deploy, and no agent came up after it — the Mac's
-reason is fixed since (above, part 2); `companion-v0.1.1` carries it, and
-what it does there by the owner's hand is still to see.
+"Installed by hand"). It works on Linux and, with `companion-v0.1.3`, on
+macOS — by the owner's hand on both ("works fine"), and the tray's image on
+the Mac is right by the owner's eye. On Windows the sign-in works since the
+deploy, and no agent came up after it in 0.0.1; the reason is fixed since
+(above, part 2), and what it does there by the owner's hand is still to see.
+
+**Phase C, the companion's side** (proposal, §12 C), from this checkout
+against the development stack, on 8 December 2026 — four of the five parts;
+the fifth, the narrowing of the download on the server, is left for a plan of
+its own (Open). (1) _Update needed_: where the server refuses a shape — 403,
+which it answers only to a request that is not what its shape definitions
+allow —, the sync ends its attempt for good, every stream unsubscribed and
+nothing tried again; the badge says so in red, and the line under it names
+the table and ends with the way to the newest release (The shell). Before,
+the refused stage was subscribed anew every five minutes. (2) _Diagnostics
+for support_: a button in the window copies a report — versions, the
+sign-in, the state, the sync with its last apply and its errors by kind, the
+cursors, the rows of every table, the edits, the log's end —, and no token,
+no geometry and no row is in it. (3) _The waiting edits, kept in a file and
+brought back_: every pending and refused edit as a document of its own,
+written where the desktop is asked for; read back whole or not at all, and
+waiting again as pending — the removal's ask offers the file first. (4)
+_Start with the computer_: off by default, a switch in the window of an
+installed companion — an autostart entry on Linux, the login item on macOS
+and on Windows —, and a start by the system leaves the window closed while
+someone is signed in and there is a tray. The fifth part's page and tile are
+built too, on the branch `feat/desktop-gis-page` — not merged until the
+first regular release (Installers, Open). None of it is released.
 
 Not for users yet: the installers are not signed.
 
@@ -135,8 +159,14 @@ The addresses default to the development stack; `PS_ELECTRIC_URL`,
 
 Only one agent serves a data directory (`agent.lock` in it, with the pid). The
 database is served on `127.0.0.1` only. Stop the agent with Ctrl-C or SIGTERM.
-The script's `--sign-out` removes the local database; the shell's Sign out
-keeps it, and its window removes it under its own choice (The shell).
+Started against the development stack, the agent starts itself again at once
+— with the certificate of the stack's sync proxy, which Node reads at its
+start only (`src/agent/caddy.ts`) —, and the process started first only waits
+for it: a script that ends that one leaves the agent running on its port. It
+ends the child (`pgrep -P`), or gives `NODE_EXTRA_CA_CERTS` itself, as the
+shell does (`src/main/index.ts`). The script's `--sign-out` removes the
+local database; the shell's Sign out keeps it, and its window removes it
+under its own choice (The shell).
 
 `--inspect-data` and `--remove-data` are the window's: the main process
 starts the agent once more, with one of them, where no agent serves the
@@ -202,9 +232,10 @@ does — nothing of it is bundled, and `npm start` is unchanged.
   the last scope reconciliation and whether a GIS client holds the sync back;
   the edits, one by one; what a GIS connects with, the connection string for
   the clipboard, and the way from QGIS under them, across the window; the
-  local data; the
-  agent's last lines. It signs in and out, pauses and resumes the sync,
-  restarts the agent, opens the data directory and removes the local data.
+  local data; the agent's last lines. It signs in and out, pauses and resumes
+  the sync, restarts the agent, opens the data directory and removes the
+  local data; keeps the waiting edits in a file and brings them back; copies
+  the report for support; and turns the start with the computer.
 - **It speaks German, English, French and Italian**, as the app does: the
   window, the badge and its reasons, the tray's menu and tooltip, and every
   notice the main process writes itself. The desktop's language decides —
@@ -274,6 +305,76 @@ does — nothing of it is bundled, and `npm start` is unchanged.
   GIS client that keeps a transaction open cannot hold a pause or a stop
   behind it; where the limit passes the window keeps what it had, and asks
   again when the edits change.
+- **The waiting edits, kept in a file, and brought back**
+  (`src/agent/keptEdits.ts`, `src/main/keptFile.ts`). What the server has not
+  accepted yet is the user's work, and there is no `workspace` in what the
+  companion syncs: the outbox is the local work. **Keep them in a file**,
+  under the list, where edits wait, asks the desktop where and writes one
+  document — `ps-companion-edits-<day>.json`: its kind, its form, when it
+  was kept and by which companion, then every pending and refused edit, not
+  only the two hundred the window lists, each with its geometry as GeoJSON
+  and the row's `updated_at` it was made over. It is written in one step, a
+  temporary file renamed. **Bring edits back from a file…** asks which: an
+  edit is read whole or not at all — its table, its row, its base, its
+  geometry, which is checked here, for PostGIS reads a broken one without a
+  word: letters for coordinates become a point at 0 0 —, and what is read
+  waits again as pending over the same base; a refused one too, for the
+  server decides anew, and an edit of a row that waits already gives way to
+  it. What could not be read is counted and said. The window names no path,
+  and no copy is made by itself. Where the removal's ask would lose edits and
+  an agent serves, it offers the file first; where none serves, it says how
+  to get there — sign in, or start the agent.
+- **Update needed, where the server refuses a shape.** The sync service
+  answers 403 only to a request that is not what the server's shape
+  definitions allow: a companion out of step with the server. The agent
+  knows the refusal by the error the library raises, reads the table from
+  the request's address, says one line, and ends the attempt for good —
+  every stream unsubscribed, the retry timer cleared, nothing subscribed
+  again when the next stage's five minutes run out (`src/agent/sync.ts`).
+  The badge says **Update needed** in red, and the line under it says that
+  this companion asks for the data in a form the server does not give, that
+  the waiting edits stay, and ends with the way to the newest release — the
+  update's address where one is known, else the repository's releases.
+  Nothing else is taken for it: a 401 signs out, and every other error is
+  counted and tried again as before.
+- **Diagnostics for support** (`src/agent/diagnostics.ts`,
+  `src/main/diagnostics.ts`). **Copy diagnostics for support**, above the
+  footer, puts a report on the clipboard, in English whatever the window
+  speaks — support reads it. Of the agent, in one transaction: the committed
+  cursor of every stage and table — handle, offset, the last LSN —, when a
+  change was last applied, the errors by kind (refused, apply, timeout,
+  other) with the last one's words, the rows of every synced table, the
+  edits' counts. Of the main process: the versions, the platform, installed
+  or a checkout, the language, the data directory, the state, who is signed
+  in by id, the switch for the start with the computer, the tray, the
+  refusal, the connections in use, the port, and the log's last hundred
+  lines. What could not be had is said in it, and the rest is written all
+  the same. **The report holds no token and no position**: a JSON Web Token
+  is masked wherever it stands, in the log too, and so is every pair of
+  numbers that is a position — and no row of any table goes in: counts only.
+- **Start with the computer** (`src/main/startUp.ts`). Off by default, and
+  the user's choice (proposal, §6): a checkbox under the window's buttons,
+  in an installed companion only — a checkout is started by no desktop. On
+  Linux the companion writes an entry of the freedesktop autostart
+  specification, `ps-gis-companion.desktop` in `$XDG_CONFIG_HOME/autostart`
+  — `~/.config/autostart` where the desktop names none —: the executable in
+  quotes, for an installer's path holds spaces, and `--hidden`. It reads
+  the entry as the desktop left it: one the user turned off in the desktop's
+  own settings carries `Hidden=true` or `X-GNOME-Autostart-enabled=false`,
+  and is off; on from here writes it anew. Off removes that one file and
+  nothing else. On macOS and on Windows it is the app's login item, as
+  Electron keeps it — with `--hidden` on Windows; a Mac opens the app, and
+  says in its login item whether it did. The switch is read at the start and
+  said in the view; a platform that takes it silently not — a Mac is said
+  to, while the app is not signed — moves it back, and the window says so.
+  A start by the system — `--hidden` on the command line, a Mac's
+  `wasOpenedAtLogin` — leaves the window closed where there is a tray and a
+  sign-in is kept: the companion works on, and the window opens from the
+  tray, from a second start, or from the dock. Where nobody is signed in
+  once the kept sign-in was read, or where it could not be read, the window
+  is opened: it is the way on. Without a tray it is shown at the start, as
+  ever. An uninstall leaves the entry on Linux and the login item on Windows
+  where they are: the installers have no uninstall hook.
 - **Local data, and its removal.** A card of its own shows what is on this
   computer: the size of the data directory, how many projects, subprojects
   and places, and the projects by name. Where the data is not the signed-in
@@ -301,13 +402,14 @@ does — nothing of it is bundled, and `npm start` is unchanged.
   `agent.log` under the user data directory (`~/.config/ps-companion/` on
   Linux): 5 MB at most, with one copy of what was.
 - **The window has no Node, no file system and no database.** It is sandboxed,
-  with context isolation, and reaches the main process through thirteen calls
-  and nothing else — the allowlist is `src/main/bridge.ts`, and
+  with context isolation, and reaches the main process through seventeen
+  calls and nothing else — the allowlist is `src/main/bridge.ts`, and
   `src/main/preload.ts` is the only bridge. Each call does one fixed thing;
   none takes anything from the window but a number of log lines, the id of a
-  refused edit to discard, and whether a removal may discard the edits that
-  wait. The page's policy fetches nothing, and two links lead out of it: to
-  the tester's guide, in this repository, and to the repository's releases
+  refused edit to discard, whether a removal may discard the edits that
+  wait, and whether the companion is to start with the computer. The
+  page's policy fetches nothing, and two links lead out of it: to the
+  tester's guide, in this repository, and to the repository's releases
   where a newer companion exists — the desktop's browser opens either, and
   the main process hands it those addresses and no other
   (`src/main/outside.ts`). It keeps one thing of its own between its starts,
@@ -411,6 +513,14 @@ that `package.json` names, makes a pre-release on the repository's releases
 page: the four installers, `SHA256SUMS` and the update metadata. A
 pre-release does not count as "latest" (proposal, §14) — the pilot's do not
 need to: its guides link to the release's page.
+
+**The page and the tile wait for the first regular release** (proposal,
+§14). The docs page `desktop-gis` is written in the four languages and
+built, and the home page's tile after "Zeitmaschine" with it — both on the
+branch `feat/desktop-gis-page`, unmerged, and not to be deployed before a
+regular release exists. The page's four links and the tile lead through
+`releases/latest/download/<file>`, which leads nowhere while every release
+is a pre-release — as the four of today are.
 
 The first is `companion-v0.1.0`, of 7 December 2026:
 `github.com/barbalex/ps/releases/tag/companion-v0.1.0`. What was read of
@@ -754,7 +864,15 @@ numbered where they read alike, and brought in line by a round that asks
 first whether anything changed (`test/fieldViews.test.ts`); the schema
 applied over a database an earlier companion made — as 0.1.1 left one, and
 as 0.1.2 left one on empty data —, and over one of this companion's own,
-which it leaves as it is (`test/gis.test.ts`); the window's
+which it leaves as it is (`test/gis.test.ts`); the refusal of a shape —
+told once, with its table, then nothing again — and what the sync knows
+of itself (`test/sync.test.ts`); the report for support, and what it never
+holds (`test/diagnostics.test.ts`, `test/main/diagnostics.test.ts`); a
+file of kept edits, read strictly — what PostGIS would take without a
+word is refused before (`test/keptEdits.test.ts`,
+`test/main/keptFile.test.ts`); the entry that starts the companion with
+the computer, and which starts count as the system's
+(`test/main/startUp.test.ts`); the window's
 cards rendered in Node (`test/renderer/`); what an installed companion is
 told, and whether a newer one exists (`test/main/installation.test.ts`,
 `update.test.ts`, and the asking in `app.test.ts`); the image the tray is
@@ -880,13 +998,63 @@ proxy down — it names only the proxy, in a second — and with it up.
 With `PS_DESKTOP_EXECUTABLE`, the same ten runs were made on the app the
 0.1.3 deb unpacks: ten of ten (Installers).
 
+Phase C made it fourteen runs (8 December 2026). Four are new: the waiting
+edits kept in a file — the desktop's two dialogs replaced by answers of the
+check's — and brought back once the data was removed, pending again and
+sent; a start by the system, signed out, which shows its window at once; a
+start by the system, signed in, which works on without a window — open
+from the tray —; and the switch, on an installed companion alone: the entry
+is as a desktop reads it, honours `Hidden=true` written into it, and is
+gone once the switch is off. Every shell the check starts gets an
+`XDG_CONFIG_HOME` of its own, so no run touches a desktop's autostart
+entries. The runs found two faults in the window, each fixed with a unit
+test: a choice's sentence was never shown — the one that says how many
+edits were kept, and where, was returned and dropped —, and the switch's
+checkbox waited for the main process's answer, which undid a click's check
+for a moment. From the checkout: thirteen pass, and the switch's run is
+skipped, for it needs an installed companion. On a deb of this code, built
+here and unpacked: fourteen of fourteen. The whole suite — 37 files, 500
+tests — passes under Electron's Node too.
+
+By hand the same day, each against an agent or a shell of a script's own,
+over a directory and a port of its own:
+
+- the refusal: a stand-in of a script's, asked by an agent of its own,
+  answered 403 to one table and passed the rest on to the development
+  stack's proxy. One line in the agent's log, one ask of the refused table
+  in six minutes and a half, and the status saying `refused` with the
+  table's name;
+- the real QGIS, against an agent synced up to date first: every check
+  passed — it reads, moves a place, the server's row arrives, and it moves
+  the place back —, and after it the sync is up to date with no error and
+  no edit waiting;
+- the packaged companion, started as its entry starts it, over directories
+  of a script's — `XDG_CONFIG_HOME` and `XDG_DATA_HOME` on scratch, so that
+  neither its entry nor its data could be the owner's; `--hidden`, signed
+  out —: its window is there; turned on from the window, the switch writes
+  an entry that `desktop-file-validate` accepts, and turned off, the entry
+  is gone. Signed in and started by the system was run by the check alone,
+  for a sign-in opens the browser of whoever sits at the machine;
+- ending an agent: six agents of six, started by hand against the
+  development stack, ended on SIGTERM in about a second, each logging
+  "shutting down" — SIGTERM to the agent itself. Such an agent has started
+  itself again as a child (Run), and the process a script holds only waits
+  for it: the scripts of this day did so three times before they were
+  right, and the agents stayed on the port — seen in the list of processes
+  at the end, and ended by hand.
+
 ## Layout
 
 ```text
 src/agent/     the agent — main.ts is the entry point; protocol.ts and control.ts speak to the shell;
-               overview.ts reads what a data directory holds, localData.ts inspects and removes it
+               overview.ts reads what a data directory holds, localData.ts inspects and removes it,
+               diagnostics.ts reads what the sync committed,
+               keptEdits.ts lists the waiting edits for a file and reads one
 src/main/      the Electron main process: the supervisor, the identity, the vault, the tray, the window, the log, the bridge;
-               dataRemoval.ts starts the agent's one run over the data directory; state.ts puts the agent's state into words, and decides the language once per process
+               dataRemoval.ts starts the agent's one run over the data directory; state.ts puts the agent's state into words, and decides the language once per process;
+               keptFile.ts writes and reads the file of kept edits,
+               diagnostics.ts writes the report for support,
+               startUp.ts is the start with the computer
 src/renderer/  the window (React, plain CSS); texts.ts has every word in English, texts.de.ts, texts.fr.ts and texts.it.ts the same in full; remember.ts the one thing the window keeps between its starts
 src/shared/    generated: the files `npm run sync-sql` mirrors here. Never edited by hand
 build/         the icons, from the application's rose (scripts/icons.py); the desktop entry a checkout puts
@@ -918,8 +1086,10 @@ process the state in words and the bridge (the same two hold it).
   noted); on macOS and on Windows the way with Google came, before the web
   app's deploy, to the app's sign-in page and no further, and since the
   deploy to "signed in" — then no agent ("Installed by hand", below).
-  Firefox and Safari by a script, and the whole way on macOS and on
-  Windows — the agent up, a GIS connected —, are still to see.
+  Firefox and Safari by a script, and the whole way on Windows — the agent
+  up, a GIS connected —, are still to see. On macOS, with
+  `companion-v0.1.3`: "works fine", the owner's words; whether a GIS was
+  connected is not said.
 - Removing the local database from the window is built, and was run by the
   shell's check; not yet by a person's hand, with a GIS connected while it
   happens.
@@ -969,8 +1139,12 @@ process the state in words and the bridge (the same two hold it).
   released line put back. With the fix, all ten runs pass. Found on the
   way: the check still said the companion was 0.0.1 — its pin went stale
   with the release, for no workflow runs it; it reads the package's
-  version since. `companion-v0.1.1` carries it (Installers). Still to do:
-  the agent up by the owner's hand on macOS and on Windows since.
+  version since. `companion-v0.1.1` carries it (Installers). With
+  `companion-v0.1.3`, the evening of the same day, by the owner's hand: on
+  Linux over the data of before — read off this machine: installed at
+  22:38, the agent listening 1.9 seconds after the start, 0.1.1's layers
+  dropped and a subproject's made —, and on the Mac: "works fine on Linux
+  and Mac". Still to do: the agent up by the owner's hand on Windows since.
 - **Signing and notarization**: there are no accounts yet. The
   configuration keeps the places — the identity, the certificate, the
   notarization —, and until then Windows shows SmartScreen's warning and
@@ -989,22 +1163,53 @@ process the state in words and the bridge (the same two hold it).
   by the owner on macOS the same day ("it tells me of new download"); on
   Windows and on Linux still to see. With `companion-v0.1.2` published,
   the installed 0.1.1 companions say so at their next ask — on no system
-  seen yet.
+  seen yet. With `companion-v0.1.3` published, the owner updated Linux and
+  the Mac the same evening; whether the window's line said so first is not
+  said.
 - **The tray on macOS**: its image is the menu bar's size since 7 December
   2026 — by the owner's eye too large with `companion-v0.1.1`, nearly three
   times the bar's height (The shell). Made here under Electron and looked
   at in the pictures it gives; `companion-v0.1.2` carries it; by the
-  owner's eye since, still to see.
+  owner's eye with `companion-v0.1.3`, the same evening: "good now".
 - **A layer per subproject**: made on 7 December 2026, by the owner's word
   from Windows — `apflora_migrated_populations` was offered, one layer for
   every species (Connect a GIS); `companion-v0.1.2` carries it. Measured
   here with 586 subprojects and 32,000 places, in a database of a script's;
   the real QGIS's browser lists the 1,178 views such a database has — in
   11 seconds, every layer looked at loading —, against a database of a
-  script's too. By the owner's hand, on the owner's account — every species
-  of `apflora_migrated`, more than a thousand in the browser's list, which
+  script's too. By the owner's hand with `companion-v0.1.3`, on Linux and
+  on the Mac: "works fine" — with what those machines' data hold; on this
+  Linux machine's, five subprojects. With every species of
+  `apflora_migrated` — more than a thousand in the browser's list, which
   has no way to look for one: whether that needs a search, the owner's use
   will say —, still to see.
+- **Phase C, the companion's side** (proposal, §12 C; Status): built on
+  8 December 2026; not released. Not seen by a person: the switch and the
+  start by the system on macOS and on
+  Windows — there the login item is Electron's, and on macOS it may
+  silently not take while the app is unsigned, as its documentation says;
+  on Linux both were run by the check and by hand. The two dialogs — where
+  a file of kept edits is written, and which one is brought back — were
+  played by the check, the desktop's answers replaced. An uninstall leaves
+  the Linux autostart entry and the Windows login item: the installers
+  have no hook for it. The refusal was run by hand on the agent's side
+  alone, against a stand-in of a script's; the badge "Update needed" is
+  rendered by the unit tests, and was not seen in a window against a real
+  refusal.
+- **The narrowing of the download** (proposal, §8) is not built: it
+  changes the auth server's check of every shape, the web application's
+  own sync included, and needs a deploy of the backend. A plan of its own
+  comes first; what it buys is to be seen on the production log first.
+- **The docs page and the tile** (Installers): built on the branch
+  `feat/desktop-gis-page`, not merged. Their links go to
+  `releases/latest/download/<file>`, which leads nowhere while every
+  release is a pre-release; they go in with the first regular release. The
+  page's fourth step departs from the
+  proposal's outline (§14): no choosing of projects yet. Seen in a real
+  browser by a script's screenshots — the home page's tile and the page,
+  on a desktop's width and on a phone's, in German and in English; the
+  words of page, tile and window in German, French and Italian are the
+  owner's to read.
 - **What ships**: Electron with every language it comes with; the packages
   under Apache-2.0 and MIT, and PostGIS under GPL-2.0-or-later, inside
   `@electric-sql/pglite-postgis` — for the owner to look at before a

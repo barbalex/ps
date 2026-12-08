@@ -1738,11 +1738,11 @@ signed. Installed by the owner on 7 December 2026, on all three systems
   exists`, the layers of 0.1.1 dropped and a subproject's made, listening
   2.1 seconds after the start. The shell's check on the extracted app:
   ten of ten.
-- **Not yet.** The agent up by the owner's hand on macOS and on Windows,
-  since the fix — `companion-v0.1.1` carries it; the tray's image on a Mac
-  as sized for the menu bar since, by the owner's eye — `companion-v0.1.2`
-  carries it —; the layers per subproject by the owner's hand, in the same
-  release; the rpm, installed by nobody; signing and notarization;
+- **Not yet.** The agent up by the owner's hand on Windows, since the fix
+  — `companion-v0.1.1` carries it; on macOS it came up with
+  `companion-v0.1.3`, by the owner's hand, and the tray's image was "good
+  now" to the same eye; the layers per subproject with every species by the
+  owner's hand; the rpm, installed by nobody; signing and notarization;
   "update needed" when the server refuses a shape, for the server sends no
   marker for it yet; and the line about a newer companion in the window by
   anyone's eye — it was there to see on the owner's Linux for a while, with
@@ -1762,6 +1762,80 @@ for claiming ArcGIS Pro: ten steps for a person who knows ArcGIS Pro and
 nothing of this project, what to write down at each, and what to send back.
 It needs the Windows installer — made since part 4, by the repository's
 workflow — and a test account.
+
+**State of phase C, the companion's side (2026-12-08).** Four of the five
+parts, built in `companion/` and run on Linux against the development
+stack. The fifth, the narrowing of the download (§8), is left for a plan of
+its own: it changes the auth server's check of every shape — the web
+application's own sync goes through it too —, it needs a deploy of the
+backend, and what it buys is to be seen on the production log first.
+
+- **"Update needed" when the server refuses a shape.** A 403 from
+  `/auth/electric/check` means one thing: the companion asks for a table in
+  a form the server's shape definitions do not allow — a companion out of
+  step with the server. Since, one refusal ends the attempt for good —
+  every stream unsubscribed, the retry timer cleared, nothing subscribed
+  again; before, the refused stage was tried anew every five minutes. The
+  status says `sync.refused: { table }`; the window's badge says **Update
+  needed** in red, and the line under it names the table and ends with the
+  way to the newest release. Run by hand against a stand-in of a script's
+  here, which answered 403 to one table: one line in the agent's log, one
+  ask of that table, none again in six minutes and a half.
+- **Diagnostics for support** (§10). "Copy diagnostics" in the window puts
+  a report on the clipboard, in English whatever the window speaks:
+  versions, platform, installed or a checkout, the state, the sign-in,
+  whether the companion starts with the computer, the sync — its stages,
+  the cursors, the last apply, the errors by kind with the last one's
+  words, the refusal —, the rows of every table, the edits' counts, the
+  connections, the data's size, and the last hundred lines of the log. No
+  token, no geometry and no row is in it: counts and positions only, and
+  what looks like a token or a position anywhere — in an error's words, in
+  the log's end — is masked.
+- **The waiting edits, kept in a file and brought back** (§10). There is
+  no `workspace` in what the companion syncs: the local work is the outbox,
+  and these are its pending and refused edits. "Keep them in a file" writes
+  them where the desktop is asked to — table, row, state, the server's
+  words, when it was made, the `updated_at` of the row it was made over,
+  the geometry as GeoJSON —, written in one step. "Bring edits back from a
+  file…" reads such a file strictly, for PostGIS takes broken GeoJSON
+  without a word: a one-point line is taken, letters for coordinates become
+  `POINT(0 0)`. The reader itself refuses what is no geometry and counts
+  it; what it takes waits again as pending with its base — a refused edit
+  too, for the server decides anew. Where removing the local data would
+  lose edits, the ask offers the file first.
+- **Start with the computer** (§6). Off by default, and offered to an
+  installed companion alone. Linux: an XDG autostart entry,
+  `~/.config/autostart/ps-gis-companion.desktop`, with
+  `Exec="<the running executable>" --hidden`, which honours what a desktop
+  writes into it to turn an entry off. macOS and Windows: the login item,
+  through Electron. A start by the system — `--hidden` on the command line,
+  on macOS `wasOpenedAtLogin` — leaves the window closed where there is a
+  tray and a sign-in is kept; where nobody is signed in, the window opens.
+  By hand on the unpacked deb, over directories of a script's: started as
+  the entry starts it and signed out, the window is there; the switch
+  writes an entry that `desktop-file-validate` accepts, and turned off, it
+  is gone.
+- **The docs page and the tile** (§14): `docs/docsMd/desktop-gis_{de,en,fr,
+  it}.md`, one sentence on the page about publishing, and a card after
+  "Zeitmaschine" on the home page. Built, and seen in a browser; on the
+  branch `feat/desktop-gis-page`, not merged until the first regular
+  release — their links go to `releases/latest/download/<file>`, which
+  leads nowhere while every release is a pre-release.
+- **Found by the runs.** The window ignored the sentence a choice returned
+  — "… kept in …" was never shown —, and the switch's checkbox waited for
+  the main process's answer, which undid a click's check for a moment. Both
+  are fixed, with a test. The shell's check has fourteen runs since, and
+  its allowlist of the window's calls seventeen. And one of a script's, not
+  of the agent's: an agent started by hand against the development stack
+  starts itself again as a child, and scripts that ended the process they
+  had started left three agents on their port — seen in the list of
+  processes at the end, ended by hand; the scripts end the child since.
+- **Not claimed.** The switch and the start by the system on macOS and on
+  Windows are the owner's to see; on macOS the login item may silently not
+  take while the app is unsigned, as Electron's documentation says. An
+  uninstall leaves the Linux entry and the Windows login item, for the
+  installers have no hook for it. The page's fourth step departs from
+  §14's outline: no choosing of projects yet.
 
 ### D. Later, on demand
 
@@ -2107,6 +2181,21 @@ result. The estimates are judgments.
 
 ## History
 
+- **2026-12-08, phase C, the companion's side: four of the five parts,
+  built and run on Linux** (§12, "State of phase C"). "Update needed" where
+  the server refuses a shape; diagnostics for support; the waiting edits
+  kept in a file and brought back; the companion starting with the
+  computer — and the docs page with the tile on the home page, built and
+  waiting for the first regular release. The narrowing of the download is
+  left for a plan of its own. Run: the package's suite, 500 tests, under
+  Electron's Node too; the shell's check, fourteen runs — from the
+  checkout, where the one that needs an installed companion is skipped, and
+  all fourteen on a deb of this code; by hand, the refusal against a
+  stand-in of a script's — one line in the log, one ask, nothing again in
+  six minutes and a half —, the real QGIS, and the packaged companion
+  started as its entry starts it. The check found two faults in the window,
+  both fixed with a test. The switch and the start by the system were seen
+  on macOS and on Windows by nobody.
 - **2026-12-07, the same night: the fourth pre-release, `companion-v0.1.3`**,
   for the start over an earlier companion's database and for the shell's
   check asking the stack before it starts. Read here, none of it installed:
@@ -2116,7 +2205,10 @@ result. The estimates are judgments.
   0.1.2 companion find 0.1.3 on every system. The agent as shipped opened a
   directory that the agent of 0.1.1 had synced — `schema: exists`, the
   layers of a subproject made, listening 2.1 seconds after the start —, and
-  the shell's check passed on the extracted app, ten of ten.
+  the shell's check passed on the extracted app, ten of ten. By the owner's
+  hand the same night: installed on Linux over the data of before and on
+  the Mac — "works fine on Linux and Mac"; the tray's image on the Mac
+  "good now".
 - **2026-12-07, the same evening: 0.1.2 did not start on a database that
   0.1.1 had made.** By the owner's hand, on Linux: `cannot change name of
   view column "level" to "subproject_id"`. The three views the layers read
