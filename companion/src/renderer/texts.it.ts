@@ -1,5 +1,5 @@
 import type { EditTable } from '../agent/protocol.ts'
-import { GIS_SCHEMA } from './format.ts'
+import { GIS_SCHEMA, layersDone, saidLayers } from './format.ts'
 import { TESTERS_GUIDES } from './guides.ts'
 import type { Texts } from './texts.ts'
 
@@ -90,17 +90,45 @@ export const it: Texts = {
   keepIt: 'Conserva',
   discarded: 'La modifica rifiutata è stata scartata.',
 
+  /** le modifiche in attesa, conservate in un file e riportate da un file (proposta, §10) */
+  keepEdits: 'Conservale in un file',
+  bringEdits: 'Riporta modifiche da un file…',
+  /** cosa è stato conservato, e dove — aspettano ancora qui: conservare non è rimuovere */
+  keptEdits: (count: number, path: string) =>
+    `${count} modific${count === 1 ? 'a conservata' : 'he conservate'} in ${path}. ${count === 1 ? 'Aspetta' : 'Aspettano'} ancora qui di essere inviat${count === 1 ? 'a' : 'e'}.`,
+  keptNothing: 'Non c’è nulla da conservare.',
+  /** cosa è tornato da un file: aspetta di essere inviato di nuovo — e cosa non si è potuto leggere */
+  broughtBack: ({ kept, broken }: { kept: number; broken: number }) =>
+    [
+      kept === 0 ?
+        'Nessuna modifica è stata riportata.'
+      : `${kept} modific${kept === 1 ? 'a è stata riportata — aspetta' : 'he sono state riportate — aspettano'} di essere inviat${kept === 1 ? 'a' : 'e'}.`,
+      broken === 0 ? null : (
+        `${broken} modific${broken === 1 ? 'a non si è potuta leggere ed è stata' : 'he non si sono potute leggere e sono state'} lasciat${broken === 1 ? 'a' : 'e'} da parte.`
+      ),
+    ]
+      .filter((part) => part !== null)
+      .join(' '),
+
   localData: 'Dati locali',
   localDataHolds: (size: string, projects: number, places: number) =>
     `${size} su questo computer — ${it.projects(projects)}, ${it.places(places)}`,
   dataOf: (whose: string) => `Questi sono i dati di ${whose}.`,
-  projectCounts: (subprojects: number, places: number) =>
-    `${it.subprojects(subprojects)}, ${it.places(places)}`,
+  projectCounts: (subprojects: number, places: number, chosen: number | null) =>
+    [
+      it.subprojects(subprojects),
+      it.places(places),
+      // quanti di questi il GIS offre (l’insieme di lavoro) — niente da scegliere dove un progetto non ne ha
+      ...(subprojects === 0 ?
+        []
+      : [chosen === null ? it.allInGis : it.chosenInGis(chosen, subprojects)]),
+    ].join(', '),
   removeData: 'Rimuovi i dati locali…',
   removeAsk: (whose: string | null) =>
     `${whose === null ? 'I dati locali' : `I dati di ${whose}`} vengono rimossi da questo computer: ogni progetto e ogni luogo, e le modifiche che il server non ha ancora accettato.`,
+  /** cosa si perde con la rimozione — il modo di conservarlo è detto subito dopo, nella richiesta */
   removeLoses: (count: number) =>
-    `${count} modific${count === 1 ? 'a' : 'he'} che il server non ha accettato ${count === 1 ? 'va' : 'vanno'} ${count === 1 ? 'persa' : 'perse'} con la rimozione: copia ${count === 1 ? 'la sua' : 'la loro'} geometria prima sotto «Modifiche».`,
+    `${count} modific${count === 1 ? 'a' : 'he'} che il server non ha accettato ${count === 1 ? 'va' : 'vanno'} ${count === 1 ? 'persa' : 'perse'} con la rimozione.`,
   removeAnew: 'Il compagno scarica di nuovo i tuoi dati.',
   removeKeeps:
     'Resti connesso. Un programma GIS connesso a questo database perde la connessione.',
@@ -108,6 +136,64 @@ export const it: Texts = {
   removeDiscarding: (count: number) =>
     `Rimuovi, scartando ${count} modific${count === 1 ? 'a' : 'he'}`,
   removed: 'I dati locali sono stati rimossi.',
+  /** la richiesta, dove delle modifiche andrebbero perse: prima il file — il desktop dice dove */
+  removeKeepFirst: 'Conservale prima in un file',
+  /** …e dove nessun agente serve, quindi da qui non si può conservare nulla */
+  removeKeepHow: (signedIn: boolean) =>
+    signedIn ?
+      'Per conservarle in un file, avvia prima l’agente.'
+    : 'Per conservarle in un file, accedi prima.',
+
+  /** l’insieme di lavoro: quali sottoprogetti di un progetto il GIS offre (agent/workingSet.ts) — in apflora un sottoprogetto è una specie. Nulla viene scaricato di meno: le righe restano, i layer sono meno */
+  allInGis: 'tutti nel GIS',
+  chosenInGis: (chosen: number, of: number) => `${chosen} di ${of} nel GIS`,
+  /** il pulsante accanto a un progetto nella carta dei dati locali, dove un agente serve */
+  chooseSubprojects: 'Scegli i sottoprogetti…',
+  /** cosa significa una scelta: detto nella selezione, sotto quanto incollato */
+  choiceWhat:
+    'Il GIS offre solo i layer dei sottoprogetti scelti. I layer degli altri lo lasciano — un progetto QGIS che li ha salvati li perde finché non vengono scelti di nuovo. Nulla viene cancellato e le modifiche vengono inviate comunque.',
+  /** la selezione dei sottoprogetti di un progetto (SubprojectPicker.tsx) */
+  readingSubprojects: 'Lettura dei sottoprogetti…',
+  inTheGis: 'Sottoprogetti nel GIS',
+  search: 'Cerca per nome',
+  noneFound: 'Nessun sottoprogetto di questo progetto si chiama così.',
+  chooseAll: 'Tutti',
+  chooseNone: 'Nessuno',
+  /** …di quelli che la ricerca elenca */
+  chooseFound: (count: number) => `Scegli i ${count} trovati`,
+  /** la via per una lista di nomi — una lista di specie: incollata, uno per riga, ognuno riconosciuto sul nome intero */
+  pasteNames: 'Incolla dei nomi, uno per riga',
+  chooseThem: 'Sceglierli',
+  pasted: (found: number, notFound: string[]) =>
+    [
+      `${found} sottoprogett${found === 1 ? 'o scelto' : 'i scelti'}.`,
+      notFound.length === 0 ?
+        null
+      : `${notFound.length === 1 ? 'Non trovato' : 'Non trovati'}: ${notFound.join(', ')}.`,
+    ]
+      .filter((part) => part !== null)
+      .join(' '),
+  chosenOf: (chosen: number, of: number) =>
+    `${chosen} di ${of} scelt${chosen === 1 ? 'o' : 'i'}`,
+  apply: 'Applica',
+  cancel: 'Annulla',
+  /** cosa è venuto da una scelta — l’avviso appena è fatta */
+  choiceMade: (what: {
+    chosen: number | null
+    of: number
+    dropped: number
+    created: number
+  }) =>
+    what.chosen === null ?
+      `Ogni sottoprogetto del progetto è di nuovo nel GIS${what.created === 0 ? '' : ` — ${layersDone(what.created, 'layer fatto', 'layer fatti')}`}.`
+    : `${what.chosen} di ${what.of} sottoprogetti nel GIS${saidLayers([
+        what.dropped === 0 ?
+          null
+        : layersDone(what.dropped, 'layer tolto', 'layer tolti'),
+        what.created === 0 ?
+          null
+        : layersDone(what.created, 'layer fatto', 'layer fatti'),
+      ])}.`,
 
   connections: 'Connessioni',
   inUse: (active: number, max: number, queued: number) =>
@@ -143,7 +229,7 @@ export const it: Texts = {
     ['Le caselle di spunta', 'come sono'],
   ],
   layersHow:
-    'Un layer per progetto e livello del luogo, nominato come li nomina l’app: il progetto, poi il livello, poi la forma — apflora_populations_points, apflora_population_actions_points, apflora_population_checks_points. Le aree dei progetti sono projects.',
+    'Un layer per progetto, sottoprogetto e livello del luogo, nominato come li nomina l’app: il progetto, poi il sottoprogetto, poi il livello, poi la forma — apflora_migrated_abies_alba_mill_populations_points, apflora_migrated_abies_alba_mill_population_actions_points, apflora_migrated_abies_alba_mill_population_checks_points. Le aree dei progetti sono projects.',
   layersHere: 'I layer di questo database:',
   key: (column: string) => `chiave ${column}`,
   fromGis:
@@ -157,6 +243,14 @@ export const it: Texts = {
   resume: 'Riprendi la sincronizzazione',
   restart: 'Riavvia l’agente',
   openData: 'Apri la directory dei dati',
+
+  /** se il compagno si avvia con il computer — no per impostazione predefinita, scelta tua (proposta, §6) */
+  startWithComputer: 'Avvia con il computer',
+  /** cosa significa: il compagno lavora ad ogni accesso — senza farsi vedere, dove ha un’icona */
+  startWithComputerHow: (tray: boolean) =>
+    tray ?
+      'Ad ogni accesso il compagno si avvia e si sincronizza in background; la sua finestra resta chiusa e si apre dalla sua icona.'
+    : 'Ad ogni accesso il compagno si avvia in una finestra e si sincronizza.',
 
   signIn: 'Accedi',
   signingIn: 'Accesso in corso…',
@@ -179,6 +273,12 @@ export const it: Texts = {
   log: 'Log',
   nothingSaid: 'L’agente non ha ancora detto nulla.',
 
+  /** il rapporto per chi aiuta un utente (proposta, §10): copiato, mai mostrato */
+  copyDiagnostics: 'Copia la diagnostica per l’assistenza',
+  diagnosticsWhat:
+    'Versioni, lo stato della sincronizzazione e la fine del log — nessun token, nessuna geometria, nessun dato di una riga.',
+  diagnosticsCopied: 'La diagnostica è negli appunti.',
+
   about: (app: {
     version: string
     electron: string
@@ -192,4 +292,6 @@ export const it: Texts = {
   /** esiste una versione più recente di questa — una riga, con il collegamento al suo programma di installazione */
   updateReady: (version: string) => `Un aggiornamento è pronto: ${version}`,
   download: 'Scarica',
+  /** dove il server ha rifiutato una forma (shape) e non è nota una versione più recente: la via alle versioni del repository */
+  newestRelease: 'Versione più recente',
 }

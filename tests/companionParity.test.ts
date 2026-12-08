@@ -329,6 +329,17 @@ describe('the Electron main process', () => {
       'signOut',
       // the local data (phase B, part 3): what it holds, the edits, its removal
       'overview',
+      // the report for support (phase C)
+      'diagnostics',
+      // the waiting edits, kept in a file and brought back (phase C): the window names no path
+      'keepEdits',
+      'bringEdits',
+      // the working set: which of a project's subprojects the GIS offers — the
+      // window names the project and the subprojects by their ids
+      'subprojects',
+      'chooseSubprojects',
+      // whether the companion starts with the computer (phase C)
+      'startWithComputer',
       'discardEdit',
       'removeData',
       'quit',
@@ -486,17 +497,18 @@ describe('the gis views against the app', () => {
     `)
   }
 
-  /** the layers of the seed, as the database names them */
+  /** the layers of the seed, as the database names them: the project's, its subproject's, then the level's */
   const seededLayers = [
-    'test_project_population_actions_points',
-    'test_project_population_checks_points',
-    'test_project_populations_points',
+    'test_project_test_subproject_population_actions_points',
+    'test_project_test_subproject_population_checks_points',
+    'test_project_test_subproject_populations_points',
   ]
 
   /**
-   * What the names of the layers are made from: the projects' names and the
-   * levels' — ps_gis.layer and ps_gis.level_name read them, and a function's
-   * reads are not written down as a view's are.
+   * What the names of the layers are made from: the projects' names, the
+   * subprojects' and the levels' — ps_gis.layer and ps_gis.level_name read
+   * them, and fieldViews.ts joins the tables to name every layer at once; a
+   * function's or a query's reads are not written down as a view's are.
    */
   const namedFrom = (): Read[] => {
     const schema = read('companion', 'src', 'agent', 'sql', 'gis-schema.sql')
@@ -507,6 +519,19 @@ describe('the gis views against the app', () => {
     expect(levelName).toContain('FROM public.place_levels pl')
     expect(levelName).toContain('ORDER BY pl.place_level_id')
     expect(schema).toContain('FROM public.projects pr')
+    expect(schema).toContain('FROM public.subprojects s')
+    const generator = read('companion', 'src', 'agent', 'fieldViews.ts')
+    for (const of of ['c.project_id', 'r.project_id']) {
+      expect(generator).toContain(
+        `LEFT JOIN public.projects pr ON pr.project_id = ${of}`,
+      )
+    }
+    for (const of of ['c.subproject_id', 'r.subproject_id']) {
+      expect(generator).toContain(
+        `LEFT JOIN public.subprojects s ON s.subproject_id = ${of}`,
+      )
+    }
+    expect(generator).toContain('FROM public.place_levels')
     return [
       ...[
         ...new Set(
@@ -515,6 +540,8 @@ describe('the gis views against the app', () => {
       ].map((column) => ({ table: 'place_levels', column })),
       { table: 'projects', column: 'name' },
       { table: 'projects', column: 'project_id' },
+      { table: 'subprojects', column: 'name' },
+      { table: 'subprojects', column: 'subproject_id' },
     ]
   }
 
@@ -755,15 +782,15 @@ describe('the gis views against the app', () => {
     expect([...keyed.keys()].sort()).toEqual(['projects', ...seededLayers])
 
     // every layer of the schema, and no other, follows the rule the window
-    // states (texts.layersHow): a plain name — a project's, then its level's
-    // — that ends in one of the shapes the window knows; two that read alike
-    // differ by a number. And the key is the one the window names for the
-    // table, which the view edits
+    // states (texts.layersHow): a plain name — a project's, a subproject's,
+    // then its level's — that ends in one of the shapes the window knows; two
+    // that read alike differ by a number, 2 or more. And the key is the one
+    // the window names for the table, which the view edits
     const shape = `(${GIS_SHAPES.join('|')})`
     for (const [view, key] of keyed) {
       if (view !== 'projects') {
         expect(view, `gis.${view}`).toMatch(
-          new RegExp(`^[a-z0-9_]+_${shape}(_[2-9][0-9]*)?$`),
+          new RegExp(`^[a-z0-9_]+_${shape}(_(?:[2-9]|[1-9][0-9]+))?$`),
         )
         expect(view.length, `gis.${view}`).toBeLessThanOrEqual(63)
       }

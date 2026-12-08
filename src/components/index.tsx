@@ -234,6 +234,31 @@ export const Home = () => {
           <div className={styles.card}>
             <h3 className={styles.cardTitle}>
               <FormattedMessage
+                id="homeOwnGisTitle"
+                defaultMessage="Eigenes GIS"
+              />
+            </h3>
+            <FormattedMessage
+              id="homeOwnGisText"
+              defaultMessage="Bearbeite die Geometrien deiner Orte, Kontrollen und Massnahmen direkt in QGIS oder einem anderen GIS, mit deinen Rollen und Rechten. Die Daten liegen dazu als PostGIS-Datenbank auf deinem Computer, laufend synchronisiert. {anleitungUndDownload}"
+              values={{
+                anleitungUndDownload: (
+                  <Link
+                    to={'/docs/desktop-gis' as '/docs'}
+                    target="_blank"
+                  >
+                    <FormattedMessage
+                      id="homeOwnGisText.anleitungUndDownload"
+                      defaultMessage="Anleitung und Download"
+                    />
+                  </Link>
+                ),
+              }}
+            />
+          </div>
+          <div className={styles.card}>
+            <h3 className={styles.cardTitle}>
+              <FormattedMessage
                 id="homeWorkflowTitle"
                 defaultMessage="Wähle deine bevorzugte Arbeitsweise"
               />

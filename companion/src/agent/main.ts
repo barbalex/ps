@@ -49,18 +49,24 @@ import {
 import { caddyRootCert } from './caddy.ts'
 import { attachControl, type Control } from './control.ts'
 import { openDatabase, setupSchema } from './database.ts'
+import { diagnosticsOf } from './diagnostics.ts'
 import { dropArrivedEdits, countEdits, sendPendingEdits } from './edits.ts'
 import { syncFieldViews, type FieldViewsChange } from './fieldViews.ts'
 import { applyGisSchema } from './gis.ts'
 import { installGate } from './gate.ts'
+import { bringKeptEdits, keptEditsOf } from './keptEdits.ts'
 import { acquireLock } from './lock.ts'
 import { inspectData, removeData } from './localData.ts'
 import { discardEditsOf, overviewOf } from './overview.ts'
 import { packageDir } from './paths.ts'
-import type { AgentStatus, DataReport, Overview, ToParent } from './protocol.ts'
+import type { AgentStatus, DataReport, ToParent } from './protocol.ts'
 import { claimOwnership } from './ownership.ts'
 import { reconcileScope, type Pruned } from './scope.ts'
 import { startSync, type SyncOptions } from './sync.ts'
+import {
+  chooseSubprojects as chosenWith,
+  subprojectsOf as subprojectsIn,
+} from './workingSet.ts'
 
 const args = process.argv.slice(2)
 const has = (name: string) => args.includes(name)
@@ -262,6 +268,11 @@ const run = async (control: Control | null) => {
             `stage ${index + 1}/${of} applied in ${ms} ms (${tables} tables)`,
           ),
         onError: logSyncError,
+        // said for itself, once: the stream's error is logged too (above)
+        onRefused: ({ table }) =>
+          log(
+            `the server refused the data of ${table}: this companion asks for it in a form the server does not give — nothing is tried again. Update the companion`,
+          ),
       }
       // paused through the local protocol: no shape is read and no edit sent
       // until resumed — the database and the socket stay, so a GIS keeps its
@@ -318,6 +329,7 @@ const run = async (control: Control | null) => {
           lastError: sync.lastError,
           restarts: sync.restarts,
           retryAt: sync.retryAt,
+          refused: sync.refused,
         },
         gate: {
           waitingSince: gate.waitingSince,
@@ -450,11 +462,11 @@ const run = async (control: Control | null) => {
         wasApplied = false
         log('resumed')
       }
-      // the overview is a read, but through the gate like every statement of
-      // the agent's — and a GIS client that keeps a read open holds it there.
-      // It has its time: the commands queue one after the other, and a pause
-      // or a stop must not wait behind it
-      const overview = async (): Promise<Overview> => {
+      // a read, but through the gate like every statement of the agent's —
+      // and a GIS client that keeps a read open holds it there. It has its
+      // time: the commands queue one after the other, and a pause or a stop
+      // must not wait behind it
+      const withinLimit = <T>(read: () => Promise<T>): Promise<T> => {
         let timer: ReturnType<typeof setTimeout> | undefined
         const limit = new Promise<never>((_, reject) => {
           timer = setTimeout(
@@ -467,11 +479,24 @@ const run = async (control: Control | null) => {
             OVERVIEW_LIMIT_MS,
           )
         })
-        try {
-          return await Promise.race([overviewOf(db, dataDir), limit])
-        } finally {
-          clearTimeout(timer)
+        return Promise.race([read(), limit]).finally(() => clearTimeout(timer))
+      }
+      const overview = () => withinLimit(() => overviewOf(db, dataDir))
+      // the sync as it is now: one started anew on resuming
+      const diagnostics = () => withinLimit(() => diagnosticsOf(db, sync))
+      // the edits that wait, for a file; and a file's, brought back
+      const exportEdits = () =>
+        withinLimit(() => db.transaction((tx) => keptEditsOf(tx)))
+      const importEdits = async (text: string) => {
+        // a round that is sending now finishes that batch; what comes back
+        // is sent with the next
+        await inFlight
+        const brought = await withinLimit(() => bringKeptEdits(db, text))
+        if (brought.kept > 0 || brought.broken > 0) {
+          const unread = brought.broken > 0 ? `, ${brought.broken} could not be read` : ''
+          log(`${brought.kept} edit(s) brought back from a file${unread}`)
         }
+        return brought
       }
       const discardEdits = async (ids: string[]) => {
         // a round that is sending now finishes that batch; it does not touch
@@ -480,13 +505,42 @@ const run = async (control: Control | null) => {
         const gone = await db.transaction((tx) => discardEditsOf(tx, ids))
         if (gone > 0) log(`${gone} refused edit(s) discarded from the window`)
       }
+      // the working set (workingSet.ts): the subprojects read through the
+      // gate like the overview; a choice is written and the layers brought in
+      // line in one transaction of the agent's — not under the overview's
+      // limit, for a choice that is written must not be answered as refused
+      const subprojectsOf = (projectId: string) =>
+        withinLimit(() =>
+          db.transaction((tx) => subprojectsIn(tx, projectId)),
+        )
+      const chooseSubprojects = async (
+        projectId: string,
+        ids: string[] | null,
+      ) => {
+        // a round that is under way ends first: the choice's follows it
+        await inFlight
+        const chosen = await chosenWith(db, projectId, ids)
+        log(
+          `working set: ${
+            chosen.chosen === null ?
+              'every subproject in the GIS again'
+            : `${chosen.chosen} subproject(s) in the GIS`
+          } — ${chosen.dropped} view(s) dropped, ${chosen.created} created`,
+        )
+        return chosen
+      }
       control?.serve({
         status: statusNow,
         pause,
         resume,
         stop: shutDown,
         overview,
+        diagnostics,
+        exportEdits,
+        importEdits,
         discardEdits,
+        subprojectsOf,
+        chooseSubprojects,
       })
       void tick()
 
@@ -505,11 +559,16 @@ const run = async (control: Control | null) => {
   if (diedSignedOut !== null) throw new SignedOut(diedSignedOut)
 }
 
+// more views than this at once — a working set chosen, or widened: then the
+// count is said, and not every name
+const MANY_VIEWS = 20
+
 // the typed views change when the app's fields do, and when its projects and
 // levels do; on most rounds they do not
 function logFieldViews(change: FieldViewsChange) {
   const say = (verb: string, views: string[]) => {
-    if (views.length > 0) log(`${views.join(', ')} ${verb}`)
+    if (views.length > MANY_VIEWS) log(`${views.length} views ${verb}`)
+    else if (views.length > 0) log(`${views.join(', ')} ${verb}`)
   }
   say('created', change.created)
   say('gained columns', change.extended)

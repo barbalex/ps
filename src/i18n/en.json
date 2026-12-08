@@ -1881,6 +1881,11 @@
   "offlineMapsIncompleteTitle": "Download incomplete",
   "offlineMapsIncompleteBody": "{failed} tiles of «{name}» are missing. Check the connection and refresh the map.",
   "wmsInfoNeedsConnection": "Info from WMS layers needs a connection",
+  "wmsZoomNoExtent": "{layer}: No usable map extent is saved. Fetch the WMS capabilities again.",
+  "wmsZoomLegacyExtent": "{layer}: The saved map extent is from an older app version. If the layer is not visible, fetch the WMS capabilities again and zoom to the layer once more.",
+  "wmsLayerDisplayOnly": "{layer}: The map service displays this layer but does not provide feature details on click.",
+  "mapInfoHitIdOnly": "Feature {id} found. The map service returned no further details about this feature.",
+  "mapInfoHitOnly": "Feature found. The map service returned no further details about this feature.",
   "offlineMapsLayerNotReadable": "This provider does not let the app read its tiles. It cannot be downloaded; on the map the layer stays visible.",
   "offlineMapsIncompleteBodyFeatures": "{failed} tiles or features of «{name}» are missing. Check the connection and refresh the map.",
   "offlineMapsCounting": "counting…",
@@ -1909,5 +1914,8 @@
   "settings.desktopCompanions.cancel": "Cancel",
   "settings.desktopCompanions.signOutConfirm": "Sign out companion",
   "settings.desktopCompanions.pleaseWait": "Please wait...",
-  "filePreviewMicrosoftViewerNote": "Microsoft's online service shows this document. To do so it receives the file's URL and downloads it. That works online only."
+  "filePreviewMicrosoftViewerNote": "Microsoft's online service shows this document. To do so it receives the file's URL and downloads it. That works online only.",
+  "homeOwnGisTitle": "Use your own GIS",
+  "homeOwnGisText": "Edit the geometries of your places, checks and actions directly in QGIS or another GIS, with your roles and permissions. Your data sits on your computer as a PostGIS database, kept synchronized. {anleitungUndDownload}",
+  "homeOwnGisText.anleitungUndDownload": "Guide and download"
 }

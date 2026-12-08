@@ -1,6 +1,6 @@
 # Publier des couches pour un SIG
 
-_Dernière mise à jour : 2 décembre 2026_
+_Dernière mise à jour : 8 décembre 2026_
 
 ---
 
@@ -29,3 +29,4 @@ Une couche peut être publiée plusieurs fois. Chaque publication est sa propre 
 - Les modifications de tes données atteignent le SIG au prochain chargement.
 - Supprimer une couche supprime aussi ses publications. Tu es demandé avant.
 - Publier fonctionne aussi hors ligne : la collection est fournie dès que la modification est synchronisée.
+- Tu préfères lire les données directement dans une base sur ton ordinateur et y modifier les géométries ? Le chemin s'y trouve sous [Utiliser votre propre SIG](/docs/desktop-gis).

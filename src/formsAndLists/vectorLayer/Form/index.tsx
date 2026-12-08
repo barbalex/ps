@@ -1,4 +1,5 @@
 import { useIntl } from 'react-intl'
+import { useParams } from '@tanstack/react-router'
 
 import { vectorLayerTypeOptions } from '../../../modules/constants.ts'
 import { TextFieldInactive } from '../../../components/shared/TextFieldInactive.tsx'
@@ -42,6 +43,7 @@ export const VectorLayerForm = ({
   from,
 }: Props) => {
   const { formatMessage } = useIntl()
+  const { projectId } = useParams({ strict: false })
   const nameLabel = formatMessage({ id: 'XkV5yZ', defaultMessage: 'Name' })
   const designationLabel = formatMessage({
     id: 'Fl3jPw',
@@ -78,6 +80,8 @@ export const VectorLayerForm = ({
             name="wfs_service_id"
             labelField="url"
             table="wfs_services"
+            where="project_id = $1"
+            params={[row.project_id ?? projectId ?? null]}
             filterable={true}
             value={row.wfs_service_id ?? ''}
             orderBy="url"

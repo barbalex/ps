@@ -1,4 +1,5 @@
 import { useIntl } from 'react-intl'
+import { useParams } from '@tanstack/react-router'
 
 import { TextField } from '../../../components/shared/TextField.tsx'
 import { TextFieldInactive } from '../../../components/shared/TextFieldInactive.tsx'
@@ -27,6 +28,7 @@ export const WmsLayerForm = ({
   // TODO: implement later
   const isOffline = false
   const { formatMessage } = useIntl()
+  const { projectId } = useParams({ strict: false })
 
   return (
     <>
@@ -38,6 +40,8 @@ export const WmsLayerForm = ({
         name="wms_service_id"
         labelField="url"
         table="wms_services"
+        where="project_id = $1"
+        params={[row.project_id ?? projectId ?? null]}
         filterable={true}
         value={row.wms_service_id ?? ''}
         orderBy="url"

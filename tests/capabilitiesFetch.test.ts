@@ -49,9 +49,10 @@ const wmsCapabilities = {
       Layer: [
         {
           Name: 'test.wms.one',
-          Title: 'One',
+          Title: "Forester's districts",
           queryable: true,
           CRS: ['EPSG:4326'],
+          BoundingBox: [{ crs: 'EPSG:4326', extent: [46.79, 8.87, 47.18, 9.26] }],
         },
         {
           Name: 'test.wms.two',
@@ -189,6 +190,13 @@ describe('getWmsCapabilitiesData', () => {
     expect(
       await layerNames('wms_service_layers', 'wms_service_id', WMS_SERVICE),
     ).toEqual(['test.wms.one', 'test.wms.two'])
+    expect((await db.query(
+      `SELECT label, extent FROM wms_service_layers WHERE wms_service_id = $1 AND name = 'test.wms.one'`,
+      [WMS_SERVICE],
+    )).rows).toEqual([{
+      label: "Forester's districts",
+      extent: { xMin: 8.87, yMin: 46.79, xMax: 9.26, yMax: 47.18, axisOrder: 'lon-lat' },
+    }])
 
     // exactly one insertMany operation was queued, not one per racer
     const queuedLayerOps = store

@@ -5,9 +5,11 @@ import type {
   DataReport,
   EditView,
   LayerView,
+  SubprojectView,
 } from '../agent/protocol.ts'
 import type { LogLine } from '../main/logs.ts'
 import { CONNECTION, clock, inSeconds, sizeOf } from './format.ts'
+import { SubprojectPicker } from './SubprojectPicker.tsx'
 import { texts } from './texts.ts'
 
 /**
@@ -109,6 +111,8 @@ export const Edits = ({
   onCopy,
   onAskDiscard,
   onKeep,
+  onKeepFile,
+  onBringEdits,
   onDiscard,
 }: {
   status: AgentStatus
@@ -121,6 +125,10 @@ export const Edits = ({
   onCopy(edit: EditView): void
   onAskDiscard(edit: EditView): void
   onKeep(): void
+  /** the edits that wait are kept in a file — asked where by the main process */
+  onKeepFile(): void
+  /** edits are brought back from a file — asked which by the main process */
+  onBringEdits(): void
   onDiscard(edit: EditView): void
 }) => {
   const { edits: counts, paused } = status
@@ -130,6 +138,8 @@ export const Edits = ({
     0,
     counts.pending + counts.sent + counts.rejected - listed.length,
   )
+  // what the server has not accepted yet is the user's work: it can be kept
+  const unsent = counts.pending + counts.rejected
   return (
     <Card
       title={texts.edits}
@@ -209,6 +219,27 @@ export const Edits = ({
         </ol>
       )}
       {more > 0 && <p className="muted">{texts.moreEdits(more)}</p>}
+      {/* what the server has not accepted is kept in a file by hand, and
+          brought back by hand (proposal, §10) — the way back is offered
+          always, for nothing needs to wait here to bring something back */}
+      <div className="edit__choices edits__file">
+        {unsent > 0 && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onKeepFile}
+          >
+            {texts.keepEdits}
+          </button>
+        )}
+        <button
+          type="button"
+          disabled={busy}
+          onClick={onBringEdits}
+        >
+          {texts.bringEdits}
+        </button>
+      </div>
     </Card>
   )
 }
@@ -216,27 +247,55 @@ export const Edits = ({
 /**
  * What is on this computer — the proposal's "see the projects being synced",
  * and the deliberate removal of the data (§6): asked in the card itself, for
- * the edits the server has not accepted are the user's work.
+ * the edits the server has not accepted are the user's work. And of each
+ * project how many of its subprojects the GIS offers — the working set
+ * (agent/workingSet.ts), chosen here where an agent serves.
  */
 export const LocalData = ({
   overview,
   mine,
   signedIn,
+  canKeep,
+  canChoose,
+  picking,
+  subprojects,
   asking,
   busy,
   onAsk,
   onKeep,
+  onKeepFile,
+  onPick,
+  onChoose,
+  onClosePicker,
   onRemove,
 }: {
   overview: DataReport | null
   /** whether it is the signed-in user's own data */
   mine: boolean
   signedIn: boolean
+  /** whether an agent serves: only then can the waiting edits be kept in a file */
+  canKeep: boolean
+  /** whether an agent serves: only then can a project’s subprojects be chosen for the GIS */
+  canChoose: boolean
+  /** the project whose subprojects are being chosen — its picker is open; null where none is */
+  picking: string | null
+  /** their list as the agent gives it; null while it is read, or where none is picked */
+  subprojects: SubprojectView[] | null
   /** whether the removal is asked about */
   asking: boolean
   busy: boolean
   onAsk(): void
   onKeep(): void
+  /** the waiting edits are kept in a file — asked where by the main process */
+  onKeepFile(): void
+  /** the picker of a project’s subprojects opens */
+  onPick(projectId: string): void
+  /**
+   * The subprojects the GIS offers from now on — null: all of them. Said by
+   * what it came to.
+   */
+  onChoose(subprojectIds: string[] | null): void
+  onClosePicker(): void
   onRemove(discardEdits: boolean): void
 }) => {
   if (overview === null || !overview.present) return null
@@ -264,11 +323,47 @@ export const LocalData = ({
       {overview.projects.length > 0 && (
         <ul className="projects">
           {overview.projects.map((project) => (
-            <li key={project.id}>
-              {project.name}{' '}
-              <span className="muted">
-                ({texts.projectCounts(project.subprojects, project.places)})
-              </span>
+            <li
+              key={project.id}
+              className="project"
+            >
+              <div className="project__line">
+                <span>
+                  {project.name}{' '}
+                  <span className="muted">
+                    (
+                    {texts.projectCounts(
+                      project.subprojects,
+                      project.places,
+                      project.chosen,
+                    )}
+                    )
+                  </span>
+                </span>
+                {/* the working set: a choice where an agent serves, and the
+                    project has two subprojects at least to choose among */}
+                {canChoose &&
+                  project.subprojects > 1 &&
+                  picking !== project.id && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => onPick(project.id)}
+                    >
+                      {texts.chooseSubprojects}
+                    </button>
+                  )}
+              </div>
+              {picking === project.id &&
+                (subprojects === null ?
+                  <p className="muted">{texts.readingSubprojects}</p>
+                : <SubprojectPicker
+                    project={project}
+                    subprojects={subprojects}
+                    busy={busy}
+                    onApply={onChoose}
+                    onCancel={onClosePicker}
+                  />)}
             </li>
           ))}
         </ul>
@@ -281,6 +376,11 @@ export const LocalData = ({
         >
           <p>{texts.removeAsk(mine ? null : whose)}</p>
           {unsent > 0 && <p>{texts.removeLoses(unsent)}</p>}
+          {/* the file is the way to keep them: offered where an agent serves,
+              for only it holds the outbox — else said how to get there */}
+          {unsent > 0 && !canKeep && (
+            <p className="muted">{texts.removeKeepHow(signedIn)}</p>
+          )}
           {signedIn && <p>{texts.removeAnew}</p>}
           <p className="muted">{texts.removeKeeps}</p>
           <button
@@ -290,6 +390,17 @@ export const LocalData = ({
           >
             {unsent > 0 ? texts.removeDiscarding(unsent) : texts.removeIt}
           </button>{' '}
+          {unsent > 0 && canKeep && (
+            <>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={onKeepFile}
+              >
+                {texts.removeKeepFirst}
+              </button>{' '}
+            </>
+          )}
           <button
             type="button"
             disabled={busy}

@@ -9,12 +9,13 @@ sync. Against an agent that is running and has applied every stage:
 
     python3 scripts/qgis-check.py [--port 55432] [--place <uuid>] [--no-restore]
 
-The layers are one per project and place level, named as the app names them
-(src/agent/fieldViews.ts): which there are is the database's to say, and the
-script reads them from its catalog. It reads the largest layer of places'
-points, moves one place of it — the one named, or the first — and moves it
-back; both go through the server's geometry import. Its own QGIS profile
-keeps the user's untouched; the images it renders go to a temporary folder.
+The layers are one per project, subproject and place level, named as the app
+names them (src/agent/fieldViews.ts): which there are is the database's to
+say, and the script reads them from its catalog. It reads the largest layer
+of places' points, moves one place of it — the one named, or the first — and
+moves it back; both go through the server's geometry import. Its own QGIS
+profile keeps the user's untouched; the images it renders go to a temporary
+folder.
 """
 
 import argparse
@@ -89,8 +90,9 @@ if not check("provider", "postgres" in providers, providers=[p for p in provider
 
 
 # ── the layers, from the database's catalog ────────────────────────────────
-# One per project and place level: a layer's key is its first column, and
-# its geometry type is the column's. Read with psycopg2, for the list only.
+# One per project, subproject and place level: a layer's key is its first
+# column, and its geometry type is the column's. Read with psycopg2, for the
+# list only.
 
 import psycopg2  # noqa: E402
 import psycopg2.sql  # noqa: E402

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import { spawn, type ChildProcess } from 'node:child_process'
 import { hostname } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -13,8 +13,10 @@ import { createIdentity, SignedOutError } from './identity.ts'
 import { addressesOf, installedDataDir } from './installation.ts'
 import { createRemoval } from './dataRemoval.ts'
 import { registerIpc } from './ipc.ts'
+import { createKeptFile } from './keptFile.ts'
 import { createLog, lineSplitter, type Log } from './logs.ts'
 import { APP_NAME, languageOf, speak, speakingNow } from './state.ts'
+import { createStartUp, openedBySystem, type LoginItems } from './startUp.ts'
 import { createSupervisor, type AgentProcess } from './supervisor.ts'
 import { createTray, type TrayHandle } from './tray.ts'
 import { askReleases } from './update.ts'
@@ -36,6 +38,10 @@ import { createWindow } from './window.ts'
  *   PS_DATA_DIR           another data directory than the package's `data/`
  *   PS_LANGUAGE           the language the companion speaks — en, de, fr, it
  *                         — instead of the desktop's
+ *   --hidden              this start was the system's — the autostart entry
+ *                         on Linux, the login item on Windows: the window
+ *                         stays closed while someone is signed in and there
+ *                         is a tray (startUp.ts)
  *
  * An installed companion — from an installer, not from a checkout — differs
  * in three things: it speaks to the app itself, it keeps its database where
@@ -218,6 +224,37 @@ const start = async () => {
     console.warn('no tray:', error instanceof Error ? error.message : error)
   }
 
+  // a Mac says of its login item whether it opened the app only once, at the
+  // first asking (Electron) — so that is asked first of all
+  const atLogin =
+    process.platform === 'darwin' && app.getLoginItemSettings().wasOpenedAtLogin
+  /** this start was the system's — the autostart entry, the login item —, and not a person's */
+  const byTheSystem = openedBySystem(process.argv, atLogin)
+
+  // the app's login item on macOS and Windows, as Electron keeps it (startUp.ts)
+  const loginItems: LoginItems | undefined =
+    process.platform === 'darwin' || process.platform === 'win32' ?
+      {
+        get: (options) => app.getLoginItemSettings(options),
+        set: (settings) => app.setLoginItemSettings(settings),
+      }
+    : undefined
+  /** whether the companion starts with the computer: installed companions alone are offered it */
+  const startUp =
+    installed ?
+      createStartUp({
+        platform: process.platform,
+        home: app.getPath('home'),
+        xdgConfigHome: process.env.XDG_CONFIG_HOME,
+        // the executable that runs now: what the entry starts
+        executable: process.execPath,
+        name: APP_NAME,
+        // as the installer's icon is named (electron-builder.yml)
+        icon: 'ps-gis-companion',
+        ...(loginItems === undefined ? {} : { loginItems }),
+      })
+    : undefined
+
   const window = createWindow({
     preload: join(here, '..', 'preload', 'index.cjs'),
     icon,
@@ -225,8 +262,24 @@ const start = async () => {
     page: join(here, '..', 'renderer', 'index.html'),
     title: APP_NAME,
   })
-  window.once('ready-to-show', () => window.show())
+  /**
+   * Whether the page is drawn: a window is shown at the earliest then. A
+   * start by the system — the autostart entry on Linux, the login item on
+   * macOS and Windows — leaves it closed where there is a tray: the
+   * companion works on, and the window opens from there, or where nobody is
+   * signed in (app.ts).
+   */
+  let ready = false
+  window.once('ready-to-show', () => {
+    ready = true
+    if (!byTheSystem || tray === null) window.show()
+  })
   const showWindow = () => {
+    // asked for before the page is drawn: once it is
+    if (!ready) {
+      window.once('ready-to-show', showWindow)
+      return
+    }
     if (window.isMinimized()) window.restore()
     window.show()
     window.focus()
@@ -235,8 +288,32 @@ const start = async () => {
   companion = createApp({
     supervisor,
     identity,
+    startedHidden: byTheSystem,
+    // whether the companion starts with the computer: offered by an installed
+    // companion alone, for a checkout is started by no desktop (startUp.ts)
+    ...(startUp === undefined ? {} : { startUp }),
     // the agent's one run over the data directory, started as the agent is
     removal: createRemoval((flags) => spawnAgent(log, flags)),
+    // the file the waiting edits are kept in: the desktop is asked where, and which (keptFile.ts)
+    keptFile: createKeptFile({
+      askWhere: (name) =>
+        dialog
+          .showSaveDialog(window, {
+            defaultPath: name,
+            filters: [{ name: 'JSON', extensions: ['json'] }],
+          })
+          // cancelled, or no file named: nothing
+          .then((answer) =>
+            answer.canceled || !answer.filePath ? null : answer.filePath,
+          ),
+      askWhich: () =>
+        dialog
+          .showOpenDialog(window, {
+            properties: ['openFile'],
+            filters: [{ name: 'JSON', extensions: ['json'] }],
+          })
+          .then((answer) => answer.filePaths[0] ?? null),
+    }),
     dataDir,
     log,
     tray,
@@ -249,6 +326,7 @@ const start = async () => {
       node: process.versions.node ?? '',
       platform: `${process.platform} ${process.arch}`,
       language: speakingNow(),
+      installed,
     },
     // Only a companion from an installer is one of the releases: a
     // checkout's version is nobody's, so there nobody asks (update.ts)

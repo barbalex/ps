@@ -6,6 +6,7 @@ import type {
   DataReport,
   EditView,
   LayerView,
+  SubprojectView,
 } from '../../src/agent/protocol.ts'
 import type { IdentityState } from '../../src/main/identity.ts'
 import type { CompanionView } from '../../src/main/bridge.ts'
@@ -14,18 +15,24 @@ import type { SupervisorView } from '../../src/main/supervisor.ts'
 import {
   About,
   App,
+  Diagnostics,
   Footer,
   SignedIn,
+  StartUp,
   StateBadge,
   Why,
 } from '../../src/renderer/App.tsx'
 import {
   GIS_KEYS,
   GIS_SHAPES,
+  choiceOf,
   clock,
   connectionUri,
   featureOf,
+  foundUnder,
   inSeconds,
+  namedBy,
+  noticeOf,
   said,
   sizeOf,
 } from '../../src/renderer/format.ts'
@@ -36,13 +43,18 @@ import {
   LocalData,
   Sync,
 } from '../../src/renderer/Sections.tsx'
+import { SubprojectPicker } from '../../src/renderer/SubprojectPicker.tsx'
 import {
   howToConnectStands,
   rememberHowToConnect,
   type Kept,
 } from '../../src/renderer/remember.ts'
-import { outsideAddress, releaseAddress } from '../../src/main/outside.ts'
-import { signedOutWhy } from '../../src/main/state.ts'
+import {
+  RELEASES_AT,
+  outsideAddress,
+  releaseAddress,
+} from '../../src/main/outside.ts'
+import { refusedWhy, signedOutWhy } from '../../src/main/state.ts'
 import { texts } from '../../src/renderer/texts.ts'
 import { aStatus } from '../statusFixture.ts'
 
@@ -88,6 +100,8 @@ const cards = (status: AgentStatus) =>
         onCopy={() => undefined}
         onAskDiscard={() => undefined}
         onKeep={() => undefined}
+        onKeepFile={() => undefined}
+        onBringEdits={() => undefined}
         onDiscard={() => undefined}
       />
       <Connections
@@ -168,6 +182,58 @@ describe('the window’s corner', () => {
     )
   })
 
+  // the server refused a shape (§13): the badge says what to do, and the line
+  // under it leads to the newest companion — opened by the desktop's browser
+  it('says “update needed” when the server refused a shape — with the way to the newest release', () => {
+    const refused = seen('running', {
+      status: aStatus({
+        sync: {
+          ...aStatus().sync,
+          applied: false,
+          appliedStages: 4,
+          upToDate: false,
+          refused: { table: 'actions' },
+        },
+      }),
+    })
+    expect(renderToStaticMarkup(<StateBadge supervisor={refused} />)).toBe(
+      '<span class="state state--bad">Update needed</span>',
+    )
+    const link = (address: string) =>
+      `<a href="${address}" target="_blank" rel="noopener noreferrer">${texts.newestRelease}</a>`
+    // the releases where no newer companion is known
+    expect(
+      renderToStaticMarkup(
+        <Why
+          supervisor={refused}
+          release={RELEASES_AT}
+        />,
+      ),
+    ).toBe(`<p class="why">${refusedWhy('actions')} ${link(RELEASES_AT)}</p>`)
+    expect(releaseAddress(RELEASES_AT)).toBe(RELEASES_AT)
+    // the update's own address where one is
+    const update =
+      'https://github.com/barbalex/ps/releases/tag/companion-v0.1.1'
+    expect(
+      renderToStaticMarkup(
+        <Why
+          supervisor={refused}
+          release={update}
+        />,
+      ),
+    ).toBe(`<p class="why">${refusedWhy('actions')} ${link(update)}</p>`)
+    // no refusal, no link
+    expect(
+      renderToStaticMarkup(
+        <Why
+          supervisor={seen('running', { status: aStatus() })}
+          release={RELEASES_AT}
+        />,
+      ),
+    ).toBe('')
+    expect(outsideAddress(RELEASES_AT)).toBe(RELEASES_AT)
+  })
+
   it('says why nobody is signed in — quietly, for it is no fault', () => {
     const signedOut = seen('signedOut', {
       reason: signedOutWhy('ended'),
@@ -219,6 +285,30 @@ describe('the window’s corner', () => {
     )
   })
 
+  // the way to the report for support (proposal, §10): one button, and what
+  // the report holds — and does not
+  it('offers the diagnostics for support, saying what they hold', () => {
+    const offered = renderToStaticMarkup(
+      <Diagnostics
+        busy={false}
+        onCopy={() => undefined}
+      />,
+    )
+    expect(words(offered)).toBe(
+      `${texts.copyDiagnostics}\n \n${texts.diagnosticsWhat}`,
+    )
+    expect(offered).toContain('<button type="button">')
+    // while the window waits for something, the button waits too
+    expect(
+      renderToStaticMarkup(
+        <Diagnostics
+          busy
+          onCopy={() => undefined}
+        />,
+      ),
+    ).toContain('<button type="button" disabled="">')
+  })
+
   it('says in the footer what runs here — and, where a newer companion exists, the way to it', () => {
     const app = {
       version: '0.1.0',
@@ -228,6 +318,10 @@ describe('the window’s corner', () => {
       dataDir: '/home/me/.local/share/ps-companion/data',
       language: 'en',
       update: null,
+      releases: RELEASES_AT,
+      installed: true,
+      startWithComputer: null,
+      tray: true,
     } satisfies CompanionView['app']
     expect(
       words(
@@ -315,6 +409,16 @@ describe('the window’s corner', () => {
         unsent: 0,
         layers: [],
       }),
+      diagnostics: async () => '',
+      keepEdits: async () => ({ waiting: 0, kept: 0, path: null }),
+      bringEdits: async () => null,
+      subprojects: async () => [],
+      chooseSubprojects: async () => ({
+        chosen: null,
+        dropped: 0,
+        created: 0,
+      }),
+      startWithComputer: async () => undefined,
       discardEdit: async () => undefined,
       removeData: async () => undefined,
       quit: async () => undefined,
@@ -328,6 +432,42 @@ describe('the window’s corner', () => {
     // and nothing of it outside the companion
     expect(words(renderToStaticMarkup(<App api={undefined} />))).not.toContain(
       'This companion enables you',
+    )
+  })
+})
+
+// whether the companion starts with the computer (proposal, §6): off by
+// default, the user's choice
+describe('the switch for starting with the computer', () => {
+  const theSwitch = (on: boolean | null, tray = true, busy = false) =>
+    renderToStaticMarkup(
+      <StartUp
+        on={on}
+        tray={tray}
+        busy={busy}
+        onChoose={() => undefined}
+      />,
+    )
+
+  it('is not shown where the companion says nothing of it — a checkout', () => {
+    expect(theSwitch(null)).toBe('')
+  })
+
+  it('is a checkbox, as the companion says it stands', () => {
+    const off = theSwitch(false)
+    expect(off).toContain('<input type="checkbox"')
+    expect(off).not.toContain('checked')
+    expect(theSwitch(true)).toContain('checked=""')
+    // the window waits for something: the switch waits too
+    expect(theSwitch(true, true, true)).toContain('disabled=""')
+  })
+
+  it('says what it means — with a tray, and without one', () => {
+    expect(words(theSwitch(false))).toBe(
+      [texts.startWithComputer, texts.startWithComputerHow(true)].join('\n'),
+    )
+    expect(words(theSwitch(false, false))).toContain(
+      texts.startWithComputerHow(false),
     )
   })
 })
@@ -359,6 +499,7 @@ describe('what the window says of a status', () => {
             lastError: 'the service cannot be reached',
             restarts: 2,
             retryAt,
+            refused: null,
           },
           scope: {
             at: '2026-12-05T10:00:07.000Z',
@@ -476,8 +617,14 @@ describe('what the window says of a status', () => {
         />,
       )
     const listed = withLayers([
-      { name: 'apflora_populations_points', key: 'place_id' },
-      { name: 'apflora_population_checks_points', key: 'check_id' },
+      {
+        name: 'apflora_migrated_abies_alba_mill_populations_points',
+        key: 'place_id',
+      },
+      {
+        name: 'apflora_migrated_abies_alba_mill_population_checks_points',
+        key: 'check_id',
+      },
       { name: 'projects', key: 'project_id' },
     ])
     const shown = words(listed)
@@ -486,8 +633,8 @@ describe('what the window says of a status', () => {
     expect(
       [...listed.matchAll(/<code>([^<]+)<\/code>/g)].map(([, name]) => name),
     ).toEqual([
-      'apflora_populations_points',
-      'apflora_population_checks_points',
+      'apflora_migrated_abies_alba_mill_populations_points',
+      'apflora_migrated_abies_alba_mill_population_checks_points',
       'projects',
     ])
     expect(shown).toContain(texts.key('place_id'))
@@ -627,6 +774,8 @@ const editsCard = (
       onCopy={() => undefined}
       onAskDiscard={() => undefined}
       onKeep={() => undefined}
+      onKeepFile={() => undefined}
+      onBringEdits={() => undefined}
       onDiscard={() => undefined}
     />,
   )
@@ -657,14 +806,36 @@ describe('the edits, one by one', () => {
   })
 
   it('list nothing where nothing was listed yet', () => {
+    // the way back from a file is offered always: nothing waits, and one may
     expect(words(editsCard(aStatus(), null))).toBe(
       [
         texts.edits,
         texts.pending(0, false),
         texts.sent(0),
         texts.rejected(0),
+        texts.bringEdits,
       ].join('\n'),
     )
+  })
+
+  // the waiting edits kept in a file, and brought back (proposal, §10)
+  it('offer the file where edits wait — and the way back from one, always', () => {
+    const waiting = editsCard(WITH_EDITS, [SENT, REFUSED, WAITING])
+    expect(waiting.match(new RegExp(`>${texts.keepEdits}<`))).toHaveLength(1)
+    expect(waiting.match(new RegExp(`>${texts.bringEdits}<`))).toHaveLength(1)
+    // a sent edit is the server’s already: nothing to keep
+    const sentOnly = editsCard(
+      aStatus({ edits: { pending: 0, sent: 1, rejected: 0 } }),
+      [SENT],
+    )
+    expect(sentOnly).not.toContain(texts.keepEdits)
+    expect(sentOnly).toContain(`>${texts.bringEdits}<`)
+    // refused only: the file is for them too
+    const refusedOnly = editsCard(
+      aStatus({ edits: { pending: 0, sent: 0, rejected: 1 } }),
+      [REFUSED],
+    )
+    expect(refusedOnly).toContain(`>${texts.keepEdits}<`)
   })
 
   it('offer the geometry to copy for what waits or was refused, and a discard for a refused one — asked first', () => {
@@ -685,25 +856,41 @@ describe('the edits, one by one', () => {
   })
 })
 
+const A_PROJECT = '10000000-0000-7000-8000-000000000001'
+const THIRD = 'a50b4c1e-0000-7000-8000-000000000003'
+
+/** a project’s subprojects as the agent lists them, by name — two offered to the GIS, one not */
+const THE_SUBPROJECTS: SubprojectView[] = [
+  { id: AN_EDIT, name: 'Abies alba Mill.', places: 12, inGis: true },
+  { id: ANOTHER, name: 'Pulsatilla vulgaris', places: 3, inGis: true },
+  { id: THIRD, name: 'Carex digitata', places: 0, inGis: false },
+]
 const A_REPORT: DataReport = {
   present: true,
   bytes: 333_000_000,
   projects: [
     {
-      id: '10000000-0000-7000-8000-000000000001',
+      id: A_PROJECT,
       name: 'A project',
       subprojects: 2,
       places: 14,
+      chosen: null,
     },
     {
       id: '10000000-0000-7000-8000-000000000002',
       name: 'Another',
       subprojects: 0,
       places: 0,
+      chosen: null,
     },
   ],
   edits: [],
-  layers: [{ name: 'apflora_populations_points', key: 'place_id' }],
+  layers: [
+    {
+      name: 'apflora_migrated_abies_alba_mill_populations_points',
+      key: 'place_id',
+    },
+  ],
   owner: {
     userId: '00000000-0000-7000-8000-000000000042',
     email: 'me@example.com',
@@ -715,17 +902,37 @@ const A_REPORT: DataReport = {
 /** the Local data card, as the window gives it what the data holds */
 const dataCard = (
   overview: DataReport | null,
-  changes: { mine?: boolean; signedIn?: boolean; asking?: boolean } = {},
+  changes: {
+    mine?: boolean
+    signedIn?: boolean
+    asking?: boolean
+    /** whether an agent serves: the waiting edits can be kept in a file then */
+    canKeep?: boolean
+    /** whether an agent serves: a project’s subprojects can be chosen for the GIS then */
+    canChoose?: boolean
+    /** the project whose picker is open */
+    picking?: string | null
+    /** its subprojects as the agent lists them */
+    subprojects?: SubprojectView[] | null
+  } = {},
 ) =>
   renderToStaticMarkup(
     <LocalData
       overview={overview}
       mine={changes.mine ?? true}
       signedIn={changes.signedIn ?? true}
+      canKeep={changes.canKeep ?? true}
+      canChoose={changes.canChoose ?? true}
+      picking={changes.picking ?? null}
+      subprojects={changes.subprojects ?? null}
       asking={changes.asking ?? false}
       busy={false}
       onAsk={() => undefined}
       onKeep={() => undefined}
+      onKeepFile={() => undefined}
+      onPick={() => undefined}
+      onChoose={() => undefined}
+      onClosePicker={() => undefined}
       onRemove={() => undefined}
     />,
   )
@@ -742,17 +949,65 @@ describe('the local data', () => {
     const shown = words(dataCard(A_REPORT))
     expect(shown).toContain(texts.localDataHolds(sizeOf(A_REPORT.bytes), 2, 14))
     expect(sizeOf(A_REPORT.bytes)).toBe('318 MB')
-    // the name, and its counts beside it
+    // the name, and its counts beside it — and how many of its subprojects
+    // the GIS offers: all, where the project is whole; nothing said of it
+    // where a project has none
     expect(shown.split('\n').map((word) => word.trim())).toEqual(
       expect.arrayContaining([
         'A project',
-        '(2 subprojects, 14 places)',
+        '(2 subprojects, 14 places, all in the GIS)',
         'Another',
         '(0 subprojects, 0 places)',
       ]),
     )
     expect(shown).toContain(texts.removeData)
     expect(shown).not.toContain(texts.removeAsk(null))
+  })
+
+  it('says of a reduced project how many of its subprojects the GIS offers — and offers the choice where an agent serves', () => {
+    const [first, second] = A_REPORT.projects as [
+      DataReport['projects'][number],
+      DataReport['projects'][number],
+    ]
+    const reduced = {
+      ...A_REPORT,
+      projects: [{ ...first, chosen: 1 }, second],
+    }
+    expect(words(dataCard(reduced))).toContain(
+      '(2 subprojects, 14 places, 1 of 2 in the GIS)',
+    )
+    // the way to the choice: a button per project that has subprojects — one here
+    const buttons = (markup: string) =>
+      markup.match(new RegExp(`>${texts.chooseSubprojects}<`, 'g')) ?? []
+    expect(buttons(dataCard(A_REPORT))).toHaveLength(1)
+    // not where no agent serves — nothing could be asked
+    expect(buttons(dataCard(A_REPORT, { canChoose: false }))).toHaveLength(0)
+    // nor where a project has one subproject: nothing to choose among
+    expect(
+      buttons(
+        dataCard({
+          ...A_REPORT,
+          projects: [{ ...first, subprojects: 1 }, second],
+        }),
+      ),
+    ).toHaveLength(0)
+  })
+
+  it('opens the picker under the project’s line: its subprojects while they are read, and their picker once they came', () => {
+    const reading = dataCard(A_REPORT, { picking: A_PROJECT })
+    expect(words(reading)).toContain(texts.readingSubprojects)
+    // the project’s button gives way to the picker
+    expect(reading).not.toContain(`>${texts.chooseSubprojects}<`)
+    // another project’s stays
+    const open = dataCard(A_REPORT, {
+      picking: A_PROJECT,
+      subprojects: THE_SUBPROJECTS,
+    })
+    expect(open).toContain('class="picker"')
+    expect(open).toContain(`${texts.inTheGis} — A project`)
+    expect(open).toContain(`>${texts.apply}<`)
+    // the picker on its own is below
+    expect(words(open)).toContain(texts.chosenOf(2, THE_SUBPROJECTS.length))
   })
 
   it('asks before the removal: what goes, what is lost, what stays', () => {
@@ -768,6 +1023,33 @@ describe('the local data', () => {
     // not the plain removal: the button says what it discards
     expect(shown.split('\n')).not.toContain(texts.removeIt)
     expect(asked).toContain('role="alertdialog"')
+    // the file first: an agent serves here, and can list what waits
+    expect(asked).toContain(`>${texts.removeKeepFirst}<`)
+    expect(words(asked)).not.toContain(texts.removeKeepHow(true))
+  })
+
+  it('says, where no agent serves, how the waiting edits can be kept first — signed in or not', () => {
+    // the agent could be started
+    const idle = dataCard(A_REPORT, { asking: true, canKeep: false })
+    expect(idle).not.toContain(texts.removeKeepFirst)
+    expect(words(idle)).toContain(texts.removeKeepHow(true))
+    // nobody is signed in: the way to the edits is the sign-in
+    const signedOut = dataCard(A_REPORT, {
+      asking: true,
+      canKeep: false,
+      signedIn: false,
+    })
+    expect(words(signedOut)).toContain(texts.removeKeepHow(false))
+    // nothing waits to be lost: nothing said of a file, whoever serves
+    for (const canKeep of [true, false]) {
+      const nothing = dataCard(
+        { ...A_REPORT, unsent: 0 },
+        { asking: true, canKeep },
+      )
+      expect(words(nothing)).not.toContain(texts.removeKeepFirst)
+      expect(words(nothing)).not.toContain(texts.removeKeepHow(true))
+      expect(words(nothing)).not.toContain(texts.removeKeepHow(false))
+    }
   })
 
   it('names another account’s data as whose it is, before anything is asked — and asks nothing of a download where nobody is signed in', () => {
@@ -869,5 +1151,150 @@ describe('the window’s small calculations', () => {
     expect(said('a string')).toBe('a string')
     expect(said(42)).toBe('42')
     expect(said(undefined)).toBe('undefined')
+  })
+
+  // found by the shell's check on 8 December 2026: keeping the edits in a
+  // file worked, and the window said nothing — the sentence the choice
+  // returned was never read
+  it('say of a choice what it says of itself — and only else what was given for it', () => {
+    expect(noticeOf('3 edits kept in /home/me/kept.json', 'the given')).toBe(
+      '3 edits kept in /home/me/kept.json',
+    )
+    // a desktop that was given no file: the choice says nothing, and nothing given says nothing
+    expect(noticeOf(null, null)).toBeNull()
+    expect(noticeOf(undefined, null)).toBeNull()
+    // nothing said of itself: what was given
+    expect(
+      noticeOf(undefined, 'Signed out. The local database stays where it is.'),
+    ).toBe('Signed out. The local database stays where it is.')
+    expect(noticeOf(null, 'the given')).toBe('the given')
+    // anything else that came of it is not a sentence
+    expect(noticeOf(42, 'the given')).toBe('the given')
+    expect(noticeOf({ kept: 2 }, null)).toBeNull()
+    expect(noticeOf(['a', 'b'], null)).toBeNull()
+  })
+})
+
+// the working set: which of a project's subprojects the GIS offers
+// (agent/workingSet.ts) — the picker (SubprojectPicker.tsx)
+describe('the picker of a project’s subprojects', () => {
+  const project = A_REPORT.projects[0]!
+  const picker = () =>
+    renderToStaticMarkup(
+      <SubprojectPicker
+        project={project}
+        subprojects={THE_SUBPROJECTS}
+        busy={false}
+        onApply={() => undefined}
+        onCancel={() => undefined}
+      />,
+    )
+
+  it('lists every subproject by name with its places — what the GIS offers now is ticked', () => {
+    const markup = picker()
+    const shown = words(markup)
+    expect(shown).toContain(`${texts.inTheGis} — A project`)
+    for (const { name } of THE_SUBPROJECTS) expect(shown).toContain(name)
+    expect(shown).toContain(`(${texts.places(12)})`)
+    expect(shown).toContain(`(${texts.places(3)})`)
+    expect(shown).toContain(texts.chosenOf(2, THE_SUBPROJECTS.length))
+    // three ticked boxes, two of them ticked
+    expect(markup.match(/type="checkbox"/g)).toHaveLength(3)
+    expect(markup.match(/checked=""/g)).toHaveLength(2)
+    // nothing is searched yet: the way to choose what a search finds is not offered
+    expect(shown).not.toContain(texts.noneFound)
+  })
+
+  it('offers three ways to choose — one by one, all or none, and names pasted one a line — and says what the choice means', () => {
+    const markup = picker()
+    const shown = words(markup).split('\n')
+    expect(shown).toContain(texts.chooseAll)
+    expect(shown).toContain(texts.chooseNone)
+    // the way for a list of names: a box to paste them into, and what it does
+    expect(markup).toContain(`placeholder="${texts.pasteNames}"`)
+    expect(markup).toContain(`aria-label="${texts.pasteNames}"`)
+    expect(shown).toContain(texts.chooseThem)
+    // what it means, said before it is made
+    expect(shown).toContain(texts.choiceWhat)
+    expect(shown).toContain(texts.apply)
+    expect(shown).toContain(texts.cancel)
+    expect(markup).toContain('role="group"')
+  })
+
+  it('waits with the window: everything in it is disabled while a choice is made', () => {
+    const waiting = words(picker())
+    const still = renderToStaticMarkup(
+      <SubprojectPicker
+        project={project}
+        subprojects={THE_SUBPROJECTS}
+        busy
+        onApply={() => undefined}
+        onCancel={() => undefined}
+      />,
+    )
+    expect(still.match(/<button[^>]*disabled=""/g)).toHaveLength(5)
+    expect(still.match(/<input[^>]*disabled=""/g)).toHaveLength(4)
+    expect(still.match(/<textarea[^>]*disabled=""/g)).toHaveLength(1)
+    expect(words(still)).toBe(waiting)
+  })
+
+  it('applies the ids chosen — and null where every subproject is: the project whole again', () => {
+    const all = new Set(THE_SUBPROJECTS.map(({ id }) => id))
+    expect(choiceOf(all, THE_SUBPROJECTS.length)).toBeNull()
+    expect(choiceOf(new Set([AN_EDIT]), THE_SUBPROJECTS.length)).toEqual([
+      AN_EDIT,
+    ])
+    // none is a choice too
+    expect(choiceOf(new Set(), THE_SUBPROJECTS.length)).toEqual([])
+  })
+
+  it('lists under a search the subprojects whose name holds every word of it — letting case go', () => {
+    const ids = (search: string) =>
+      foundUnder(THE_SUBPROJECTS, search).map(({ id }) => id)
+    // nothing searched: every one
+    expect(ids('')).toEqual([AN_EDIT, ANOTHER, THIRD])
+    expect(ids('   ')).toEqual([AN_EDIT, ANOTHER, THIRD])
+    expect(ids('alba')).toEqual([AN_EDIT])
+    // the words in any order: a species is typed as it comes to mind
+    expect(ids('mill ABIES')).toEqual([AN_EDIT])
+    expect(ids('carex')).toEqual([THIRD])
+    expect(ids('abies carex')).toEqual([])
+    expect(ids('Fichte')).toEqual([])
+  })
+
+  it('takes names pasted, one a line — each matched on its whole name, and the ones matched by none named back', () => {
+    // as a list comes out of a document: space around, a tab within, a line empty, twice over
+    const pasted =
+      '  abies alba mill. \nCarex\t\u00a0digitata\r\n\nPulsatilla VULGARIS\nFichte\nfichte\n\u00a0'
+    expect(namedBy(THE_SUBPROJECTS, pasted)).toEqual({
+      chosen: [THE_SUBPROJECTS[0], THE_SUBPROJECTS[2], THE_SUBPROJECTS[1]],
+      notFound: ['Fichte', 'fichte'],
+    })
+    // the same name twice: chosen once
+    expect(
+      namedBy(THE_SUBPROJECTS, 'Abies alba Mill.\nABIES ALBA MILL.'),
+    ).toEqual({
+      chosen: [THE_SUBPROJECTS[0]],
+      notFound: [],
+    })
+    // nothing pasted: nothing chosen, nothing missed
+    expect(namedBy(THE_SUBPROJECTS, ' \n\u00a0')).toEqual({
+      chosen: [],
+      notFound: [],
+    })
+    // a word of a name names none: the list is matched whole, that a genus chooses no species
+    expect(namedBy(THE_SUBPROJECTS, 'Abies')).toEqual({
+      chosen: [],
+      notFound: ['Abies'],
+    })
+    // two that read alike are both named
+    const twin = 'a50b4c1e-0000-7000-8000-000000000009'
+    const twins: SubprojectView[] = [
+      ...THE_SUBPROJECTS,
+      { ...THE_SUBPROJECTS[0]!, id: twin },
+    ]
+    expect(
+      namedBy(twins, 'Abies alba Mill.').chosen.map(({ id }) => id),
+    ).toEqual([AN_EDIT, twin])
   })
 })

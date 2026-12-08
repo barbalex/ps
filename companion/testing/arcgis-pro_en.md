@@ -83,11 +83,14 @@ a screenshot.
 ### 4. Look for the layers
 
 In the Catalog pane expand the new connection. Is there a schema named
-`gis`? It holds one layer per project and place level, named as the app names
-them — the project, then the level, then the shape —, and the project areas:
-for example `apflora_populations_points`, `apflora_sub_populations_points`,
-`apflora_population_actions_points`, `projects`. The companion's window lists
-the layers of your database, each with its key, under **In QGIS**.
+`gis`? It holds one layer per project, subproject and place level, named as
+the app names them — the project, then the subproject, then the level, then
+the shape —, and the project areas: for example
+`apflora_migrated_pulsatilla_vulgaris_sub_populations_points` or `projects`.
+In apflora a subproject is a species, with layers of its own; a database
+with many species has more than a thousand layers, and a GIS takes some
+seconds to list them. The companion's window lists the layers of your
+database, each with its key, under **In QGIS**.
 
 _Write down:_ whether the layers the window lists are the ones you see. If
 not: what you see instead. A screenshot of the expanded connection.

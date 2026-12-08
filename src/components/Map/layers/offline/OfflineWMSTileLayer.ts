@@ -22,6 +22,7 @@ import {
   tileIsWantedOffline,
 } from './offlineGrid.ts'
 import { OfflineTileLoader } from './offlineTileLoader.ts'
+import { wmsConfigOf, wmsTileUrl } from '../../../../modules/offlineMaps/wms.ts'
 
 import './offlineTileLayer.css'
 
@@ -30,8 +31,10 @@ export type OfflineWMSTileLayerOptions = WMSTileLayerOptions & {
 }
 
 export class OfflineWMSTileLayer extends WMSTileLayer<OfflineWMSTileLayerOptions> {
+  private config = wmsConfigOf({ ...this.wmsParams, url: this._url })
   readonly loader = new OfflineTileLoader(this.options.offline, {
     networkFirst: true,
+    wms: this.config,
   })
   private unbind?: () => void
 
@@ -54,7 +57,7 @@ export class OfflineWMSTileLayer extends WMSTileLayer<OfflineWMSTileLayerOptions
   }
 
   createTile(coords: Coords, done: DoneCallback): HTMLElement {
-    const url = this.getTileUrl(coords)
+    const url = wmsTileUrl(this.config, coords)
     const tile = newTileElement(url)
     loadTile(this, tile, coords, url, done)
     return tile

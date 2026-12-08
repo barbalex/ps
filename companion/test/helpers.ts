@@ -48,17 +48,18 @@ export const AREA =
 
 /**
  * The layers of the fixture, as their views are named (src/agent/fieldViews.ts):
- * the project "Test Project" with its two levels, named in English —
- * Populations and Subpopulations for places, Population for actions and
- * checks. Only the shapes the fixture has rows for.
+ * the project "Test Project", its subproject "A subproject", with the
+ * project's two levels, named in English — Populations and Subpopulations for
+ * places, Population for actions and checks. Only the shapes the fixture has
+ * rows for.
  */
 export const views = {
-  placesPoints: 'test_project_populations_points',
-  placesPolygons: 'test_project_populations_polygons',
+  placesPoints: 'test_project_a_subproject_populations_points',
+  placesPolygons: 'test_project_a_subproject_populations_polygons',
   /** the child, a place of the second level */
-  childPoints: 'test_project_subpopulations_points',
-  actionsPoints: 'test_project_population_actions_points',
-  checksPolygons: 'test_project_population_checks_polygons',
+  childPoints: 'test_project_a_subproject_subpopulations_points',
+  actionsPoints: 'test_project_a_subproject_population_actions_points',
+  checksPolygons: 'test_project_a_subproject_population_checks_polygons',
 } as const
 
 /** a project with two place levels, a place of each kind, an action and a check */
@@ -96,6 +97,23 @@ export const seed = (db: Pick<PGlite, 'exec'>) =>
       ('${ids.check}', '${ids.polygon}', '2026-05-02',
         ST_ForceCollection(ST_SetSRID(ST_GeomFromText('${POLYGON}'), 4326)));
   `,
+  )
+
+/** a place as the app stores it: a geometry collection of one part */
+export const collection = (geometry: string) =>
+  `ST_ForceCollection(ST_SetSRID(ST_GeomFromText('${geometry}'), 4326))`
+
+/** a second subproject of the fixture's project — with one place once it arrived: its own layer */
+export const anotherSubproject = '20000000-0000-7000-8000-000000000002'
+
+/** it arrives, as the sync brings it */
+export const addAnotherSubproject = (db: Pick<PGlite, 'exec'>, name = 'B') =>
+  asSync(
+    db,
+    `INSERT INTO subprojects (subproject_id, project_id, name)
+       VALUES ('${anotherSubproject}', '${ids.project}', '${name}');
+     INSERT INTO places (place_id, subproject_id, level, name, geometry) VALUES
+       ('30000000-0000-7000-8000-000000000051', '${anotherSubproject}', 1, 'B’s point', ${collection(POINT)});`,
   )
 
 /**
@@ -210,8 +228,9 @@ const oursSql = `
 /**
  * Empties the tables the fixture uses — and what refers to them — fills them
  * anew, and brings the layers in line: the views of the fixture exist, and
- * no other. A layer stays while its level has rows (fieldViews.ts), so what
- * a test added is dropped here first.
+ * no other. A layer stays while its level is configured and its subproject is
+ * there (fieldViews.ts), so what a test added is dropped here first — and the
+ * working set is emptied: every project is whole again.
  */
 export const resetFixture = async (
   db: Pick<PGlite, 'query' | 'exec' | 'transaction'>,
@@ -221,7 +240,9 @@ export const resetFixture = async (
   await db.exec(`DELETE FROM ps_gis.gis_layers`)
   await db.exec(`
     TRUNCATE public.projects, public.subprojects, public.places, public.actions,
-      public.checks, ps_gis.geometry_edits CASCADE
+      public.checks, ps_gis.geometry_edits CASCADE;
+    DELETE FROM ps_gis.chosen_subprojects;
+    DELETE FROM ps_gis.reduced_projects;
   `)
   await seed(db)
   await db.transaction((tx) => syncFieldViews(tx))

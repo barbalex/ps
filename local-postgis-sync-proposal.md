@@ -405,24 +405,34 @@ Provide a generated, versioned `gis` schema:
   UUIDs. _Changed in phase B, part 3 (2026-12-05), by the owner's decision:_
   the names are for recognition, not for stability. A view is named for what
   it holds, and renamed when the app renames it — below.
-- One view per **project, place level and geometry type**, so that a GIS user
-  recognises their data at once — where one view per table and shape mixed
-  every project and level. For example, a project's places at a level, where
-  they are polygons, derive `ST_Multi(ST_CollectionExtract(geometry, 3))`
-  with an explicit 4326 type. One source UUID per row in each view; no ids
-  invented from result ordering. The name is the project's, then the level's
-  as that project configured it, then the shape: `apflora_populations_points`,
-  `apflora_sub_populations_points`, and for actions and checks the level's
-  singular — `apflora_population_actions_points`. A view exists only where
-  rows are: made when the first row of that project, level and shape arrives,
-  and kept while the level is configured or carried by any row. The rule for
+- One view per **project, subproject, place level and geometry type**, so
+  that a GIS user recognises their data at once — where one view per table
+  and shape mixed every project and level, and one per project and level, as
+  until 2026-12-07, mixed every subproject's: in apflora a subproject is a
+  species. _Changed in phase B, part 3 (2026-12-05) to a project's level, and
+  on 2026-12-07 to a subproject's, by the owner's decision._ For example, a
+  species' places at a level, where they are polygons, derive
+  `ST_Multi(ST_CollectionExtract(geometry, 3))` with an explicit 4326 type.
+  One source UUID per row in each view; no ids invented from result
+  ordering. The name is the project's, then the subproject's, then the
+  level's as that project configured it, then the shape:
+  `apflora_migrated_pulsatilla_vulgaris_sub_populations_points`, and for
+  actions and checks the level's singular. The parts are cut to what a
+  view's own ending leaves of 63 characters — beside `_points` a species'
+  name whole, beside `_checks_polygons` cut: no view is cut further than its
+  ending forces. A view exists only where rows are: made when the first row
+  of that project, subproject, level and shape arrives, and kept while the
+  level is configured and the subproject is there, or carried by any row —
+  a subproject the sync takes away takes its layers with it. The rule for
   names lives once, in the database (`ps_gis.layer`,
   `companion/src/agent/sql/gis-schema.sql`): the level's name in English
-  first, then German, French, Italian; lower case ASCII; at most 63
-  characters; `_2` where two projects read alike. A project or a level
-  renamed in the app renames its views in the sync's next round — a GIS
-  project saved with the old name shows that layer as missing until it is
-  added anew. That price was the owner's to choose, and was chosen.
+  first, then German, French, Italian; lower case ASCII; `_2` where two
+  layers read alike. A project, a subproject or a level renamed in the app
+  renames its views in the sync's next round — a GIS project saved with the
+  old name shows that layer as missing until it is added anew. That price
+  was the owner's to choose, and was chosen. With a layer per subproject
+  there are many views, and the round that brings them in line asks first
+  whether anything changed (§12, part 4, 7 December 2026).
 - The configurable fields as typed columns, with the parent and subproject
   labels (phase A). One column per field of places, actions and checks that is
   not obsolete: `f_` and the field's name, typed by the field's type —
@@ -649,6 +659,31 @@ lets an old desktop fail with "upgrade required" instead of applying
 incompatible schema changes. Add parity tests against the browser scopes and
 database policies when this step starts.
 
+**Not built (2026-12-08).** Asked for, and put aside by the owner's answer:
+the download is fast enough; what a topos manager needs is an easy way to
+work with fewer of apflora's 600 species. That is the working set, in the
+companion alone (§12, "State of phase C") — nothing on the server changes.
+Found while reading up, for if the download is to be narrowed after all:
+
+- The server's check of a shape (`/auth/electric/check`) compares a
+  request's `where` with its shape definitions, word for word. It knows a
+  token's user and no device: a narrowing per companion needs a selection
+  kept on the server, and a device's claim in the token — today's token is
+  the browser's.
+- The 69 shape definitions are built in the backend from the scopes, with
+  the dependency closure; narrowed ones would be built the same way, from
+  the same 69. Stage 1 of the seven is seven global tables, and would not
+  shorten at all.
+- The companion takes its definitions from the repository's mirror
+  (`companion/src/shared/`), not from the server. It would have to ask the
+  server for them, and an old companion would have to fail with "upgrade
+  required" rather than apply a narrower schema over wider data.
+- On production: SQL by hand, authorized on its own, and a deploy of the
+  backend.
+
+What it would buy is to be measured first — the time and the volume of a
+companion's first sync.
+
 ### The unavoidable offline boundary
 
 A person who receives a local database can copy it. Neither a read-only role
@@ -678,8 +713,8 @@ promote-species.app (phase A); they are a later step.
 
 ### The editable views
 
-One typed view per project, place level and geometry type (§5), for example
-`gis.apflora_populations_polygons`:
+One typed view per project, subproject, place level and geometry type (§5),
+for example `gis.apflora_migrated_pulsatilla_vulgaris_populations_polygons`:
 
 - The row's UUID as key, the typed geometry, `updated_at`, the labels a GIS
   user needs (project, subproject, parent place), the fields as typed columns
@@ -1130,6 +1165,15 @@ there is no installer.
   `state.ts` and `bridge.ts`. The parity test holds the same on the text,
   and that the bridge and its answers cover the allowlist whole. Each ESLint
   rule was seen failing on a file written to break it.
+- **Found by the owner's eye (2026-12-07), on a Mac: the tray's rose stood
+  nearly three times the menu bar's height.** The tray hands the system its
+  64-pixel image; Linux's and Windows' trays scale that themselves, a Mac's
+  menu bar draws it at its own size, in points. Since, a Mac is given the
+  image at 16 points — a round item's weight next to the system's own —,
+  with 32 pixels for a Retina display (`src/main/tray.ts`, `trayImage`):
+  made under Electron on this machine and looked at in the pictures it
+  gives, and a test holds the sizing. By the owner's eye with the next
+  release still to see.
 - **Not yet, and for part 4.** Chromium's sandbox. On the machine this was
   built on (Ubuntu 26.04, which denies unprivileged user namespaces) a
   checkout's Electron dies at start — `SIGTRAP` — because its sandbox helper
@@ -1191,7 +1235,9 @@ yet: no installer.
   signed in, it takes the browser back to the consent page after the
   sign-in, and to no other address (`src/modules/whereNext.ts`). The settings
   list the account's companions — the name, the last use — and end one
-  behind a confirmation (`e2e/desktopCompanions.spec.ts`).
+  behind a confirmation (`e2e/desktopCompanions.spec.ts`). With a provider,
+  the page put this app's origin in front of that address until 7 December
+  2026 — found by the owner's hand on a Mac (below).
 - **The main process is the vault.** Electron's `safeStorage` is an
   encryption, not a keychain: the credential lies in `credential.bin` under
   the user data, encrypted with the operating system's key, the user's alone
@@ -1224,6 +1270,37 @@ yet: no installer.
   ended on the server, the database kept. Twenty-two checks. QGIS's
   run-through passes against that agent: four layers at once in 1.2 s, a
   move saved in 23 ms, the server's row back in 3.1 s.
+- **Found by the owner's hand (2026-12-07), on a Mac and on Windows, from
+  installed companions.** Signed out of the app in that browser, Google's
+  button sent the auth server `callbackURL` with the app's origin in front
+  of the consent page's address — `https://promote-species.apphttps://auth…`
+  —, which it refuses: `Invalid callbackURL`. With a password the address
+  passed as it was, and the shell's check plays the browser's part below the
+  app's page: neither saw it. Since, both providers' buttons take the same
+  decision as the page does after a sign-in (`addressOfNext`,
+  `src/modules/whereNext.ts`): seen failing and passing in a real Chromium
+  on the dev stack, and by request against the dev auth server. Deployed
+  with the web app the same day, as 0.1.200, and seen there in a real
+  Chromium as far as the providers' pages.
+- **Found by the owner's hand (2026-12-07), right after: signed in on a
+  Mac and on Windows — and no agent.** The Mac's log: `ENOENT … mkdir`,
+  `'/Users/…/Library/Application%20Support/ps-companion/data'`. The agent
+  handed PGlite its data directory as a `file://` address, and PGlite 0.6.1
+  cuts the seven characters off and takes what remains for the path,
+  decoding nothing: the space in "Application Support" stayed `%20`, and no
+  directory of that name has a parent. On Linux the path is under
+  `~/.local/share` — without a space on the owner's machine —, nor had any
+  directory a check made, so nobody met it before an installed companion
+  on a Mac; on Windows PGlite would take `/C:/…`, which Node resolves to
+  `\C:\…` — a directory nobody made —, and the log the owner sent from
+  there ends with the sign-in. Since, the path is given as it is
+  (`src/agent/database.ts`). Two checks would have met it: the package's
+  suite opens the agent's database in a directory with a space and finds
+  it again, and every directory the shell's check makes holds one — each
+  seen failing with the address form put back. With the fix, the shell's
+  check passes, all ten runs; its pin of the companion's version, stale
+  since the release, reads the package's since. Released as
+  `companion-v0.1.1` the same day (part 4).
 - **A third fault, from the same run: the shell did not end on SIGTERM** —
   the signal a logout sends — while no agent ran. The quit the system asks
   for is cancelled to end the agent first, and asked for again; with nothing
@@ -1244,8 +1321,10 @@ yet: no installer.
   chapter 23). Found there after the first deploy: behind Caddy two of its
   baseline headers arrived twice on the sign-in's pages, which send their own.
   Caddy defers the two since, and the backend was deployed a second time.
-- **Not yet.** Firefox and Safari on the consent page. Sleep and wake, a
-  proxy, and a store Electron does not find: the hardening's, part 4.
+- **Not yet.** Firefox and Safari on the consent page; the whole way by the
+  owner's hand on macOS and on Windows, since the web app's deploy. Sleep
+  and wake, a proxy, and a store Electron does not find: the hardening's,
+  part 5.
 
 **State of phase B, part 3 (2026-12-05; its languages on 2026-12-06).** The
 window, built and working from the checkout against the dev stack: it says
@@ -1330,7 +1409,8 @@ Italian, the desktop's language. Not for users yet: no installer.
   window, which opens on the Configurations tab. And the line on ArcGIS Pro
   above.
 - **The layers, one per project and place level — the owner's fourth point of
-  the day, after trying the window.** Before, one view per table and shape
+  the day, after trying the window.** _(Since 7 December 2026 one per project,
+  subproject and place level — part 4.)_ Before, one view per table and shape
   mixed every project and every level, and nothing in a GIS reminded a user
   of their own data. Since, a layer is named as the app names what it holds:
   the project, then the level as that project configured it — English first,
@@ -1426,7 +1506,8 @@ install script of both makes Chromium's sandbox work, which a plain archive
 cannot on Ubuntu 24.04 and later —; unsigned until the signing accounts
 exist; Apple Silicon and Windows on x64, the machines the owner can test;
 and updates that say so and open the download. Not for users: none is
-signed, and no installer was installed by a package manager.
+signed. Installed by the owner on 7 December 2026, on all three systems
+(below).
 
 - **One product.** "PS GIS companion", its executable, its desktop entry and
   its window's class `ps-gis-companion` — the name the task manager was
@@ -1502,11 +1583,195 @@ signed, and no installer was installed by a package manager.
   workflow's first run since, the Windows build carries the Linux build's
   456 app files, byte for byte. The pre-release's Windows installer keeps
   its CRLF.
-- **Not yet.** An install by a package manager — the sandbox on —, which
-  needs the administrator's hand; the dmg's and the exe's app started by
-  anyone; signing and notarization; "update needed" when the server refuses
-  a shape, for the server sends no marker for it yet; and the line about a
-  newer companion in the window, which needs a second release.
+- **Installed by hand (2026-12-07, the owner) — on all three systems.**
+  Linux: the deb built here, 0.0.1, with the package manager — "works
+  fine"; read off the machine, the script's work is there (the link, the
+  entry, the AppArmor profile), and the helper without setuid, for user
+  namespaces work on that kernel; updated to the published 0.1.0 the same
+  day. macOS: the dmg, after the quarantine was lifted by a command — no
+  visual way was found on the Mac. Windows: the exe. On macOS and on
+  Windows the sign-in with Google came to the app's sign-in page and no
+  further — the web app's doing, fixed and deployed as 0.1.200 the same day
+  (part 2). Since the deploy, by the owner's hand on both: signed in with
+  Google, and no agent — the data directory handed over with its space
+  written `%20` (part 2). Fixed the same day, and released as
+  `companion-v0.1.1` (below).
+- **The second pre-release (2026-12-07): `companion-v0.1.1`**, for the
+  agent's data directory (part 2). Read here, none of it installed: the
+  dmg and the exe hold the agent's `database.ts` as this checkout's, byte
+  for byte — the path as it is —, and each app says 0.1.1; the Windows
+  app's 456 files are the Linux deb's, byte for byte — the first release
+  since the line in `.gitattributes` —, with no CRLF in a text file of the
+  app's own; seven of one package, `@microsoft/fetch-event-source`, carry
+  it, as the package ships them on every system alike (found reading
+  0.1.2: until then this said that no text file did); the rpm's 538 files
+  agree with their digests; every
+  checksum in `SHA256SUMS` agrees with its file. The main process's
+  release check, its module run by a script here, finds nothing newer for
+  0.1.1, and for a 0.1.0 companion the dmg on Apple Silicon and the exe on
+  Windows on x64, each address answering.
+- **A layer per project, subproject and place level (2026-12-07), by the
+  owner's word after trying the companion on Windows.** "The layers offered
+  are not per subproject but per project: `apflora_migrated_populations` is
+  offered. I'd expect such a layer for every subproject — species, in
+  apflora's case — I have access to." Since, a layer is a subproject's: its
+  name the project's, then the subproject's, then the level's, then the
+  shape — `apflora_migrated_pulsatilla_vulgaris_sub_populations_points`. A
+  layer is kept while its level is configured and its subproject is there,
+  or a row carries it: a subproject the sync takes away takes its layers
+  with it. The layers of the companions before — a project's level over all
+  its subprojects — are dropped in the first round and made anew as a
+  subproject's. The rule lives once, in the database, in three functions
+  since (`ps_gis.layer_parts`, `layer_named`, `layer`): the parts of a name
+  made once for a layer, the name made for each view's room.
+- **The room a view's name has (the same day).** PostgreSQL takes 63
+  characters. A first rule kept 44 for the three parts of every view, for
+  the longest ending, `_checks_polygons`; on apf2's 600 species that left
+  eleven for the species beside the second level's name, and 158 species
+  read alike, told apart by a number. Since, each view takes what its own
+  ending leaves: 53 beside `_points`, 44 beside `_checks_polygons` — 24
+  characters for the species at the first level of `apflora_migrated`, 20
+  at the second. Of the 600 species, 588 have a name of their own at the
+  first level and 576 at the second; the rest differ by a number. apf2's
+  actions and checks carry no geometry, so apflora's layers are places'
+  points, where the most room is.
+- **Many views (the same day) — found by measuring, before a release.** A
+  layer per subproject makes many: `apflora_migrated`, with apf2's 586
+  species that have data, has 1,177 views for its places. With as many, in
+  a database of a script's, a round of `fieldViews.ts` — which the agent
+  runs every two seconds, inside the gate — took 1.7 seconds whatever had
+  changed, and the window's list of the layers 15 seconds. Since:
+  - A round asks first whether anything the views depend on changed — a
+    word per table: its rows, and the transaction that last wrote one; the
+    rule's functions' text too — and stops where the last round wrote both
+    words down as they are (`ps_gis.field_views_state`). A quiet round: 3
+    to 12 ms, with 32,000 places.
+  - The layers are named for all at once, through joins; the registry is
+    named anew only where the names changed; the views' columns are read a
+    row a view from the system catalogs, not a row a column from
+    `information_schema`. A round after a row arrived: 0.3 seconds; the
+    first, which makes 1,177 views: 2.3 seconds.
+  - The window's list reads the system catalogs: 17 ms.
+- **Found on the way.** (1) A number of two digits beginning with a 1 —
+  `_10` to `_19` — was not taken for a number: from the tenth of layers
+  that read alike, every round dropped the view and made it anew. With one
+  layer per project it could not show; apf2 has a genus with eleven species
+  that read alike. (2) A first cut of the shortcut dropped a layer whose
+  last row left while its level was still configured: "the app still names
+  the layer" and "the name it gives" are two things, and are asked apart
+  since. (3) QGIS's browser check gave up on a schema with a thousand
+  layers: a count unchanged for half a second said "filled", and QGIS shows
+  nothing for seconds while it asks. It waits for the item to be filled
+  since, looks at a sample of very many layers, and lets the model go
+  before QGIS exits — left to QGIS, QGIS crashed on exit. The real QGIS
+  3.40 lists all 1,178 views in 11 seconds, and every layer looked at
+  loads. The run-through and the browser check pass too against an agent
+  of the development stack's preview user, started by hand on a directory
+  and a port of its own: a species' layer is read, a place of it moved
+  through the view and back, and 22 layers, each looked at and loading.
+- **Not yet.** The layers by the owner's hand: every species of
+  `apflora_migrated` on the owner's account is more than a thousand in a
+  GIS's browser's list, which has no way to look for one — whether that
+  needs a search, the owner's use will say. The window's list of the layers
+  scrolls over as many.
+- **The third pre-release (2026-12-07): `companion-v0.1.2`**, for the
+  layers per project, subproject and place level (above) and the tray's
+  image on a Mac (part 3). Read here, none of it installed: the deb holds
+  every file under `src/` — 44 — and its whole build as this checkout's,
+  byte for byte, and its app says 0.1.2; the schema shipped has the rule's
+  three functions and the state table, and the three-argument function of
+  before only in the line that drops it; the dmg holds the agent's three
+  files, the main process's build and the window's script, byte for byte;
+  the Windows app's 456 files are the Linux deb's, byte for byte; the
+  rpm's 538 files agree with their digests, and its install script is the
+  deb's; every checksum in `SHA256SUMS` and every sha512 in the three
+  update files is its file's; the main process's release check finds
+  nothing newer for 0.1.2, and for a 0.1.1 companion the release's page
+  on Linux, the dmg on Apple Silicon and the exe on Windows on x64, each
+  address answering.
+- **0.1.2 did not start on a database that 0.1.1 had made (2026-12-07, the
+  same evening) — by the owner's hand, on Linux.** The window said `cannot
+  change name of view column "level" to "subproject_id"`, and the agent was
+  not started. The three views the layers read — `ps_gis.places_current`,
+  `actions_current`, `checks_current` — had gained the row's subproject for
+  the layers per subproject, in the middle of two of them. The schema file
+  is applied over the database as it is on every start, and `CREATE OR
+  REPLACE VIEW` adds a column at the end only. Every check before the
+  release ran on an empty data directory, and the one test of an earlier
+  companion wrote its rows onto the new views: no check had applied the file
+  over what the release before left. The database was as 0.1.1 left it, for
+  the file's statements hold in one transaction. Since:
+  - The column goes last in the three, and the three are made through
+    `ps_gis.replace_view`: replaced, and only where the columns would
+    change made anew, with the layers that read them — a round makes those
+    again under their names, and drops what is written down with `IF
+    EXISTS`, for the start may have taken the view. A database of 0.1.0 or
+    0.1.1 is replaced in place and keeps its layers; one that 0.1.2 made on
+    empty data has the column before the level's in two of the views, and
+    those two are made anew.
+  - Seen failing first, in `companion/test/gis.test.ts`: a database as
+    0.1.1 left it — its views, a layer per project and level, the registry
+    without a subproject, no state, the three-argument `ps_gis.layer` — did
+    not open, with the owner's message; with the schema alone, a database
+    as 0.1.2 left one on empty data failed in its first round, dropping a
+    view the start had taken. Both pass since, and a database of the
+    companion's own keeps every view's oid over a start. The condition the
+    function catches is `invalid_table_definition` — probed, for it is not
+    the one that looked the part.
+  - The owner's database itself, a copy of it under `/tmp` and counts
+    printed only: the schema in 129 ms, nothing taken; the first round
+    141 ms, eleven layers made and the seven of 0.1.1 dropped; the rounds
+    after 3 ms. That directory holds five subprojects and 1,543 places.
+  - At that scale with the real code of each release before, each in a
+    worktree at its tag: a database 0.1.1 made with 586 species — the schema
+    20 ms in memory and 67 ms on a disk, the first round 2.4 and 2.5 seconds
+    for 1,177 layers, the rounds after 3 to 8 ms; one that 0.1.2 made on
+    empty data — the two layers of actions and checks made again in 0.8
+    seconds, the other 1,175 untouched.
+  - Whole, with real agents: the agent of 0.1.1 signed in as the preview
+    user on the development stack and synced a directory of a script's, and
+    was stopped; the agent of the checkout opened the same directory — the
+    layers of 0.1.1 dropped, a subproject's made, listening 2.3 seconds
+    after the start —, and QGIS's browser check passed over its 22 layers.
+    The shell's check passed over the build with the fix, ten of ten — after
+    eight of ten had timed out at "Syncing — 0 of 7 stages" for want of the
+    development stack's sync proxy, which nothing starts for that check.
+    Since, the check asks the stack before anything starts — the auth
+    server, PostgREST and the proxy — and does not start where an address
+    does not answer, naming it: seen with the proxy down, naming only it,
+    in a second.
+  - For the releases after: a test holds the shape of each release before
+    (CLAUDE.md, Desktop companion), and before a release the database the
+    release before made is opened by hand, with the agents of both.
+- **The fourth pre-release (2026-12-07): `companion-v0.1.3`**, for the start
+  over an earlier companion's database and for the shell's check asking the
+  stack first (both above). Read here, none of it installed: the deb holds
+  every file under `src/` — 44 — and its whole build as this checkout's,
+  byte for byte, and its app says 0.1.3, with the three views made through
+  `ps_gis.replace_view` in the schema shipped and the drop `IF EXISTS` in
+  the generator; the Windows app's 456 files are the deb's, byte for byte;
+  the dmg holds the agent's files and the build, byte for byte, and says
+  0.1.3; the rpm is `ps-companion` 0.1.3-1, its 538 files agreeing with
+  their digests, six of the agent's as this checkout's, its install scripts
+  the deb's; every checksum in `SHA256SUMS` and every sha512 in the three
+  update files is its file's; the main process's release check finds nothing
+  newer for 0.1.3, and for a 0.1.2 and a 0.1.1 companion the release's page
+  on Linux, the dmg on Apple Silicon and the exe on Windows on x64, each
+  address answering with the published file's size. The agent as shipped —
+  the deb's files, under the Electron it ships with — opened a directory
+  that the agent of 0.1.1 had synced on the development stack: `schema:
+  exists`, the layers of 0.1.1 dropped and a subproject's made, listening
+  2.1 seconds after the start. The shell's check on the extracted app:
+  ten of ten.
+- **Not yet.** The agent up by the owner's hand on Windows, since the fix
+  — `companion-v0.1.1` carries it; on macOS it came up with
+  `companion-v0.1.3`, by the owner's hand, and the tray's image was "good
+  now" to the same eye; the layers per subproject with every species by the
+  owner's hand; the rpm, installed by nobody; signing and notarization;
+  "update needed" when the server refuses a shape, for the server sends no
+  marker for it yet; and the line about a newer companion in the window by
+  anyone's eye — it was there to see on the owner's Linux for a while, with
+  0.0.1 installed and 0.1.0 published.
 
 ### C. Supported release (5–8 days)
 
@@ -1522,6 +1787,121 @@ for claiming ArcGIS Pro: ten steps for a person who knows ArcGIS Pro and
 nothing of this project, what to write down at each, and what to send back.
 It needs the Windows installer — made since part 4, by the repository's
 workflow — and a test account.
+
+**State of phase C, the companion's side (2026-12-08; its first pre-release,
+`companion-v0.1.4`, the same day).** Four of the five parts, built in
+`companion/` and run on Linux against the development stack. The fifth, the
+narrowing of the download (§8), is not built: by the owner's answer that day
+the download is fast enough, and what a topos manager needs is fewer of a
+project's subprojects in the GIS — built the same day, after the release, as
+the working set, not released yet (the last bullet but one).
+
+- **"Update needed" when the server refuses a shape.** A 403 from
+  `/auth/electric/check` means one thing: the companion asks for a table in
+  a form the server's shape definitions do not allow — a companion out of
+  step with the server. Since, one refusal ends the attempt for good —
+  every stream unsubscribed, the retry timer cleared, nothing subscribed
+  again; before, the refused stage was tried anew every five minutes. The
+  status says `sync.refused: { table }`; the window's badge says **Update
+  needed** in red, and the line under it names the table and ends with the
+  way to the newest release. Run by hand against a stand-in of a script's
+  here, which answered 403 to one table: one line in the agent's log, one
+  ask of that table, none again in six minutes and a half.
+- **Diagnostics for support** (§10). "Copy diagnostics" in the window puts
+  a report on the clipboard, in English whatever the window speaks:
+  versions, platform, installed or a checkout, the state, the sign-in,
+  whether the companion starts with the computer, the sync — its stages,
+  the cursors, the last apply, the errors by kind with the last one's
+  words, the refusal —, the rows of every table, the edits' counts, the
+  connections, the data's size, and the last hundred lines of the log. No
+  token, no geometry and no row is in it: counts and positions only, and
+  what looks like a token or a position anywhere — in an error's words, in
+  the log's end — is masked.
+- **The waiting edits, kept in a file and brought back** (§10). There is
+  no `workspace` in what the companion syncs: the local work is the outbox,
+  and these are its pending and refused edits. "Keep them in a file" writes
+  them where the desktop is asked to — table, row, state, the server's
+  words, when it was made, the `updated_at` of the row it was made over,
+  the geometry as GeoJSON —, written in one step. "Bring edits back from a
+  file…" reads such a file strictly, for PostGIS takes broken GeoJSON
+  without a word: a one-point line is taken, letters for coordinates become
+  `POINT(0 0)`. The reader itself refuses what is no geometry and counts
+  it; what it takes waits again as pending with its base — a refused edit
+  too, for the server decides anew. Where removing the local data would
+  lose edits, the ask offers the file first.
+- **Start with the computer** (§6). Off by default, and offered to an
+  installed companion alone. Linux: an XDG autostart entry,
+  `~/.config/autostart/ps-gis-companion.desktop`, with
+  `Exec="<the running executable>" --hidden`, which honours what a desktop
+  writes into it to turn an entry off. macOS and Windows: the login item,
+  through Electron. A start by the system — `--hidden` on the command line,
+  on macOS `wasOpenedAtLogin` — leaves the window closed where there is a
+  tray and a sign-in is kept; where nobody is signed in, the window opens.
+  By hand on the unpacked deb, over directories of a script's: started as
+  the entry starts it and signed out, the window is there; the switch
+  writes an entry that `desktop-file-validate` accepts, and turned off, it
+  is gone.
+- **The docs page and the tile** (§14): `docs/docsMd/desktop-gis_{de,en,fr,
+  it}.md`, one sentence on the page about publishing, and a card after
+  "Zeitmaschine" on the home page. Built, and seen in a browser; on the
+  branch `feat/desktop-gis-page`, not merged until the first regular
+  release — their links go to `releases/latest/download/<file>`, which
+  leads nowhere while every release is a pre-release. Its sentence on what
+  is downloaded names the working set since (below), in the four languages.
+- **Found by the runs.** The window ignored the sentence a choice returned
+  — "… kept in …" was never shown —, and the switch's checkbox waited for
+  the main process's answer, which undid a click's check for a moment. Both
+  are fixed, with a test. The shell's check has fourteen runs since, and
+  its allowlist of the window's calls seventeen. And one of a script's, not
+  of the agent's: an agent started by hand against the development stack
+  starts itself again as a child, and scripts that ended the process they
+  had started left three agents on their port — seen in the list of
+  processes at the end, ended by hand; the scripts end the child since.
+- **The working set** — the fifth part as the owner's answer re-aimed it,
+  built the same day after the release; not released yet. Asked what hurts
+  in the download, the owner said: it is fast enough; topos managers need an
+  easy way to work with fewer of apflora's 600 species. So nothing is
+  narrowed (§8): every row is downloaded as before, and which of a
+  project's subprojects the GIS offers is chosen in the window — under a
+  search one by one, or as names pasted one a line. A project is whole —
+  every subproject offered — until it is reduced, and where every
+  subproject is ticked, applying makes it whole rather than choosing them
+  all, so that a species new in the app is offered too. The choice lives in
+  the database, in `ps_gis.reduced_projects` and
+  `ps_gis.chosen_subprojects`, read through `ps_gis.in_working_set` in the
+  word a round compares first: a round never depends on who wrote it, and a
+  GIS client writing the two tables is followed all the same — seen by
+  hand, the agent's next round dropping the views a second after the write,
+  and making them again two seconds after the tables were cleared. The
+  write and the round are one transaction, answered once the layers are as
+  chosen. Nothing is deleted: the rows of a subproject chosen away stay
+  synced, and edits in them are sent. The real QGIS read and edited on the
+  reduced set, every check passing, and its browser listed 17 layers of
+  `gis` where it lists 21 with the project whole. Measured in a database of
+  a script's with 586 subprojects, two levels and 2,344 places: every
+  subproject in the GIS is 1,178 layers, which the real QGIS's browser
+  lists about 12 seconds after the connection; 20 chosen leave 44, there
+  within a second of the connection's schemas. The choice takes 0.8
+  seconds, the project whole again 2.2, and a round where nothing changed
+  6 ms either way; the picker's list of the 586 names, 9 to 15 ms. A
+  database `companion-v0.1.4` made — 22 views, 20 layers — is asked about
+  by the one run with every project whole, and adds no schema; opened by
+  this agent, it has the two tables and no layer moved, a choice on it is
+  followed, and QGIS passes on it. The shell's check has fifteen runs since,
+  and the allowlist of the window's calls nineteen. Found by the runs: a
+  round that only dropped views never rebuilt the column list — a fault
+  that was there before —; and a race in the window's picker, which kept
+  the draft of the time before under a fresh list. Noted on the way: the
+  real QGIS's check reads the layer with the most rows and expects rows
+  about the middle of its extent, which a layer of the development stack's
+  test data has not — the data's shape, not a fault.
+- **Not claimed.** The switch and the start by the system on macOS and on
+  Windows are the owner's to see; on macOS the login item may silently not
+  take while the app is unsigned, as Electron's documentation says. An
+  uninstall leaves the Linux entry and the Windows login item, for the
+  installers have no hook for it. The page's fourth step departs from
+  §14's outline: no choosing of projects for the download — the working set
+  chooses subprojects for the GIS alone.
 
 ### D. Later, on demand
 
@@ -1663,10 +2043,12 @@ The installers have a workflow of their own since part 4
 (`.github/workflows/companion-installers.yml`): a manual run builds on the
 three systems and offers the installers as the run's artifacts — a trial,
 published nowhere —, and a pushed tag `companion-v<version>` makes a
-pre-release with them, `SHA256SUMS` and the update metadata. Until the
-signing accounts exist, the tag's installers are unsigned. It ran on 7
-December 2026 — by hand, then for the tag `companion-v0.1.0`, the first
-pre-release.
+release with them, `SHA256SUMS` and the update metadata. Until the signing
+accounts exist, the tag's installers are unsigned. It ran on 7 December
+2026 — by hand, then for the tag `companion-v0.1.0`, the first release, a
+pre-release as the five first were. From `companion-v0.1.5` on the releases
+are regular, by the owner's decision of 8 December 2026: the first of them
+carries the working set (§12, "State of phase C").
 
 ## 14. Finding the download, and the tile on the home page
 
@@ -1687,7 +2069,10 @@ GitHub keeps two stable addresses for them
 ([documentation](https://docs.github.com/en/repositories/releasing-projects-on-github/linking-to-releases)):
 `…/releases/latest` leads to the newest regular release, and
 `…/releases/latest/download/<file>` to one of its files. Pre-releases for the
-pilot do not count as latest. **The docs and the tile name no version and no
+pilot do not count as latest — the five first releases were —; from
+`companion-v0.1.5` on the companion's releases are regular (the owner, 8
+December 2026), so both addresses lead to them. **The docs and the tile
+name no version and no
 tag.** They use these addresses, so a new release is current without a web
 deploy.
 
@@ -1867,6 +2252,109 @@ result. The estimates are judgments.
 
 ## History
 
+- **2026-12-08, later: the working set** (§12, "State of phase C") — the
+  fifth part of phase C as the owner's answer re-aimed it: the download is
+  fast enough, and topos managers need fewer of apflora's 600 species in
+  the GIS. Not released yet; nothing narrowed on the server (§8, "Not
+  built"). Chosen in the window, kept in the companion's database, and
+  followed by the round whoever wrote it: with 20 of 586 species chosen, 44
+  layers where 1,178 were. The shell's check has fifteen runs since. Found
+  by the runs: the column list was not rebuilt by a round that only dropped
+  views, and the window's picker kept an old draft under a fresh list.
+- **2026-12-08, the same day: the fifth pre-release, `companion-v0.1.4`**,
+  for the companion's side of phase C. Read here, none of it installed: the
+  deb holds every file an installer ships under `src/` — the agent's 20 and
+  the 26 shared — and its whole build as this checkout's, byte for byte;
+  the exe holds the same app as the deb, 458 files; the dmg holds the same
+  51 files, its app 0.1.4, all fifteen binaries arm64; the rpm's 540 files
+  agree with their digests; every checksum and every sha512 and size in the
+  update files is its file's; the update check finds 0.1.4 for a 0.1.3
+  companion on every system, and each address answers. The agent as shipped
+  opened a directory that the agent of 0.1.3 had synced — `schema: exists`,
+  listening 1.9 seconds after the start —, and the shell's check passed on
+  the extracted app, fourteen of fourteen. The docs page and the tile wait
+  on their branch for the first regular release. By nobody's hand
+  installed yet.
+- **2026-12-08, phase C, the companion's side: four of the five parts,
+  built and run on Linux** (§12, "State of phase C"). "Update needed" where
+  the server refuses a shape; diagnostics for support; the waiting edits
+  kept in a file and brought back; the companion starting with the
+  computer — and the docs page with the tile on the home page, built and
+  waiting for the first regular release. The narrowing of the download is
+  left for a plan of its own. Run: the package's suite, 500 tests, under
+  Electron's Node too; the shell's check, fourteen runs — from the
+  checkout, where the one that needs an installed companion is skipped, and
+  all fourteen on a deb of this code; by hand, the refusal against a
+  stand-in of a script's — one line in the log, one ask, nothing again in
+  six minutes and a half —, the real QGIS, and the packaged companion
+  started as its entry starts it. The check found two faults in the window,
+  both fixed with a test. The switch and the start by the system were seen
+  on macOS and on Windows by nobody.
+- **2026-12-07, the same night: the fourth pre-release, `companion-v0.1.3`**,
+  for the start over an earlier companion's database and for the shell's
+  check asking the stack before it starts. Read here, none of it installed:
+  the deb, the dmg and the exe hold the agent's files and the build as this
+  checkout's, byte for byte; the rpm's files agree with their digests; the
+  checksums and the update files' digests are the files'; a 0.1.1 and a
+  0.1.2 companion find 0.1.3 on every system. The agent as shipped opened a
+  directory that the agent of 0.1.1 had synced — `schema: exists`, the
+  layers of a subproject made, listening 2.1 seconds after the start —, and
+  the shell's check passed on the extracted app, ten of ten. By the owner's
+  hand the same night: installed on Linux over the data of before and on
+  the Mac — "works fine on Linux and Mac"; the tray's image on the Mac
+  "good now".
+- **2026-12-07, the same evening: 0.1.2 did not start on a database that
+  0.1.1 had made.** By the owner's hand, on Linux: `cannot change name of
+  view column "level" to "subproject_id"`. The three views the layers read
+  had gained a column in the middle of two of them, and `CREATE OR REPLACE
+  VIEW` adds a column at the end only; every check before the release had
+  run on an empty data directory. Since, the column goes last and the three
+  are made through `ps_gis.replace_view`, which makes a view anew only where
+  its columns would change; a test opens a database as 0.1.1 left it and
+  one as 0.1.2 left one on empty data, and the owner's own database, a copy,
+  and those the real code of both releases made at 586 species were opened
+  by the fix (part B). The database was as 0.1.1 left it.
+- **2026-12-07, the third pre-release: `companion-v0.1.2`**, for the
+  layers per project, subproject and place level and the tray's image on a
+  Mac. Read here, none of it installed: the deb, the dmg and the exe hold
+  the agent's files and the build as this checkout's, byte for byte; the
+  rpm's files agree with their digests; the checksums and the update
+  files' digests are the files'; a 0.1.1 companion finds 0.1.2 on every
+  system. Found on the way: seven text files of one package carry CRLF —
+  as the package ships them, on every system alike; the record of the
+  second pre-release said that no text file did, and is corrected.
+- **2026-12-07, the layers per project, subproject and place level.** By
+  the owner's word from Windows: `apflora_migrated_populations` was
+  offered, one layer for every species. Since, a layer is a subproject's,
+  named as the app names it — the project, the subproject, the level, the
+  shape —, each part cut to what the view's own ending leaves of 63
+  characters; it goes with its subproject. Measured at the owner's scale,
+  586 species: a quiet round of the generator takes 3 to 12 ms, where it
+  took 1.7 seconds, for the round asks first whether anything changed; the
+  window's list 17 ms, where 15 seconds. Found on the way: numbers from
+  `_10` on were not known as numbers, and views were remade every round.
+- **2026-12-07, the tray's image on a Mac.** Seen by the owner nearly three
+  times the menu bar's height: the tray's 64 pixels, which a Mac's menu bar
+  draws at their own size, where Linux's and Windows' trays scale them.
+  Since, a Mac is given 16 points, with 32 pixels for a Retina display.
+- **2026-12-07, the agent's data directory on a Mac.** Signed in by the
+  owner's hand on macOS and on Windows since the deploy, the agent did not
+  start: its data directory was handed to PGlite as a `file://` address,
+  whose `%20` PGlite takes for the path, and the Mac's "Application Support"
+  has a space. Since, the path is given as it is; the package's suite opens
+  the database in a directory with a space, and the shell's check makes
+  every directory of its own with one — both seen failing with the
+  address form put back, and passing since. Released as
+  `companion-v0.1.1` the same day; what it does on a Mac and on Windows
+  by the owner's hand is still to see.
+- **2026-12-07, installed by hand — and the way back from a provider.** The
+  owner installed the deb on Linux ("works fine"), the dmg on macOS — where
+  Gatekeeper offered no visual way, and the quarantine was lifted by a
+  command —, and the exe on Windows. With Google, the app's sign-in page
+  put its own origin in front of the auth server's address, and the auth
+  server refused the callback. Since, the providers' buttons take the
+  hand-over's decision, as the page does after a password sign-in; the web
+  app was deployed as 0.1.200.
 - **2026-12-07, the same bytes on every system.** The Windows build of the
   first pre-release carried CRLF in its text files, for Windows checks a
   `text=auto` file out with its own ending. Since, one line in

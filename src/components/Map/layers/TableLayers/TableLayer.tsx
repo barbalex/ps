@@ -128,14 +128,12 @@ export const TableLayer = ({
   // map.on('mousemove') / map.on('mouseup') are replaced by delegating
   // through this ref from component-level useMapEvents handlers.
   const draggingRef = useRef<{
-    trackCursor: (e: L.LeafletMouseEvent) => void
-    handleMouseUp: (e: L.LeafletMouseEvent) => void
+    trackCursor: (e: L.LeafletPointerEvent) => void
+    handleMouseUp: (e: L.LeafletPointerEvent) => void
   } | null>(null)
   useMapEvents({
-    pointermove: (e) =>
-      draggingRef.current?.trackCursor(e as L.LeafletMouseEvent),
-    pointerup: (e) =>
-      draggingRef.current?.handleMouseUp(e as L.LeafletMouseEvent),
+    pointermove: (e) => draggingRef.current?.trackCursor(e),
+    pointerup: (e) => draggingRef.current?.handleMouseUp(e),
   })
 
   // Stable per-feature identity for ProgressiveGeoJSON's reconciliation:
@@ -290,13 +288,13 @@ export const TableLayer = ({
 
               // extract trackCursor as a function so this specific
               // drag can be cancelled by clearing draggingRef
-              const trackCursor = (e: L.LeafletMouseEvent) => {
+              const trackCursor = (e: L.LeafletPointerEvent) => {
                 clickableCircle.setLatLng(e.latlng)
                 visualCircle.setLatLng(e.latlng)
               }
 
               // Define mouseup handler; registered via component-level useMapEvents
-              const handleMouseUp = (e: L.LeafletMouseEvent) => {
+              const handleMouseUp = (e: L.LeafletPointerEvent) => {
                 map.dragging.enable()
                 draggingRef.current = null
 

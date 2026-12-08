@@ -253,6 +253,11 @@ test('vector layer: checkbox, Active section, pane — and back', async ({
   await expect(
     page.locator(`.leaflet-pane[class*="${VECTOR_NAME}-pane"]`),
   ).toHaveCount(0)
+
+  // Reusing the same pane name after unmount must also restore its renderer.
+  await toggleOf(page, VECTOR_NAME).click()
+  await expect(page.locator(`.leaflet-${VECTOR_NAME}-pane .marker-cluster`)).toHaveText('2')
+  await expect(page.locator(`.leaflet-${VECTOR_NAME}-pane path[stroke="#842f62"]`)).toHaveCount(1)
 })
 
 test('wms layer: checkbox, Active section, pane — and back', async ({
@@ -297,7 +302,8 @@ test('wms layer: checkbox, Active section, pane — and back', async ({
   if (!box) throw new Error('Map is not visible')
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
   const info = page.locator('.map-info-drawer')
-  await expect(info).toContainText('No Data found at this location')
+  await expect(info).toContainText(`${WMS_LABEL}: The map service displays this layer but does not provide feature details on click.`)
+  await expect(info).not.toContainText('No Data found at this location')
   expect(featureInfoRequests).toHaveLength(0)
   await info.getByTitle('Close').click()
 

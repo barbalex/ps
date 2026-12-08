@@ -23,6 +23,7 @@ const E2E_EMAIL =
 const E2E_PASSWORD = process.env.E2E_PASSWORD ?? 'e2e-test-password-123'
 
 const PROJECT_ID = '76000000-0000-7000-8000-000000000001'
+const OTHER_PROJECT_ID = '76000000-0000-7000-8000-000000000031'
 const PLACE_LEVEL_ID = '76000000-0000-7000-8000-000000000002'
 const SUBPROJECT_ID = '76000000-0000-7000-8000-000000000003'
 const PLACE_ID = '76000000-0000-7000-8000-000000000004'
@@ -110,6 +111,13 @@ async function ensureE2eData() {
   psql(`
     SET electric.syncing TO 'true';
 
+    INSERT INTO projects (project_id, name) VALUES ('${OTHER_PROJECT_ID}', 'e2e other service project')
+    ON CONFLICT DO NOTHING;
+    INSERT INTO wms_services (wms_service_id, project_id, url) VALUES
+      ('76000000-0000-7000-8000-000000000032', '${OTHER_PROJECT_ID}', '${WMS_URL}'),
+      ('76000000-0000-7000-8000-000000000033', '${OTHER_PROJECT_ID}', '${WMS_URL}-other-project')
+    ON CONFLICT DO NOTHING;
+
     INSERT INTO wms_services (wms_service_id, project_id, url, version, image_format, image_formats)
     VALUES ('${SERVICE_ID}', '${PROJECT_ID}', '${WMS_URL}', '1.3.0', 'image/png', '["image/png"]')
     ON CONFLICT (wms_service_id) DO NOTHING;
@@ -157,6 +165,12 @@ async function ensureE2eData() {
       label = '${NOT_LOADED_LABEL}', updated_at = now()
     WHERE wms_layer_id = '${NOT_LOADED_LAYER_ID}';
   `)
+  await grantRoles({
+    email: E2E_EMAIL,
+    userId,
+    projectId: OTHER_PROJECT_ID,
+    role: 'read-all',
+  })
 }
 
 test.use({ locale: 'de-CH' })
@@ -195,6 +209,18 @@ test.describe('service layer picker', () => {
       name: 'Web Map Service (WMS)',
     })
     await expect(service).toHaveValue(WMS_URL)
+    await service.click()
+    await service.fill(WMS_URL)
+    await expect(
+      page.getByRole('option', { name: WMS_URL, exact: true }),
+    ).toHaveCount(1)
+    await expect(
+      page.getByRole('option', {
+        name: `${WMS_URL}-other-project`,
+        exact: true,
+      }),
+    ).toHaveCount(0)
+    await service.press('Escape')
     // typed into the closed field: the list opens, the service stands
     await service.fill('nothing-of-the-sort')
     await expect(service).toHaveAttribute('aria-expanded', 'true')
@@ -247,12 +273,14 @@ test.describe('service layer picker', () => {
     // a choice is shown, stored and synced
     await picker.click()
     await picker.fill('amphib')
-    await page.getByRole('option', { name: 'Amphibienlaichgebiete Süd' }).click()
+    await page
+      .getByRole('option', { name: 'Amphibienlaichgebiete Süd' })
+      .click()
     await expect(picker).toHaveValue('Amphibienlaichgebiete Süd')
     await expect(picker).toHaveAttribute('aria-expanded', 'false')
-    await expect.poll(() => chosenLayer(), { timeout: 30_000 }).toBe(
-      'e2e:amphibien-2',
-    )
+    await expect
+      .poll(() => chosenLayer(), { timeout: 30_000 })
+      .toBe('e2e:amphibien-2')
 
     // the choice survives a reload; another one replaces it. A layer with a
     // chosen layer opens on its display tab: the config tab is one click away
@@ -265,13 +293,17 @@ test.describe('service layer picker', () => {
     await picker.fill('nord')
     // narrowing the list is no choice yet: the combobox reports its selection
     // cleared when the typed text leaves the chosen label — it must stand
-    await expect(page.getByRole('option', { name: 'Amphibienlaichgebiete Nord' })).toBeVisible()
+    await expect(
+      page.getByRole('option', { name: 'Amphibienlaichgebiete Nord' }),
+    ).toBeVisible()
     expect(await chosenLayer()).toBe('e2e:amphibien-2')
-    await page.getByRole('option', { name: 'Amphibienlaichgebiete Nord' }).click()
+    await page
+      .getByRole('option', { name: 'Amphibienlaichgebiete Nord' })
+      .click()
     await expect(picker).toHaveValue('Amphibienlaichgebiete Nord')
-    await expect.poll(() => chosenLayer(), { timeout: 30_000 }).toBe(
-      'e2e:amphibien-1',
-    )
+    await expect
+      .poll(() => chosenLayer(), { timeout: 30_000 })
+      .toBe('e2e:amphibien-1')
 
     // the clear icon (the span after the input) clears the choice for real
     await picker.locator('xpath=following-sibling::span[1]').click()
@@ -290,7 +322,13 @@ test.describe('service layer picker', () => {
       capabilitiesRequests += 1
       await route.fulfill({
         contentType: 'text/xml',
-        body: NOT_LOADED_CAPABILITIES,
+        body:
+          capabilitiesRequests === 1 ?
+            NOT_LOADED_CAPABILITIES
+          : NOT_LOADED_CAPABILITIES.replace(
+              'Fetched Layer One',
+              'Refreshed Layer One',
+            ),
       })
     })
     await login(page, E2E_EMAIL, E2E_PASSWORD)
@@ -312,7 +350,9 @@ test.describe('service layer picker', () => {
         'Die Ebenen dieses Dienstes sind noch nicht geladen. Fähigkeiten laden, um eine Ebene zu wählen.',
       ),
     ).toBeVisible()
-    const fetchButton = drawer.getByRole('button', { name: 'Fähigkeiten laden' })
+    const fetchButton = drawer.getByRole('button', {
+      name: 'Fähigkeiten laden',
+    })
     await expect(fetchButton).toBeEnabled()
 
     // pressed: one request, and the layers it listed are there to choose
@@ -320,7 +360,7 @@ test.describe('service layer picker', () => {
     const loadedPicker = drawer.getByRole('combobox', { name: 'Ebene (2)' })
     await expect(loadedPicker).toBeVisible({ timeout: 20_000 })
     expect(capabilitiesRequests).toBe(1)
-    await expect(fetchButton).toHaveCount(0)
+    await expect(fetchButton).toBeEnabled()
 
     await loadedPicker.click()
     await page.getByRole('option', { name: 'Fetched Layer One' }).click()
@@ -339,5 +379,18 @@ test.describe('service layer picker', () => {
         { timeout: 30_000 },
       )
       .toBe('2')
+
+    await fetchButton.click()
+    await expect(loadedPicker).toHaveValue('Refreshed Layer One')
+    expect(capabilitiesRequests).toBe(2)
+    await expect
+      .poll(
+        () =>
+          psql(
+            `SELECT label FROM wms_service_layers WHERE wms_service_id = '${NOT_LOADED_SERVICE_ID}' AND name = 'e2e:fetched-1'`,
+          ),
+        { timeout: 30_000 },
+      )
+      .toBe('Refreshed Layer One')
   })
 })

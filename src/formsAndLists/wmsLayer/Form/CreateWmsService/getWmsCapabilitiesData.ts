@@ -16,6 +16,8 @@ type CapabilitiesLayer = {
   Name?: string | null
   Title?: string | null
   queryable?: boolean
+  EX_GeographicBoundingBox?: number[]
+  LatLonBoundingBox?: number[]
   CRS?: string[]
   Style?: { LegendURL?: { OnlineResource?: string }[] }[]
   BoundingBox?:
@@ -59,7 +61,7 @@ const AREA_OF_USE_WGS84: Record<string, [number, number, number, number]> = {
 
 /**
  * WGS84 extent of a capabilities layer from its BoundingBox elements, or
- * undefined when none is usable. EPSG:4326 boxes pass through unchanged;
+ * undefined when none is usable. EPSG:4326 axes follow the WMS version;
  * anything the crs table can project (geo.admin.ch advertises only
  * EPSG:2056/21781) is reprojected via proj4 and clamped to the crs area
  * of use. Powers zoom-to-layer.
@@ -67,16 +69,34 @@ const AREA_OF_USE_WGS84: Record<string, [number, number, number, number]> = {
 export const wgs84ExtentForLayer = (
   layer: CapabilitiesLayer,
   crsProj4ByCode: Map<string, string>,
+  version?: string,
 ): Extent | undefined => {
   const boxes = ([] as { crs?: string; extent?: number[] }[]).concat(
     layer.BoundingBox ?? [],
   )
-  const box4326 = boxes.find((b) => b.crs === 'EPSG:4326')
-  if (box4326?.extent) {
-    const [xMin, yMin, xMax, yMax] = box4326.extent
-    return { xMin, yMin, xMax, yMax }
+  const geographic = (coords?: number[], latitudeFirst = false) => {
+    if (!coords || coords.length !== 4 || !coords.every(Number.isFinite)) return
+    const [a, b, c, d] = coords
+    const [xMin, yMin, xMax, yMax] = latitudeFirst ? [b, a, d, c] : [a, b, c, d]
+    if (
+      xMin >= -180 &&
+      xMax <= 180 &&
+      yMin >= -90 &&
+      yMax <= 90 &&
+      xMin < xMax &&
+      yMin < yMax
+    )
+      return { xMin, yMin, xMax, yMax }
   }
+  const direct =
+    geographic(boxes.find((b) => b.crs === 'CRS:84')?.extent) ??
+    geographic(
+      boxes.find((b) => b.crs === 'EPSG:4326')?.extent,
+      version?.startsWith('1.3.'),
+    )
+  if (direct) return direct
   for (const box of boxes) {
+    if (box.crs === 'EPSG:4326' || box.crs === 'CRS:84') continue
     const proj4Definition = box.crs ? crsProj4ByCode.get(box.crs) : undefined
     if (!proj4Definition || !box.extent) continue
     let [xMin, yMin] = proj4(proj4Definition, 'EPSG:4326', [
@@ -94,9 +114,13 @@ export const wgs84ExtentForLayer = (
       xMax = Math.min(xMax, areaOfUse[2])
       yMax = Math.min(yMax, areaOfUse[3])
     }
-    return { xMin, yMin, xMax, yMax }
+    const extent = geographic([xMin, yMin, xMax, yMax])
+    if (extent) return extent
   }
-  return undefined
+  return (
+    geographic(layer.EX_GeographicBoundingBox) ??
+    geographic(layer.LatLonBoundingBox)
+  )
 }
 
 // how deep a capabilities document is searched for layers
@@ -186,7 +210,8 @@ const getWmsCapabilitiesDataForService = async ({
 
   // no Capability object: no capabilities at all, or the url served
   // something that is not a WMS capabilities document (e.g. a website)
-  if (!capabilities?.Capability) return undefined
+  if (!capabilities?.Capability)
+    throw new Error('No WMS capabilities in response')
 
   // Asked without a version, a server may answer in 1.1.1 — whose layers the
   // parser gives no CRS, so none would be listed. Ask once more for 1.3.0:
@@ -264,15 +289,18 @@ const getWmsCapabilitiesDataForService = async ({
     (crsRes?.rows ?? []).map((row) => [row.code, row.proj4]),
   )
 
-  const layersWithIds = layers.map((l) => ({
-    wms_service_layer_id: uuidv7(),
-    wms_service_id: service.wms_service_id,
-    name: l.Name ?? null,
-    label: l.Title ?? null,
-    queryable: l.queryable === true,
-    legend_url: l.Style?.[0]?.LegendURL?.[0]?.OnlineResource ?? null,
-    extent: wgs84ExtentForLayer(l, crsProj4ByCode) ?? null,
-  }))
+  const layersWithIds = layers.map((l) => {
+    const extent = wgs84ExtentForLayer(l, crsProj4ByCode, capabilities.version)
+    return {
+      wms_service_layer_id: uuidv7(),
+      wms_service_id: service.wms_service_id,
+      name: l.Name ?? null,
+      label: l.Title ?? null,
+      queryable: l.queryable === true,
+      legend_url: l.Style?.[0]?.LegendURL?.[0]?.OnlineResource ?? null,
+      extent: extent ? { ...extent, axisOrder: 'lon-lat' } : null,
+    }
+  })
 
   // replace semantics: another fetch for this service may have populated the
   // layers moments ago (two fetches racing run sequentially, not
@@ -291,29 +319,13 @@ const getWmsCapabilitiesDataForService = async ({
     operation: 'delete',
   })
 
-  const values = layersWithIds.map(
-    (l) =>
-      `(${[
-        `'${l.wms_service_layer_id}'`,
-        `'${l.wms_service_id}'`,
-        l.name ? `'${l.name}'` : 'NULL',
-        l.label ? `'${l.label}'` : 'NULL',
-        l.queryable,
-        l.legend_url ? `'${l.legend_url}'` : 'NULL',
-        // numeric content only: no quote escaping needed
-        l.extent ? `'${JSON.stringify(l.extent)}'` : 'NULL',
-      ].join(',')})`,
+  await db.query(
+    `INSERT INTO wms_service_layers (wms_service_layer_id, wms_service_id, name, label, queryable, legend_url, extent)
+     SELECT * FROM jsonb_to_recordset($1::jsonb) AS l(
+       wms_service_layer_id uuid, wms_service_id uuid, name text, label text,
+       queryable boolean, legend_url text, extent jsonb)`,
+    [JSON.stringify(layersWithIds)],
   )
-  const sql = `INSERT INTO wms_service_layers (wms_service_layer_id, wms_service_id, name, label, queryable, legend_url, extent) VALUES ${values.join(
-    ',',
-  )}`
-
-  // TODO: create wms_service_layers in one transaction
-  try {
-    await db.query(sql)
-  } catch (error) {
-    console.error('getWmsCapabilitiesData inserting wms_service_layers', error)
-  }
   store.set(addOperationAtom, {
     table: 'wms_service_layers',
     operation: 'insertMany',

@@ -10,7 +10,7 @@ import type {
   LatLng,
   LatLngBounds,
   Layer,
-  LeafletMouseEvent,
+  LeafletPointerEvent,
   Point,
 } from 'leaflet'
 import proj4 from 'proj4'
@@ -19,6 +19,8 @@ import { usePGlite } from '@electric-sql/pglite-react'
 import { useIntl } from 'react-intl'
 
 import { fetchFeatureInfo } from './fetchFeatureInfo.ts'
+import { wmsFeatureInfoParams } from './wmsFeatureInfoParams.ts'
+import { wmsConfigOf } from '../../../modules/offlineMaps/wms.ts'
 import type { LayersDatum } from './layersDataFromRequestData.ts'
 import { filterStringFromFilter } from '../../../modules/filterStringFromFilter.ts'
 import { getVectorLayerLabel } from '../../../modules/vectorLayerLabel.ts'
@@ -67,7 +69,7 @@ type ClickableLayer = Layer & {
 // or a hit anywhere inside the bounding box of all its parts.
 const hitsExternalFeature = (
   layer: ClickableLayer,
-  event: LeafletMouseEvent,
+  event: LeafletPointerEvent,
   map: LeafletMap,
 ): boolean => {
   if (layer.getLayers) {
@@ -81,9 +83,12 @@ const hitsExternalFeature = (
 
 // rows of the wms_layers/layer_presentations/wms_services join below
 type WmsLayerRow = {
-  wms_service_layer_name: string | null
+  queryable: boolean
+  wms_service_layer_name: string
   label: string | null
   info_format: string | null
+  image_format: string | null
+  transparent: boolean | null
   info_formats: string[] | null
   version: string | null
   url: string
@@ -163,7 +168,7 @@ export const ClickListener = () => {
   const map = useMap()
   const db = usePGlite()
 
-  const onClick = async (event: LeafletMouseEvent) => {
+  const onClick = async (event: LeafletPointerEvent) => {
     if (event.originalEvent.target instanceof Element &&
       event.originalEvent.target.closest('.marker-cluster')) return
     if (store.get(mapCreationAtom)) return
@@ -185,11 +190,6 @@ export const ClickListener = () => {
     const zoom = map.getZoom()
     const mapSize = map.getSize()
     const bounds = map.getBounds()
-    // leaflet keeps the corners in private _southWest/_northEast fields
-    const boundsCorners = bounds as unknown as {
-      _southWest: LatLng
-      _northEast: LatLng
-    }
 
     const mapInfo: MapInfo = { lat, lng, zoom, layers: [] }
 
@@ -339,15 +339,23 @@ export const ClickListener = () => {
     // 1. WMS Layers
     // TODO: move sort to layer_presentations
     const filterString = filterStringFromFilter(wmsLayersFilter, 'wl')
-    const resWmsLayers = await db.query(
+    const resWmsLayers = await db.query<WmsLayerRow>(
       `
         SELECT 
           wl.wms_service_layer_name,
           wl.label,
           ws.info_format, 
           ws.info_formats,
+          ws.image_format,
+          lp.transparent,
           ws.version, 
-          ws.url
+          ws.url,
+          NOT EXISTS (
+            SELECT 1 FROM wms_service_layers sl
+            WHERE sl.wms_service_id = wl.wms_service_id
+              AND sl.name = wl.wms_service_layer_name
+              AND sl.queryable IS FALSE
+          ) AS queryable
         FROM wms_layers wl 
           INNER JOIN layer_presentations lp ON lp.wms_layer_id = wl.wms_layer_id
           INNER JOIN wms_services ws ON ws.wms_service_id = wl.wms_service_id
@@ -356,18 +364,15 @@ export const ClickListener = () => {
           AND ($3 OR lp.active)
           AND wl.project_id = $1
           AND NULLIF(trim(wl.wms_service_layer_name), '') IS NOT NULL
-          AND NOT EXISTS (
-            SELECT 1 FROM wms_service_layers sl
-            WHERE sl.wms_service_id = wl.wms_service_id
-              AND sl.name = wl.wms_service_layer_name
-              AND sl.queryable IS FALSE
-          )
           ${filterString ? `AND (${filterString})` : ''}
         ORDER BY wl.label
       `,
       [projectId, layers, isOverridden],
     )
-    const wmsLayers = (resWmsLayers?.rows ?? []) as WmsLayerRow[]
+    const wmsLayers = resWmsLayers.rows.filter((layer) => layer.queryable)
+    mapInfo.displayOnlyWmsLayers = [...new Set(resWmsLayers.rows
+      .filter((layer) => !layer.queryable)
+      .map((layer) => layer.label || layer.wms_service_layer_name))]
 
     // offline no WMS can answer: the server works out which feature lies
     // under the pixel per click, there is nothing stored to ask. Skip the
@@ -396,19 +401,18 @@ export const ClickListener = () => {
       } = layer
       const layersData = await fetchFeatureInfo({
         url,
-        params: {
-          request: 'GetFeatureInfo',
-          service: 'WMS',
-          version: version ?? '1.3.0',
-          crs: 'EPSG:4326',
-          layers: wms_service_layer_name,
-          query_layers: wms_service_layer_name,
-          x: Math.round(event.containerPoint.x),
-          y: Math.round(event.containerPoint.y),
-          width: mapSize.x,
-          height: mapSize.y,
-          bbox: `${boundsCorners._southWest.lat},${boundsCorners._southWest.lng},${boundsCorners._northEast.lat},${boundsCorners._northEast.lng}`,
-        },
+        params: wmsFeatureInfoParams(
+          wmsConfigOf({
+            url,
+            version,
+            layers: wms_service_layer_name,
+            format: layer.image_format,
+            transparent: layer.transparent,
+          }),
+          bounds,
+          mapSize,
+          event.latlng,
+        ),
         formatParam: 'info_format',
         serviceKey: `wms:${url}`,
         infoFormat: info_format,

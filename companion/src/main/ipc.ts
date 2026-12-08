@@ -1,4 +1,4 @@
-import { isEditId } from '../agent/protocol.ts'
+import { isEditId, isSubprojectIds, isUuid } from '../agent/protocol.ts'
 import { CHANNELS, isLogCount, type Bridge } from './bridge.ts'
 
 /**
@@ -43,8 +43,25 @@ export const registerIpc = (
       if (!isArgument(argument)) throw new Error(said)
       return run(argument)
     })
+
+  /** the call takes two arguments, and only as each is checked */
+  const withArguments = <A, B>(
+    channel: string,
+    isFirst: (value: unknown) => value is A,
+    saidFirst: string,
+    isSecond: (value: unknown) => value is B,
+    saidSecond: string,
+    run: (first: A, second: B) => Promise<unknown>,
+  ) =>
+    ipc.handle(channel, async (event, first, second) => {
+      if (!isTrusted(event)) throw new Error('not this window')
+      if (!isFirst(first)) throw new Error(saidFirst)
+      if (!isSecond(second)) throw new Error(saidSecond)
+      return run(first, second)
+    })
   const isYesOrNo = (value: unknown): value is boolean =>
     typeof value === 'boolean'
+  const saidProject = 'the id of a project'
 
   one(CHANNELS.view, bridge.view)
   one(CHANNELS.pause, bridge.pause)
@@ -55,6 +72,10 @@ export const registerIpc = (
   one(CHANNELS.signIn, bridge.signIn)
   one(CHANNELS.signOut, bridge.signOut)
   one(CHANNELS.overview, bridge.overview)
+  one(CHANNELS.diagnostics, bridge.diagnostics)
+  // the waiting edits, kept and brought back: the window names no path
+  one(CHANNELS.keepEdits, bridge.keepEdits)
+  one(CHANNELS.bringEdits, bridge.bringEdits)
   one(CHANNELS.quit, bridge.quit)
   withArgument(
     CHANNELS.logs,
@@ -73,5 +94,22 @@ export const registerIpc = (
     isYesOrNo,
     'whether to discard waiting edits: true or false',
     bridge.removeData,
+  )
+  withArgument(
+    CHANNELS.startWithComputer,
+    isYesOrNo,
+    'whether the companion starts with the computer: true or false',
+    bridge.startWithComputer,
+  )
+  // the working set: the window names a project and its subprojects by their
+  // ids, and nothing else — a name or a number is refused
+  withArgument(CHANNELS.subprojects, isUuid, saidProject, bridge.subprojects)
+  withArguments(
+    CHANNELS.chooseSubprojects,
+    isUuid,
+    saidProject,
+    isSubprojectIds,
+    'the ids of the subprojects chosen — or null for all of them',
+    bridge.chooseSubprojects,
   )
 }

@@ -4,7 +4,15 @@ import {
   test,
   type Page,
 } from '@playwright/test'
-import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import {
+  appendFile,
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  stat,
+  writeFile,
+} from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -16,6 +24,7 @@ import type { CompanionView } from '../../src/main/bridge.ts'
 import type { CompanionApi } from '../../src/main/preload.ts'
 import { GIS_KEYS, GIS_SHAPES, sizeOf } from '../../src/renderer/format.ts'
 import { texts } from '../../src/renderer/texts.ts'
+import { STACK, packaged } from './stack.ts'
 
 /**
  * The shell as built — the sign-in, the tray, the window and the agent in a
@@ -23,7 +32,9 @@ import { texts } from '../../src/renderer/texts.ts'
  * stack (CLAUDE.md). It takes the window's place on the desktop while it
  * runs.
  *
- *   npm run build && npm run test:desktop    the development stack must run
+ *   npm run build && npm run test:desktop    the development stack must run,
+ *                                            the sync proxy included: the
+ *                                            check does not start without it
  *   PS_DESKTOP_NO_SANDBOX=1                  where Chromium's sandbox cannot
  *                                            start (README, The shell)
  *   PS_DESKTOP_EXECUTABLE=<path>             a packaged companion instead of
@@ -44,6 +55,11 @@ import { texts } from '../../src/renderer/texts.ts'
  * the desktop's store. Where the desktop has none, the test that needs it is
  * skipped, and the session's sign-in only is a test of its own.
  *
+ * Nothing of the desktop's own is touched either: where a Linux desktop
+ * reads its autostart entries is a directory of each run (XDG_CONFIG_HOME,
+ * src/main/startUp.ts), and the two dialogs of a file — where the waiting
+ * edits are kept, which are brought back — are answered from here.
+ *
  * Each test starts the shell over a data directory and a profile of its own
  * (PS_DATA_DIR): a companion that is already running is neither met nor
  * touched, and nothing of the desktop's own sign-in is read. And each speaks
@@ -53,9 +69,18 @@ import { texts } from '../../src/renderer/texts.ts'
  */
 
 const companionDir = process.cwd()
-/** a packaged companion, where one is named: its executable, not the checkout's Electron */
-const packaged = process.env.PS_DESKTOP_EXECUTABLE?.trim() || null
-const AUTH = process.env.PS_AUTH_URL ?? 'http://localhost:3003'
+/**
+ * The version the window says: the package's, which the main process reads
+ * (`app.getVersion()`). A literal here went stale with the first release,
+ * and this check runs in no workflow.
+ */
+const versionOfThePackage = async () =>
+  (
+    JSON.parse(await readFile(join(companionDir, 'package.json'), 'utf8')) as {
+      version: string
+    }
+  ).version
+const AUTH = STACK.auth
 const APP = 'http://localhost:5176'
 /** the development stack's preview user (CLAUDE.md, Dev login) */
 const EMAIL = 'test@test.ch'
@@ -80,10 +105,14 @@ type Shell = Awaited<ReturnType<typeof startShell>>
  * — the same checks, against the same stack: a packaged companion speaks to
  * the app itself by default (src/main/installation.ts), so the development
  * stack's four addresses are handed to it here.
+ *
+ * Every directory this check makes holds a space in its name, as a Mac's does
+ * ("Application Support"): the agent's database once failed on one.
  */
 const startShell = async (
   scratch: string,
   env: Record<string, string | undefined> = {},
+  args: readonly string[] = [],
 ) => {
   const dataDir = join(scratch, 'data')
   const app = await electron.launch({
@@ -95,17 +124,21 @@ const startShell = async (
       ...(process.env.PS_DESKTOP_NO_SANDBOX === '1' ? ['--no-sandbox'] : []),
       // the checkout's Electron is told what to start; a packaged one knows
       ...(packaged === null ? [companionDir] : []),
+      ...args,
     ],
     env: Object.entries({
       ...process.env,
       PS_LANGUAGE: 'en',
       PS_PASSWORD_STORE: 'auto',
+      // where a Linux desktop reads its autostart entries (startUp.ts): a
+      // directory of this run's own, so that none touches the desktop's
+      XDG_CONFIG_HOME: join(scratch, 'config'),
       ...(packaged === null ?
         {}
       : {
           PS_AUTH_URL: AUTH,
-          PS_ELECTRIC_URL: 'https://localhost:3001/v1/shape',
-          PS_POSTGREST_URL: 'http://localhost:3002',
+          PS_ELECTRIC_URL: STACK.shape,
+          PS_POSTGREST_URL: STACK.postgrest,
           PS_APP_ORIGIN: APP,
         }),
       ...env,
@@ -132,8 +165,8 @@ const overviewOf = (page: Page): Promise<DataReport> =>
 
 /**
  * A row of the account's, from the first layer that has one — found by its
- * key: the layers are one per project and place level, and named as the app
- * names them, but a layer's key is always its first column.
+ * key: the layers are one per project, subproject and place level, and named
+ * as the app names them, but a layer's key is always its first column.
  */
 const aRowOf = async <T extends Record<string, unknown>>(
   gis: Client,
@@ -193,6 +226,34 @@ const isThere = (path: string) =>
   stat(path).then(
     () => true,
     () => false,
+  )
+
+/** the entry a Linux desktop starts at login, as this run's shell writes it (startUp.ts) */
+const autostartEntry = (scratch: string) =>
+  join(scratch, 'config', 'autostart', 'ps-gis-companion.desktop')
+
+/**
+ * The desktop is not asked where a file goes, nor which one is read: its two
+ * dialogs are answered here, with paths of the run's own — as its browser is
+ * caught below. Where none is given for a dialog, it is answered with
+ * nothing, as a person cancelling it.
+ */
+const answerTheDialogs = (
+  shell: Shell,
+  where: { saved?: string; opened?: string },
+) =>
+  shell.app.evaluate(
+    ({ dialog }, answer: { saved?: string; opened?: string }) => {
+      dialog.showSaveDialog = async () =>
+        answer.saved === undefined ?
+          { canceled: true, filePath: '' }
+        : { canceled: false, filePath: answer.saved }
+      dialog.showOpenDialog = async () =>
+        answer.opened === undefined ?
+          { canceled: true, filePaths: [] }
+        : { canceled: false, filePaths: [answer.opened] }
+    },
+    where,
   )
 
 /**
@@ -324,7 +385,7 @@ const signInFromTheWindow = async (shell: Shell, page: Page) => {
 
 test.describe('the shell as built', () => {
   test('is signed out at first; signing in brings the agent up, and signing out ends it', async () => {
-    const scratch = await mkdtemp(join(tmpdir(), 'ps-companion-signin-'))
+    const scratch = await mkdtemp(join(tmpdir(), 'ps companion-signin-'))
     const shell = await startShell(scratch)
     const { app, dataDir, userData } = shell
     try {
@@ -351,8 +412,16 @@ test.describe('the shell as built', () => {
         require: 'undefined',
         process: 'undefined',
         bridge: 'object',
+        // the nineteen calls of the allowlist (bridge.ts): thirteen of
+        // phases A and B, and phase C's — the report for support, the file
+        // of kept edits both ways, the start with the computer, and the
+        // working set both ways
         calls: [
+          'bringEdits',
+          'chooseSubprojects',
+          'diagnostics',
           'discardEdit',
+          'keepEdits',
           'logs',
           'onView',
           'openDataDirectory',
@@ -364,7 +433,9 @@ test.describe('the shell as built', () => {
           'resume',
           'signIn',
           'signOut',
+          'startWithComputer',
           'stop',
+          'subprojects',
           'view',
         ],
       })
@@ -421,7 +492,7 @@ test.describe('the shell as built', () => {
       expect(up).toMatchObject({
         supervisor: { phase: 'running' },
         identity: { state: 'signed-in', user: { email: EMAIL } },
-        app: { dataDir, version: '0.0.1' },
+        app: { dataDir, version: await versionOfThePackage() },
       })
       expect(up.supervisor.status!.user!.email).toBe(EMAIL)
       const agent = up.supervisor.status!.pid
@@ -485,9 +556,9 @@ test.describe('the shell as built', () => {
       expect((await gis.query('select 1 as one')).rows).toEqual([{ one: 1 }])
 
       // the layers, as the agent reports them and the card lists them: one per
-      // project and place level, named as the app names them — a plain name
-      // that ends in its shape (a number where two read alike), 63 characters
-      // at most — each with the key a GIS asks for
+      // project, subproject and place level, named as the app names them — a
+      // plain name that ends in its shape (a number, 2 or more, where two read
+      // alike), 63 characters at most — each with the key a GIS asks for
       const { layers } = await overviewOf(page)
       expect(layers.length).toBeGreaterThan(1)
       expect(layers.map((layer) => layer.name)).toContain('projects')
@@ -496,7 +567,7 @@ test.describe('the shell as built', () => {
         expect(name, name).toMatch(/^[a-z0-9_]+$/)
         if (name !== 'projects') {
           expect(name, name).toMatch(
-            new RegExp(`_(${GIS_SHAPES.join('|')})(_[2-9][0-9]*)?$`),
+            new RegExp(`_(${GIS_SHAPES.join('|')})(_(?:[2-9]|[1-9][0-9]+))?$`),
           )
         }
         expect(Object.values(GIS_KEYS), name).toContain(key)
@@ -614,7 +685,7 @@ test.describe('the shell as built', () => {
   })
 
   test('lists a refused edit with the server’s words; its geometry can be kept, and it is discarded only when asked', async () => {
-    const scratch = await mkdtemp(join(tmpdir(), 'ps-companion-edit-'))
+    const scratch = await mkdtemp(join(tmpdir(), 'ps companion-edit-'))
     const shell = await startShell(scratch)
     const { app } = shell
     let seen: Awaited<ReturnType<typeof browserAllows>> | null = null
@@ -730,7 +801,7 @@ test.describe('the shell as built', () => {
   })
 
   test('removes the local data on request — asked about the edit that waits — and the agent comes up anew', async () => {
-    const scratch = await mkdtemp(join(tmpdir(), 'ps-companion-remove-'))
+    const scratch = await mkdtemp(join(tmpdir(), 'ps companion-remove-'))
     const shell = await startShell(scratch)
     const { app, dataDir } = shell
     let seen: Awaited<ReturnType<typeof browserAllows>> | null = null
@@ -813,7 +884,7 @@ test.describe('the shell as built', () => {
   })
 
   test('keeps the sign-in for the computer: it comes back signed in after a quit, and is signed out once it was ended on the server', async () => {
-    const scratch = await mkdtemp(join(tmpdir(), 'ps-companion-return-'))
+    const scratch = await mkdtemp(join(tmpdir(), 'ps companion-return-'))
     const first = await startShell(scratch)
     try {
       // nothing to keep it in: the session's sign-in only, the test below
@@ -914,7 +985,7 @@ test.describe('the shell as built', () => {
   })
 
   test('with no secure place for the sign-in, it is kept for the session only', async () => {
-    const scratch = await mkdtemp(join(tmpdir(), 'ps-companion-session-'))
+    const scratch = await mkdtemp(join(tmpdir(), 'ps companion-session-'))
     // Linux without a secret service: Electron's fallback key is no secret
     const shell = await startShell(scratch, { PS_PASSWORD_STORE: 'basic' })
     const { app, userData } = shell
@@ -950,7 +1021,7 @@ test.describe('the shell as built', () => {
   })
 
   test('refuses the data of another account, and wipes nothing', async () => {
-    const scratch = await mkdtemp(join(tmpdir(), 'ps-companion-foreign-'))
+    const scratch = await mkdtemp(join(tmpdir(), 'ps companion-foreign-'))
     const shell = await startShell(scratch)
     const { app, dataDir } = shell
     try {
@@ -1031,7 +1102,7 @@ test.describe('the shell as built', () => {
   })
 
   test('says so while another agent holds the data directory, and starts anew once it is gone', async () => {
-    const scratch = await mkdtemp(join(tmpdir(), 'ps-companion-held-'))
+    const scratch = await mkdtemp(join(tmpdir(), 'ps companion-held-'))
     // this test is the other agent: it holds the data directory before the
     // shell comes
     const release = await acquireLock(join(scratch, 'data'))
@@ -1066,7 +1137,7 @@ test.describe('the shell as built', () => {
   })
 
   test('ends on the signal a logout sends, signed out — with no agent to end first', async () => {
-    const scratch = await mkdtemp(join(tmpdir(), 'ps-companion-signal-'))
+    const scratch = await mkdtemp(join(tmpdir(), 'ps companion-signal-'))
     const shell = await startShell(scratch)
     const pid = shell.app.process().pid!
     try {
@@ -1092,7 +1163,7 @@ test.describe('the shell as built', () => {
   // the main process decided; the pages the browser is shown follow the
   // browser itself.
   test('speaks German — signed out and signed in, with QGIS’s own labels', async () => {
-    const scratch = await mkdtemp(join(tmpdir(), 'ps-companion-de-'))
+    const scratch = await mkdtemp(join(tmpdir(), 'ps companion-de-'))
     const shell = await startShell(scratch, { PS_LANGUAGE: 'de' })
     const { app, dataDir } = shell
     let seen: Awaited<ReturnType<typeof browserAllows>> | null = null
@@ -1204,7 +1275,7 @@ test.describe('the shell as built', () => {
   })
 
   test('speaks French where the desktop does — signed out', async () => {
-    const scratch = await mkdtemp(join(tmpdir(), 'ps-companion-fr-'))
+    const scratch = await mkdtemp(join(tmpdir(), 'ps companion-fr-'))
     const shell = await startShell(scratch, { PS_LANGUAGE: 'fr' })
     const { app } = shell
     try {
@@ -1231,6 +1302,572 @@ test.describe('the shell as built', () => {
         fullPage: true,
       })
       await quitShell(shell)
+    } finally {
+      await app.close().catch(() => undefined)
+      await rm(scratch, { recursive: true, force: true })
+    }
+  })
+
+  // the waiting edits, kept in a file and brought back (phase C; the
+  // proposal's §10): the user's work survives the removal of the local data
+  test('keeps the waiting edits in a file — the desktop saying where — and brings them back once the data was removed', async () => {
+    const scratch = await mkdtemp(join(tmpdir(), 'ps companion-kept-'))
+    const shell = await startShell(scratch)
+    const { app } = shell
+    const kept = join(scratch, 'kept', 'ps-companion-edits.json')
+    let seen: Awaited<ReturnType<typeof browserAllows>> | null = null
+    try {
+      const page = await itsWindow(shell)
+      const state = page.locator('.state')
+      await catchTheBrowser(shell)
+      seen = await signInFromTheWindow(shell, page)
+      const address = `postgresql://postgres:postgres@127.0.0.1:${
+        (await viewOf(page)).supervisor.status!.port
+      }/postgres`
+
+      // an edit that waits: the sync is paused, so nothing is sent
+      await page.getByRole('button', { name: 'Pause syncing' }).click()
+      await expect(state).toHaveText('Paused')
+      const { Client } = await import('pg')
+      const gis = new Client({ connectionString: address })
+      await gis.connect()
+      const place = await aRowOf<{ place_id: string; geometry: string }>(
+        gis,
+        'place_id',
+        'place_id::text, ST_AsText(geometry)::text AS geometry',
+      )
+      expect(place, 'the account has a place with a geometry').toBeDefined()
+      await gis.query(
+        `INSERT INTO ps_gis.geometry_edits
+           (table_name, row_id, geometry, base_updated_at)
+         SELECT 'places', place_id, geometry, now()
+         FROM gis."${place!.view}" WHERE place_id = $1::uuid`,
+        [place!.place_id],
+      )
+      await gis.end()
+      const edits = page.locator('.card--edits')
+      const waiting = '1 waiting to be sent — held while paused'
+      await expect(edits).toContainText(waiting, { timeout: 30_000 })
+
+      // kept in a file: the desktop says where — a directory of this run's
+      await mkdir(join(scratch, 'kept'), { recursive: true })
+      await answerTheDialogs(shell, { saved: kept })
+      await edits.getByRole('button', { name: texts.keepEdits }).click()
+      await expect(
+        page.getByText(texts.keptEdits(1, kept), { exact: true }),
+      ).toBeVisible()
+      const document = JSON.parse(await readFile(kept, 'utf8')) as {
+        kind: string
+        version: number
+        companion: string
+        edits: { table: string; rowId: string; state: string }[]
+      }
+      expect(document).toMatchObject({ kind: 'ps-companion-edits', version: 1 })
+      expect(document.companion).toBe(await versionOfThePackage())
+      expect(document.edits).toEqual([
+        expect.objectContaining({
+          table: 'places',
+          rowId: place!.place_id,
+          state: 'pending',
+        }),
+      ])
+      // keeping is not removing: the edit waits here still
+      await expect(edits).toContainText(waiting)
+
+      // the removal's ask knows of the file, and offers it first
+      const data = page.locator('.card--data')
+      await data.getByRole('button', { name: texts.removeData }).click()
+      const ask = data.getByRole('alertdialog')
+      await expect(ask).toContainText(texts.removeLoses(1))
+      await expect(
+        ask.getByRole('button', { name: texts.removeKeepFirst }),
+      ).toBeVisible()
+      await data
+        .getByRole('button', { name: texts.removeDiscarding(1) })
+        .click()
+      await expect(page.getByText(texts.removed, { exact: true })).toBeVisible()
+      await expect(state).toHaveText('Up to date', { timeout: 180_000 })
+      expect(await overviewOf(page)).toMatchObject({ unsent: 0, edits: [] })
+
+      // brought back: the desktop says which file — and it waits again, as it
+      // did: the same geometry
+      await page.getByRole('button', { name: 'Pause syncing' }).click()
+      await expect(state).toHaveText('Paused')
+      await answerTheDialogs(shell, { opened: kept })
+      await edits.getByRole('button', { name: texts.bringEdits }).click()
+      await expect(
+        page.getByText(texts.broughtBack({ kept: 1, broken: 0 }), {
+          exact: true,
+        }),
+      ).toBeVisible()
+      await expect(edits).toContainText(waiting)
+      expect(await overviewOf(page)).toMatchObject({ unsent: 1 })
+      const back = new Client({ connectionString: address })
+      await back.connect()
+      const { rows: outbox } = await back.query<{ geometry: string }>(
+        'SELECT ST_AsText(geometry)::text AS geometry FROM ps_gis.geometry_edits',
+      )
+      await back.end()
+      expect(outbox).toEqual([{ geometry: place!.geometry }])
+
+      // sent at last, once the sync goes on: the server has it
+      await page.getByRole('button', { name: 'Resume syncing' }).click()
+      await expect(state).toHaveText('Up to date', { timeout: 180_000 })
+      expect(await overviewOf(page)).toMatchObject({ unsent: 0, edits: [] })
+
+      await page.getByRole('button', { name: 'Sign out', exact: true }).click()
+      await expect(state).toHaveText('Signed out')
+      await quitShell(shell)
+    } finally {
+      await revokeDevice(seen)
+      await app.close().catch(() => undefined)
+      await rm(scratch, { recursive: true, force: true })
+    }
+  })
+
+  // the working set (agent/workingSet.ts): which of a project's subprojects
+  // the GIS offers — chosen in the window, and the layers follow with the
+  // choice. Nothing is downloaded less: the rows stay
+  test('offers in the GIS only the subprojects chosen for it — and every one again where the project is made whole', async () => {
+    test.setTimeout(480_000)
+    const scratch = await mkdtemp(join(tmpdir(), 'ps companion-working-set-'))
+    const shell = await startShell(scratch)
+    const { app } = shell
+    let seen: Awaited<ReturnType<typeof browserAllows>> | null = null
+    let gis: Client | null = null
+    try {
+      const page = await itsWindow(shell)
+      const state = page.locator('.state')
+      await catchTheBrowser(shell)
+      seen = await signInFromTheWindow(shell, page)
+
+      const { Client } = await import('pg')
+      gis = new Client({
+        connectionString: `postgresql://postgres:postgres@127.0.0.1:${
+          (await viewOf(page)).supervisor.status!.port
+        }/postgres`,
+      })
+      await gis.connect()
+
+      // a project with layers, and more than one subproject to choose among —
+      // in apflora they are species. One whose subprojects have nothing drawn
+      // has no layer to offer
+      const before = await overviewOf(page)
+      const { rows: drawn } = await gis.query<{
+        project_id: string
+        n: number
+      }>(
+        `SELECT project_id::text AS project_id, count(*)::int AS n
+         FROM ps_gis.gis_layers GROUP BY 1 ORDER BY 2 DESC, 1`,
+      )
+      const project = drawn
+        .map(({ project_id }) =>
+          before.projects.find(({ id }) => id === project_id),
+        )
+        .find((found) => found !== undefined && found.subprojects > 1)
+      test.skip(
+        project === undefined,
+        'the account has no project with layers and more than one subproject to choose among',
+      )
+      const of = project!.subprojects
+      const listed = await page.evaluate(
+        (projectId) =>
+          (
+            globalThis as unknown as { companion: CompanionApi }
+          ).companion.subprojects(projectId),
+        project!.id,
+      )
+      expect(listed).toHaveLength(of)
+      expect(listed.every(({ inGis }) => inGis)).toBe(true)
+      /** what a GIS lists: the views of the gis schema — all but the column
+       * list (gis.field_columns), which has no geometry and is no layer */
+      const viewsNow = async () =>
+        (
+          await gis!.query<{ view: string }>(
+            `SELECT c.relname AS view FROM pg_class c
+             JOIN pg_namespace n ON n.oid = c.relnamespace
+             WHERE n.nspname = 'gis' AND c.relkind = 'v'
+               AND c.relname <> 'field_columns' ORDER BY 1`,
+          )
+        ).rows.map(({ view }) => view)
+      /** the layers the registry knows of the project's own */
+      const layersOfProject = async () =>
+        (
+          await gis!.query<{ n: number }>(
+            `SELECT count(*)::int AS n FROM ps_gis.gis_layers WHERE project_id = $1::uuid`,
+            [project!.id],
+          )
+        ).rows[0]!.n
+      /** the project's subprojects that have a layer, as the list gives them */
+      const withALayer = async () => {
+        const { rows: theirs } = await gis!.query<{ subproject_id: string }>(
+          `SELECT DISTINCT subproject_id::text AS subproject_id
+           FROM ps_gis.gis_layers WHERE project_id = $1::uuid ORDER BY 1`,
+          [project!.id],
+        )
+        return theirs
+          .map(({ subproject_id }) =>
+            listed.findIndex(({ id }) => id === subproject_id),
+          )
+          .filter((at) => at >= 0)
+      }
+      const keptAt = (await withALayer())[0]
+      expect(keptAt, 'a subproject of the project has a layer').toBeDefined()
+      const whole = (await viewsNow()).length
+      const own = await layersOfProject()
+      expect(own).toBeGreaterThan(0)
+
+      // the project's line in the card of the local data — by its name, and
+      // not another's that begins the same
+      const data = page.locator('.card--data')
+      const line = data.locator('.project', {
+        hasText: new RegExp(
+          `^${project!.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\(`,
+        ),
+      })
+      await expect(line).toContainText(
+        `(${texts.projectCounts(of, project!.places, null)})`,
+      )
+
+      // the picker opens under the project's line: every subproject by name, ticked
+      await line.getByRole('button', { name: texts.chooseSubprojects }).click()
+      let picker = line.locator('.picker')
+      let boxes = picker.locator('input[type="checkbox"]')
+      await expect(boxes).toHaveCount(of, { timeout: 30_000 })
+      await expect(picker).toContainText(`${texts.inTheGis} — ${project!.name}`)
+      await expect(
+        picker.locator('input[type="checkbox"]:checked'),
+      ).toHaveCount(of)
+      for (const { name } of listed) await expect(picker).toContainText(name)
+      await expect(picker).toContainText(texts.chosenOf(of, of))
+      await expect(picker).toContainText(texts.choiceWhat)
+      await page.screenshot({
+        path: test.info().outputPath('window-working-set.png'),
+        fullPage: true,
+      })
+
+      // one by one: one that has a layer stays, the others go
+      for (let at = 0; at < of; at += 1) {
+        if (at !== keptAt) await boxes.nth(at).uncheck()
+      }
+      await expect(picker).toContainText(texts.chosenOf(1, of))
+      await picker
+        .getByRole('button', { name: texts.apply, exact: true })
+        .click()
+      // said what it came to — and a GIS sees what the card says
+      await expect(page.locator('.notice')).toHaveText(
+        new RegExp(
+          `^1 of ${of} subprojects in the GIS — [1-9][0-9]* layers? left\\.$`,
+        ),
+        { timeout: 30_000 },
+      )
+      await expect(line).toContainText(
+        `(${texts.projectCounts(of, project!.places, 1)})`,
+      )
+      const reduced = await viewsNow()
+      expect(reduced.length).toBeLessThan(whole)
+      expect(await layersOfProject()).toBeGreaterThan(0)
+      expect((await overviewOf(page)).layers.map(({ name }) => name)).toEqual(
+        reduced,
+      )
+      // the rows are all there still
+      const { rows: rowsNow } = await gis.query<{ n: number }>(
+        `SELECT count(*)::int AS n FROM subprojects WHERE project_id = $1::uuid`,
+        [project!.id],
+      )
+      expect(rowsNow[0]!.n).toBe(of)
+
+      // names pasted, the way for a species list: all of them — one written
+      // otherwise —, and one found by none
+      await line.getByRole('button', { name: texts.chooseSubprojects }).click()
+      picker = line.locator('.picker')
+      boxes = picker.locator('input[type="checkbox"]')
+      await expect(
+        picker.locator('input[type="checkbox"]:checked'),
+      ).toHaveCount(1, { timeout: 30_000 })
+      await picker
+        .locator('textarea')
+        .fill(
+          [
+            ...listed.map(({ name }, at) =>
+              at === 0 ? `  ${name.toUpperCase()} ` : name,
+            ),
+            'No such subproject',
+          ].join('\n'),
+        )
+      await picker.getByRole('button', { name: texts.chooseThem }).click()
+      await expect(picker).toContainText(
+        texts.pasted(of, ['No such subproject']),
+      )
+      await page.screenshot({
+        path: test.info().outputPath('window-working-set-pasted.png'),
+        fullPage: true,
+      })
+      await expect(picker).toContainText(texts.chosenOf(of, of))
+      await picker
+        .getByRole('button', { name: texts.apply, exact: true })
+        .click()
+      await expect(page.locator('.notice')).toHaveText(
+        texts.choiceMade({
+          chosen: null,
+          of,
+          dropped: 0,
+          created: whole - reduced.length,
+        }),
+        { timeout: 30_000 },
+      )
+      await expect(line).toContainText(
+        `(${texts.projectCounts(of, project!.places, null)})`,
+      )
+      expect(await viewsNow()).toHaveLength(whole)
+
+      // none is a choice too — and it outlives the agent
+      await line.getByRole('button', { name: texts.chooseSubprojects }).click()
+      picker = line.locator('.picker')
+      await expect(
+        picker.locator('input[type="checkbox"]:checked'),
+      ).toHaveCount(of, { timeout: 30_000 })
+      await picker.getByRole('button', { name: texts.chooseNone }).click()
+      await expect(picker).toContainText(texts.chosenOf(0, of))
+      await picker
+        .getByRole('button', { name: texts.apply, exact: true })
+        .click()
+      await expect(page.locator('.notice')).toHaveText(
+        texts.choiceMade({ chosen: 0, of, dropped: own, created: 0 }),
+        { timeout: 30_000 },
+      )
+      await expect(line).toContainText(
+        `(${texts.projectCounts(of, project!.places, 0)})`,
+      )
+      expect(await layersOfProject()).toBe(0)
+      expect(await viewsNow()).toHaveLength(whole - own)
+      await gis!.end()
+      gis = null
+
+      // a search that finds nothing says so, and one that finds says how many —
+      // and a cancelled choice changes nothing
+      await line.getByRole('button', { name: texts.chooseSubprojects }).click()
+      picker = line.locator('.picker')
+      await picker.locator('input[type="search"]').fill('No such subproject')
+      await expect(picker).toContainText(texts.noneFound)
+      const searched = listed[0]!.name
+      const found = listed.filter(({ name }) =>
+        name.toLowerCase().includes(searched.toLowerCase()),
+      ).length
+      await picker.locator('input[type="search"]').fill(searched)
+      await expect(picker).toContainText(texts.chooseFound(found))
+      await expect(boxes).toHaveCount(found)
+      await picker
+        .getByRole('button', { name: texts.cancel, exact: true })
+        .click()
+      await expect(picker).toHaveCount(0)
+      await expect(line).toContainText(
+        `(${texts.projectCounts(of, project!.places, 0)})`,
+      )
+
+      // the agent started anew: the choice is where the data is, and outlives it
+      const pidBefore = (await viewOf(page)).supervisor.status!.pid
+      await page.getByRole('button', { name: 'Restart agent' }).click()
+      await expect
+        .poll(
+          async () => {
+            const status = (await viewOf(page)).supervisor.status
+            return (
+              status !== null &&
+              status.pid !== pidBefore &&
+              status.sync.upToDate
+            )
+          },
+          { timeout: 180_000 },
+        )
+        .toBe(true)
+      await expect(line).toContainText(
+        `(${texts.projectCounts(of, project!.places, 0)})`,
+        { timeout: 60_000 },
+      )
+
+      // whole again: every layer comes back
+      await line.getByRole('button', { name: texts.chooseSubprojects }).click()
+      picker = line.locator('.picker')
+      await expect(
+        picker.locator('input[type="checkbox"]:checked'),
+      ).toHaveCount(0, { timeout: 30_000 })
+      await picker.getByRole('button', { name: texts.chooseAll }).click()
+      await expect(picker).toContainText(texts.chosenOf(of, of))
+      await picker
+        .getByRole('button', { name: texts.apply, exact: true })
+        .click()
+      await expect(page.locator('.notice')).toHaveText(
+        texts.choiceMade({ chosen: null, of, dropped: 0, created: own }),
+        { timeout: 30_000 },
+      )
+      await expect(line).toContainText(
+        `(${texts.projectCounts(of, project!.places, null)})`,
+      )
+      // a GIS sees every layer again, as it saw them at first
+      gis = new Client({
+        connectionString: `postgresql://postgres:postgres@127.0.0.1:${
+          (await viewOf(page)).supervisor.status!.port
+        }/postgres`,
+      })
+      await gis.connect()
+      const { rows: viewsAgain } = await gis!.query<{ view: string }>(
+        `SELECT c.relname AS view FROM pg_class c
+         JOIN pg_namespace n ON n.oid = c.relnamespace
+         WHERE n.nspname = 'gis' AND c.relkind = 'v'
+           AND c.relname <> 'field_columns' ORDER BY 1`,
+      )
+      await gis!.end()
+      gis = null
+      expect(viewsAgain.map(({ view }) => view)).toEqual(
+        before.layers.map(({ name }) => name).sort(),
+      )
+
+      await page.getByRole('button', { name: 'Sign out', exact: true }).click()
+      await expect(state).toHaveText('Signed out')
+      await quitShell(shell)
+    } finally {
+      // a connection left open would be cut by the shell's end, and say so
+      // louder than what went wrong
+      await gis?.end().catch(() => undefined)
+      await revokeDevice(seen)
+      await app.close().catch(() => undefined)
+      await rm(scratch, { recursive: true, force: true })
+    }
+  })
+
+  // a start by the system — the autostart entry's `--hidden` (startUp.ts): the
+  // companion works on without a window, but the window is the way on where
+  // nobody is signed in
+  test('started by the system and signed out, shows its window at once', async () => {
+    const scratch = await mkdtemp(join(tmpdir(), 'ps companion-hidden-'))
+    const shell = await startShell(scratch, {}, ['--hidden'])
+    const { app } = shell
+    try {
+      const page = await itsWindow(shell)
+      await expect(page.locator('.state')).toHaveText('Signed out', {
+        timeout: 30_000,
+      })
+      await expect.poll(() => isVisible(shell)).toBe(true)
+      // a start writes no entry, and a checkout offers no switch: it is
+      // started by no desktop
+      expect(await isThere(autostartEntry(scratch))).toBe(false)
+      expect((await viewOf(page)).app.startWithComputer).toBe(
+        packaged === null ? null : false,
+      )
+      if (packaged === null) {
+        await expect(page.getByRole('checkbox')).toHaveCount(0)
+      }
+      await quitShell(shell)
+    } finally {
+      await app.close().catch(() => undefined)
+      await rm(scratch, { recursive: true, force: true })
+    }
+  })
+
+  test('started by the system and signed in, works on without a window — which the tray opens', async () => {
+    const scratch = await mkdtemp(join(tmpdir(), 'ps companion-at-login-'))
+    const first = await startShell(scratch)
+    let seen: Awaited<ReturnType<typeof browserAllows>> | null = null
+    try {
+      // nothing to keep it in: the session's sign-in only, a test above
+      test.skip(
+        (await storeOf(first)) === 'basic_text',
+        'this desktop has no secret service: nothing is kept of the sign-in',
+      )
+      const page = await itsWindow(first)
+      await catchTheBrowser(first)
+      seen = await signInFromTheWindow(first, page)
+      await quitShell(first)
+
+      // the next login: the entry starts the companion just so
+      const second = await startShell(scratch, {}, ['--hidden'])
+      try {
+        const again = await itsWindow(second)
+        await expect(again.locator('.state')).toHaveText('Up to date', {
+          timeout: 180_000,
+        })
+        // the window stayed closed the whole while
+        expect(await isVisible(second)).toBe(false)
+        // and opens from the tray — the dock's way in is the same one
+        second.app.evaluate(({ app }) => app.emit('activate'))
+        await expect.poll(() => isVisible(second)).toBe(true)
+        await quitShell(second)
+      } finally {
+        await second.app.close().catch(() => undefined)
+      }
+    } finally {
+      await revokeDevice(seen)
+      await first.app.close().catch(() => undefined)
+      await rm(scratch, { recursive: true, force: true })
+    }
+  })
+
+  // the switch itself: an installed companion alone is offered it — a
+  // checkout's executable is not what a desktop would start
+  test('starts with the computer once it is told to: the entry is as a desktop reads it, honours what the desktop says, and is gone once it is not', async () => {
+    test.skip(
+      packaged === null,
+      'a checkout is started by no desktop: an installed companion is needed (PS_DESKTOP_EXECUTABLE)',
+    )
+    const scratch = await mkdtemp(join(tmpdir(), 'ps companion-autostart-'))
+    const entry = autostartEntry(scratch)
+    const shell = await startShell(scratch)
+    const { app } = shell
+    try {
+      const page = await itsWindow(shell)
+      await expect(page.locator('.state')).toHaveText('Signed out', {
+        timeout: 30_000,
+      })
+      const theSwitch = page.getByRole('checkbox', {
+        name: texts.startWithComputer,
+      })
+      // off by default: nothing is written for a start alone
+      await expect(theSwitch).not.toBeChecked()
+      expect(await isThere(entry)).toBe(false)
+
+      // on: the entry is there, as the specification says — the executable
+      // quoted, and the companion hidden
+      await theSwitch.check()
+      await expect(theSwitch).toBeChecked()
+      await expect.poll(() => isThere(entry)).toBe(true)
+      expect((await readFile(entry, 'utf8')).split('\n')).toEqual(
+        expect.arrayContaining([
+          '[Desktop Entry]',
+          'Type=Application',
+          'Name=PS GIS companion',
+          `Exec="${packaged}" --hidden`,
+          'Icon=ps-gis-companion',
+          'Terminal=false',
+        ]),
+      )
+      expect(await viewOf(page)).toMatchObject({
+        app: { startWithComputer: true },
+      })
+
+      // what a desktop does to an entry the user turns off in its own
+      // settings is honoured — and on from here is written anew
+      await quitShell(shell)
+      await appendFile(entry, 'Hidden=true\n')
+      const desktop = await startShell(scratch)
+      try {
+        const again = await itsWindow(desktop)
+        const turn = again.getByRole('checkbox', {
+          name: texts.startWithComputer,
+        })
+        await expect(turn).not.toBeChecked()
+        await turn.check()
+        await expect(turn).toBeChecked()
+        expect(await readFile(entry, 'utf8')).not.toContain('Hidden')
+
+        // off: its own file alone is gone
+        await turn.uncheck()
+        await expect(turn).not.toBeChecked()
+        await expect.poll(() => isThere(entry)).toBe(false)
+        await quitShell(desktop)
+      } finally {
+        await desktop.app.close().catch(() => undefined)
+      }
     } finally {
       await app.close().catch(() => undefined)
       await rm(scratch, { recursive: true, force: true })

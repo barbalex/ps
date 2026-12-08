@@ -1,6 +1,15 @@
 import type { PGlite } from '@electric-sql/pglite'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+} from 'vitest'
 
+import { syncFieldViews } from '../src/agent/fieldViews.ts'
 import { applyGisSchema, editableTables } from '../src/agent/gis.ts'
 import { shapeDefinitions } from '../src/shared/shapeDefinitions.mjs'
 import {
@@ -11,6 +20,8 @@ import {
   createAgentDb,
   ids,
   resetFixture,
+  seed,
+  seedFields,
   shownIn,
   views,
 } from './helpers.ts'
@@ -65,6 +76,43 @@ const syncedUpdatedAt = async (id: string) => {
   return rows[0]!.updated_at
 }
 
+const NOTHING = { created: [], extended: [], recreated: [], dropped: [] }
+
+/** a view's oid: whether it is the same one as before */
+const oidOf = async (database: PGlite, schema: string, view: string) => {
+  const { rows } = await database.query<{ oid: number }>(
+    `SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+     WHERE n.nspname = $1 AND c.relname = $2`,
+    [schema, view],
+  )
+  return rows[0]?.oid ?? null
+}
+
+/** a view's columns, in their order */
+const columnsOf = async (database: PGlite, view: string) => {
+  const { rows } = await database.query<{ column: string }>(
+    `SELECT a.attname AS column FROM pg_attribute a
+     JOIN pg_class c ON c.oid = a.attrelid
+     JOIN pg_namespace n ON n.oid = c.relnamespace
+     WHERE n.nspname = 'ps_gis' AND c.relname = $1
+       AND a.attnum > 0 AND NOT a.attisdropped
+     ORDER BY a.attnum`,
+    [view],
+  )
+  return rows.map((row) => row.column)
+}
+
+/** the layers a GIS lists, and the project areas: every view of gis but the lookup */
+const layersOf = async (database: PGlite) => {
+  const { rows } = await database.query<{ view: string }>(
+    `SELECT c.relname AS view FROM pg_class c
+     JOIN pg_namespace n ON n.oid = c.relnamespace
+     WHERE n.nspname = 'gis' AND c.relkind = 'v' AND c.relname <> 'field_columns'
+     ORDER BY 1`,
+  )
+  return rows.map((row) => row.view)
+}
+
 describe('the gis views', () => {
   it('have typed geometries', async () => {
     const { rows } = await db.query<{ view: string; type: string }>(`
@@ -76,8 +124,8 @@ describe('the gis views', () => {
         AND a.attname = 'geometry' AND NOT a.attisdropped
       ORDER BY c.relname
     `)
-    // one layer per project and level, for the shapes the rows have — and
-    // the project areas
+    // one layer per project, subproject and level, for the shapes the rows
+    // have — and the project areas
     expect(Object.fromEntries(rows.map((row) => [row.view, row.type]))).toEqual(
       {
         [views.placesPoints]: 'geometry(MultiPoint,4326)',
@@ -154,7 +202,11 @@ describe('the gis views', () => {
     ])
   })
 
-  it('can be applied anew on every start, with edits waiting', async () => {
+  it('can be applied anew on every start, with edits waiting — and leaves every view as it is', async () => {
+    const before = [
+      await oidOf(db, 'ps_gis', 'places_current'),
+      await oidOf(db, 'gis', views.placesPoints),
+    ]
     await db.exec(
       `UPDATE gis.${views.placesPoints} SET geometry = ${MOVED} WHERE place_id = '${ids.point}'`,
     )
@@ -165,6 +217,266 @@ describe('the gis views', () => {
       geometry: MOVED_TEXT,
       edit_state: 'pending',
     })
+    // the same views, not ones made anew: a round finds nothing to do
+    expect([
+      await oidOf(db, 'ps_gis', 'places_current'),
+      await oidOf(db, 'gis', views.placesPoints),
+    ]).toEqual(before)
+    expect(await db.transaction((tx) => syncFieldViews(tx))).toEqual(NOTHING)
+  })
+
+  it('adds the working set’s tables and its function over a database companion 0.1.4 made — and leaves every view as it is', async () => {
+    // as 0.1.4 left it (companion-v0.1.4): no working set, every project whole
+    await db.exec(`
+      DROP FUNCTION ps_gis.in_working_set(uuid, uuid);
+      DROP TABLE ps_gis.chosen_subprojects;
+      DROP TABLE ps_gis.reduced_projects;
+    `)
+    const before = [
+      await oidOf(db, 'ps_gis', 'places_current'),
+      await oidOf(db, 'gis', views.placesPoints),
+    ]
+    await applyGisSchema(db)
+    const { rows } = await db.query(
+      `SELECT ps_gis.in_working_set('${ids.project}'::uuid, '${ids.subproject}'::uuid) AS offered,
+         to_regclass('ps_gis.reduced_projects')::text IS NOT NULL AS reduced_there,
+         to_regclass('ps_gis.chosen_subprojects')::text IS NOT NULL AS chosen_there`,
+    )
+    expect(rows).toEqual([
+      { offered: true, reduced_there: true, chosen_there: true },
+    ])
+    // the same views, not ones made anew: a round finds nothing to do
+    expect([
+      await oidOf(db, 'ps_gis', 'places_current'),
+      await oidOf(db, 'gis', views.placesPoints),
+    ]).toEqual(before)
+    expect(await db.transaction((tx) => syncFieldViews(tx))).toEqual(NOTHING)
+  })
+})
+
+/**
+ * The views the typed ones read, with the columns an earlier companion gave
+ * them, in its order — and what read them gone. The view of now is kept
+ * under another name, once, and the one the typed views read by is made of
+ * its columns.
+ */
+const viewsAsOf = async (
+  database: PGlite,
+  columns: Record<'places' | 'actions' | 'checks', string[]>,
+) => {
+  for (const [table, listed] of Object.entries(columns)) {
+    if ((await oidOf(database, 'ps_gis', `${table}_of_now`)) === null) {
+      await database.exec(
+        `ALTER VIEW ps_gis.${table}_current RENAME TO ${table}_of_now`,
+      )
+    }
+    await database.exec(`
+      DROP VIEW IF EXISTS ps_gis.${table}_current CASCADE;
+      CREATE VIEW ps_gis.${table}_current AS
+        SELECT ${listed.join(', ')} FROM ps_gis.${table}_of_now;
+    `)
+  }
+}
+
+/** the columns of the three views as companion 0.1.0 and 0.1.1 made them: no subproject */
+const OF_011 = {
+  places: [
+    'place_id',
+    'name',
+    'label',
+    'level',
+    'data',
+    'updated_at',
+    'edit_state',
+    'geometry',
+    'project',
+    'subproject',
+    'parent',
+    'project_id',
+  ],
+  actions: [
+    'action_id',
+    'date',
+    'label',
+    'data',
+    'updated_at',
+    'edit_state',
+    'geometry',
+    'place',
+    'project',
+    'subproject',
+    'project_id',
+    'level',
+  ],
+  checks: [
+    'check_id',
+    'date',
+    'label',
+    'data',
+    'updated_at',
+    'edit_state',
+    'geometry',
+    'place',
+    'project',
+    'subproject',
+    'project_id',
+    'level',
+  ],
+}
+
+/**
+ * The same as 0.1.2 made them on an empty data directory: the subproject
+ * last in the places', as now — before the level's in the other two
+ */
+const OF_012 = {
+  places: [...OF_011.places, 'subproject_id'],
+  actions: [...OF_011.actions.slice(0, -1), 'subproject_id', 'level'],
+  checks: [...OF_011.checks.slice(0, -1), 'subproject_id', 'level'],
+}
+
+describe('a database an earlier companion made', () => {
+  // a database of its own for each: these take away the views the typed ones read
+  let old: PGlite
+  beforeEach(async () => {
+    old = await createAgentDb()
+    await seed(old)
+    await seedFields(old)
+  })
+  afterEach(async () => {
+    await old.close()
+  })
+
+  const round = () => old.transaction((tx) => syncFieldViews(tx))
+
+  it('opens one companion 0.1.1 left: the schema is applied over it, and the round makes a subproject’s layers', async () => {
+    // as 0.1.1 left it (companion-v0.1.1): what its views read had no
+    // subproject; a layer was a project's level over all its subprojects,
+    // written down without one; nothing was written down of what the views
+    // were last brought in line with; a layer's name took three arguments
+    await viewsAsOf(old, OF_011)
+    const earlier = [
+      {
+        view: 'test_project_populations_points',
+        table: 'places',
+        level: 1,
+        shape: 'points',
+        part: 1,
+      },
+      {
+        view: 'test_project_population_actions_points',
+        table: 'actions',
+        level: 1,
+        shape: 'points',
+        part: 1,
+      },
+      {
+        view: 'test_project_population_checks_polygons',
+        table: 'checks',
+        level: 1,
+        shape: 'polygons',
+        part: 3,
+      },
+    ]
+    await old.exec(`
+      DROP TABLE ps_gis.field_views_state;
+      ALTER TABLE ps_gis.gis_layers DROP COLUMN subproject_id;
+      DELETE FROM ps_gis.gis_layers;
+      DROP FUNCTION ps_gis.layer(uuid, uuid, integer, boolean, integer),
+        ps_gis.layer_parts(text, text, text, text, integer, boolean),
+        ps_gis.layer_named(text, text, text, integer, integer);
+      CREATE FUNCTION ps_gis.layer(project uuid, lvl integer, plural boolean)
+        RETURNS text LANGUAGE sql AS $$ SELECT ''::text $$;
+      ${earlier
+        .map(
+          ({ view, table, level, part }) => `
+      CREATE VIEW gis.${view} AS
+        SELECT c.* FROM ps_gis.${table}_current c
+        WHERE c.project_id = '${ids.project}'::uuid AND c.level = ${level}
+          AND NOT ST_IsEmpty(ST_CollectionExtract(c.geometry, ${part}));
+      CREATE TRIGGER edit_update INSTEAD OF UPDATE ON gis.${view}
+        FOR EACH ROW EXECUTE FUNCTION ps_gis.geometry_edit('${table}', '${
+          table === 'places' ? 'place_id'
+          : table === 'actions' ? 'action_id'
+          : 'check_id'
+        }');`,
+        )
+        .join('')}
+      INSERT INTO ps_gis.gis_layers (view_name, table_name, project_id, level, shape, layer)
+        VALUES ${earlier
+          .map(
+            ({ view, table, level, shape }) =>
+              `('${view}', '${table}', '${ids.project}', ${level}, '${shape}', '${view.slice(0, view.lastIndexOf('_'))}')`,
+          )
+          .join(', ')};
+    `)
+
+    // 0.1.2 did not start here: "cannot change name of view column "level"
+    // to "subproject_id""
+    const kept = await oidOf(old, 'gis', 'test_project_populations_points')
+    await applyGisSchema(old)
+    // the views gained their column, at the end — and are the same views:
+    // what read them is left to the round
+    for (const [table, listed] of Object.entries(OF_011)) {
+      expect(await columnsOf(old, `${table}_current`)).toEqual([
+        ...listed,
+        'subproject_id',
+      ])
+    }
+    expect(await oidOf(old, 'gis', 'test_project_populations_points')).toBe(
+      kept,
+    )
+    const { rows: naming } = await old.query<{ args: number }>(
+      `SELECT p.pronargs AS args FROM pg_proc p
+       JOIN pg_namespace n ON n.oid = p.pronamespace
+       WHERE n.nspname = 'ps_gis' AND p.proname = 'layer'`,
+    )
+    expect(naming).toEqual([{ args: 5 }])
+
+    // the round takes the layers of that time and makes a subproject's
+    const change = await round()
+    expect(change.dropped).toEqual(earlier.map(({ view }) => view).sort())
+    expect([...change.created].sort()).toEqual(Object.values(views).sort())
+    expect(await layersOf(old)).toEqual(
+      ['projects', ...Object.values(views)].sort(),
+    )
+    expect(
+      await shownIn(old, views.placesPoints, 'place_id', ids.point),
+    ).toEqual({ geometry: POINT_TEXT, edit_state: null })
+    // written down by subproject now — and once: nothing is left to do
+    const { rows: written } = await old.query(
+      `SELECT count(*)::int AS layers, count(subproject_id)::int AS by_subproject
+       FROM ps_gis.gis_layers`,
+    )
+    expect(written).toEqual([{ layers: 5, by_subproject: 5 }])
+    expect(await round()).toEqual(NOTHING)
+  })
+
+  it('opens one companion 0.1.2 made on empty data — its column before the level’s: what read the views is made again, under its names', async () => {
+    await viewsAsOf(old, OF_012)
+    expect((await round()).created).toHaveLength(5)
+    // the sync took the action, and the first level's names, right before
+    // the stop: no round saw it
+    await asSync(
+      old,
+      `DELETE FROM actions;
+       DELETE FROM place_levels WHERE project_id = '${ids.project}' AND level = 1;`,
+    )
+    await applyGisSchema(old)
+    const change = await round()
+    // made again where the view it reads went with the one that changed; the
+    // action's layer is not wanted — and its view is gone already
+    expect(change.created).toEqual([views.checksPolygons])
+    expect(change.dropped).toEqual([views.actionsPoints])
+    expect(await layersOf(old)).toEqual(
+      [
+        'projects',
+        views.checksPolygons,
+        views.childPoints,
+        views.placesPoints,
+        views.placesPolygons,
+      ].sort(),
+    )
+    expect(await round()).toEqual(NOTHING)
   })
 })
 

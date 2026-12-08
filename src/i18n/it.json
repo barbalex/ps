@@ -1885,6 +1885,11 @@
   "offlineMapsIncompleteTitle": "Download incompleto",
   "offlineMapsIncompleteBody": "{failed} tile di «{name}» mancano. Verificare la connessione e aggiornare la mappa.",
   "wmsInfoNeedsConnection": "Le informazioni dei livelli WMS richiedono una connessione",
+  "wmsZoomNoExtent": "{layer}: non è stata salvata un’estensione utilizzabile. Ricarica le capacità del WMS.",
+  "wmsZoomLegacyExtent": "{layer}: l’estensione salvata proviene da una versione precedente dell’app. Se il livello non è visibile, ricarica le capacità del WMS e usa di nuovo lo zoom sul livello.",
+  "wmsLayerDisplayOnly": "{layer}: il servizio cartografico mostra questo livello, ma non fornisce dettagli sugli oggetti al clic.",
+  "mapInfoHitIdOnly": "Oggetto {id} trovato. Il servizio cartografico non ha restituito altri dettagli su questo oggetto.",
+  "mapInfoHitOnly": "Oggetto trovato. Il servizio cartografico non ha restituito altri dettagli su questo oggetto.",
   "offlineMapsLayerNotReadable": "Questo fornitore non consente all'app di leggere le sue tile. Il download non funziona; sulla mappa il livello resta visibile.",
   "offlineMapsIncompleteBodyFeatures": "{failed} tile o oggetti di «{name}» mancanti. Verificare la connessione e aggiornare la mappa.",
   "offlineMapsCounting": "conteggio…",
@@ -1913,5 +1918,8 @@
   "settings.desktopCompanions.cancel": "Annulla",
   "settings.desktopCompanions.signOutConfirm": "Disconnetti il compagno",
   "settings.desktopCompanions.pleaseWait": "Attendere...",
-  "filePreviewMicrosoftViewerNote": "Il servizio online di Microsoft mostra questo documento. Per farlo riceve l'URL del file e lo scarica. Funziona solo online."
+  "filePreviewMicrosoftViewerNote": "Il servizio online di Microsoft mostra questo documento. Per farlo riceve l'URL del file e lo scarica. Funziona solo online.",
+  "homeOwnGisTitle": "Usare il proprio GIS",
+  "homeOwnGisText": "Modifica le geometrie dei tuoi luoghi, controlli e azioni direttamente in QGIS o in un altro SIG, con i tuoi ruoli e i tuoi permessi. I tuoi dati stanno sul tuo computer come database PostGIS, tenuto sincronizzato. {anleitungUndDownload}",
+  "homeOwnGisText.anleitungUndDownload": "Guida e download"
 }

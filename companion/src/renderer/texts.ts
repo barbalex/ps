@@ -15,7 +15,7 @@
  */
 import type { EditTable } from '../agent/protocol.ts'
 import { whenSpeaking, type InLanguages, type Language } from '../main/state.ts'
-import { GIS_SCHEMA } from './format.ts'
+import { GIS_SCHEMA, layersDone, saidLayers } from './format.ts'
 import { TESTERS_GUIDES } from './guides.ts'
 import { de } from './texts.de.ts'
 import { fr } from './texts.fr.ts'
@@ -103,18 +103,47 @@ export const en = {
   keepIt: 'Keep it',
   discarded: 'The refused edit is discarded.',
 
+  /** the waiting edits, kept in a file and brought back from one (proposal, §10) */
+  keepEdits: 'Keep them in a file',
+  bringEdits: 'Bring edits back from a file…',
+  /** what was kept, and where — they wait here still: keeping is not removing */
+  keptEdits: (count: number, path: string) =>
+    `${count} edit${count === 1 ? '' : 's'} kept in ${path}. They still wait here to be sent.`,
+  keptNothing: 'Nothing waits to be kept.',
+  /** what came back from a file: it waits to be sent anew — and what could not be read */
+  broughtBack: ({ kept, broken }: { kept: number; broken: number }) =>
+    [
+      kept === 0 ?
+        'No edit was brought back.'
+      : `${kept} edit${kept === 1 ? ' was' : 's were'} brought back — ${kept === 1 ? 'it waits' : 'they wait'} to be sent.`,
+      broken === 0 ? null : (
+        `${broken} edit${broken === 1 ? ' could not be read and was' : 's could not be read and were'} left out.`
+      ),
+    ]
+      .filter((part) => part !== null)
+      .join(' '),
+
   /** the local data: what is on this computer, and its removal (proposal, §6) */
   localData: 'Local data',
   localDataHolds: (size: string, projects: number, places: number) =>
     `${size} on this computer — ${en.projects(projects)}, ${en.places(places)}`,
   dataOf: (whose: string) => `This is the data of ${whose}.`,
-  projectCounts: (subprojects: number, places: number) =>
-    `${en.subprojects(subprojects)}, ${en.places(places)}`,
+  projectCounts: (subprojects: number, places: number, chosen: number | null) =>
+    [
+      en.subprojects(subprojects),
+      en.places(places),
+      // how many of them the GIS offers (the working set) — nothing to
+      // choose where a project has no subproject
+      ...(subprojects === 0 ?
+        []
+      : [chosen === null ? en.allInGis : en.chosenInGis(chosen, subprojects)]),
+    ].join(', '),
   removeData: 'Remove local data…',
   removeAsk: (whose: string | null) =>
     `${whose === null ? 'The local data' : `The data of ${whose}`} is removed from this computer: every project and place, and the edits the server has not accepted yet.`,
+  /** what goes with the removal — the way to keep it is said right after, in the ask */
   removeLoses: (count: number) =>
-    `${count} edit${count === 1 ? '' : 's'} the server has not accepted ${count === 1 ? 'is' : 'are'} lost with it: copy ${count === 1 ? 'its' : 'their'} geometry under Edits first.`,
+    `${count} edit${count === 1 ? '' : 's'} the server has not accepted ${count === 1 ? 'is' : 'are'} lost with it.`,
   removeAnew: 'The companion then downloads your data anew.',
   removeKeeps:
     'You stay signed in. A GIS connected to this database loses its connection.',
@@ -122,6 +151,65 @@ export const en = {
   removeDiscarding: (count: number) =>
     `Remove it, discarding ${count} edit${count === 1 ? '' : 's'}`,
   removed: 'The local data is removed.',
+  /** the ask, where edits would be lost: the file first — asked where by the desktop */
+  removeKeepFirst: 'Keep them in a file first',
+  /** …and where no agent serves, so that nothing can be kept from here */
+  removeKeepHow: (signedIn: boolean): string =>
+    signedIn ?
+      'To keep them in a file, start the agent first.'
+    : 'To keep them in a file, sign in first.',
+
+  /**
+   * The working set: which of a project’s subprojects the GIS offers
+   * (agent/workingSet.ts) — in apflora a subproject is a species. Nothing is
+   * downloaded less for it: the rows stay, the layers are fewer.
+   */
+  allInGis: 'all in the GIS',
+  chosenInGis: (chosen: number, of: number) => `${chosen} of ${of} in the GIS`,
+  /** the button beside a project in the card of the local data, where an agent serves */
+  chooseSubprojects: 'Choose subprojects…',
+  /** what a choice means: said in the picker, under what was pasted */
+  choiceWhat:
+    'The GIS offers the chosen subprojects’ layers alone. The others’ layers leave it — a QGIS project that saved them loses them until they are chosen again. Nothing is deleted, and edits are sent all the same.',
+  /** the picker of a project’s subprojects (SubprojectPicker.tsx) */
+  readingSubprojects: 'Reading the subprojects…',
+  inTheGis: 'Subprojects in the GIS',
+  search: 'Search by name',
+  noneFound: 'No subproject of this project is named so.',
+  chooseAll: 'All',
+  chooseNone: 'None',
+  /** …of those the search lists */
+  chooseFound: (count: number) => `Choose the ${count} found`,
+  /** the way for a list of names — a species list: pasted, one a line, each matched on its whole name */
+  pasteNames: 'Paste names, one a line',
+  chooseThem: 'Choose them',
+  pasted: (found: number, notFound: string[]) =>
+    [
+      `${found} subproject${found === 1 ? '' : 's'} chosen.`,
+      notFound.length === 0 ? null : `Not found: ${notFound.join(', ')}.`,
+    ]
+      .filter((part) => part !== null)
+      .join(' '),
+  chosenOf: (chosen: number, of: number) => `${chosen} of ${of} chosen`,
+  apply: 'Apply',
+  cancel: 'Cancel',
+  /** what a choice came to — the notice once it is made */
+  choiceMade: (what: {
+    chosen: number | null
+    of: number
+    dropped: number
+    created: number
+  }) =>
+    what.chosen === null ?
+      `Every subproject of the project is in the GIS again${what.created === 0 ? '' : ` — ${layersDone(what.created, 'layer made', 'layers made')}`}.`
+    : `${what.chosen} of ${what.of} subprojects in the GIS${saidLayers([
+        what.dropped === 0 ?
+          null
+        : layersDone(what.dropped, 'layer left', 'layers left'),
+        what.created === 0 ?
+          null
+        : layersDone(what.created, 'layer made', 'layers made'),
+      ])}.`,
 
   connections: 'Connections',
   inUse: (active: number, max: number, queued: number) =>
@@ -163,9 +251,9 @@ export const en = {
     ],
     ['The checkboxes', 'as they are'],
   ] as readonly (readonly [string, string])[],
-  /** how the layers are named — one per project and place level (src/agent/fieldViews.ts) */
+  /** how the layers are named — one per project, subproject and place level (src/agent/fieldViews.ts) */
   layersHow:
-    'One layer per project and place level, named as the app names them: the project, then the level, then the shape — apflora_populations_points, apflora_population_actions_points, apflora_population_checks_points. The project areas are projects.',
+    'One layer per project, subproject and place level, named as the app names them: the project, then the subproject, then the level, then the shape — apflora_migrated_abies_alba_mill_populations_points, apflora_migrated_abies_alba_mill_population_actions_points, apflora_migrated_abies_alba_mill_population_checks_points. The project areas are projects.',
   /** what the agent says exists — under it, the layers by name */
   layersHere: 'The layers of this database:',
   key: (column: string) => `key ${column}`,
@@ -181,6 +269,14 @@ export const en = {
   resume: 'Resume syncing',
   restart: 'Restart agent',
   openData: 'Open data directory',
+
+  /** whether the companion starts with the computer — off by default, the user's choice (proposal, §6) */
+  startWithComputer: 'Start with the computer',
+  /** what it means: the companion works on at every login — unseen where there is a tray */
+  startWithComputerHow: (tray: boolean): string =>
+    tray ?
+      'At every login the companion starts and syncs in the background; its window stays closed and opens from the tray.'
+    : 'At every login the companion starts in a window and syncs.',
 
   /** the sign-in — local-postgis-sync-proposal.md, §8 */
   signIn: 'Sign in',
@@ -210,6 +306,12 @@ export const en = {
   log: 'Log',
   nothingSaid: 'The agent said nothing yet.',
 
+  /** the report for whoever supports a user (proposal, §10): copied, never shown */
+  copyDiagnostics: 'Copy diagnostics for support',
+  diagnosticsWhat:
+    'Versions, the state of the sync and the end of the log — no token, no geometry, no data of a row.',
+  diagnosticsCopied: 'The diagnostics are on the clipboard.',
+
   about: (app: {
     version: string
     electron: string
@@ -224,6 +326,8 @@ export const en = {
   updateReady: (version: string) => `An update is ready: ${version}`,
   /** the link's word: the desktop's browser gets the installer */
   download: 'Download',
+  /** where the server refused a shape and no newer companion is known: the way to the repository's releases */
+  newestRelease: 'Newest release',
 }
 
 /** every word of the window, as the English has it — what each other language is, in full */

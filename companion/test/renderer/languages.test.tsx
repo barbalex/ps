@@ -7,7 +7,13 @@ import type {
   EditView,
   LayerView,
 } from '../../src/agent/protocol.ts'
-import { About, Footer, StateBadge, Why } from '../../src/renderer/App.tsx'
+import {
+  About,
+  Footer,
+  StartUp,
+  StateBadge,
+  Why,
+} from '../../src/renderer/App.tsx'
 import {
   signedOutWhy,
   speak,
@@ -81,6 +87,8 @@ const cards = (status: AgentStatus) =>
         onCopy={() => undefined}
         onAskDiscard={() => undefined}
         onKeep={() => undefined}
+        onKeepFile={() => undefined}
+        onBringEdits={() => undefined}
         onDiscard={() => undefined}
       />
       <Connections
@@ -120,12 +128,22 @@ describe('every word, in every language', () => {
     editSince: ['10:00:07'],
     editSent: ['10:00:07'],
     moreEdits: [2],
+    startWithComputerHow: [true],
     localDataHolds: ['1.2 MB', 2, 3],
     dataOf: ['someone-else@example.com'],
-    projectCounts: [2, 3],
+    // how many of its subprojects the GIS offers: null — the project is whole
+    projectCounts: [2, 3, null],
+    chosenInGis: [1, 2],
+    chooseFound: [3],
+    pasted: [2, ['A name', 'Another name']],
+    chosenOf: [1, 3],
+    choiceMade: [{ chosen: 1, of: 3, dropped: 2, created: 0 }],
     removeAsk: ['someone-else@example.com'],
     removeLoses: [2],
+    removeKeepHow: [true],
     removeDiscarding: [2],
+    keptEdits: [2, '/home/me/ps-companion-edits-2026-12-08.json'],
+    broughtBack: [{ kept: 2, broken: 1 }],
     inUse: [7, 50, 2],
     key: ['place_id'],
     signedInAs: [{ email: 'me@example.com', name: 'Me' }],
@@ -276,16 +294,16 @@ describe('every word, in every language', () => {
       '1 envoyée, en attente de la ligne du serveur',
     )
     expect(textsOf('fr').removeLoses(1)).toBe(
-      '1 modification que le serveur n’a pas acceptée sera perdue par ce retrait: copie sa géométrie d’abord sous «\u00a0Modifications\u00a0».',
+      '1 modification que le serveur n’a pas acceptée sera perdue par ce retrait.',
     )
     expect(textsOf('fr').removeLoses(2)).toBe(
-      '2 modifications que le serveur n’a pas acceptées seront perdues par ce retrait: copie leur géométrie d’abord sous «\u00a0Modifications\u00a0».',
+      '2 modifications que le serveur n’a pas acceptées seront perdues par ce retrait.',
     )
     expect(textsOf('it').removeLoses(2)).toBe(
-      '2 modifiche che il server non ha accettato vanno perse con la rimozione: copia la loro geometria prima sotto «Modifiche».',
+      '2 modifiche che il server non ha accettato vanno perse con la rimozione.',
     )
     expect(textsOf('de').removeLoses(1)).toBe(
-      '1 Änderung, die der Server nicht angenommen hat, geht damit verloren: kopiere ihre Geometrie zuerst unter «Änderungen».',
+      '1 Änderung, die der Server nicht angenommen hat, geht damit verloren.',
     )
     expect(textsOf('de').sent(2)).toBe(
       '2 gesendet, warten auf die Zeilen des Servers',
@@ -295,17 +313,192 @@ describe('every word, in every language', () => {
     )
   })
 
+  // the waiting edits, kept in a file and brought back (proposal, §10)
+  it('says of the file, in every language, what was kept and what came back', () => {
+    const file = '/home/me/ps-companion-edits-2026-12-08.json'
+    for (const language of ['en', ...others] as const) {
+      const of = textsOf(language)
+      // one kept, and where; one brought back or none; one left out
+      for (const word of [
+        of.keptEdits(1, file),
+        of.keptEdits(2, file),
+        of.broughtBack({ kept: 1, broken: 0 }),
+        of.broughtBack({ kept: 2, broken: 0 }),
+        of.broughtBack({ kept: 2, broken: 1 }),
+        of.broughtBack({ kept: 0, broken: 1 }),
+        of.removeKeepHow(true),
+        of.removeKeepHow(false),
+        of.keptNothing,
+        of.keepEdits,
+        of.bringEdits,
+        of.removeKeepFirst,
+      ]) {
+        expect(word).not.toBe('')
+        // the path is said as it is
+        if (word.includes('ps-companion-edits')) expect(word).toContain(file)
+      }
+      // kept: said only of a file that was written
+      expect(of.keptEdits(1, file)).toContain('1 ')
+      expect(of.keptEdits(2, file)).toContain('2 ')
+      expect(of.keptEdits(1, file)).not.toBe(of.keptEdits(2, file))
+      expect(of.broughtBack({ kept: 1, broken: 0 })).toContain('1 ')
+      expect(of.broughtBack({ kept: 2, broken: 0 })).toContain('2 ')
+      expect(of.broughtBack({ kept: 1, broken: 0 })).not.toBe(
+        of.broughtBack({ kept: 2, broken: 0 }),
+      )
+      expect(of.broughtBack({ kept: 0, broken: 1 })).toContain('1 ')
+      expect(of.broughtBack({ kept: 2, broken: 0 })).not.toContain('1 ')
+      // the way to the file is another where nobody can be signed in
+      expect(of.removeKeepHow(true)).not.toBe(of.removeKeepHow(false))
+    }
+    expect(en.keptEdits(2, '/home/me/k.json')).toBe(
+      '2 edits kept in /home/me/k.json. They still wait here to be sent.',
+    )
+    expect(en.broughtBack({ kept: 2, broken: 1 })).toBe(
+      '2 edits were brought back — they wait to be sent. 1 edit could not be read and was left out.',
+    )
+    expect(en.broughtBack({ kept: 0, broken: 0 })).toBe(
+      'No edit was brought back.',
+    )
+    expect(textsOf('de').broughtBack({ kept: 1, broken: 1 })).toBe(
+      '1 Änderung wurde zurückgeholt — sie wartet aufs Senden. 1 Änderung liess sich nicht lesen und wurde übergangen.',
+    )
+    expect(textsOf('fr').broughtBack({ kept: 1, broken: 2 })).toBe(
+      '1 modification a été ramenée — elle attend d’être envoyée. 2 modifications n’ont pas pu être lues et ont été laissées de côté.',
+    )
+    expect(textsOf('it').broughtBack({ kept: 2, broken: 1 })).toBe(
+      '2 modifiche sono state riportate — aspettano di essere inviate. 1 modifica non si è potuta leggere ed è stata lasciata da parte.',
+    )
+  })
+
   it('composes in the language of its words, whatever is spoken', () => {
     // the words of a language, asked for while English is spoken
     expect(texts).toBe(en)
     expect(textsOf('de').localDataHolds('1 MB', 1, 2)).toBe(
       '1 MB auf diesem Computer — 1 Projekt, 2 Orte',
     )
-    expect(textsOf('de').projectCounts(1, 1)).toBe('1 Teilprojekt, 1 Ort')
+    expect(textsOf('de').projectCounts(1, 1, null)).toBe(
+      '1 Teilprojekt, 1 Ort, alle im GIS',
+    )
     expect(textsOf('fr').localDataHolds('1 MB', 2, 1)).toBe(
       '1 MB sur cet ordinateur — 2 projets, 1 lieu',
     )
-    expect(textsOf('it').projectCounts(2, 2)).toBe('2 sottoprogetti, 2 luoghi')
+    expect(textsOf('it').projectCounts(2, 2, null)).toBe(
+      '2 sottoprogetti, 2 luoghi, tutti nel GIS',
+    )
+  })
+
+  // the working set (agent/workingSet.ts): what the card says of it, what
+  // pasted names came to, and what a choice came to
+  it('says of the working set, in every language, how many are offered and what a choice came to', () => {
+    for (const language of ['en', ...others] as const) {
+      const of = textsOf(language)
+      // nothing said of it where a project has no subproject
+      expect(of.projectCounts(0, 0, null), language).toBe(
+        of.projectCounts(0, 0, 1),
+      )
+      expect(of.projectCounts(2, 3, null), language).toContain('2 ')
+      expect(of.projectCounts(2, 3, 1), language).toContain('1 ')
+      expect(of.projectCounts(2, 3, null), language).not.toBe(
+        of.projectCounts(2, 3, 1),
+      )
+      // what was pasted: how many chosen, and the missed ones named where there were — by nothing where none was
+      expect(of.pasted(2, []), language).not.toContain(':')
+      expect(of.pasted(2, ['Fichte']), language).toContain(': Fichte.')
+      expect(of.pasted(1, []), language).not.toBe(of.pasted(2, []))
+      expect(of.chosenOf(1, 3), language).not.toBe(of.chosenOf(2, 3))
+      // what a choice came to: made whole again, reduced, and nothing that moved
+      const whole = of.choiceMade({
+        chosen: null,
+        of: 586,
+        dropped: 0,
+        created: 1100,
+      })
+      expect(whole, language).toContain('1100')
+      expect(
+        of.choiceMade({ chosen: null, of: 586, dropped: 0, created: 0 }),
+        language,
+      ).not.toBe(whole)
+      expect(
+        of.choiceMade({ chosen: 20, of: 586, dropped: 1, created: 2 }),
+        language,
+      ).toContain('1 ')
+      expect(
+        of.choiceMade({ chosen: 20, of: 586, dropped: 0, created: 0 }),
+        language,
+      ).not.toContain(' — ')
+      expect(
+        of.choiceMade({ chosen: 20, of: 586, dropped: 0, created: 0 }),
+        language,
+      ).toContain('20')
+    }
+    expect(en.projectCounts(2, 3, null)).toBe(
+      '2 subprojects, 3 places, all in the GIS',
+    )
+    expect(en.projectCounts(2, 3, 1)).toBe(
+      '2 subprojects, 3 places, 1 of 2 in the GIS',
+    )
+    expect(en.pasted(2, ['Fichte alba', 'Carex x'])).toBe(
+      '2 subprojects chosen. Not found: Fichte alba, Carex x.',
+    )
+    expect(
+      en.choiceMade({ chosen: 20, of: 586, dropped: 1100, created: 0 }),
+    ).toBe('20 of 586 subprojects in the GIS — 1100 layers left.')
+    expect(en.choiceMade({ chosen: 20, of: 586, dropped: 1, created: 2 })).toBe(
+      '20 of 586 subprojects in the GIS — 1 layer left, 2 layers made.',
+    )
+    expect(en.choiceMade({ chosen: 20, of: 586, dropped: 0, created: 0 })).toBe(
+      '20 of 586 subprojects in the GIS.',
+    )
+    expect(
+      en.choiceMade({ chosen: null, of: 586, dropped: 0, created: 1100 }),
+    ).toBe(
+      'Every subproject of the project is in the GIS again — 1100 layers made.',
+    )
+    expect(
+      en.choiceMade({ chosen: null, of: 586, dropped: 0, created: 0 }),
+    ).toBe('Every subproject of the project is in the GIS again.')
+    expect(
+      textsOf('de').choiceMade({ chosen: 20, of: 586, dropped: 1, created: 2 }),
+    ).toBe('20 von 586 Teilprojekten im GIS — 1 Layer weg, 2 Layer gemacht.')
+    expect(
+      textsOf('de').choiceMade({
+        chosen: null,
+        of: 586,
+        dropped: 0,
+        created: 1100,
+      }),
+    ).toBe(
+      'Jedes Teilprojekt des Projekts ist wieder im GIS — 1100 Layer gemacht.',
+    )
+    expect(
+      textsOf('fr').choiceMade({ chosen: 20, of: 586, dropped: 1, created: 2 }),
+    ).toBe(
+      '20 sur 586 sous-projets dans le SIG — 1 couche partie, 2 couches faites.',
+    )
+    expect(
+      textsOf('fr').choiceMade({
+        chosen: null,
+        of: 586,
+        dropped: 0,
+        created: 1100,
+      }),
+    ).toBe(
+      'Chaque sous-projet du projet est de nouveau dans le SIG — 1100 couches faites.',
+    )
+    expect(
+      textsOf('it').choiceMade({ chosen: 20, of: 586, dropped: 1, created: 2 }),
+    ).toBe('20 di 586 sottoprogetti nel GIS — 1 layer tolto, 2 layer fatti.')
+    expect(
+      textsOf('it').choiceMade({
+        chosen: null,
+        of: 586,
+        dropped: 0,
+        created: 1100,
+      }),
+    ).toBe(
+      'Ogni sottoprogetto del progetto è di nuovo nel GIS — 1100 layer fatti.',
+    )
   })
 
   it('follows the language spoken — and is English again when English is', () => {
@@ -467,6 +660,7 @@ describe('the window in German, French and Italian', () => {
               lastError: 'the service cannot be reached',
               restarts: 2,
               retryAt,
+              refused: null,
             },
             scope: {
               at: '2026-12-05T10:00:07.000Z',
@@ -508,6 +702,10 @@ describe('the window in German, French and Italian', () => {
           address:
             'https://github.com/barbalex/ps/releases/tag/companion-v0.1.1',
         },
+        releases: 'https://github.com/barbalex/ps/releases',
+        installed: true,
+        startWithComputer: true,
+        tray: true,
       } satisfies CompanionView['app']
       const markup = renderToStaticMarkup(
         <Footer
@@ -536,7 +734,10 @@ describe('the window in German, French and Italian', () => {
     speak(language)
     const of = textsOf(language)
     const layers: LayerView[] = [
-      { name: 'apflora_populations_points', key: 'place_id' },
+      {
+        name: 'apflora_migrated_abies_alba_mill_populations_points',
+        key: 'place_id',
+      },
       { name: 'projects', key: 'project_id' },
     ]
     const shown = words(
@@ -550,7 +751,7 @@ describe('the window in German, French and Italian', () => {
     )
     expect(shown).toContain(of.layersHere)
     expect(shown).toContain(
-      `apflora_populations_points\n (${of.key('place_id')})`,
+      `apflora_migrated_abies_alba_mill_populations_points\n (${of.key('place_id')})`,
     )
     expect(shown).toContain(of.layersHow)
   })
@@ -631,30 +832,166 @@ describe('the window in German, French and Italian', () => {
             onCopy={() => undefined}
             onAskDiscard={() => undefined}
             onKeep={() => undefined}
+            onKeepFile={() => undefined}
+            onBringEdits={() => undefined}
             onDiscard={() => undefined}
           />
           <LocalData
             overview={REPORT}
             mine={false}
             signedIn
+            canKeep
+            canChoose
+            picking={null}
+            subprojects={null}
             asking={false}
             busy={false}
             onAsk={() => undefined}
             onKeep={() => undefined}
+            onKeepFile={() => undefined}
+            onPick={() => undefined}
+            onChoose={() => undefined}
+            onClosePicker={() => undefined}
             onRemove={() => undefined}
+          />
+          <StartUp
+            on={false}
+            tray
+            busy={false}
+            onChoose={() => undefined}
           />
         </>,
       ),
+    )
+    // the removal's ask, where edits would be lost: the file is offered first
+    const asked = words(
+      renderToStaticMarkup(
+        <LocalData
+          overview={REPORT}
+          mine={false}
+          signedIn
+          canKeep
+          canChoose={false}
+          picking={null}
+          subprojects={null}
+          asking
+          busy={false}
+          onAsk={() => undefined}
+          onKeep={() => undefined}
+          onKeepFile={() => undefined}
+          onPick={() => undefined}
+          onChoose={() => undefined}
+          onClosePicker={() => undefined}
+          onRemove={() => undefined}
+        />,
+      ),
+    )
+    expect(asked).toContain(of.removeLoses(2))
+    expect(asked).toContain(of.removeKeepFirst)
+    expect(asked).not.toContain(of.removeKeepHow(true))
+    // the working set: the way to choose a project’s subprojects for the GIS,
+    // and its picker — said in that language
+    // …where a project has two subprojects at least to choose among
+    const twoSubprojects: DataReport = {
+      ...REPORT,
+      projects: [{ ...REPORT.projects[0]!, subprojects: 2 }],
+    }
+    expect(shown).not.toContain(of.chooseSubprojects)
+    expect(
+      words(
+        renderToStaticMarkup(
+          <LocalData
+            overview={twoSubprojects}
+            mine={false}
+            signedIn
+            canKeep
+            canChoose
+            picking={null}
+            subprojects={null}
+            asking={false}
+            busy={false}
+            onAsk={() => undefined}
+            onKeep={() => undefined}
+            onKeepFile={() => undefined}
+            onPick={() => undefined}
+            onChoose={() => undefined}
+            onClosePicker={() => undefined}
+            onRemove={() => undefined}
+          />,
+        ),
+      ),
+    ).toContain(of.chooseSubprojects)
+    expect(of.chooseSubprojects).not.toBe(en.chooseSubprojects)
+    const picked = words(
+      renderToStaticMarkup(
+        <LocalData
+          overview={REPORT}
+          mine={false}
+          signedIn
+          canKeep
+          canChoose
+          picking={REPORT.projects[0]!.id}
+          subprojects={[
+            {
+              id: 'a50b4c1e-0000-7000-8000-000000000001',
+              name: 'Abies alba Mill.',
+              places: 3,
+              inGis: true,
+            },
+            {
+              id: 'a50b4c1e-0000-7000-8000-000000000002',
+              name: 'Carex digitata',
+              places: 0,
+              inGis: false,
+            },
+          ]}
+          asking={false}
+          busy={false}
+          onAsk={() => undefined}
+          onKeep={() => undefined}
+          onKeepFile={() => undefined}
+          onPick={() => undefined}
+          onChoose={() => undefined}
+          onClosePicker={() => undefined}
+          onRemove={() => undefined}
+        />,
+      ),
+    )
+    for (const word of [
+      of.inTheGis,
+      of.chooseAll,
+      of.chooseNone,
+      of.chooseThem,
+      of.choiceWhat,
+      of.apply,
+      of.cancel,
+      of.chosenOf(1, 2),
+    ]) {
+      expect(picked).toContain(word)
+      expect(word).not.toBe('')
+    }
+    expect(of.choiceWhat).not.toBe(en.choiceWhat)
+    // the switch for starting with the computer, and what it means
+    expect(shown).toContain(of.startWithComputer)
+    expect(shown).toContain(of.startWithComputerHow(true))
+    expect(of.startWithComputer).not.toBe(en.startWithComputer)
+    expect(of.startWithComputerHow(true)).not.toBe(
+      en.startWithComputerHow(true),
     )
     expect(shown).toContain(of.edits)
     expect(shown).toContain(`${of.editOf('places')} A point`)
     expect(shown).toContain(of.editRefused)
     expect(shown).toContain(of.copyGeometry)
     expect(shown).toContain(of.discard)
+    // the waiting edits, kept in a file and brought back: said in that language
+    expect(shown).toContain(of.keepEdits)
+    expect(shown).toContain(of.bringEdits)
+    expect(of.keepEdits).not.toBe(en.keepEdits)
+    expect(of.bringEdits).not.toBe(en.bringEdits)
     expect(shown).toContain(of.localData)
     expect(shown).toContain(of.localDataHolds('318 B', 1, 3))
     expect(shown).toContain(of.dataOf('someone-else@example.com'))
-    expect(shown).toContain(`(${of.projectCounts(1, 3)})`)
+    expect(shown).toContain(`(${of.projectCounts(1, 3, null)})`)
     expect(shown).toContain(of.removeData)
   })
 })
@@ -663,7 +1000,9 @@ describe('the window in German, French and Italian', () => {
 const REPORT: DataReport = {
   present: true,
   bytes: 318,
-  projects: [{ id: 'p1', name: 'A project', subprojects: 1, places: 3 }],
+  projects: [
+    { id: 'p1', name: 'A project', subprojects: 1, places: 3, chosen: null },
+  ],
   edits: [],
   layers: [],
   owner: {

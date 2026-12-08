@@ -1156,6 +1156,26 @@ ID; a place recipe with no output falls back to the existing project rule.
   on an existing database to install the two imported apflora recipes. It
   refuses to change a level if any existing label would differ, and does not
   replace a designer's existing recipe. Fresh databases run it after the seed.
+- Value lists' order and check taxa's data (`04_apfloraValueFields.sql`): back
+  up, apply the file on an existing database — four `ADD COLUMN IF NOT
+  EXISTS`; the history parents propagate the columns to their partitions —,
+  and notify PostgREST to reload its schema. Fresh databases get the columns
+  from `createTables`. Deploy it before a frontend whose shapes name `sort`:
+  **on 5 December 2026 it was not**, and from the release of 0.1.199 that day
+  production's `list_values` shape answered 400 ("The following columns are
+  not found on the table: sort"). Found by the owner on 7 December 2026, after
+  a hard reload; applied then, a dump first
+  (`/root/ps-backup-20261207-1443-before-apflora-value-fields.dump`), and
+  production's tables, columns, functions, triggers and views were compared
+  with the dev database's before and after: these four columns were the whole
+  difference. The comparison is one read of `information_schema.columns` (and
+  of `pg_proc`, `pg_trigger`, `pg_get_viewdef`) on each side — worth running
+  before every frontend release. The same comparison found the dev database
+  of one machine behind the file on `ps_label_from_recipe` — one line, the
+  `default` of a column part —: `08_labelRecipes.sql` was re-applied there
+  on 7 December 2026, a dump first and rehearsed on a copy. A dev database
+  is an existing database too; `npm run sync-sql` mirrors the files and
+  applies none.
 - Backend: the init SQL is idempotent and heals the rename — `04` renames
   `filtered_views` → `table_views` (table, pk column, constraint, indexes),
   adds `field_group_id` and creates `field_groups`; `05` renames
@@ -3240,6 +3260,19 @@ offline_max_tiles integer DEFAULT NULL -- tiles one area may take; NULL: no budg
 
 ## Serving
 
+WMS tiles use the map's EPSG:3857 first. If the service explicitly rejects
+that CRS (`InvalidSRS` or `InvalidCRS`), the map, download sampler and download
+engine retry the same tile in EPSG:4326 and remember a successful choice for
+that service, layer and version for the session. Leaflet computes both BBOXes
+from the same Mercator tile grid. Other WMS exceptions are not retried in
+another CRS; an unrelated layer on the same server keeps its own choice.
+
+React Leaflet 6 beta.1 and its core 4 beta.1 use Leaflet 2 without a postinstall
+patch. Their published peer dependency is Leaflet 2 beta.5; the app keeps
+beta.6 through its existing Leaflet override. When changing this combination,
+check pane remounting (`e2e/layer-activation.spec.ts`), geometry editing
+(`e2e/choose-geometry.spec.ts`) and the three `e2e/offline-maps*.spec.ts` suites.
+
 `OfflineTileLayer` (a Leaflet `TileLayer` subclass behind a react-leaflet
 wrapper) answers the backgrounds and the tile layers — `Background.tsx`,
 `TilesLayer.tsx`. `OfflineWMSTileLayer` (Leaflet's `WMSTileLayer` behind its
@@ -3498,7 +3531,13 @@ between sessions:
   says so. Within an area the downloaded features answer.
 - Geometry is not simplified: features are stored as delivered.
 - The info of a WMS layer is a GetFeatureInfo request the server answers per
-  click; there is nothing to store for it. While the app is offline, or the
+  click; there is nothing to store for it. It carries the rendered layer's
+  GetMap format and styles (including an empty default style). For EPSG:4326,
+  WMS 1.3 uses latitude-first bounds and I/J pixels; 1.1 uses longitude-first
+  bounds and X/Y. A visible layer marked non-queryable by the service is named
+  as display-only in the Info drawer, without sending a request. A feature returned
+  without attributes is still a hit: the drawer shows its ID if supplied and
+  explains that the response contained no further details. While the app is offline, or the
   map's state is `offline`, a click on the map skips those requests and shows
   one hint instead of an error per layer (`ClickListener`,
   `e2e/wms-info-offline.spec.ts`). A layer that is also offered as WFS gets
@@ -3622,7 +3661,9 @@ models. A rebuilt dev database gets both from its init chain.
   (`FetchWmsCapabilities` / `FetchWfsCapabilities`), or the one the layer form
   offers for a service that has no layers on the device
   (`components/shared/ServiceLayersNotLoaded.tsx`) — the picker does not ask
-  for a choice until there is one to make. What one device fetched is the
+  for a choice until there is one to make. The WMS layer form keeps the
+  button available after loading so cached layer bounds can be refreshed.
+  What one device fetched is the
   server's by the next sync, so everyone else gets the layers. Until
   2026-12-02 the app fetched every service without layers at every load
   (`AutoFetchCapabilities`): about 23 MB and a stall on the first open of a
@@ -3641,7 +3682,9 @@ models. A rebuilt dev database gets both from its init chain.
   the event's target. The filter is `modules/filterOptions.ts`.
 - It is the layer dropdown of the WMS and the WFS form
   (`ServiceLayerPicker.tsx`), and — `filterable` on `DropdownField` — the
-  service dropdown of both forms. Every other `DropdownField` of the app
+  service dropdown of both forms. Each lists only the layer's project's
+  services (the route's project in a list filter): a shared URL in another
+  synced project belongs to a different service row. Every other `DropdownField` of the app
   stays a plain dropdown.
 - `listableWmsLayers` (`getWmsCapabilitiesData.ts`) offers every named layer
   at any depth that renders in EPSG:4326, each once — with the coordinate
@@ -3650,6 +3693,11 @@ models. A rebuilt dev database gets both from its init chain.
   federal service keeps its orthophoto and the wildlife rest zones inside
   groups of their own name. The listing used to stop at the top level (132
   of Ticino's 1'215).
+- Zoom to a WMS layer reads its cached longitude/latitude extent. In WMS
+  1.3, an EPSG:4326 `BoundingBox` is latitude-first; CRS:84 and the explicit
+  geographic extent are longitude-first. Newly fetched extents carry their
+  axis order. On zoom, older 1.3 extents still work but the drawer advises
+  fetching capabilities again if they put the layer in the wrong place.
 - Asked without a version, a server may answer in WMS 1.1.1 — the parser
   gives its layers no CRS, so none would be listed.
   `getWmsCapabilitiesData` asks such a server once more for 1.3.0, quietly (a
@@ -4007,8 +4055,9 @@ only where the answer carries none.
   with a companion's sign-in waiting at the auth server. Google's and
   Microsoft's buttons hand the auth server its own address (200, and the
   browser goes on to the provider's page); the same check, before the fix,
-  `Invalid callbackURL`. What follows the provider's page is the owner's
-  hand, after the web app's deploy.
+  `Invalid callbackURL`. The same on production with 0.1.200, the web app
+  deployed the same day. What follows the provider's page is the owner's
+  hand.
 - Production, on 5 December 2026, after the deploys — without an account:
   health; the companions' list answered 401; a signed-out browser was sent
   to the app's sign-in with the way back; the page that says no, in German;

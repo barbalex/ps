@@ -33,6 +33,7 @@ import type {
 import {
   AVG_WMS_TILE_BYTES,
   DOWNLOAD_PARALLEL_WMS,
+  fetchWmsTile,
   sampleWms,
   wmsConfigHash,
   wmsConfigOf,
@@ -41,6 +42,7 @@ import {
   wmsTileUrl,
   type WmsConfig,
 } from '../../src/modules/offlineMaps/wms.ts'
+import { RequestScheduler } from '../../src/modules/offlineMaps/requestScheduler.ts'
 
 /**
  * WMS layers in the offline maps (offline-maps-wms-wfs-proposal.md): what
@@ -200,6 +202,40 @@ describe('offline maps: the WMS source key', () => {
 })
 
 describe('offline maps: the url of a WMS tile', () => {
+  it.each(['1.1.1', '1.3.0'])(
+    'negotiates geographic tiles on the Mercator grid only for the refused layer (%s)',
+    async (version) => {
+      const config = wmsConfigOf({
+        url: 'https://test.invalid/negotiation',
+        layers: 'biotopes',
+        version,
+      })
+      const urls: URL[] = []
+      const scheduler = new RequestScheduler(
+        () => ({ total: 1, perHost: 1 }),
+        async (input) => {
+          const url = new URL(String(input))
+          urls.push(url)
+          return urls.length === 1 ?
+              new Response('<ServiceException code="InvalidSRS"/>', {
+                headers: { 'Content-Type': 'text/xml' },
+              })
+            : png()
+        },
+      )
+      const coords = tile(2, 2, 1)
+      for (const layer of [config, config, { ...config, layers: 'other' }]) {
+        await fetchWmsTile(layer, coords, scheduler, { timeoutMs: 2000 })
+      }
+      const modern = version === '1.3.0'
+      expect(
+        urls.map((url) => url.searchParams.get(modern ? 'crs' : 'srs')),
+      ).toEqual(['EPSG:3857', 'EPSG:4326', 'EPSG:4326', 'EPSG:3857'])
+      const bbox = urls[1].searchParams.get('bbox')!.split(',').map(Number)
+      const expected = modern ? [0, 0, 66.51326, 90] : [0, 0, 90, 66.51326]
+      bbox.forEach((value, i) => expect(value).toBeCloseTo(expected[i], 4))
+    },
+  )
   const samples = [tile(11, 1073, 760), tile(14, 8589, 6081), tile(0, 0, 0)]
 
   // the layer as the app mounts it: the params as top-level options, with

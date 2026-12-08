@@ -379,12 +379,14 @@ button:disabled {
 .how p {
   margin-top: 6px;
   color: var(--muted);
+  /* the rule's examples are long names: they wrap in a window made narrow */
+  overflow-wrap: anywhere;
 }
 
 /* the layers of the gis schema, each with the key a GIS needs — many, one per
-   project and level: in a list that scrolls. A line is 20 px — one font for
-   the name and the key, or their baselines would make the line taller — and
-   the list eight of them: no line cut in half at its end */
+   project, subproject and level: in a list that scrolls. A line is 20 px — one
+   font for the name and the key, or their baselines would make the line
+   taller — and the list eight of them: no line cut in half at its end */
 .layers {
   list-style: none;
   margin: 4px 0 8px;
@@ -426,6 +428,92 @@ button:disabled {
   overflow-wrap: anywhere;
 }
 
+/* a project’s line in that list: its name and counts, and — where an agent
+   serves — the way to choose its subprojects for the GIS */
+.project {
+  padding: 2px 0;
+}
+
+.project__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+
+/* the picker of a project’s subprojects (SubprojectPicker.tsx), under the
+   project’s line: the list of projects grows for it — it scrolls no more —
+   and the picker’s own list scrolls */
+.projects:has(.picker) {
+  max-height: none;
+}
+
+.picker {
+  margin: 6px 0 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 13px;
+}
+
+.picker__title {
+  font-weight: 600;
+  margin: 0 0 6px;
+}
+
+.picker input[type='search'],
+.picker textarea {
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--ink);
+}
+
+.picker textarea {
+  margin-top: 8px;
+  resize: vertical;
+}
+
+.picker__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.picker__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.picker__list li {
+  margin: 0;
+  padding: 1px 0;
+}
+
+.picker__list label {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.picker__list input {
+  margin: 0;
+  flex: none;
+}
+
+.picker p {
+  margin: 6px 0 0;
+}
+
 /* the edits one by one: the newest first, the server's words for a refused one */
 .edits {
   list-style: none;
@@ -458,6 +546,11 @@ button:disabled {
   margin-top: 6px;
 }
 
+/* under the list of edits: kept in a file, and brought back from one */
+.edits__file {
+  margin-top: 12px;
+}
+
 .card button {
   font-size: 13px;
   padding: 4px 12px;
@@ -487,4 +580,23 @@ footer {
 
 footer a {
   color: inherit;
+}
+
+/* the way to the report for support: above the footer — the button, and
+   what the report holds, said quiet beside it */
+.diagnostics {
+  margin: 12px 0 8px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+/* whether the companion starts with the computer: under the choices — the
+   switch, and what it means, said quiet under it */
+.start-up label,
+.start-up .muted {
+  display: block;
+}
+
+.start-up input {
+  margin-right: 6px;
 }

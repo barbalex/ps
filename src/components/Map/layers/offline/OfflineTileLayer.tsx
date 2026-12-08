@@ -7,7 +7,7 @@ import type { TileArea } from '../../../../modules/offlineMaps/types.ts'
 import { tileHostFor } from '../../../../modules/offlineMaps/tileHost.ts'
 import { OfflineTileLayer as LeafletOfflineTileLayer } from './OfflineTileLayer.ts'
 
-export type OfflineTileLayerProps = LayerProps & {
+export type OfflineTileLayerProps = LayerProps<LeafletOfflineTileLayer> & {
   url: string
   // identifies the tile source in the offline store
   sourceKey: string

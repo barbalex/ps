@@ -5,8 +5,13 @@ import {
   tellOf,
   type AgentStatus,
   type AskWhat,
+  type BroughtBack,
+  type Chosen,
   type Command,
+  type Diagnostics,
+  type KeptEdit,
   type Overview,
+  type SubprojectView,
   type ToParent,
   type ToldResult,
 } from './protocol.ts'
@@ -34,8 +39,26 @@ export type Handlers = {
   stop: () => void
   /** what the local data holds: the projects, the edits, the size (overview.ts) */
   overview: () => Promise<Overview> | Overview
+  /** what the agent knows of its sync and its data, for a diagnostics report (diagnostics.ts) */
+  diagnostics: () => Promise<Diagnostics> | Diagnostics
+  /** the edits that wait, for a file to keep them in (keptEdits.ts) */
+  exportEdits: () => Promise<KeptEdit[]> | KeptEdit[]
+  /** brings back the edits a kept-edits file's text holds */
+  importEdits: (text: string) => Promise<BroughtBack> | BroughtBack
   /** discards the refused edits among these ids */
   discardEdits: (ids: string[]) => Promise<void> | void
+  /** a project’s subprojects by name, and whether the GIS offers each (workingSet.ts) */
+  subprojectsOf: (
+    projectId: string,
+  ) => Promise<SubprojectView[]> | SubprojectView[]
+  /**
+   * Chooses a project’s subprojects for the GIS — null: all of them — and
+   * brings the layers in line; answered once they are
+   */
+  chooseSubprojects: (
+    projectId: string,
+    subprojectIds: string[] | null,
+  ) => Promise<Chosen> | Chosen
 }
 
 export type Control = {
@@ -138,9 +161,47 @@ export const attachControl = (transport: Transport): Control => {
               result: await current.overview(),
             })
             return
+          case 'diagnostics':
+            await post({
+              id: command.id,
+              ok: true,
+              result: await current.diagnostics(),
+            })
+            return
+          case 'exportEdits':
+            await post({
+              id: command.id,
+              ok: true,
+              result: await current.exportEdits(),
+            })
+            return
+          case 'importEdits':
+            await post({
+              id: command.id,
+              ok: true,
+              result: await current.importEdits(command.text),
+            })
+            return
           case 'discardEdits':
             await current.discardEdits(command.ids)
             break
+          case 'subprojectsOf':
+            await post({
+              id: command.id,
+              ok: true,
+              result: await current.subprojectsOf(command.projectId),
+            })
+            return
+          case 'chooseSubprojects':
+            await post({
+              id: command.id,
+              ok: true,
+              result: await current.chooseSubprojects(
+                command.projectId,
+                command.subprojectIds,
+              ),
+            })
+            return
         }
         await post({ id: command.id, ok: true })
       } catch (error) {

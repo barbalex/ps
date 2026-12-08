@@ -14,6 +14,7 @@ import {
   removeData,
 } from '../src/agent/localData.ts'
 import { claimOwnership } from '../src/agent/ownership.ts'
+import { ids, seed } from './helpers.ts'
 
 // The agent's one run over a data directory: what it says the directory
 // holds, and its removal — on a real database on disk, closed before the run
@@ -120,6 +121,51 @@ describe('what a data directory holds', () => {
     })
     expect(shown.edits).toHaveLength(4)
     expect(shown.bytes).toBeGreaterThan(1000)
+  })
+
+  it('is the projects of a directory an earlier companion made — every one whole, for it has not the working set’s tables, and the run adds none', async () => {
+    const dir = await dataDirectory('of-companion-0.1.4')
+    // as 0.1.4 left it (companion-v0.1.4): no working set (sql/gis-schema.sql)
+    const db: PGlite = await openDatabase(dir)
+    try {
+      await seed(db)
+      await db.exec(`
+        DROP FUNCTION ps_gis.in_working_set(uuid, uuid);
+        DROP TABLE ps_gis.chosen_subprojects;
+        DROP TABLE ps_gis.reduced_projects;
+      `)
+    } finally {
+      await db.close()
+    }
+
+    const shown = await inspectData(dir)
+    expect(shown.projects).toEqual([
+      {
+        id: ids.otherProject,
+        name: 'Other Project',
+        subprojects: 0,
+        places: 0,
+        chosen: null,
+      },
+      {
+        id: ids.project,
+        name: 'Test Project',
+        subprojects: 1,
+        places: 4,
+        chosen: null,
+      },
+    ])
+
+    // the run applied no schema: the next start does
+    const again: PGlite = await openDatabase(dir)
+    try {
+      const { rows } = await again.query(
+        `SELECT to_regclass('ps_gis.reduced_projects')::text AS there`,
+      )
+      expect(rows).toEqual([{ there: null }])
+    } finally {
+      await again.close()
+    }
   })
 
   it('is not said while another agent serves the directory', async () => {

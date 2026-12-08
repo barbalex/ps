@@ -1,6 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { Overview } from '../../src/agent/protocol.ts'
+import type {
+  Chosen,
+  Diagnostics,
+  KeptEdit,
+  Overview,
+  SubprojectView,
+} from '../../src/agent/protocol.ts'
 import {
   ANSWER_TIMEOUT_MS,
   GRACE_MS,
@@ -141,6 +147,138 @@ describe('the supervisor of the agent', () => {
     )
     await expect(supervisor.discardEdits([AN_EDIT])).rejects.toThrow(
       'the agent is not running',
+    )
+  })
+
+  it('asks for the diagnostics, and lets only what are diagnostics through', async () => {
+    const { spawn, last } = spawns()
+    const supervisor = running(spawn)
+    const quiet = { count: 0, last: null }
+    const known: Diagnostics = {
+      cursors: [],
+      lastAppliedAt: null,
+      errors: { refused: quiet, apply: quiet, timeout: quiet, other: quiet },
+      rows: [],
+      edits: { pending: 0, sent: 0, rejected: 0 },
+      workingSet: [],
+    }
+
+    const asking = supervisor.diagnostics()
+    expect(last().sent).toEqual([{ id: 1, command: 'diagnostics' }])
+    last().say({ id: 1, ok: true, result: known })
+    await expect(asking).resolves.toBe(known)
+
+    // the channel is the agent's: an answer that is no diagnostics reaches no report
+    const again = supervisor.diagnostics()
+    last().say({ id: 2, ok: true, result: { cursors: 'all of them' } })
+    await expect(again).rejects.toThrow(
+      'the agent answered something that is not diagnostics',
+    )
+
+    // with no agent: refused
+    last().exit(0)
+    await expect(supervisor.diagnostics()).rejects.toThrow(
+      'the agent is not running',
+    )
+  })
+
+  it('asks for a project’s subprojects, and hands a choice over — and lets only the right answers through', async () => {
+    const { spawn, last } = spawns()
+    const supervisor = running(spawn)
+    const listed: SubprojectView[] = [
+      { id: AN_EDIT, name: 'Abies alba Mill.', places: 12, inGis: true },
+    ]
+    const chosen: Chosen = { chosen: 1, dropped: 1100, created: 0 }
+
+    const asking = supervisor.subprojectsOf(AN_EDIT)
+    expect(last().sent).toEqual([
+      { id: 1, command: 'subprojectsOf', projectId: AN_EDIT },
+    ])
+    last().say({ id: 1, ok: true, result: listed })
+    await expect(asking).resolves.toBe(listed)
+
+    // the channel is the agent's: an answer that is no list of subprojects reaches no window
+    const again = supervisor.subprojectsOf(AN_EDIT)
+    last().say({ id: 2, ok: true, result: { subprojects: listed } })
+    await expect(again).rejects.toThrow(
+      'the agent answered something that is not a list of subprojects',
+    )
+
+    const choosing = supervisor.chooseSubprojects(AN_EDIT, [ANOTHER])
+    expect(last().sent.at(-1)).toEqual({
+      id: 3,
+      command: 'chooseSubprojects',
+      projectId: AN_EDIT,
+      subprojectIds: [ANOTHER],
+    })
+    last().say({ id: 3, ok: true, result: chosen })
+    await expect(choosing).resolves.toBe(chosen)
+
+    // null: every subproject, the project whole again
+    const wholing = supervisor.chooseSubprojects(AN_EDIT, null)
+    expect(last().sent.at(-1)).toEqual({
+      id: 4,
+      command: 'chooseSubprojects',
+      projectId: AN_EDIT,
+      subprojectIds: null,
+    })
+    last().say({ id: 4, ok: true, result: { chosen: 1, dropped: 0 } })
+    await expect(wholing).rejects.toThrow(
+      'the agent did not say what the choice came to',
+    )
+
+    // with no agent: refused
+    last().exit(0)
+    await expect(supervisor.subprojectsOf(AN_EDIT)).rejects.toThrow(
+      'the agent is not running',
+    )
+    await expect(
+      supervisor.chooseSubprojects(AN_EDIT, null),
+    ).rejects.toThrow('the agent is not running')
+  })
+
+  it('asks for the waiting edits, and hands a file’s text over — and lets only the right answers through', async () => {
+    const { spawn, last } = spawns()
+    const supervisor = running(spawn)
+    const waiting: KeptEdit[] = [
+      {
+        table: 'places',
+        rowId: AN_EDIT,
+        label: null,
+        state: 'pending',
+        message: null,
+        createdAt: '2026-12-05T10:00:03.000Z',
+        baseUpdatedAt: '2026-12-05T09:00:00.000Z',
+        geojson: { type: 'MultiPoint', coordinates: [[8.6, 47.6]] },
+      },
+    ]
+
+    const asking = supervisor.exportEdits()
+    expect(last().sent).toEqual([{ id: 1, command: 'exportEdits' }])
+    last().say({ id: 1, ok: true, result: waiting })
+    await expect(asking).resolves.toBe(waiting)
+
+    // the channel is the agent's: an answer that is no list of edits reaches no file
+    const again = supervisor.exportEdits()
+    last().say({ id: 2, ok: true, result: { edits: waiting } })
+    await expect(again).rejects.toThrow(
+      'the agent answered something that is not a list of edits',
+    )
+
+    // the text, and nothing beside it
+    const bringing = supervisor.importEdits('{"kind":"ps-companion-edits"}')
+    expect(last().sent.at(-1)).toEqual({
+      id: 3,
+      command: 'importEdits',
+      text: '{"kind":"ps-companion-edits"}',
+    })
+    last().say({ id: 3, ok: true, result: { kept: 1, broken: 0 } })
+    await expect(bringing).resolves.toEqual({ kept: 1, broken: 0 })
+
+    const unsaid = supervisor.importEdits('{}')
+    last().say({ id: 4, ok: true, result: { kept: 1 } })
+    await expect(unsaid).rejects.toThrow(
+      'the agent did not say how many edits came back',
     )
   })
 

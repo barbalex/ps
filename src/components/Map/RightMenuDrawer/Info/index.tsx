@@ -190,7 +190,13 @@ export const Info = () => {
               ))}
               </section>
             ))
-          : <p className={styles.noData}>No Data found at this location</p>}
+          : !mapInfo?.displayOnlyWmsLayers?.length && <p className={styles.noData}>No Data found at this location</p>}
+          {!selected && mapInfo?.displayOnlyWmsLayers?.map((layer) => (
+            <p key={layer} className={styles.noData}>{formatMessage({
+              id: 'wmsLayerDisplayOnly',
+              defaultMessage: '{layer}: Der Kartendienst zeigt diese Ebene an, bietet aber keine Objektinformationen per Klick.',
+            }, { layer })}</p>
+          ))}
           </>}
         </DrawerBody>
         </MapInfoBreadcrumbSlot.Provider>

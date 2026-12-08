@@ -1,0 +1,74 @@
+<h1>Das eigene GIS nutzen</h1>
+<p><em>Zuletzt aktualisiert am 08.12.2026</em></p>
+<hr>
+<p>Der <strong>PS GIS companion</strong> hält eine Kopie deiner Daten von promote-species.app als PostGIS-Datenbank auf deinem Computer – laufend synchronisiert. QGIS oder ein anderes GIS verbindet sich mit dieser Datenbank. So bearbeitest du die Geometrien deiner Orte, Kontrollen und Massnahmen direkt im GIS, mit deinen Rollen und Rechten. Jede Änderung sendet der Begleiter an promote-species.app.</p>
+<p>Das Programm gibt es für Windows, macOS und Linux. Es braucht weder einen Container noch einen Datenbankserver.</p>
+<h2>Herunterladen</h2>
+<table>
+<thead>
+<tr>
+<th>System</th>
+<th>Datei</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Windows (x64)</td>
+<td><a href="https://github.com/barbalex/ps/releases/latest/download/ps-gis-companion-win-x64.exe" target="_blank">ps-gis-companion-win-x64.exe</a></td>
+</tr>
+<tr>
+<td>macOS auf Apple Silicon, ab macOS 13</td>
+<td><a href="https://github.com/barbalex/ps/releases/latest/download/ps-gis-companion-mac-arm64.dmg" target="_blank">ps-gis-companion-mac-arm64.dmg</a></td>
+</tr>
+<tr>
+<td>Debian und Ubuntu (x64)</td>
+<td><a href="https://github.com/barbalex/ps/releases/latest/download/ps-gis-companion-linux-amd64.deb" target="_blank">ps-gis-companion-linux-amd64.deb</a></td>
+</tr>
+<tr>
+<td>Fedora und openSUSE (x64)</td>
+<td><a href="https://github.com/barbalex/ps/releases/latest/download/ps-gis-companion-linux-x86_64.rpm" target="_blank">ps-gis-companion-linux-x86_64.rpm</a></td>
+</tr>
+</tbody></table>
+<p>Die Links führen immer zur aktuellen Version. Für Macs mit Intel-Prozessor gibt es kein Installationsprogramm. Ältere Versionen und die Prüfsummen aller Dateien (<code>SHA256SUMS</code>) stehen auf der <a href="https://github.com/barbalex/ps/releases" target="_blank">Seite der Veröffentlichungen</a>.</p>
+<p>Der Begleiter sagt dir von selbst, wenn es eine neue Version gibt: unten in seinem Fenster, mit dem Link zum Download.</p>
+<h2>Installieren</h2>
+<ul>
+<li><strong>Windows:</strong> Das Installationsprogramm ausführen. Es installiert den Begleiter für dein Benutzerkonto, ohne Administratorrechte. Solange der Begleiter nicht signiert ist, warnt Windows (SmartScreen): Unter <strong>Weitere Informationen</strong> kannst du ihn trotzdem ausführen.</li>
+<li><strong>macOS:</strong> Das Disk-Image öffnen und «PS GIS companion» in den Ordner «Programme» ziehen. Solange der Begleiter nicht signiert ist, verweigert macOS das erste Öffnen: In den Systemeinstellungen, unter <strong>Datenschutz &amp; Sicherheit</strong>, kannst du <strong>Trotzdem öffnen</strong> wählen. macOS kann nach dem Passwort deines Schlüsselbunds fragen, wenn der Begleiter deine Anmeldung darin ablegt.</li>
+<li><strong>Linux:</strong> Das deb (Debian, Ubuntu) oder das rpm (Fedora, openSUSE) installieren. Beide fragen einmal nach dem Administratorpasswort, weil ihr Installationsskript die Sandbox von Chromium einrichtet. Danach startest du «PS GIS companion» aus dem Anwendungsmenü.</li>
+</ul>
+<h2>Anmelden</h2>
+<ol>
+<li>Den Begleiter starten. Im Fenster <strong>Anmelden</strong> wählen.</li>
+<li>Im Browser erscheint promote-species.app: Dort meldest du dich an und erlaubst den Begleiter.</li>
+<li>Der Begleiter lädt deine Daten herunter. Im Fenster steht, wie weit es ist – <strong>Synchronisiert — 3 von 7 Schritten</strong> –, und wenn die Kopie aktuell ist: <strong>Aktuell</strong>.</li>
+</ol>
+<p>Wie lange der erste Download dauert, hängt von der Menge deiner Daten ab. Danach hält der Begleiter die Kopie laufend auf dem neuesten Stand.</p>
+<p>Die Anmeldung bleibt auf diesem Computer, wo das System einen sicheren Ort dafür hat. In den Einstellungen von promote-species.app siehst du die Begleiter deines Kontos und kannst ihre Anmeldung beenden.</p>
+<p><strong>Mit dem Computer starten:</strong> Unter den Schaltflächen des Fensters kannst du einschalten, dass der Begleiter bei jeder Anmeldung am Computer startet und im Hintergrund synchronisiert. Sein Fenster bleibt dabei zu; über das Symbol des Begleiters öffnest du es.</p>
+<p>Der Begleiter lädt alle Projekte herunter, die deine Rollen erreichen. Welche Teilprojekte eines Projekts dein GIS anbietet, bestimmst du: im Fenster unter <strong>Lokale Daten</strong> mit <strong>Teilprojekte wählen…</strong> unter einem Projekt — in apflora die Arten, mit denen du arbeitest. Die Layer der andern Teilprojekte verschwinden aus dem GIS; ihre Daten bleiben.</p>
+<h2>QGIS verbinden</h2>
+<ol>
+<li>Im Fenster des Begleiters stehen unter <strong>Verbindungen</strong> die Werte der Datenbank: Host, Port, Datenbank, Benutzer und Passwort. <strong>Verbindungsstring kopieren</strong> gibt sie als eine einzige Zeichenfolge, für Programme, die sie so erwarten.</li>
+<li>In QGIS: <strong>Layer ▸ Layer hinzufügen ▸ PostGIS-Layer hinzufügen…</strong>, dann <strong>Neu</strong>. Einen Namen geben, Host, Port und Datenbank eintragen, unter <strong>Authentifizierung</strong> im Reiter <strong>Basic</strong> Benutzername und Kennwort – und bei beiden <strong>Speichern</strong> ankreuzen, sonst fragt QGIS bei jedem Start. <strong>Verbindung testen</strong>, dann <strong>OK</strong>.</li>
+<li><strong>Verbinden</strong>, das Schema <code>gis</code> öffnen, die Layer ankreuzen, <strong>Hinzufügen</strong>.</li>
+</ol>
+<p>Das Fenster des Begleiters zeigt unter <strong>In QGIS</strong> dieselben Schritte mit jedem Feld von QGIS&#39; Verbindungsfenster und nennt jeden Layer der Datenbank mit seinem Schlüssel.</p>
+<p>Das Schema <code>gis</code> hält einen Layer pro Projekt, Teilprojekt und Ortsebene: die Orte, die Massnahmen, die Kontrollen – und die Projektflächen. QGIS nimmt den Schlüssel eines Layers von selbst; wo es einen Primärschlüssel verlangt, ist es der, den das Fenster des Begleiters neben dem Layer nennt.</p>
+<p>Getestet ist QGIS 3.40. ArcGIS Pro ist nicht getestet. Ein <a href="https://github.com/barbalex/ps/blob/main/companion/testing/arcgis-pro_de.md" target="_blank">Leitfaden zum Test mit ArcGIS Pro</a> führt in zehn Schritten hindurch.</p>
+<h2>Was du bearbeiten kannst – und was nicht</h2>
+<ul>
+<li><strong>Nur Geometrien.</strong> Im GIS bearbeitest du die Geometrie von Orten, Massnahmen und Kontrollen. Alles andere änderst du in promote-species.app: Zeilen erstellen und löschen, andere Felder bearbeiten. Ein Schreiben an einem anderen Feld verweigert die Datenbank und sagt, wo es hingehört.</li>
+<li><strong>Mit deinen Rollen und Rechten.</strong> Was du in promote-species.app sehen und bearbeiten darfst, gilt in der Datenbank genauso. Eine Änderung, die der Server ablehnt, steht im Fenster unter <strong>Änderungen</strong> mit den Worten des Servers – etwa wenn dir die Rolle zum Bearbeiten fehlt. Dort kannst du sie verwerfen.</li>
+<li><strong>Die spätere Änderung gewinnt.</strong> Eine Änderung, die im GIS noch auf ihren Versand wartet, wird von einer Änderung in der App nicht überschrieben. Sonst setzt sich der spätere Stand durch, wie in promote-species.app selbst.</li>
+<li><strong>Eine Kopie bleibt, bis du sie entfernst.</strong> Was in promote-species.app gelöscht wird oder aus deiner Reichweite verschwindet, entfernt der Begleiter von selbst. Ein ausgeschalteter Computer behält seinen Stand bis zur nächsten Synchronisation. Die Kopie auf diesem Computer entfernst du im Fenster unter <strong>Lokale Daten</strong>; Änderungen, die noch warten, kannst du vorher in einer Datei behalten.</li>
+</ul>
+<h2>Wenn es nicht geht</h2>
+<ul>
+<li><strong>Aktualisierung nötig</strong> steht rot im Fenster: Begleiter und Server sind nicht auf demselben Stand. Lade die aktuelle Version herunter und installiere sie über die alte. Was an Änderungen wartet, bleibt dabei.</li>
+<li><strong>QGIS verbindet sich nicht:</strong> Läuft der Begleiter – <strong>Aktuell</strong>, <strong>Holt auf</strong> oder <strong>Pausiert</strong>? Ist er beendet, ist die Datenbank nicht erreichbar. Nimm Port und Passwort genau wie im Fenster.</li>
+<li><strong>Der Begleiter startet nicht, weil ein anderer dasselbe Datenverzeichnis benützt:</strong> Das Fenster sagt es und startet von selbst neu, sobald es frei ist.</li>
+<li><strong>Diagnose für den Support:</strong> Unten im Fenster kopiert <strong>Diagnose für den Support kopieren</strong> einen Bericht in die Zwischenablage: Versionen, den Zustand der Synchronisation und das Ende des Logs. Darin steht kein Token, keine Geometrie und keine Zeile deiner Daten.</li>
+<li>Sonst: <a href="/docs/issues" target="_blank">Rückmeldungen und Fehler</a>.</li>
+</ul>
+<h2>Was getestet ist</h2>
+<p>Getestet ist der Begleiter mit QGIS 3.40 auf Linux. Von Hand geprüft ist er auf Linux und macOS; auf Windows ist die Anmeldung geprüft. Nicht mit einem GIS geprüft sind Windows und ArcGIS Pro.</p>

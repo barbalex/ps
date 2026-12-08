@@ -15,21 +15,25 @@ import styles from './ServiceLayersNotLoaded.module.css'
  */
 export const ServiceLayersNotLoaded = ({
   children,
+  showHint = true,
 }: {
   // the fetch button of the form
   children: ReactNode
+  showHint?: boolean
 }) => {
   const { formatMessage } = useIntl()
 
   return (
     <div className={styles.wrapper}>
-      <p className={styles.hint}>
-        {formatMessage({
-          id: 'mapServiceLayersNotLoaded',
-          defaultMessage:
-            'Die Ebenen dieses Dienstes sind noch nicht geladen. Fähigkeiten laden, um eine Ebene zu wählen.',
-        })}
-      </p>
+      {showHint && (
+        <p className={styles.hint}>
+          {formatMessage({
+            id: 'mapServiceLayersNotLoaded',
+            defaultMessage:
+              'Die Ebenen dieses Dienstes sind noch nicht geladen. Fähigkeiten laden, um eine Ebene zu wählen.',
+          })}
+        </p>
+      )}
       {/* the WMS button sits inside an input elsewhere and pulls itself
           10px to the right — give that back here */}
       <div className={styles.button}>{children}</div>

@@ -20,6 +20,7 @@ export const aStatus = (changes: Partial<AgentStatus> = {}): AgentStatus => ({
     lastError: null,
     restarts: 0,
     retryAt: null,
+    refused: null,
   },
   gate: { waitingSince: null, failures: 0, lastFailure: null },
   scope: {

@@ -1,9 +1,4 @@
-// react-leaflet wrapper for the offline WMS layer. react-leaflet 5's
-// WMSTileLayer constructs Leaflet 1's TileLayer.WMS, which Leaflet 2 removed
-// (renamed to the named-export WMSTileLayer class) — using it crashes the map
-// with 'TileLayer$1.WMS is not a constructor'. The WMS request params are
-// top-level props, the way Leaflet 1's TileLayer.WMS accepted them. Drop the
-// rebuilding once react-leaflet ships Leaflet 2 support.
+// Use the app's offline-aware Leaflet subclass rather than the standard WMS layer.
 import {
   createElementObject,
   createTileLayerComponent,
@@ -17,7 +12,7 @@ import {
 import { tileHostFor } from '../../../../modules/offlineMaps/tileHost.ts'
 import { OfflineWMSTileLayer as LeafletOfflineWMSTileLayer } from './OfflineWMSTileLayer.ts'
 
-export type OfflineWMSTileLayerProps = LayerProps & {
+export type OfflineWMSTileLayerProps = LayerProps<LeafletOfflineWMSTileLayer> & {
   url: string
   // identifies the WMS layer's pictures in the offline store
   sourceKey: string

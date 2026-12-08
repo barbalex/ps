@@ -1,13 +1,25 @@
 import { useEffect, useState } from 'react'
 
-import type { AgentStatus, DataReport, EditView } from '../agent/protocol.ts'
+import type {
+  AgentStatus,
+  DataReport,
+  EditView,
+  SubprojectView,
+} from '../agent/protocol.ts'
 import type { CompanionView } from '../main/bridge.ts'
 import type { IdentityState } from '../main/identity.ts'
 import type { LogLine } from '../main/logs.ts'
 import type { CompanionApi } from '../main/preload.ts'
 import type { SupervisorView } from '../main/supervisor.ts'
 import { speak, stateKind, stateWhy, stateWord } from '../main/state.ts'
-import { clock, connectionUri, featureOf, inSeconds, said } from './format.ts'
+import {
+  clock,
+  connectionUri,
+  featureOf,
+  inSeconds,
+  noticeOf,
+  said,
+} from './format.ts'
 import {
   Connections,
   Edits,
@@ -42,6 +54,11 @@ type Busy =
   | 'remove'
   | 'signIn'
   | 'signOut'
+  | 'diagnostics'
+  | 'keepEdits'
+  | 'bringEdits'
+  | 'startWithComputer'
+  | 'chooseSubprojects'
   | null
 
 /** the agent's state in the window's corner, in its colour */
@@ -55,15 +72,40 @@ export const StateBadge = ({ supervisor }: { supervisor: SupervisorView }) => (
  * Why the agent is not there, or comes again — its own words where it said
  * them, as a line of their own under the badge (a reason is a sentence, and
  * a badge is cut short). Signed out is no fault of anything: said quietly.
+ * Where the server refused a shape, the line ends with the way to the newest
+ * companion — the desktop's browser opens it, never the window.
  */
-export const Why = ({ supervisor }: { supervisor: SupervisorView }) => {
+export const Why = ({
+  supervisor,
+  release,
+}: {
+  supervisor: SupervisorView
+  /** the repository's releases, or the newer companion's own address (CompanionView.app) */
+  release?: string | null
+}) => {
   const why = stateWhy(supervisor)
   if (why === null) return null
+  const refused =
+    supervisor.phase === 'running' ?
+      (supervisor.status?.sync.refused ?? null)
+    : null
   return (
     <p
       className={`why${supervisor.phase === 'signedOut' ? ' why--quiet' : ''}`}
     >
       {why}
+      {refused !== null && release !== undefined && release !== null && (
+        <>
+          {' '}
+          <a
+            href={release}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {texts.newestRelease}
+          </a>
+        </>
+      )}
       {supervisor.retryAt !== null &&
         ` — ${texts.againIn(inSeconds(supervisor.retryAt))}`}
     </p>
@@ -140,6 +182,81 @@ export const Footer = ({
   </footer>
 )
 
+/**
+ * The way to the report for whoever supports a user — the proposal's §10.
+ * The main process writes it (src/main/diagnostics.ts) and the window copies
+ * it, as it copies the connection string; nothing of it is shown here, only
+ * what it holds — and what it never holds.
+ */
+export const Diagnostics = ({
+  busy,
+  onCopy,
+}: {
+  /** the window waits for something: the button waits too */
+  busy: boolean
+  onCopy(): void
+}) => (
+  <p className="diagnostics">
+    <button
+      type="button"
+      disabled={busy}
+      onClick={onCopy}
+    >
+      {texts.copyDiagnostics}
+    </button>{' '}
+    <span className="muted">{texts.diagnosticsWhat}</span>
+  </p>
+)
+
+/**
+ * Whether the companion starts with the computer — off by default, and the
+ * user's choice (the proposal's §6). Shown where the companion was
+ * installed: a checkout is started by no desktop, and says nothing of it.
+ * The switch stands as the main process says. What was chosen is shown at
+ * once — a switch that waits to move feels broken —, and gives way to the
+ * main process's word once the choice is over: a platform that takes the
+ * switch silently not moves it back, and the main process says so.
+ */
+export const StartUp = ({
+  on,
+  tray,
+  busy,
+  onChoose,
+}: {
+  /** null where the companion says nothing of it: a checkout, or where it could not be read */
+  on: boolean | null
+  /** whether the desktop has a place for a tray: at a start by the system, the window stays closed then */
+  tray: boolean
+  /** the window waits for something: the switch waits too */
+  busy: boolean
+  onChoose(on: boolean): void
+}) => {
+  /** what was chosen, until the main process has answered */
+  const [chosen, setChosen] = useState<boolean | null>(null)
+  // the choice is over: the main process's word stands
+  useEffect(() => {
+    if (!busy) setChosen(null)
+  }, [busy])
+  if (on === null) return null
+  return (
+    <div className="start-up">
+      <label>
+        <input
+          type="checkbox"
+          checked={chosen ?? on}
+          disabled={busy}
+          onChange={(event) => {
+            setChosen(event.currentTarget.checked)
+            onChoose(event.currentTarget.checked)
+          }}
+        />
+        {texts.startWithComputer}
+      </label>
+      <span className="muted">{texts.startWithComputerHow(tray)}</span>
+    </div>
+  )
+}
+
 export const App = ({ api }: { api: CompanionApi | undefined }) => {
   const [view, setView] = useState<CompanionView | null>(null)
   const [lines, setLines] = useState<LogLine[]>([])
@@ -152,6 +269,10 @@ export const App = ({ api }: { api: CompanionApi | undefined }) => {
   const [askingRemove, setAskingRemove] = useState(false)
   /** asked again after a choice of the window's, which the status alone does not tell of */
   const [again, setAgain] = useState(0)
+  /** the project whose subprojects are being chosen for the GIS — its picker is open (the working set) */
+  const [picking, setPicking] = useState<string | null>(null)
+  /** their list as the agent gives it: null while it is read, and where none is picked */
+  const [subprojects, setSubprojects] = useState<SubprojectView[] | null>(null)
   /** the way from QGIS: open at first, and then as it was left (remember.ts) */
   const [howOpen, setHowOpen] = useState(() => howToConnectStands(kept()))
 
@@ -224,11 +345,46 @@ export const App = ({ api }: { api: CompanionApi | undefined }) => {
     if (askingRemove && overview !== null && !overview.present) {
       setAskingRemove(false)
     }
-  }, [overview, askingDiscard, askingRemove])
+    // nor a picker of a project the data has no more
+    if (
+      picking !== null &&
+      overview !== null &&
+      !overview.projects.some((project) => project.id === picking)
+    ) {
+      setPicking(null)
+    }
+  }, [overview, askingDiscard, askingRemove, picking])
+
+  // the subprojects of the project being chosen for the GIS: asked of the
+  // agent when the picker opens, and only then. The list of the time before
+  // was cleared as the picker opened (onPick) — not here: the picker would
+  // mount over it, and where the new list came before the window drew the
+  // step between, it kept what was ticked then (found by the shell's check
+  // on 8 December 2026)
+  useEffect(() => {
+    if (!api || picking === null) return
+    let live = true
+    api.subprojects(picking).then(
+      (listed) => {
+        if (live) setSubprojects(listed)
+      },
+      (error: unknown) => {
+        // the picker closes: said, as a choice that went wrong is
+        if (!live) return
+        setNotice(said(error))
+        setPicking(null)
+      },
+    )
+    return () => {
+      live = false
+    }
+  }, [api, picking])
 
   /**
    * One of the window's choices, and what to say once it is done. What went
    * wrong is said, and outlived: nothing else in the window depends on it.
+   * A choice that says of itself what came of it — a string it returns —
+   * is heard before what was given here (format.ts, noticeOf).
    */
   const choose = async (
     what: Exclude<Busy, null>,
@@ -238,13 +394,57 @@ export const App = ({ api }: { api: CompanionApi | undefined }) => {
     setBusy(what)
     setNotice(null)
     try {
-      await run()
-      if (done !== null) setNotice(done)
+      const notice = noticeOf(await run(), done)
+      if (notice !== null) setNotice(notice)
     } catch (error) {
       setNotice(said(error))
     } finally {
       setBusy(null)
     }
+  }
+
+  /**
+   * The waiting edits, kept in a file the desktop is asked for (bridge.ts):
+   * what to say once it is done. Where nothing waited, that is said; a
+   * desktop that was given no file says nothing.
+   */
+  const keepEdits = async (): Promise<string | null> => {
+    if (api === undefined) return null
+    const { waiting, kept, path } = await api.keepEdits()
+    setAgain((count) => count + 1)
+    if (waiting === 0) return texts.keptNothing
+    if (path === null) return null
+    return texts.keptEdits(kept, path)
+  }
+
+  /** the edits of a file, brought back (bridge.ts): what came, and what could not be read */
+  const bringEdits = async (): Promise<string | null> => {
+    if (api === undefined) return null
+    const brought = await api.bringEdits()
+    setAgain((count) => count + 1)
+    // a desktop that was given no file: nothing was asked of the agent
+    return brought === null ? null : texts.broughtBack(brought)
+  }
+
+  /**
+   * The subprojects of a project the GIS offers from now on — null: all of
+   * them (bridge.ts, the working set). What to say once it is done: how many
+   * are offered now, and how many layers went and came with it.
+   */
+  const chooseSubprojects = async (
+    subprojectIds: string[] | null,
+  ): Promise<string | null> => {
+    if (api === undefined || picking === null) return null
+    const of = overview?.projects.find((project) => project.id === picking)
+    const chosen = await api.chooseSubprojects(picking, subprojectIds)
+    setAgain((count) => count + 1)
+    setPicking(null)
+    return texts.choiceMade({
+      chosen: chosen.chosen,
+      of: of?.subprojects ?? chosen.chosen ?? 0,
+      dropped: chosen.dropped,
+      created: chosen.created,
+    })
   }
 
   const supervisor = view?.supervisor ?? null
@@ -273,7 +473,12 @@ export const App = ({ api }: { api: CompanionApi | undefined }) => {
         {supervisor !== null && <StateBadge supervisor={supervisor} />}
       </header>
 
-      {supervisor !== null && <Why supervisor={supervisor} />}
+      {supervisor !== null && (
+        <Why
+          supervisor={supervisor}
+          release={view?.app.update?.address ?? view?.app.releases}
+        />
+      )}
 
       {identity?.state === 'signed-in' && <SignedIn identity={identity} />}
 
@@ -338,6 +543,16 @@ export const App = ({ api }: { api: CompanionApi | undefined }) => {
               </>
             }
           </div>
+          {/* shown where the companion was installed: the view says whether
+              it starts with the computer, and says it anew once it was turned */}
+          <StartUp
+            on={view?.app.startWithComputer ?? null}
+            tray={view?.app.tray ?? false}
+            busy={busy !== null}
+            onChoose={(on) =>
+              void choose('startWithComputer', () => api.startWithComputer(on))
+            }
+          />
           {signingIn && (
             <p
               className="muted"
@@ -399,10 +614,31 @@ export const App = ({ api }: { api: CompanionApi | undefined }) => {
                     overview={overview}
                     mine={mine}
                     signedIn={signedIn}
+                    canKeep={serving}
+                    canChoose={serving}
+                    picking={picking}
+                    subprojects={subprojects}
                     asking={askingRemove}
                     busy={busy !== null}
                     onAsk={() => setAskingRemove(true)}
                     onKeep={() => setAskingRemove(false)}
+                    onKeepFile={() => {
+                      // the question is answered another way: the ask ends
+                      setAskingRemove(false)
+                      void choose('keepEdits', keepEdits)
+                    }}
+                    onPick={(projectId) => {
+                      // opened over the list read now, never the one of the
+                      // time before: both in the one step the click makes
+                      setSubprojects(null)
+                      setPicking(projectId)
+                    }}
+                    onChoose={(subprojectIds) =>
+                      void choose('chooseSubprojects', () =>
+                        chooseSubprojects(subprojectIds),
+                      )
+                    }
+                    onClosePicker={() => setPicking(null)}
                     onRemove={(discardEdits) =>
                       void choose(
                         'remove',
@@ -431,6 +667,8 @@ export const App = ({ api }: { api: CompanionApi | undefined }) => {
                     }
                     onAskDiscard={(edit) => setAskingDiscard(edit.id)}
                     onKeep={() => setAskingDiscard(null)}
+                    onKeepFile={() => void choose('keepEdits', keepEdits)}
+                    onBringEdits={() => void choose('bringEdits', bringEdits)}
                     onDiscard={(edit: EditView) =>
                       void choose(
                         'discard',
@@ -446,6 +684,18 @@ export const App = ({ api }: { api: CompanionApi | undefined }) => {
                 )}
                 <Log lines={lines} />
               </div>
+
+              <Diagnostics
+                busy={busy !== null}
+                onCopy={() =>
+                  void choose(
+                    'diagnostics',
+                    async () =>
+                      navigator.clipboard.writeText(await api.diagnostics()),
+                    texts.diagnosticsCopied,
+                  )
+                }
+              />
 
               <Footer
                 app={view.app}

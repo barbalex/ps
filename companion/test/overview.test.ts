@@ -68,19 +68,22 @@ const iso = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/
 describe('the projects of the local data', () => {
   it('are listed with their subprojects and places — a place of the second level counts for its parent’s project', async () => {
     // the fixture: Test Project with a subproject, three places of the first
-    // level (one without a geometry) and a child; Other Project empty
+    // level (one without a geometry) and a child; Other Project empty. Every
+    // project whole: all its subprojects in the GIS (workingSet.ts)
     expect(await inTransaction((tx) => projectsOf(tx))).toEqual([
       {
         id: ids.otherProject,
         name: 'Other Project',
         subprojects: 0,
         places: 0,
+        chosen: null,
       },
       {
         id: ids.project,
         name: 'Test Project',
         subprojects: 1,
         places: 4,
+        chosen: null,
       },
     ])
   })
@@ -283,8 +286,15 @@ describe('the size of the data directory', () => {
             name: 'Other Project',
             subprojects: 0,
             places: 0,
+            chosen: null,
           },
-          { id: ids.project, name: 'Test Project', subprojects: 1, places: 4 },
+          {
+            id: ids.project,
+            name: 'Test Project',
+            subprojects: 1,
+            places: 4,
+            chosen: null,
+          },
         ],
         edits: [
           expect.objectContaining({

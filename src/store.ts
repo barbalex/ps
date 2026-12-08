@@ -82,6 +82,7 @@ export interface ViewportBounds {
 }
 
 export interface MapInfoLayer {
+  serviceFeatureId?: string
   label: string
   projectId?: string
   formActive?: boolean
@@ -96,6 +97,7 @@ export interface MapInfoLayer {
 }
 
 export interface MapInfo {
+  displayOnlyWmsLayers?: string[]
   selectedHit?: number
   browsing?: boolean
   lat: number

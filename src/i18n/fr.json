@@ -1881,6 +1881,11 @@
   "offlineMapsIncompleteTitle": "Téléchargement incomplet",
   "offlineMapsIncompleteBody": "{failed} tuiles de « {name} » manquent. Vérifiez la connexion et actualisez la carte.",
   "wmsInfoNeedsConnection": "Les infos des couches WMS nécessitent une connexion",
+  "wmsZoomNoExtent": "{layer}: aucune étendue utilisable n’est enregistrée. Recharge les capacités du WMS.",
+  "wmsZoomLegacyExtent": "{layer}: l’étendue enregistrée provient d’une ancienne version de l’application. Si la couche n’est pas visible, recharge les capacités du WMS et zoome à nouveau sur la couche.",
+  "wmsLayerDisplayOnly": "{layer}: le service cartographique affiche cette couche, mais ne fournit pas d’informations sur ses objets au clic.",
+  "mapInfoHitIdOnly": "Objet {id} trouvé. Le service cartographique n’a fourni aucun autre détail sur cet objet.",
+  "mapInfoHitOnly": "Objet trouvé. Le service cartographique n’a fourni aucun autre détail sur cet objet.",
   "offlineMapsLayerNotReadable": "Ce fournisseur ne laisse pas l'appli lire ses tuiles. Le téléchargement ne fonctionne pas ; sur la carte, la couche reste visible.",
   "offlineMapsIncompleteBodyFeatures": "{failed} tuiles ou objets de « {name} » manquent. Vérifiez la connexion et actualisez la carte.",
   "offlineMapsCounting": "compte…",
@@ -1909,5 +1914,8 @@
   "settings.desktopCompanions.cancel": "Annuler",
   "settings.desktopCompanions.signOutConfirm": "Déconnecter le compagnon",
   "settings.desktopCompanions.pleaseWait": "Veuillez patienter...",
-  "filePreviewMicrosoftViewerNote": "Le service en ligne de Microsoft affiche ce document. Pour cela, il reçoit l'URL du fichier et le télécharge. Cela fonctionne uniquement en ligne."
+  "filePreviewMicrosoftViewerNote": "Le service en ligne de Microsoft affiche ce document. Pour cela, il reçoit l'URL du fichier et le télécharge. Cela fonctionne uniquement en ligne.",
+  "homeOwnGisTitle": "Utiliser votre propre SIG",
+  "homeOwnGisText": "Modifie les géométries de tes lieux, contrôles et actions directement dans QGIS ou un autre SIG, avec tes rôles et tes droits. Tes données se trouvent sur ton ordinateur, dans une base de données PostGIS, gardée synchronisée. {anleitungUndDownload}",
+  "homeOwnGisText.anleitungUndDownload": "Guide et téléchargement"
 }

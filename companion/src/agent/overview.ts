@@ -10,6 +10,7 @@ import {
   type Overview,
   type ProjectView,
 } from './protocol.ts'
+import { chosenOfProject, hasWorkingSet } from './workingSet.ts'
 
 /**
  * What the local data holds, for the window (local-postgis-sync-proposal.md,
@@ -23,25 +24,38 @@ import {
 /**
  * The layers that exist: every view of the gis schema with a geometry, keyed
  * by its first column — read from the catalog, so that the window says what
- * is there and not what a list remembers (fieldViews.ts names them).
+ * is there and not what a list remembers (fieldViews.ts names them). From
+ * the system catalogs: information_schema says the same, and builds it a row
+ * a column through views of views — with a layer per subproject there are
+ * more than a thousand, and the list took a quarter of a minute (7 December
+ * 2026).
  */
 export const layersOf = async (tx: Transaction): Promise<LayerView[]> => {
   const { rows } = await tx.query<LayerView>(`
-    SELECT c.table_name AS name, k.column_name AS key
-    FROM information_schema.columns c
-    JOIN information_schema.tables t
-      ON t.table_schema = c.table_schema AND t.table_name = c.table_name
-    JOIN information_schema.columns k
-      ON k.table_schema = c.table_schema AND k.table_name = c.table_name
-      AND k.ordinal_position = 1
-    WHERE c.table_schema = 'gis' AND c.udt_name = 'geometry'
-    ORDER BY c.table_name
+    SELECT v.relname AS name, k.attname AS key
+    FROM pg_class v
+    JOIN pg_namespace n ON n.oid = v.relnamespace
+    -- a view with a geometry column, and its first column: the key a GIS needs
+    JOIN pg_attribute g
+      ON g.attrelid = v.oid AND g.attnum > 0 AND NOT g.attisdropped
+    JOIN pg_type t ON t.oid = g.atttypid AND t.typname = 'geometry'
+    JOIN pg_attribute k
+      ON k.attrelid = v.oid AND k.attnum = 1 AND NOT k.attisdropped
+    WHERE n.nspname = 'gis' AND v.relkind = 'v'
+    ORDER BY v.relname
   `)
   return rows
 }
 
-/** the projects, each with its subprojects and its places — a place of the second level counts for the project its parent lies in */
+/**
+ * The projects, each with its subprojects and its places — a place of the
+ * second level counts for the project its parent lies in — and with how many
+ * of its subprojects the GIS offers (workingSet.ts): null where the project is
+ * whole.
+ */
 export const projectsOf = async (tx: Transaction): Promise<ProjectView[]> => {
+  // whether the working set's tables are there is asked first (workingSet.ts)
+  const chosen = chosenOfProject(await hasWorkingSet(tx))
   const { rows } = await tx.query<ProjectView>(`
     SELECT p.project_id::text AS id,
       COALESCE(NULLIF(p.label, ''), NULLIF(p.name, ''), p.project_id::text) AS name,
@@ -51,7 +65,8 @@ export const projectsOf = async (tx: Transaction): Promise<ProjectView[]> => {
         LEFT JOIN public.places parent ON parent.place_id = pl.parent_id
         JOIN public.subprojects s
           ON s.subproject_id = COALESCE(pl.subproject_id, parent.subproject_id)
-        WHERE s.project_id = p.project_id) AS places
+        WHERE s.project_id = p.project_id) AS places,
+      ${chosen} AS chosen
     FROM public.projects p
     ORDER BY name, id
   `)
@@ -62,6 +77,22 @@ type EditRow = Omit<EditView, 'createdAt' | 'sentAt'> & {
   created_at: string
   sent_at: string | null
 }
+
+/**
+ * An edit's row, by its name — a project's, a place's, an action's, a check's
+ * — where its synced row is still there. The window lists it (editsOf), and
+ * a file of kept edits holds it (keptEdits.ts): the user recognises their work
+ * by it.
+ */
+export const EDIT_LABEL_SQL = `
+  CASE e.table_name
+    WHEN 'projects' THEN (SELECT COALESCE(NULLIF(p.label, ''), NULLIF(p.name, ''), p.project_id::text)
+      FROM public.projects p WHERE p.project_id = e.row_id)
+    WHEN 'places' THEN (SELECT COALESCE(NULLIF(p.label, ''), NULLIF(p.name, ''), p.place_id::text)
+      FROM public.places p WHERE p.place_id = e.row_id)
+    WHEN 'actions' THEN (SELECT a.label FROM public.actions a WHERE a.action_id = e.row_id)
+    WHEN 'checks' THEN (SELECT c.label FROM public.checks c WHERE c.check_id = e.row_id)
+  END`
 
 /**
  * The edits of the outbox, the newest first — with the row's name where its
@@ -78,14 +109,7 @@ export const editsOf = async (tx: Transaction): Promise<EditView[]> => {
       to_char(e.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS created_at,
       to_char(e.sent_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS sent_at,
       ST_AsGeoJSON(e.geometry)::text AS geojson,
-      CASE e.table_name
-        WHEN 'projects' THEN (SELECT COALESCE(NULLIF(p.label, ''), NULLIF(p.name, ''), p.project_id::text)
-          FROM public.projects p WHERE p.project_id = e.row_id)
-        WHEN 'places' THEN (SELECT COALESCE(NULLIF(p.label, ''), NULLIF(p.name, ''), p.place_id::text)
-          FROM public.places p WHERE p.place_id = e.row_id)
-        WHEN 'actions' THEN (SELECT a.label FROM public.actions a WHERE a.action_id = e.row_id)
-        WHEN 'checks' THEN (SELECT c.label FROM public.checks c WHERE c.check_id = e.row_id)
-      END AS label
+      ${EDIT_LABEL_SQL} AS label
     FROM ps_gis.geometry_edits e
     ORDER BY e.created_at DESC, e.id DESC
     LIMIT $1
