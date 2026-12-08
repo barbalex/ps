@@ -32,3 +32,11 @@ Diese Wege nutzen die PostgreSQL-Anbindung der Desktop-Programme. Mit dem Beglei
 - **Power BI Desktop** eignet sich für Projektleitungen, die im Bericht interaktiv nach Ort und Jahr filtern möchten. Mit dem [PostgreSQL-Konnektor](https://learn.microsoft.com/de-de/power-query/connectors/postgresql) kannst du ausgewählte Spalten importieren.
 
 Das sind Möglichkeiten zum Ausprobieren, keine mit dem Begleiter getesteten Programme. Starte das Programm bzw. den Notebook-Kernel **auf dem Computer mit dem Begleiter**. Ein Notebook oder Dashboard in der Cloud erreicht dessen `localhost` nicht. Wer einen Bericht veröffentlicht, gibt unter Umständen auch die darin enthaltenen Daten weiter.
+
+## Einen KI-Agenten zu deinen Daten befragen
+
+Du kennst die fachliche Frage, aber nicht das passende SQL? Ein KI-Agent kann eine Abfrage entwerfen und aus dem Ergebnis ein Diagramm erstellen. Zugriff bekommt er nicht automatisch: Richte für ihn auf deinem Computer ein PostgreSQL-Werkzeug mit den Angaben unter **Verbindungen** im Begleiter ein. Das Passwort gehört nicht in den Chat. Wähle ein Werkzeug, das nur Leseabfragen zulässt, und prüfe die Abfrage, bevor sie läuft.
+
+Zum Beispiel: *«Wie viele Kontrollen wurden in diesem Kontroll-Layer pro Jahr erfasst? Zeige mir zuerst die Abfrage. Gib nur Jahre und Anzahlen aus, weise undatierte Kontrollen separat aus und erstelle ein Säulendiagramm.»* Vergleiche die Anzahl für ein Jahr mit deiner eigenen Zählung, bevor du das Diagramm im Bericht verwendest.
+
+Das Werkzeug kann auf deinem Computer laufen, während das KI-Modell in der Cloud läuft. Dann können Abfrageergebnisse an den Anbieter gelangen. Für vertrauliche Daten wie sensible Artvorkommen nutze eine vollständig lokale Lösung. Oder gib dem Agenten nur beispielhafte Spaltennamen und führe die vorgeschlagene Abfrage selbst aus.

@@ -32,3 +32,11 @@ These are desktop PostgreSQL workflows. Neither spreadsheet client has yet been 
 - **Power BI Desktop** suits coordinators who want a report with interactive filters for sites and years rather than a static chart. Its [PostgreSQL connector](https://learn.microsoft.com/en-us/power-query/connectors/postgresql) can import selected columns.
 
 These are candidates to try, not clients tested with the companion. Run the program (or notebook kernel) **on the computer running the companion**: a hosted notebook or online dashboard cannot reach your computer’s `localhost`. Publishing a report may also publish the data it contains.
+
+## Ask an AI agent a question about your data
+
+If you know the field question but not the SQL, an AI agent can draft a query and turn the result into a chart. It does not get access automatically: give it a local PostgreSQL tool configured with the companion’s **Connections** details, not a password pasted into chat. Choose a tool that enforces read-only queries and review the query before it runs.
+
+For example: *“In this checks layer, how many checks were recorded each year? Show me the query first. Return only years and counts, list undated checks separately, and make a bar chart.”* Check one year against your own count before using the chart in a report.
+
+A tool can run locally while its AI model runs in the cloud. Query results may be sent to that provider. For confidential records, including sensitive species locations, use a fully local setup or ask the agent to write the query using only example column names and run it yourself.

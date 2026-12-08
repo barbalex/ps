@@ -32,3 +32,11 @@ Questi percorsi usano la connessione PostgreSQL delle applicazioni desktop. Né 
 - **Power BI Desktop** è adatto a chi coordina un progetto e vuole un rapporto con filtri interattivi per sito e anno. Il [connettore PostgreSQL](https://learn.microsoft.com/it-it/power-query/connectors/postgresql) permette di importare le colonne utili.
 
 Sono possibilità da provare, non programmi verificati con il compagno. Avvia il programma o il kernel del notebook **sul computer che esegue il compagno**. Un notebook o un cruscotto ospitato online non può raggiungere il `localhost` di quel computer. Pubblicare un rapporto può rendere pubblici anche i dati che contiene.
+
+## Interrogare i dati con un agente IA
+
+Conosci la domanda sul lavoro di campo, ma non sai come tradurla in SQL? Un agente IA può preparare una query e creare un grafico dai risultati. L’accesso non è automatico: configura sul tuo computer uno strumento PostgreSQL con i parametri indicati in **Connessioni** nel compagno. Non incollare la password nella chat. Scegli uno strumento che consenta solo la lettura e controlla la query prima di eseguirla.
+
+Per esempio: *«Quanti controlli sono stati registrati ogni anno in questo livello? Mostrami prima la query. Restituisci solo anni e conteggi, indica a parte i controlli senza data e crea un grafico a colonne.»* Verifica il totale di un anno con un tuo conteggio prima di usare il grafico in un rapporto.
+
+Lo strumento può funzionare sul tuo computer mentre il modello di IA viene eseguito nel cloud. In tal caso i risultati possono essere inviati al fornitore. Per dati riservati, come le località di specie sensibili, usa una soluzione interamente locale. In alternativa, fornisci all’agente soltanto esempi di nomi di colonne ed esegui tu la query proposta.

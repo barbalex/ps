@@ -32,3 +32,11 @@ Ces méthodes utilisent la connexion PostgreSQL des logiciels de bureau. Ni Exce
 - **Power BI Desktop** convient aux responsables qui préfèrent un rapport avec des filtres interactifs par site et par année. Son [connecteur PostgreSQL](https://learn.microsoft.com/fr-fr/power-query/connectors/postgresql) permet d’importer les colonnes utiles.
 
 Ce sont des pistes à explorer, pas des logiciels testés avec le compagnon. Lance le programme ou le noyau du notebook **sur l’ordinateur du compagnon**. Un notebook ou un tableau de bord hébergé en ligne ne peut pas atteindre le `localhost` de cet ordinateur. Publier un rapport peut aussi en divulguer les données.
+
+## Interroger tes données avec un agent IA
+
+Tu connais la question de terrain, mais pas le SQL ? Un agent IA peut préparer une requête et en représenter le résultat. Il n’a pas accès aux données par défaut : configure sur ton ordinateur un outil PostgreSQL avec les paramètres indiqués sous **Connexions** dans le compagnon. Ne colle pas le mot de passe dans la conversation. Choisis un outil qui impose la lecture seule et vérifie la requête avant son exécution.
+
+Par exemple : *« Dans cette couche, combien de contrôles ont été enregistrés chaque année ? Montre-moi d’abord la requête. Renvoie uniquement les années et les effectifs, présente les contrôles sans date à part et crée un graphique en colonnes. »* Vérifie le total d’une année par ton propre décompte avant de reprendre le graphique dans un rapport.
+
+Même si l’outil fonctionne sur ton ordinateur, le modèle d’IA peut être hébergé en ligne. Les résultats peuvent alors être transmis au fournisseur. Pour des données confidentielles, comme la localisation d’espèces sensibles, utilise une solution entièrement locale. Tu peux aussi fournir uniquement des exemples de noms de colonnes à l’agent et exécuter toi-même la requête proposée.
