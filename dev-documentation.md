@@ -3527,7 +3527,8 @@ between sessions:
   click; there is nothing to store for it. It carries the rendered layer's
   GetMap format and styles (including an empty default style). For EPSG:4326,
   WMS 1.3 uses latitude-first bounds and I/J pixels; 1.1 uses longitude-first
-  bounds and X/Y. While the app is offline, or the
+  bounds and X/Y. A visible layer marked non-queryable by the service is named
+  as display-only in the Info drawer, without sending a request. While the app is offline, or the
   map's state is `offline`, a click on the map skips those requests and shows
   one hint instead of an error per layer (`ClickListener`,
   `e2e/wms-info-offline.spec.ts`). A layer that is also offered as WFS gets
