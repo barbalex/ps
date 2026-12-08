@@ -1144,6 +1144,12 @@ ID; a place recipe with no output falls back to the existing project rule.
 
 ## Deploying to an existing database
 
+- Row ordering for place levels and table views: apply `08_rowOrder.sql` to
+  the server, followed by `33_apfloraRowOrder.sql` for existing apflora
+  designs. Reload PostgREST's schema cache (`NOTIFY pgrst, 'reload schema'`)
+  and deploy the updated auth shape definitions before the frontend.
+  The new clients add the columns to an existing local database before
+  syncing; older clients can still request their original column lists.
 - Label recipes: back up the database, apply `08_labelRecipes.sql` (it adds the
   columns to the live and history tables and partman templates and replaces the
   label triggers), and notify PostgREST to reload its schema. Deploy the updated
@@ -1240,15 +1246,26 @@ Labels follow apflora.ch (`apf2/sql/apflora/createComputedLabels.sql`):
   labeled `jahr` (label_by empty)
 - places: name is built as `nr: name` (pop) resp. `nr: flurname` (tpop);
   the places label follows via `projects.places_label_by = 'name'`.
-  Ordering matches apf2 (`orderBy: [NR_ASC, NAME_ASC]` for pop,
-  `[NR_ASC, FLURNAME_ASC]` for tpop) via `projects.places_order_by =
-'nr,name,flurname'` (consumed in `usePlacesNavData`: each configured data
-  field sorts numerically when its value is a number, lexically otherwise,
-  label as fallback; fields without a value are skipped — that is how one
-  config serves both levels). nr/name/flurname are real fields of the place
-  forms
+  The imported `place_levels.order_by` matches apf2's `usePopsNavData`
+  (`data:nr,data:name`) and `useTpopsNavData` (`data:nr,data:flurname`).
+  `nr` is numeric; `data:name` is the population's name, not the combined label.
+- Both check views order by `column:source_year,column:source_date`, matching
+  apf2's `useTpopfeldkontrsNavData` and `useTpopfreiwkontrsNavData`: `jahr`,
+  then `datum`, ascending with nulls last. The import preserves them as
+  `checks.data.apflora_jahr` and `apflora_datum`, including explicit nulls.
+  The editable `checks.date` is unchanged: a year without a date becomes
+  January 1, and a supplied date takes precedence over a conflicting year.
+  Older imports and checks created in ps lack the source keys and sort by
+  the year and date of `checks.date` instead. A reimport with the extract
+  restores missing source keys where the editable date still matches; a
+  database without the extract cannot recover the distinction.
 - check_taxa (Zaehlungen): `einheit: anzahl`; the counting method is stored
   separately as the configurable `methode` field.
+
+On an existing server apply `08_rowOrder.sql` and then `33_apfloraRowOrder.sql`.
+The latter also runs after the pinned public seed on a fresh install: it updates
+only the imported levels and check views, preserving explicit order settings
+and custom legacy project sorts. No private extract or reseed is required.
 
 ### Importing apflora data into the dev backend
 
@@ -2127,7 +2144,7 @@ link and survives reloads. Identity is in routes (as before); everything
 | --- | --- | --- | --- |
 | `f-<key>` (e.g. `f-checks1`, `f-tableView-<id>`) | list/table-view filters (JSON or-filter array) | `useUrlFilter` | url only |
 | `c`, `z` | map center/zoom | `useUrlMapViewport` | url wins, `mapCenter`/`mapZoom` atoms are the persisted fallback |
-| `panes` | visible layout panes (`tree,data,map`) | `useUrlPanes` | url wins, `tabsAtom` fallback; the default layout produces no param |
+| `panes` | visible layout panes (`tree,data,map`) | `useUrlPanes` | At least one stays open. The URL wins over `tabsAtom`; an empty saved selection uses the default (tree + data), which produces no param. |
 | `layers` | the map's render list (layer presentation IDs and the chosen background ID), in draw order | `useUrlLayers` | URL override; otherwise the design flags and `mapLayerSorting`. Light appearance defaults to Positron, dark to Dark Matter. Changing appearance swaps only the previous theme's background; other selections stay put. |
 | `designing` | design mode (`designing=1`) | `useUrlDesigning` | url wins for the session, the per-project `designingAtom` map persists; the hook mirrors an explicit url value into the map so the atom readers stay unchanged |
 | `<page>Label`, `<page>OnlyWithResults` | label filter / only-with-results toggle of the qcs/exports run pages | `useUrlSearchParam` (`useStringSearchParam`/`useBooleanSearchParam`) | url only |

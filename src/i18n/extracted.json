@@ -2018,9 +2018,6 @@
   "fIuPSu": {
     "defaultMessage": "Datei erfolgreich hochgeladen"
   },
-  "fK0LmN": {
-    "defaultMessage": "Orte sortieren nach"
-  },
   "fLdAny": {
     "defaultMessage": "Beliebiger Text"
   },
@@ -3802,6 +3799,36 @@
   },
   "rootQcsRun.allOk": {
     "defaultMessage": "Alles i.O."
+  },
+  "rowOrderAsc": {
+    "defaultMessage": "Aufsteigend"
+  },
+  "rowOrderDesc": {
+    "defaultMessage": "Absteigend"
+  },
+  "rowOrderDirection": {
+    "defaultMessage": "Sortierrichtung"
+  },
+  "rowOrderDown": {
+    "defaultMessage": "Nach unten verschieben"
+  },
+  "rowOrderHint": {
+    "defaultMessage": "Ohne Auswahl wird nach der Zeilenbeschriftung sortiert."
+  },
+  "rowOrderInherited": {
+    "defaultMessage": "Ohne Auswahl gilt die bisherige Projektsortierung: {fields}."
+  },
+  "rowOrderSourceDate": {
+    "defaultMessage": "Originaldatum (falls importiert)"
+  },
+  "rowOrderSourceYear": {
+    "defaultMessage": "Originaljahr (falls importiert)"
+  },
+  "rowOrderTitle": {
+    "defaultMessage": "Zeilen sortieren nach"
+  },
+  "rowOrderUp": {
+    "defaultMessage": "Nach oben verschieben"
   },
   "rowSelect": {
     "defaultMessage": "Auswählen"

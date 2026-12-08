@@ -25,7 +25,7 @@ test('panning the map puts the viewport into the url', async ({ page }) => {
   await login(page, E2E_EMAIL, E2E_PASSWORD)
 
   // open the map pane
-  await page.getByRole('button', { name: 'Karte' }).click()
+  await page.getByRole('button', { name: 'Karte', exact: true }).click()
   const map = page.locator('#map .leaflet-container')
   await expect(map).toBeVisible({ timeout: 60_000 })
 
@@ -66,7 +66,7 @@ test('a deep link positions the map', async ({ page }) => {
 
   // bern at zoom 12
   await page.goto('/data/users?c=46.94800%2C7.44700&z=12')
-  await page.getByRole('button', { name: 'Karte' }).click()
+  await page.getByRole('button', { name: 'Karte', exact: true }).click()
   const map = page.locator('#map .leaflet-container')
   await expect(map).toBeVisible({ timeout: 60_000 })
   await page.waitForTimeout(1500)

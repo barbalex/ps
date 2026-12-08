@@ -329,7 +329,6 @@ button:disabled {
 /* what the companion is: said first, and quiet — a paragraph per part */
 .about {
   color: var(--muted);
-  max-width: 72ch;
 }
 
 .about p + p {

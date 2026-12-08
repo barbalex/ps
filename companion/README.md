@@ -95,8 +95,10 @@ released the same day as the pre-release `companion-v0.1.4` (Installers);
 installed by nobody yet. The fifth, the narrowing of the download, is not
 built: by the owner's word the download is fast enough, and what a topos
 manager needs is fewer of a project's subprojects in the GIS. That is _the
-working set_, built the same day, after the release, and not released yet
-(The shell, Open). (1) _Update needed_: where the server refuses a shape — 403,
+working set_, built the same day, after the release, and shipped — with the
+page and the tile — as `companion-v0.1.5`, the first regular release, by the
+owner's word (The shell, Installers). (1) _Update needed_: where the server
+refuses a shape — 403,
 which it answers only to a request that is not what its shape definitions
 allow —, the sync ends its attempt for good, every stream unsubscribed and
 nothing tried again; the badge says so in red, and the line under it names
@@ -113,10 +115,11 @@ _Start with the computer_: off by default, a switch in the window of an
 installed companion — an autostart entry on Linux, the login item on macOS
 and on Windows —, and a start by the system leaves the window closed while
 someone is signed in and there is a tray. The page and the tile built for
-the fifth part are on the branch `feat/desktop-gis-page` — not merged until
-the first regular release (Installers, Open).
+the fifth part went in with it, and are on the home page since the web
+app's 0.1.201 (Installers, Open).
 
-Not for users yet: the installers are not signed.
+The installers are not signed, and the docs page says what Windows and macOS
+make of that; signing is the next step, by the owner's word (Open).
 
 ## Requirements
 
@@ -522,7 +525,7 @@ would die at start.
   `~/.local/share/ps-companion/data`, `~/Library/Application Support/ps-companion/data`,
   `%LOCALAPPDATA%\ps-companion\data` — on Windows the local one, not the
   roaming profile's, for a database can grow to gigabytes;
-- it asks the repository's releases, at start and then every six hours,
+- it asks the repository's releases at startup and then every five minutes (after a failed check, it waits fifteen minutes)
   whether a newer companion exists; where one does, the window's footer says
   so with the version and the link to the installer of this system — on
   Linux to the release's page, where deb and rpm both are. It installs
@@ -556,13 +559,14 @@ page: the four installers, `SHA256SUMS` and the update metadata. From
 before were pre-releases for the pilot, which do not count as latest: the
 pilot's guides link to the release's page.
 
-**The page and the tile wait for the first regular release** (proposal,
-§14). The docs page `desktop-gis` is written in the four languages and
-built, and the home page's tile after "Zeitmaschine" with it — both on the
-branch `feat/desktop-gis-page`, unmerged, and not to be deployed before a
-regular release exists. The page's four links and the tile lead through
-`releases/latest/download/<file>`, which leads nowhere while every release
-is a pre-release — as the four of today are.
+**The page and the tile went in with the first regular release** (proposal,
+§14). `companion-v0.1.5`, of 8 December 2026, is regular by the owner's
+word, so it counts as "latest": the docs page `desktop-gis` — in the four
+languages, saying since how a project's subprojects are chosen — and the
+home page's tile after "Zeitmaschine" were merged the same day and deployed
+with the web app's 0.1.201. The page's four links lead through
+`releases/latest/download/<file>`, which led nowhere while every release was
+a pre-release; since, all four answer to a visitor who is not signed in.
 
 The first is `companion-v0.1.0`, of 7 December 2026:
 `github.com/barbalex/ps/releases/tag/companion-v0.1.0`. What was read of
@@ -708,6 +712,37 @@ phase C (Status). What was read of it, none of it installed:
   development stack: `schema: exists`, listening 1.9 seconds after the
   start, no layer dropped or made anew; the real QGIS passes on it. And the
   shell's check on the extracted app: fourteen of fourteen.
+
+The sixth is `companion-v0.1.5`, of 8 December 2026: the working set, and
+the first regular release — marked "Latest", so `releases/latest` leads to
+it. What was read of it, none of it installed:
+
+- The deb holds every file an installer ships under `src/` — the agent's 21
+  and the 26 shared — and its whole build as this checkout's, byte for
+  byte, and its app says 0.1.5; `workingSet.ts` is among the agent's, the
+  working set's function in the schema, and its two calls in the preload.
+  No text file of the app's own carries CRLF; seven of one package do, as
+  before.
+- The exe holds the same app as the deb: 459 files, byte for byte, none
+  only on one side.
+- The dmg: the agent's schema, generator, entry and database module, the
+  shape definitions and the whole build are this checkout's, byte for byte;
+  its app says 0.1.5, for macOS 13 and later.
+- The rpm: `ps-companion` 0.1.5, 541 files, every one agreeing with the
+  digest in its header.
+- Every checksum in `SHA256SUMS` agrees with its file, and the sha512 in
+  each of the three update files is its file's.
+- The four addresses `releases/latest/download/<file>` answer to a visitor
+  who is not signed in. The main process's release check finds nothing
+  newer for 0.1.5, and for a 0.1.4 and a 0.1.3 companion the release's
+  page on Linux, the dmg on Apple Silicon and the exe on Windows on x64.
+- The agent as shipped opened a directory that the agent of 0.1.4 had
+  synced on the development stack: `schema: exists`, listening 2.2 seconds
+  after the start, no layer dropped or made anew; the real QGIS passes on
+  it. And the shell's check on the extracted app, the owner's companion
+  running beside it: fourteen of fifteen at once — the fifteenth, the run
+  of the kept edits, failed on a fault of the test's own and passed on its
+  second run (Tests).
 
 **Not signed.** Windows shows SmartScreen's "unrecognized app" (More info →
 Run anyway); macOS Gatekeeper refuses at first — System Settings → Privacy &
@@ -1148,6 +1183,15 @@ subproject. From the checkout: fourteen of fifteen pass, the new run alone
 in 23 seconds — the switch's run is skipped there, for it needs an
 installed companion. On a deb of this code, built here and unpacked into a
 directory of its own: fifteen of fifteen, in 4.3 minutes.
+On the published `companion-v0.1.5`'s extracted app, the owner's companion
+running beside it: fourteen of fifteen. The fifteenth, the run of the kept
+edits, failed with `ECONNREFUSED`: it connected to the port the agent had
+before the local data was removed, and the agent starts anew over the empty
+directory then — with the port it remembered gone, and the default taken by
+the owner's companion, it takes a port of its own. The test reads the port
+of the window again since, and passed on a second run. Where the default
+port is free, as on a machine without another companion, the agent takes it
+again after a removal.
 
 By hand for it, the same day, against an agent of a script's own on port
 55496 over a directory of a scratch's, against the development stack — the
@@ -1327,7 +1371,9 @@ process the state in words and the bridge (the same two hold it).
   seen yet. With `companion-v0.1.3` published, the owner updated Linux and
   the Mac the same evening; whether the window's line said so first is not
   said. With `companion-v0.1.4` published, the installed 0.1.3 companions
-  say so at their next ask — on no system seen yet.
+  say so at their next ask — on no system seen yet. With
+  `companion-v0.1.5` published, the installed 0.1.4 companions do — seen
+  by nobody yet.
 - **The tray on macOS**: its image is the menu bar's size since 7 December
   2026 — by the owner's eye too large with `companion-v0.1.1`, nearly three
   times the bar's height (The shell). Made here under Electron and looked
@@ -1346,7 +1392,8 @@ process the state in words and the bridge (the same two hold it).
   has no way to look for one: whether that needs a search, the owner's use
   will say —, still to see.
 - **The working set** (The shell) is the answer to that list, built on
-  8 December 2026 after `companion-v0.1.4` and not released. Seen on Linux
+  8 December 2026 after `companion-v0.1.4` and released the same day, as
+  `companion-v0.1.5`. Seen on Linux
   by the shell's check, in the real window, and by hand with an agent of a
   script's — the choice written by a client, the real QGIS reading and
   editing on the reduced set, its browser listing fewer. Not seen: on macOS
@@ -1377,10 +1424,10 @@ process the state in words and the bridge (the same two hold it).
   backend, the companion taking them from the server instead of the
   repository's mirror, SQL by hand on production and a deploy of the
   backend. What it would buy is to be measured first.
-- **The docs page and the tile** (Installers): built on the branch
-  `feat/desktop-gis-page`, not merged. Their links go to
-  `releases/latest/download/<file>`, which leads nowhere while every
-  release is a pre-release; they go in with the first regular release. The
+- **The docs page and the tile** (Installers): on the home page since the
+  web app's 0.1.201, with `companion-v0.1.5` the first regular release — their
+  links go through `releases/latest/download/<file>`, which answers since.
+  The
   page's line on what is downloaded names the working set, in the four
   languages. Its fourth step departs from the proposal's outline (§14): no
   choosing of projects for the download. Seen in a real browser by a

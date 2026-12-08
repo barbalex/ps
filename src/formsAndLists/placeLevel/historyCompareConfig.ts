@@ -13,6 +13,7 @@ export const excludedRestoreFields = new Set([
 export const preferredOrder = [
   'level',
   'label_recipe',
+  'order_by',
   'name_singular_de',
   'name_plural_de',
   'name_singular_en',

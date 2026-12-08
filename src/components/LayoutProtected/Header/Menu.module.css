@@ -51,10 +51,6 @@
   border-bottom-right-radius: 0;
 }
 
-.mapIcon {
-  color: white;
-}
-
 @media (max-width: 649px) {
   .container {
     justify-content: space-between;

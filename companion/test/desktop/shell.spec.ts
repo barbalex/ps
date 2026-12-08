@@ -1402,7 +1402,15 @@ test.describe('the shell as built', () => {
       ).toBeVisible()
       await expect(edits).toContainText(waiting)
       expect(await overviewOf(page)).toMatchObject({ unsent: 1 })
-      const back = new Client({ connectionString: address })
+      // the agent started anew over the empty directory, and may listen on
+      // another port than it did: the window says the one it does — read of
+      // it again (beside an installed companion the default port is taken,
+      // and each start takes a free one)
+      const back = new Client({
+        connectionString: `postgresql://postgres:postgres@127.0.0.1:${
+          (await viewOf(page)).supervisor.status!.port
+        }/postgres`,
+      })
       await back.connect()
       const { rows: outbox } = await back.query<{ geometry: string }>(
         'SELECT ST_AsText(geometry)::text AS geometry FROM ps_gis.geometry_edits',

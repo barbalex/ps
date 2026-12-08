@@ -1,15 +1,12 @@
 import * as fluentUiReactComponents from '@fluentui/react-components'
-import type {
-  ToolbarToggleButtonProps,
-  TooltipProps,
-} from '@fluentui/react-components'
-import type { ComponentType, MouseEvent } from 'react'
+import type { TooltipProps } from '@fluentui/react-components'
+import type { ComponentType } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { TbArrowsMaximize, TbArrowsMinimize } from 'react-icons/tb'
 
 import styles from './Menu.module.css'
 
-const { Toolbar } = fluentUiReactComponents
+const { Toolbar, ToolbarButton } = fluentUiReactComponents
 
 // Fluent UI's TooltipProps requires `relationship`, but it is optional at runtime
 const Tooltip = fluentUiReactComponents.Tooltip as ComponentType<
@@ -18,13 +15,7 @@ const Tooltip = fluentUiReactComponents.Tooltip as ComponentType<
   }
 >
 
-// ToolbarToggleButtonProps has no `iconPosition`, but it is passed through to
-// the rendered button at runtime
-const ToolbarToggleButton = fluentUiReactComponents.ToolbarToggleButton as ComponentType<
-  ToolbarToggleButtonProps & {
-    iconPosition?: 'before' | 'after'
-  }
->
+const ToolbarToggleButton = fluentUiReactComponents.ToolbarToggleButton
 
 type ToggleClassProps = {
   prevIsActive: boolean
@@ -58,7 +49,7 @@ type Props = {
   isHome: boolean
   mapIsMaximized: boolean
   onChangeTabs: (_e: unknown, data: { checkedItems: string[] }) => void
-  onClickMapView: (event: MouseEvent) => void
+  onClickMapView: () => void
 }
 
 export const Tabs = ({
@@ -72,6 +63,11 @@ export const Tabs = ({
   const treeIsActive = tabs.includes('tree')
   const dataIsActive = tabs.includes('data')
   const mapIsActive = tabs.includes('map')
+  const lastPane = tabs.length === 1 ? tabs[0] : undefined
+  const maximized = mapIsActive && mapIsMaximized
+  const mapSizeLabel = maximized
+    ? intl.formatMessage({ defaultMessage: 'Karte verkleinern' })
+    : intl.formatMessage({ defaultMessage: 'Karte maximieren' })
 
   return (
     <Toolbar
@@ -98,7 +94,7 @@ export const Tabs = ({
                 nextIsActive: dataIsActive,
                 selfIsActive: treeIsActive,
               })}
-              disabled={mapIsMaximized}
+              disabled={maximized || lastPane === 'tree'}
             >
               <FormattedMessage defaultMessage="Baum" />
             </ToolbarToggleButton>
@@ -119,7 +115,7 @@ export const Tabs = ({
                 nextIsActive: mapIsActive,
                 selfIsActive: dataIsActive,
               })}
-              disabled={mapIsMaximized}
+              disabled={maximized || lastPane === 'data'}
             >
               <FormattedMessage defaultMessage="Daten" />
             </ToolbarToggleButton>
@@ -132,32 +128,7 @@ export const Tabs = ({
             }
           >
             <ToolbarToggleButton
-              icon={
-                !mapIsActive ? undefined : mapIsMaximized ? (
-                  <Tooltip
-                    content={intl.formatMessage({
-                      defaultMessage: 'Karte verkleinern',
-                    })}
-                  >
-                    <TbArrowsMinimize
-                      onClick={onClickMapView}
-                      className={styles.mapIcon}
-                    />
-                  </Tooltip>
-                ) : (
-                  <Tooltip
-                    content={intl.formatMessage({
-                      defaultMessage: 'Karte maximieren',
-                    })}
-                  >
-                    <TbArrowsMaximize
-                      onClick={onClickMapView}
-                      className={styles.mapIcon}
-                    />
-                  </Tooltip>
-                )
-              }
-              iconPosition="after"
+              disabled={maximized || lastPane === 'map'}
               aria-label={intl.formatMessage({ defaultMessage: 'Karte' })}
               name="tabs"
               value="map"
@@ -170,6 +141,16 @@ export const Tabs = ({
               <FormattedMessage defaultMessage="Karte" />
             </ToolbarToggleButton>
           </Tooltip>
+          {mapIsActive && (maximized || !lastPane) && (
+            <Tooltip content={mapSizeLabel}>
+              <ToolbarButton
+                aria-label={mapSizeLabel}
+                className={styles.button}
+                icon={maximized ? <TbArrowsMinimize /> : <TbArrowsMaximize />}
+                onClick={onClickMapView}
+              />
+            </Tooltip>
+          )}
         </>
       )}
     </Toolbar>

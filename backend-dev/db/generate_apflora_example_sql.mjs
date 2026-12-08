@@ -757,6 +757,8 @@ data.arts.forEach((art, artIndex) => {
           id: checkId(kontr.id),
           place: place2Id(tpop.id),
           date,
+          // A source null sorts last; an absent key identifies an old import.
+          sourceOrder: { apflora_jahr: kontr.jahr ?? null, apflora_datum: rawDatum ?? null },
           data: buildData([
             ['typ', kontr.typ],
             ['bearbeiter', adressName(kontr.bearbeiter)],
@@ -941,26 +943,23 @@ if (target.private) {
   emit(`  END IF;`)
   emit(`END $$;`)
   emit(
-    `INSERT INTO projects(project_id, account_id, name, label, subproject_name_singular, subproject_name_plural, places_label_by, places_order_by)`,
+    `INSERT INTO projects(project_id, account_id, name, label, subproject_name_singular, subproject_name_plural, places_label_by)`,
   )
   emit(
-    `  SELECT ${q(PROJECT_ID)}, a.account_id, ${q(target.name)}, ${q(target.name)}, 'Art', 'Arten', 'name', 'nr,name,flurname'`,
+    `  SELECT ${q(PROJECT_ID)}, a.account_id, ${q(target.name)}, ${q(target.name)}, 'Art', 'Arten', 'name'`,
   )
   emit(`  FROM accounts a JOIN users u ON u.user_id = a.user_id WHERE lower(u.email) = ${q(ownerEmail)}`)
   emit(`  ON CONFLICT (project_id) DO NOTHING;`)
 } else {
   emit('-- project (owner role for the demo account is set by insert trigger)')
   emit(
-    `INSERT INTO projects(project_id, account_id, name, label, subproject_name_singular, subproject_name_plural, places_label_by, places_order_by) values`,
+    `INSERT INTO projects(project_id, account_id, name, label, subproject_name_singular, subproject_name_plural, places_label_by) values`,
   )
   emit(
-    `  (${q(PROJECT_ID)}, ${q(ACCOUNT_ID)}, ${q(target.name)}, ${q(target.name)}, 'Art', 'Arten', 'name', 'nr,name,flurname')`,
+    `  (${q(PROJECT_ID)}, ${q(ACCOUNT_ID)}, ${q(target.name)}, ${q(target.name)}, 'Art', 'Arten', 'name')`,
   )
   emit(`  ON CONFLICT (project_id) DO NOTHING;`)
 }
-emit(
-  `UPDATE projects SET places_order_by = 'nr,name,flurname' WHERE project_id = ${q(PROJECT_ID)};`,
-)
 emit(`SELECT provision_project_area_layer(${q(PROJECT_ID)});`)
 
 // place level names in all four languages: the map derives its own layer
@@ -970,6 +969,7 @@ const placeLevelDefs = [
   {
     id: PLACE_LEVEL_1_ID,
     level: 1,
+    orderBy: 'data:nr,data:name',
     names: {
       de: ['Population', 'Populationen'],
       en: ['Population', 'Populations'],
@@ -980,6 +980,7 @@ const placeLevelDefs = [
   {
     id: PLACE_LEVEL_2_ID,
     level: 2,
+    orderBy: 'data:nr,data:flurname',
     names: {
       de: ['Teil-Population', 'Teil-Populationen'],
       en: ['Sub-Population', 'Sub-Populations'],
@@ -999,7 +1000,7 @@ const apfloraPlaceRecipe = (level) => [
 
 emit('-- place levels')
 emit(
-  `INSERT INTO place_levels(place_level_id, project_id, level, name_singular_de, name_plural_de, name_singular_en, name_plural_en, name_singular_fr, name_plural_fr, name_singular_it, name_plural_it, checks, check_quantities, check_taxa, check_reports, check_report_quantities, actions, action_quantities, action_taxa, action_reports, action_report_quantities, table_views, label_recipe) values`,
+  `INSERT INTO place_levels(place_level_id, project_id, level, name_singular_de, name_plural_de, name_singular_en, name_plural_en, name_singular_fr, name_plural_fr, name_singular_it, name_plural_it, checks, check_quantities, check_taxa, check_reports, check_report_quantities, actions, action_quantities, action_taxa, action_reports, action_report_quantities, table_views, label_recipe, order_by) values`,
 )
 placeLevelDefs.forEach((def, i) => {
   const [sgDe, plDe] = def.names.de
@@ -1011,7 +1012,7 @@ placeLevelDefs.forEach((def, i) => {
       ? 'false, false, false, true, true, false, false, false, true, true'
       : 'false, true, true, true, true, true, true, true, true, true'
   emit(
-    `  (${q(def.id)}, ${q(PROJECT_ID)}, ${def.level}, ${q(sgDe)}, ${q(plDe)}, ${q(sgEn)}, ${q(plEn)}, ${q(sgFr)}, ${q(plFr)}, ${q(sgIt)}, ${q(plIt)}, ${config}, ${def.level === 1 ? `'{}'::jsonb` : jsonbOrNull(tableViewsMap())}, ${jsonbOrNull(apfloraPlaceRecipe(def.level))})${i < placeLevelDefs.length - 1 ? ',' : ''}`,
+    `  (${q(def.id)}, ${q(PROJECT_ID)}, ${def.level}, ${q(sgDe)}, ${q(plDe)}, ${q(sgEn)}, ${q(plEn)}, ${q(sgFr)}, ${q(plFr)}, ${q(sgIt)}, ${q(plIt)}, ${config}, ${def.level === 1 ? `'{}'::jsonb` : jsonbOrNull(tableViewsMap())}, ${jsonbOrNull(apfloraPlaceRecipe(def.level))}, ${q(def.orderBy)})${i < placeLevelDefs.length - 1 ? ',' : ''}`,
   )
 })
 emit(`  ON CONFLICT (place_level_id) DO NOTHING;`)
@@ -1027,7 +1028,7 @@ for (const def of placeLevelDefs) {
       ? `, checks = false, table_views = ${jsonbOrNull(tableViewsMap())}`
       : ''
   emit(
-    `UPDATE place_levels SET ${setNames}${config} WHERE place_level_id = ${q(def.id)};`,
+    `UPDATE place_levels pl SET ${setNames}${config}, order_by = CASE WHEN p.places_order_by IS NULL OR p.places_order_by = 'nr,name,flurname' THEN coalesce(pl.order_by, ${q(def.orderBy)}) ELSE pl.order_by END FROM projects p WHERE pl.place_level_id = ${q(def.id)} AND pl.project_id = p.project_id AND p.project_id = ${q(PROJECT_ID)};`,
   )
 }
 
@@ -1083,18 +1084,19 @@ emit(
 )
 
 emit('-- table views (Feld-Kontrollen / Freiwilligen-Kontrollen as views on checks)')
+const checkOrderBy = 'column:source_year,column:source_date'
 emit(
-  `INSERT INTO table_views(table_view_id, project_id, table_name, name_singular_de, name_plural_de, name_singular_en, name_plural_en, name_singular_fr, name_plural_fr, name_singular_it, name_plural_it, filter, label_by, sort) values`,
+  `INSERT INTO table_views(table_view_id, project_id, table_name, name_singular_de, name_plural_de, name_singular_en, name_plural_en, name_singular_fr, name_plural_fr, name_singular_it, name_plural_it, filter, label_by, sort, order_by) values`,
 )
 tableViewDefs.forEach((view, i) => {
   emit(
-    `  (${q(tableViewId(view.key))}, ${q(PROJECT_ID)}, 'checks', ${q(view.deSingular)}, ${q(view.dePlural)}, ${q(view.enSingular)}, ${q(view.enPlural)}, ${q(view.frSingular)}, ${q(view.frPlural)}, ${q(view.itSingular)}, ${q(view.itPlural)}, ${jsonbOrNull([view.filter])}, ${jsonbOrNull(view.labelBy.length ? view.labelBy : null)}, ${view.sort})${i < tableViewDefs.length - 1 ? ',' : ''}`,
+    `  (${q(tableViewId(view.key))}, ${q(PROJECT_ID)}, 'checks', ${q(view.deSingular)}, ${q(view.dePlural)}, ${q(view.enSingular)}, ${q(view.enPlural)}, ${q(view.frSingular)}, ${q(view.frPlural)}, ${q(view.itSingular)}, ${q(view.itPlural)}, ${jsonbOrNull([view.filter])}, ${jsonbOrNull(view.labelBy.length ? view.labelBy : null)}, ${view.sort}, ${q(checkOrderBy)})${i < tableViewDefs.length - 1 ? ',' : ''}`,
   )
 })
 emit(`  ON CONFLICT (table_view_id) DO NOTHING;`)
 tableViewDefs.forEach((view) => {
   emit(
-    `UPDATE table_views SET table_name = 'checks', name_singular_de = ${q(view.deSingular)}, name_plural_de = ${q(view.dePlural)}, name_singular_en = ${q(view.enSingular)}, name_plural_en = ${q(view.enPlural)}, name_singular_fr = ${q(view.frSingular)}, name_plural_fr = ${q(view.frPlural)}, name_singular_it = ${q(view.itSingular)}, name_plural_it = ${q(view.itPlural)}, filter = ${jsonbOrNull([view.filter])}, label_by = ${jsonbOrNull(view.labelBy.length ? view.labelBy : null)}, sort = ${view.sort} WHERE table_view_id = ${q(tableViewId(view.key))};`,
+    `UPDATE table_views SET table_name = 'checks', name_singular_de = ${q(view.deSingular)}, name_plural_de = ${q(view.dePlural)}, name_singular_en = ${q(view.enSingular)}, name_plural_en = ${q(view.enPlural)}, name_singular_fr = ${q(view.frSingular)}, name_plural_fr = ${q(view.frPlural)}, name_singular_it = ${q(view.itSingular)}, name_plural_it = ${q(view.itPlural)}, filter = ${jsonbOrNull([view.filter])}, label_by = ${jsonbOrNull(view.labelBy.length ? view.labelBy : null)}, sort = ${view.sort}, order_by = coalesce(order_by, ${q(checkOrderBy)}) WHERE table_view_id = ${q(tableViewId(view.key))} AND project_id = ${q(PROJECT_ID)};`,
   )
 })
 
@@ -1435,7 +1437,21 @@ emitChunked('checks (apf2: tpopkontr; presented as the table views Feld-Kontroll
   table: 'checks',
   cols: ['check_id', 'place_id', 'date', 'data'],
   pk: 'check_id',
-}, checks.map((c) => [q(c.id), q(c.place), qOrNull(c.date), jsonbOrNull(c.data)]))
+}, checks.map((c) => [q(c.id), q(c.place), qOrNull(c.date), jsonbOrNull({ ...c.data, ...c.sourceOrder })]))
+
+// Duplicate inserts are suppressed while syncing. On reimport, restore only
+// the source metadata on existing checks still carrying the imported date.
+if (applyLater) {
+  for (let i = 0; i < checks.length; i += 500) {
+    const values = checks.slice(i, i + 500).map((c) =>
+      `(${q(c.id)}::uuid, ${q(c.place)}::uuid, ${qOrNull(c.date)}::date, ${jsonbOrNull(c.sourceOrder)})`,
+    )
+    emit(`UPDATE checks c SET data = v.source_order || coalesce(c.data, '{}'::jsonb)`)
+    emit(`FROM (VALUES ${values.join(',\n')}) AS v(id, place_id, date, source_order)`)
+    emit(`WHERE c.check_id = v.id AND c.place_id = v.place_id AND c.date IS NOT DISTINCT FROM v.date`)
+    emit(`  AND NOT (coalesce(c.data, '{}'::jsonb) ?& ARRAY['apflora_jahr', 'apflora_datum']);`)
+  }
+}
 
 emit('-- actions are re-created so corrected dates (jahr vs datum conflicts) reach existing databases')
 emit(`DELETE FROM actions WHERE place_id IN (SELECT place_id FROM places WHERE ${seededScope('subproject_id')});`)

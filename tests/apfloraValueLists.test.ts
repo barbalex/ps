@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { PGlite } from '@electric-sql/pglite'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
+import { compileRowOrder } from '../src/modules/rowOrder.ts'
 import { createTestDb } from './helpers/createTestDb.ts'
 
 const project = '0195a101-0000-7000-8000-000000000101'
@@ -95,6 +96,7 @@ describe('apflora value-list import', () => {
   const generate = (
     data: ReturnType<typeof fixture>,
     configurationOnly = true,
+    target: 'example' | 'migrated' = 'migrated',
   ) => {
     writeFileSync(input, JSON.stringify(data))
     return spawnSync(
@@ -104,7 +106,7 @@ describe('apflora value-list import', () => {
         encoding: 'utf8',
         env: {
           ...process.env,
-          APF2_PROJECT: 'migrated',
+          APF2_PROJECT: target,
           APF2_OWNER_EMAIL: 'owner@example.test',
           APF2_JSON: input,
           APF2_SQL: output,
@@ -152,6 +154,155 @@ describe('apflora value-list import', () => {
   afterAll(async () => {
     await db?.close()
     rmSync(dir, { recursive: true, force: true })
+  })
+
+  it.each([
+    ['example', '0195a101-0000-7000-8000-000000000001'],
+    ['migrated', project],
+  ] as const)(
+    'sets and upgrades %s row orders without replacing designer choices',
+    async (target, id) => {
+      expect(generate(fixture(), false, target).status).toBe(0)
+      const seed = readFileSync(output, 'utf8')
+      const placeLevels = seed.slice(
+        seed.indexOf('-- place levels\n'),
+        seed.indexOf('-- own vector layers'),
+      )
+      const views = seed.slice(
+        seed.indexOf('-- table views ('),
+        seed.indexOf('-- subprojects ('),
+      )
+      const backfill = readFileSync(
+        'backend/db/init/33_apfloraRowOrder.sql',
+        'utf8',
+      )
+      const orders = async () =>
+        (
+          await db.query<{ order_by: string | null }>(
+            `
+      SELECT order_by FROM (
+        SELECT level AS n, order_by FROM place_levels WHERE project_id = $1
+        UNION ALL
+        SELECT sort + 2, order_by FROM table_views WHERE project_id = $1
+      ) AS configured ORDER BY n`,
+            [id],
+          )
+        ).rows.map((r) => r.order_by)
+      const expected = [
+        'data:nr,data:name',
+        'data:nr,data:flurname',
+        'column:source_year,column:source_date',
+        'column:source_year,column:source_date',
+      ]
+      await db.exec("BEGIN; SET LOCAL electric.syncing = 'true';")
+      try {
+        await db.query(
+          `INSERT INTO projects(project_id) VALUES ($1) ON CONFLICT DO NOTHING`,
+          [id],
+        )
+        await db.exec(placeLevels + views)
+        expect(await orders()).toEqual(expected)
+        await db.query(
+          `UPDATE projects SET places_order_by = 'nr,name,flurname' WHERE project_id = $1`,
+          [id],
+        )
+        await db.query(
+          `UPDATE place_levels SET order_by = NULL WHERE project_id = $1`,
+          [id],
+        )
+        await db.query(
+          `UPDATE table_views SET order_by = NULL WHERE project_id = $1`,
+          [id],
+        )
+        await db.exec(backfill)
+        expect(await orders()).toEqual(expected)
+        await db.query(
+          `UPDATE projects SET places_order_by = 'custom' WHERE project_id = $1`,
+          [id],
+        )
+        await db.query(
+          `UPDATE place_levels SET order_by = CASE WHEN level = 1 THEN 'custom DESC' END WHERE project_id = $1`,
+          [id],
+        )
+        await db.query(
+          `UPDATE table_views SET order_by = 'column:date DESC' WHERE project_id = $1 AND sort = 1`,
+          [id],
+        )
+        await db.exec(backfill + placeLevels + views)
+        expect(await orders()).toEqual([
+          'custom DESC',
+          null,
+          'column:date DESC',
+          'column:source_year,column:source_date',
+        ])
+      } finally {
+        await db.exec('ROLLBACK')
+      }
+    },
+  )
+
+  it('orders imported checks by original year and date, not the normalized app date', async () => {
+    const data = fixture()
+    const place = data.arts[0].pops[0].tpops[0]
+    // The existing check was imported before source keys were preserved.
+    const source = [
+      [check, 2020, null],
+      ['10000000-0000-7000-8000-000000000012', 2020, '2020-12-01'],
+      ['10000000-0000-7000-8000-000000000013', 2020, '2020-02-01'],
+      ['10000000-0000-7000-8000-000000000014', 2019, '2021-06-01'],
+      ['10000000-0000-7000-8000-000000000015', null, '2018-03-01'],
+    ] as const
+    place.kontrollen = source.map(([id, jahr, datum]) => ({
+      id,
+      jahr,
+      datum,
+      zaehl: [],
+    }))
+    expect(generate(data, false).status).toBe(0)
+    const seed = readFileSync(output, 'utf8')
+    const views = seed.slice(
+      seed.indexOf('-- table views ('),
+      seed.indexOf('-- subprojects ('),
+    )
+    const checks = seed.slice(
+      seed.indexOf('-- checks (apf2:'),
+      seed.indexOf('-- actions are re-created'),
+    )
+    await db.exec("BEGIN; SET LOCAL electric.syncing = 'true';")
+    try {
+      await db.query(
+        `UPDATE checks SET date = '2020-01-01', data = '{"note":"edited"}' WHERE check_id = $1`,
+        [check],
+      )
+      await db.exec(views + checks)
+      const {
+        rows: [view],
+      } = await db.query<{ order_by: string }>(
+        `SELECT order_by FROM table_views WHERE project_id = $1 AND sort = 1`,
+        [project],
+      )
+      const order = compileRowOrder('checks', view.order_by)
+      const { rows } = await db.query<{ check_id: string }>(
+        `SELECT check_id FROM checks WHERE place_id = $${order.params.length + 1} ORDER BY ${order.sql}`,
+        [...order.params, place.id],
+      )
+      expect(rows.map((r) => r.check_id)).toEqual(
+        [3, 2, 1, 0, 4].map((i) => source[i][0]),
+      )
+      expect(
+        (
+          await db.query(
+            `SELECT date::text, data FROM checks WHERE check_id = $1`,
+            [check],
+          )
+        ).rows[0],
+      ).toEqual({
+        date: '2020-01-01',
+        data: { note: 'edited', apflora_jahr: 2020, apflora_datum: null },
+      })
+    } finally {
+      await db.exec('ROLLBACK')
+    }
   })
 
   it('imports all lists and safely upgrades existing counts and designer edits', async () => {

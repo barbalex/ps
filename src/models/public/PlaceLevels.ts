@@ -131,6 +131,8 @@ export default interface PlaceLevels {
   updated_by: string | null;
 
   label_recipe: unknown | null;
+
+  order_by: string | null;
 }
 
 /**
@@ -338,6 +340,8 @@ export interface PlaceLevelsInitializer {
   updated_by?: string | null;
 
   label_recipe?: unknown | null;
+
+  order_by?: string | null;
 }
 
 /**
@@ -466,4 +470,6 @@ export interface PlaceLevelsMutator {
   updated_by?: string | null;
 
   label_recipe?: unknown | null;
+
+  order_by?: string | null;
 }

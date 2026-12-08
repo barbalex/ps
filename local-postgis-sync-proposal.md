@@ -1530,7 +1530,7 @@ signed. Installed by the owner on 7 December 2026, on all three systems
   `~/Library/Application Support/ps-companion/data`,
   `%LOCALAPPDATA%\ps-companion\data` — on Windows the local one, not the
   roaming profile's, for a database can grow to gigabytes. And it asks the
-  repository's releases, at start and then every six hours, whether a newer
+  repository's releases, at start and then every five minutes, whether a newer
   companion exists. Every address, and the directory, is overridden by its
   variable wherever the companion runs — which is how the shell's check runs
   a packaged app against the development stack.
@@ -1794,7 +1794,9 @@ workflow — and a test account.
 narrowing of the download (§8), is not built: by the owner's answer that day
 the download is fast enough, and what a topos manager needs is fewer of a
 project's subprojects in the GIS — built the same day, after the release, as
-the working set, not released yet (the last bullet but one).
+the working set, and shipped with the page and the tile as
+`companion-v0.1.5`, the first regular release (the last bullet but one;
+History).
 
 - **"Update needed" when the server refuses a shape.** A 403 from
   `/auth/electric/check` means one thing: the companion asks for a table in
@@ -1846,8 +1848,10 @@ the working set, not released yet (the last bullet but one).
   "Zeitmaschine" on the home page. Built, and seen in a browser; on the
   branch `feat/desktop-gis-page`, not merged until the first regular
   release — their links go to `releases/latest/download/<file>`, which
-  leads nowhere while every release is a pre-release. Its sentence on what
+  led nowhere while every release was a pre-release. Its sentence on what
   is downloaded names the working set since (below), in the four languages.
+  Merged with `companion-v0.1.5`, the first regular release, and deployed
+  with the web app's 0.1.201: the tile is on the home page.
 - **Found by the runs.** The window ignored the sentence a choice returned
   — "… kept in …" was never shown —, and the switch's checkbox waited for
   the main process's answer, which undid a click's check for a moment. Both
@@ -1858,7 +1862,8 @@ the working set, not released yet (the last bullet but one).
   had started left three agents on their port — seen in the list of
   processes at the end, ended by hand; the scripts end the child since.
 - **The working set** — the fifth part as the owner's answer re-aimed it,
-  built the same day after the release; not released yet. Asked what hurts
+  built the same day after the release, and shipped as `companion-v0.1.5`.
+  Asked what hurts
   in the download, the owner said: it is fast enough; topos managers need an
   easy way to work with fewer of apflora's 600 species. So nothing is
   narrowed (§8): every row is downloaded as before, and which of a
@@ -2133,7 +2138,9 @@ like the links of the other cards.
 
 **The tile appears with the first regular release (phase C), not before.** A
 card without a download advertises nothing, and pilot users get the link to
-the pre-release from us. Later, the card can offer the download itself: detect
+the pre-release from us. It did: `companion-v0.1.5` is the first regular
+release (8 December 2026), and the tile is on the home page since the web
+app's 0.1.201. Later, the card can offer the download itself: detect
 the system and link straight to its installer.
 
 ## Evidence and limits of this investigation
@@ -2252,6 +2259,24 @@ result. The estimates are judgments.
 
 ## History
 
+- **2026-12-08, the afternoon: the first regular release, `companion-v0.1.5`,
+  and the page and the tile in.** By the owner's word that the companion is
+  regular: the installers' workflow publishes without `--prerelease`, and
+  GitHub marks the release "Latest" — `releases/latest/download/<file>`
+  answers for all four installers to a visitor who is not signed in. It
+  carries the working set and the workflow's change (the merges 1655b6656
+  and 129338996). Read here, none of it installed: the deb, the exe and the
+  dmg hold this checkout's files byte for byte, the rpm's 541 files agree
+  with their digests, every checksum and update file is its file's; the
+  update check finds 0.1.5 for a 0.1.4 companion on every system; the
+  shipped agent opened a directory 0.1.4 had synced, and the shell's check
+  passed on the extracted app — fourteen at once, the fifteenth on a second
+  run after a fault of the test's own was fixed: it had connected to the
+  port of the agent before the removal, and beside the owner's running
+  companion every start takes a port of its own. The docs page — saying
+  since how a project's subprojects are chosen — and the home page's tile
+  were merged (b20918b91) and deployed with the web app's 0.1.201. Signing is
+  the next step, by the owner's word.
 - **2026-12-08, later: the working set** (§12, "State of phase C") — the
   fifth part of phase C as the owner's answer re-aimed it: the download is
   fast enough, and topos managers need fewer of apflora's 600 species in

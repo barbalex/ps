@@ -90,13 +90,11 @@ export type AppDeps = {
   /**
    * Asks the repository's releases for a newer companion than this one —
    * null where there is none; it throws where the list could not be had
-   * (update.ts). Asked at start and then every `every`. Where it is absent
+   * (update.ts). Asked at start and periodically thereafter. Where it is absent
    * nobody asks — a checkout's companion is not one of the releases. The
    * window says so in the view (`app.update`).
    */
   askForUpdate?(): Promise<Release | null>
-  /** how long to wait between two asks that went well; six hours */
-  every?: number
   /** tells the window the view, whenever it changes */
   tell(view: CompanionView): void
 }
@@ -121,7 +119,7 @@ const errorText = (error: unknown) =>
 const stamp = () => new Date().toISOString().slice(11, 23)
 
 /** between two asks for a newer companion that went well — and after one that failed */
-const EVERY = 6 * 60 * 60 * 1000
+const EVERY = 5 * 60 * 1000
 const AGAIN = 15 * 60 * 1000
 
 /** whether two answers of the releases name the same — or both none */
@@ -163,7 +161,7 @@ export const createApp = (deps: AppDeps): App => {
   /**
    * Asks whether a newer companion exists, and says so where the answer
    * changed. An ask that failed says nothing — neither that it failed — and
-   * is made again sooner.
+   * is retried after a longer delay.
    */
   const askForUpdate = async () => {
     if (deps.askForUpdate === undefined) return
@@ -177,7 +175,7 @@ export const createApp = (deps: AppDeps): App => {
         update = seen
         told()
       }
-      askAgain(deps.every ?? EVERY)
+      askAgain(EVERY)
     } catch {
       askAgain(AGAIN)
     }
