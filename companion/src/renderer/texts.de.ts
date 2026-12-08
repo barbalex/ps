@@ -91,6 +91,26 @@ export const de: Texts = {
   keepIt: 'Behalten',
   discarded: 'Die abgelehnte Änderung ist verworfen.',
 
+  /** die wartenden Änderungen, in einer Datei behalten und aus einer zurückgeholt (Vorschlag, §10) */
+  keepEdits: 'In einer Datei behalten',
+  bringEdits: 'Änderungen aus einer Datei zurückholen…',
+  /** was behalten wurde, und wo — sie warten hier weiter: Behalten ist nicht Entfernen */
+  keptEdits: (count: number, path: string) =>
+    `${count} ${count === 1 ? 'Änderung' : 'Änderungen'} behalten in ${path}. ${count === 1 ? 'Sie wartet' : 'Sie warten'} hier weiter aufs Senden.`,
+  keptNothing: 'Nichts wartet darauf, behalten zu werden.',
+  /** was aus einer Datei zurückkam: es wartet neu aufs Senden — und was sich nicht lesen liess */
+  broughtBack: ({ kept, broken }: { kept: number; broken: number }) =>
+    [
+      kept === 0 ?
+        'Keine Änderung wurde zurückgeholt.'
+      : `${kept} ${kept === 1 ? 'Änderung wurde' : 'Änderungen wurden'} zurückgeholt — ${kept === 1 ? 'sie wartet' : 'sie warten'} aufs Senden.`,
+      broken === 0 ? null : (
+        `${broken} ${broken === 1 ? 'Änderung liess sich nicht lesen und wurde' : 'Änderungen liessen sich nicht lesen und wurden'} übergangen.`
+      ),
+    ]
+      .filter((part) => part !== null)
+      .join(' '),
+
   localData: 'Lokale Daten',
   localDataHolds: (size: string, projects: number, places: number) =>
     `${size} auf diesem Computer — ${de.projects(projects)}, ${de.places(places)}`,
@@ -100,8 +120,9 @@ export const de: Texts = {
   removeData: 'Lokale Daten entfernen…',
   removeAsk: (whose: string | null) =>
     `${whose === null ? 'Die lokalen Daten' : `Die Daten von ${whose}`} werden von diesem Computer entfernt: jedes Projekt und jeder Ort, und die Änderungen, die der Server noch nicht angenommen hat.`,
+  /** was mit dem Entfernen verloren geht — der Weg, es zu behalten, steht danach, in der Rückfrage */
   removeLoses: (count: number) =>
-    `${count} ${count === 1 ? 'Änderung' : 'Änderungen'}, die der Server nicht angenommen hat, ${count === 1 ? 'geht' : 'gehen'} damit verloren: kopiere ${count === 1 ? 'ihre' : 'deren'} Geometrie zuerst unter «Änderungen».`,
+    `${count} ${count === 1 ? 'Änderung' : 'Änderungen'}, die der Server nicht angenommen hat, ${count === 1 ? 'geht' : 'gehen'} damit verloren.`,
   removeAnew: 'Der Begleiter lädt deine Daten danach neu herunter.',
   removeKeeps:
     'Du bleibst angemeldet. Ein GIS-Programm, das mit dieser Datenbank verbunden ist, verliert seine Verbindung.',
@@ -109,6 +130,13 @@ export const de: Texts = {
   removeDiscarding: (count: number) =>
     `Entfernen und ${count} ${count === 1 ? 'Änderung' : 'Änderungen'} verwerfen`,
   removed: 'Die lokalen Daten sind entfernt.',
+  /** die Rückfrage, wo Änderungen verloren gingen: zuerst die Datei — der Desktop sagt wohin */
+  removeKeepFirst: 'Zuerst in einer Datei behalten',
+  /** …und wo kein Agent dient, also nichts von hier aus behalten werden kann */
+  removeKeepHow: (signedIn: boolean) =>
+    signedIn ?
+      'Um sie in einer Datei zu behalten, starte zuerst den Agenten.'
+    : 'Um sie in einer Datei zu behalten, melde dich zuerst an.',
 
   connections: 'Verbindungen',
   inUse: (active: number, max: number, queued: number) =>
@@ -159,6 +187,14 @@ export const de: Texts = {
   restart: 'Agent neu starten',
   openData: 'Datenverzeichnis öffnen',
 
+  /** ob der Begleiter mit dem Computer startet — standardmäßig aus, deine Wahl (Vorschlag, §6) */
+  startWithComputer: 'Mit dem Computer starten',
+  /** was es heisst: der Begleiter läuft bei jeder Anmeldung — ungesehen, wo es ein Symbol für ihn gibt */
+  startWithComputerHow: (tray: boolean) =>
+    tray ?
+      'Bei jeder Anmeldung startet der Begleiter und synchronisiert im Hintergrund; sein Fenster bleibt zu und öffnet sich über sein Symbol.'
+    : 'Bei jeder Anmeldung startet der Begleiter in einem Fenster und synchronisiert.',
+
   signIn: 'Anmelden',
   signingIn: 'Anmeldung läuft…',
   waitingForBrowser:
@@ -180,6 +216,12 @@ export const de: Texts = {
   log: 'Log',
   nothingSaid: 'Der Agent hat noch nichts gesagt.',
 
+  /** der Bericht für alle, die jemanden unterstützen (Vorschlag, §10): kopiert, nie gezeigt */
+  copyDiagnostics: 'Diagnose für den Support kopieren',
+  diagnosticsWhat:
+    'Versionen, der Stand der Synchronisierung und das Ende des Logs — kein Token, keine Geometrie, keine Daten einer Zeile.',
+  diagnosticsCopied: 'Die Diagnose ist in der Zwischenablage.',
+
   about: (app: {
     version: string
     electron: string
@@ -193,4 +235,6 @@ export const de: Texts = {
   /** eine neuere Version als diese gibt es — eine Zeile, mit dem Link zu ihrem Installationsprogramm */
   updateReady: (version: string) => `Eine neue Version ist bereit: ${version}`,
   download: 'Herunterladen',
+  /** wo der Server ein Shape verweigert hat und keine neuere Version bekannt ist: der Weg zu den Releases des Repositoriums */
+  newestRelease: 'Neueste Version',
 }

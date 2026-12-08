@@ -7,7 +7,13 @@ import type {
   EditView,
   LayerView,
 } from '../../src/agent/protocol.ts'
-import { About, Footer, StateBadge, Why } from '../../src/renderer/App.tsx'
+import {
+  About,
+  Footer,
+  StartUp,
+  StateBadge,
+  Why,
+} from '../../src/renderer/App.tsx'
 import {
   signedOutWhy,
   speak,
@@ -81,6 +87,8 @@ const cards = (status: AgentStatus) =>
         onCopy={() => undefined}
         onAskDiscard={() => undefined}
         onKeep={() => undefined}
+        onKeepFile={() => undefined}
+        onBringEdits={() => undefined}
         onDiscard={() => undefined}
       />
       <Connections
@@ -120,12 +128,16 @@ describe('every word, in every language', () => {
     editSince: ['10:00:07'],
     editSent: ['10:00:07'],
     moreEdits: [2],
+    startWithComputerHow: [true],
     localDataHolds: ['1.2 MB', 2, 3],
     dataOf: ['someone-else@example.com'],
     projectCounts: [2, 3],
     removeAsk: ['someone-else@example.com'],
     removeLoses: [2],
+    removeKeepHow: [true],
     removeDiscarding: [2],
+    keptEdits: [2, '/home/me/ps-companion-edits-2026-12-08.json'],
+    broughtBack: [{ kept: 2, broken: 1 }],
     inUse: [7, 50, 2],
     key: ['place_id'],
     signedInAs: [{ email: 'me@example.com', name: 'Me' }],
@@ -276,22 +288,80 @@ describe('every word, in every language', () => {
       '1 envoyée, en attente de la ligne du serveur',
     )
     expect(textsOf('fr').removeLoses(1)).toBe(
-      '1 modification que le serveur n’a pas acceptée sera perdue par ce retrait: copie sa géométrie d’abord sous «\u00a0Modifications\u00a0».',
+      '1 modification que le serveur n’a pas acceptée sera perdue par ce retrait.',
     )
     expect(textsOf('fr').removeLoses(2)).toBe(
-      '2 modifications que le serveur n’a pas acceptées seront perdues par ce retrait: copie leur géométrie d’abord sous «\u00a0Modifications\u00a0».',
+      '2 modifications que le serveur n’a pas acceptées seront perdues par ce retrait.',
     )
     expect(textsOf('it').removeLoses(2)).toBe(
-      '2 modifiche che il server non ha accettato vanno perse con la rimozione: copia la loro geometria prima sotto «Modifiche».',
+      '2 modifiche che il server non ha accettato vanno perse con la rimozione.',
     )
     expect(textsOf('de').removeLoses(1)).toBe(
-      '1 Änderung, die der Server nicht angenommen hat, geht damit verloren: kopiere ihre Geometrie zuerst unter «Änderungen».',
+      '1 Änderung, die der Server nicht angenommen hat, geht damit verloren.',
     )
     expect(textsOf('de').sent(2)).toBe(
       '2 gesendet, warten auf die Zeilen des Servers',
     )
     expect(textsOf('de').clientsFailed(1, null)).toBe(
       '1 Transaktion des Agenten ist an einem GIS-Programm gescheitert — die letzte: ohne zu sagen was',
+    )
+  })
+
+  // the waiting edits, kept in a file and brought back (proposal, §10)
+  it('says of the file, in every language, what was kept and what came back', () => {
+    const file = '/home/me/ps-companion-edits-2026-12-08.json'
+    for (const language of ['en', ...others] as const) {
+      const of = textsOf(language)
+      // one kept, and where; one brought back or none; one left out
+      for (const word of [
+        of.keptEdits(1, file),
+        of.keptEdits(2, file),
+        of.broughtBack({ kept: 1, broken: 0 }),
+        of.broughtBack({ kept: 2, broken: 0 }),
+        of.broughtBack({ kept: 2, broken: 1 }),
+        of.broughtBack({ kept: 0, broken: 1 }),
+        of.removeKeepHow(true),
+        of.removeKeepHow(false),
+        of.keptNothing,
+        of.keepEdits,
+        of.bringEdits,
+        of.removeKeepFirst,
+      ]) {
+        expect(word).not.toBe('')
+        // the path is said as it is
+        if (word.includes('ps-companion-edits')) expect(word).toContain(file)
+      }
+      // kept: said only of a file that was written
+      expect(of.keptEdits(1, file)).toContain('1 ')
+      expect(of.keptEdits(2, file)).toContain('2 ')
+      expect(of.keptEdits(1, file)).not.toBe(of.keptEdits(2, file))
+      expect(of.broughtBack({ kept: 1, broken: 0 })).toContain('1 ')
+      expect(of.broughtBack({ kept: 2, broken: 0 })).toContain('2 ')
+      expect(of.broughtBack({ kept: 1, broken: 0 })).not.toBe(
+        of.broughtBack({ kept: 2, broken: 0 }),
+      )
+      expect(of.broughtBack({ kept: 0, broken: 1 })).toContain('1 ')
+      expect(of.broughtBack({ kept: 2, broken: 0 })).not.toContain('1 ')
+      // the way to the file is another where nobody can be signed in
+      expect(of.removeKeepHow(true)).not.toBe(of.removeKeepHow(false))
+    }
+    expect(en.keptEdits(2, '/home/me/k.json')).toBe(
+      '2 edits kept in /home/me/k.json. They still wait here to be sent.',
+    )
+    expect(en.broughtBack({ kept: 2, broken: 1 })).toBe(
+      '2 edits were brought back — they wait to be sent. 1 edit could not be read and was left out.',
+    )
+    expect(en.broughtBack({ kept: 0, broken: 0 })).toBe(
+      'No edit was brought back.',
+    )
+    expect(textsOf('de').broughtBack({ kept: 1, broken: 1 })).toBe(
+      '1 Änderung wurde zurückgeholt — sie wartet aufs Senden. 1 Änderung liess sich nicht lesen und wurde übergangen.',
+    )
+    expect(textsOf('fr').broughtBack({ kept: 1, broken: 2 })).toBe(
+      '1 modification a été ramenée — elle attend d’être envoyée. 2 modifications n’ont pas pu être lues et ont été laissées de côté.',
+    )
+    expect(textsOf('it').broughtBack({ kept: 2, broken: 1 })).toBe(
+      '2 modifiche sono state riportate — aspettano di essere inviate. 1 modifica non si è potuta leggere ed è stata lasciata da parte.',
     )
   })
 
@@ -467,6 +537,7 @@ describe('the window in German, French and Italian', () => {
               lastError: 'the service cannot be reached',
               restarts: 2,
               retryAt,
+              refused: null,
             },
             scope: {
               at: '2026-12-05T10:00:07.000Z',
@@ -508,6 +579,10 @@ describe('the window in German, French and Italian', () => {
           address:
             'https://github.com/barbalex/ps/releases/tag/companion-v0.1.1',
         },
+        releases: 'https://github.com/barbalex/ps/releases',
+        installed: true,
+        startWithComputer: true,
+        tray: true,
       } satisfies CompanionView['app']
       const markup = renderToStaticMarkup(
         <Footer
@@ -634,26 +709,68 @@ describe('the window in German, French and Italian', () => {
             onCopy={() => undefined}
             onAskDiscard={() => undefined}
             onKeep={() => undefined}
+            onKeepFile={() => undefined}
+            onBringEdits={() => undefined}
             onDiscard={() => undefined}
           />
           <LocalData
             overview={REPORT}
             mine={false}
             signedIn
+            canKeep
             asking={false}
             busy={false}
             onAsk={() => undefined}
             onKeep={() => undefined}
+            onKeepFile={() => undefined}
             onRemove={() => undefined}
+          />
+          <StartUp
+            on={false}
+            tray
+            busy={false}
+            onChoose={() => undefined}
           />
         </>,
       ),
+    )
+    // the removal's ask, where edits would be lost: the file is offered first
+    const asked = words(
+      renderToStaticMarkup(
+        <LocalData
+          overview={REPORT}
+          mine={false}
+          signedIn
+          canKeep
+          asking
+          busy={false}
+          onAsk={() => undefined}
+          onKeep={() => undefined}
+          onKeepFile={() => undefined}
+          onRemove={() => undefined}
+        />,
+      ),
+    )
+    expect(asked).toContain(of.removeLoses(2))
+    expect(asked).toContain(of.removeKeepFirst)
+    expect(asked).not.toContain(of.removeKeepHow(true))
+    // the switch for starting with the computer, and what it means
+    expect(shown).toContain(of.startWithComputer)
+    expect(shown).toContain(of.startWithComputerHow(true))
+    expect(of.startWithComputer).not.toBe(en.startWithComputer)
+    expect(of.startWithComputerHow(true)).not.toBe(
+      en.startWithComputerHow(true),
     )
     expect(shown).toContain(of.edits)
     expect(shown).toContain(`${of.editOf('places')} A point`)
     expect(shown).toContain(of.editRefused)
     expect(shown).toContain(of.copyGeometry)
     expect(shown).toContain(of.discard)
+    // the waiting edits, kept in a file and brought back: said in that language
+    expect(shown).toContain(of.keepEdits)
+    expect(shown).toContain(of.bringEdits)
+    expect(of.keepEdits).not.toBe(en.keepEdits)
+    expect(of.bringEdits).not.toBe(en.bringEdits)
     expect(shown).toContain(of.localData)
     expect(shown).toContain(of.localDataHolds('318 B', 1, 3))
     expect(shown).toContain(of.dataOf('someone-else@example.com'))

@@ -460,6 +460,11 @@ button:disabled {
   margin-top: 6px;
 }
 
+/* under the list of edits: kept in a file, and brought back from one */
+.edits__file {
+  margin-top: 12px;
+}
+
 .card button {
   font-size: 13px;
   padding: 4px 12px;
@@ -489,4 +494,23 @@ footer {
 
 footer a {
   color: inherit;
+}
+
+/* the way to the report for support: above the footer — the button, and
+   what the report holds, said quiet beside it */
+.diagnostics {
+  margin: 12px 0 8px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+/* whether the companion starts with the computer: under the choices — the
+   switch, and what it means, said quiet under it */
+.start-up label,
+.start-up .muted {
+  display: block;
+}
+
+.start-up input {
+  margin-right: 6px;
 }

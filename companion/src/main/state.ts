@@ -94,9 +94,11 @@ export const stateKind = ({ phase, status }: SupervisorView): StateKind => {
       return 'busy'
     case 'running':
       if (status === null) return 'busy'
-      // waiting for the service to come back is wrong, and shown so
-      if (status.sync.retryAt !== null) return 'bad'
-      if (
+    // waiting for the service to come back is wrong, and shown so
+    if (status.sync.retryAt !== null) return 'bad'
+    // the server refused a shape: out of step with it — an update is due
+    if (status.sync.refused !== null) return 'bad'
+    if (
         status.sync.applied &&
         status.sync.upToDate &&
         status.sync.errors === 0
@@ -192,12 +194,39 @@ const catchingUp: InLanguages = {
   it: 'In aggiornamento',
 }
 
+/**
+ * The server refused a shape — 403, which it answers only where a request is
+ * not what its shape definitions allow: the companion is out of step with the
+ * server, and nothing it tries again changes that (local-postgis-sync-
+ * proposal.md, §13). What is asked of the user is an update.
+ */
+const updateNeeded: InLanguages = {
+  en: 'Update needed',
+  de: 'Aktualisierung nötig',
+  fr: 'Mise à jour nécessaire',
+  it: 'Aggiornamento necessario',
+}
+
+/** why the server refused the data: the line under the badge, where the window adds the way to the newest release */
+export const refusedWhy = (table: string): string =>
+  inLanguage({
+    en: (table: string) =>
+      `The server refused the data of ${table}: this companion asks for it in a form the server does not give. Update the companion — the edits that wait here stay.`,
+    de: (table: string) =>
+      `Der Server hat die Daten von ${table} verweigert: Dieser Begleiter verlangt sie in einer Form, die der Server nicht gibt. Aktualisiere den Begleiter — die hier wartenden Bearbeitungen bleiben.`,
+    fr: (table: string) =>
+      `Le serveur a refusé les données de ${table}: ce compagnon les demande sous une forme qu’il ne donne pas. Met à jour le compagnon — les modifications qui attendent ici restent.`,
+    it: (table: string) =>
+      `Il server ha rifiutato i dati di ${table}: questo compagno li chiede in una forma che non dà. Aggiorna il compagno — le modifiche che aspettano qui restano.`,
+  })(table)
+
 /** the agent's state in a word or two — the window's badge */
 export const stateWord = ({ phase, status }: SupervisorView): string => {
   switch (phase) {
     case 'running':
       if (status === null) return inLanguage(running)
       if (status.sync.retryAt !== null) return inLanguage(waiting)
+      if (status.sync.refused !== null) return inLanguage(updateNeeded)
       if (!status.sync.applied) {
         return inLanguage(syncing)(
           status.sync.appliedStages,
@@ -230,8 +259,16 @@ const wentAway: InLanguages = {
  * under its badge (a reason is a sentence, and a badge is cut short); the
  * tray's menu puts it behind the state.
  */
-export const stateWhy = ({ phase, reason }: SupervisorView): string | null => {
+export const stateWhy = ({
+  phase,
+  reason,
+  status,
+}: SupervisorView): string | null => {
   if (reason !== null) return reason
+  // a running agent whose shape the server refused: said while it is
+  const refused =
+    phase === 'running' ? (status?.sync.refused ?? null) : null
+  if (refused !== null) return refusedWhy(refused.table)
   switch (phase) {
     case 'refused':
     case 'failed':

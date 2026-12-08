@@ -7,6 +7,7 @@ import {
   LANGUAGES,
   inLanguage,
   languageOf,
+  refusedWhy,
   signedOutWhy,
   speak,
   speakingNow,
@@ -33,6 +34,20 @@ const view = (
   status: null,
   ...changes,
 })
+
+/** a running agent whose sync the server refused for one table (§13) */
+const refusedFor = (table: string): SupervisorView =>
+  view('running', {
+    status: aStatus({
+      sync: {
+        ...aStatus().sync,
+        applied: false,
+        appliedStages: 4,
+        upToDate: false,
+        refused: { table },
+      },
+    }),
+  })
 
 describe('the agent’s state in words', () => {
   it.each([
@@ -87,6 +102,8 @@ describe('the agent’s state in words', () => {
       }),
       'Catching up',
     ],
+    // the server refused a shape: out of step with it, and nothing tried again
+    [refusedFor('actions'), `Update needed — ${refusedWhy('actions')}`],
   ] as const)('%s is “%s”', (seen, line) => {
     expect(stateLine(seen)).toBe(line)
   })
@@ -122,6 +139,7 @@ describe('the agent’s state in words', () => {
       }),
       'bad',
     ],
+    [refusedFor('actions'), 'bad'],
   ] as const)('%s is %s', (seen, kind) => {
     expect(stateKind(seen)).toBe(kind)
   })
@@ -162,12 +180,15 @@ describe('the window’s badge and the tray’s line', () => {
       'Failed',
       'went away 6 times',
     ],
+    [refusedFor('actions'), 'Update needed', refusedWhy('actions')],
   ] as const)('%s is %s, why %s', (seen, word, why) => {
     expect(stateWord(seen)).toBe(word)
     expect(stateWhy(seen)).toBe(why)
     expect(stateLine(seen)).toBe(
+      // a fault of the agent's own is said with a colon; what it waits for, or
+      // what is asked of the user, with a dash
       why === null ? word : (
-        `${word}${seen.phase === 'restarting' ? ' — ' : ': '}${why}`
+        `${word}${seen.phase === 'restarting' || seen.phase === 'running' ? ' — ' : ': '}${why}`
       ),
     )
   })
@@ -437,6 +458,12 @@ describe('the state in German, French and Italian', () => {
       'Holt auf',
       'Rattrapage',
       'In aggiornamento',
+    ),
+    saying(
+      refusedFor('actions'),
+      'Aktualisierung nötig — Der Server hat die Daten von actions verweigert: Dieser Begleiter verlangt sie in einer Form, die der Server nicht gibt. Aktualisiere den Begleiter — die hier wartenden Bearbeitungen bleiben.',
+      'Mise à jour nécessaire — Le serveur a refusé les données de actions: ce compagnon les demande sous une forme qu’il ne donne pas. Met à jour le compagnon — les modifications qui attendent ici restent.',
+      'Aggiornamento necessario — Il server ha rifiutato i dati di actions: questo compagno li chiede in una forma che non dà. Aggiorna il compagno — le modifiche che aspettano qui restano.',
     ),
   ]
 

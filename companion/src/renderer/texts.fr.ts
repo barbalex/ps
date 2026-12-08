@@ -91,6 +91,26 @@ export const fr: Texts = {
   keepIt: 'Garder',
   discarded: 'La modification refusée est abandonnée.',
 
+  /** les modifications en attente, gardées dans un fichier et ramenées d’un fichier (proposition, §10) */
+  keepEdits: 'Les garder dans un fichier',
+  bringEdits: 'Ramener des modifications d’un fichier…',
+  /** ce qui a été gardé, et où — elles attendent toujours ici: garder n’est pas retirer */
+  keptEdits: (count: number, path: string) =>
+    `${count} modification${count === 1 ? '' : 's'} gardée${count === 1 ? '' : 's'} dans ${path}. Elles attendent toujours ici d’être envoyée${count === 1 ? '' : 's'}.`,
+  keptNothing: 'Rien n’attend d’être gardé.',
+  /** ce qui est revenu d’un fichier: ça attend d’être envoyé à nouveau — et ce qui n’a pas pu être lu */
+  broughtBack: ({ kept, broken }: { kept: number; broken: number }) =>
+    [
+      kept === 0 ?
+        'Aucune modification n’a été ramenée.'
+      : `${kept} modification${kept === 1 ? ' a été ramenée — elle attend' : 's ont été ramenées — elles attendent'} d’être envoyée${kept === 1 ? '' : 's'}.`,
+      broken === 0 ? null : (
+        `${broken} modification${broken === 1 ? ' n’a pas pu être lue et a été' : 's n’ont pas pu être lues et ont été'} laissée${broken === 1 ? '' : 's'} de côté.`
+      ),
+    ]
+      .filter((part) => part !== null)
+      .join(' '),
+
   localData: 'Données locales',
   localDataHolds: (size: string, projects: number, places: number) =>
     `${size} sur cet ordinateur — ${fr.projects(projects)}, ${fr.places(places)}`,
@@ -100,8 +120,9 @@ export const fr: Texts = {
   removeData: 'Retirer les données locales…',
   removeAsk: (whose: string | null) =>
     `${whose === null ? 'Les données locales' : `Les données de ${whose}`} sont retirées de cet ordinateur: chaque projet et chaque lieu, et les modifications que le serveur n’a pas encore acceptées.`,
+  /** ce que le retrait fait perdre — la manière de le garder est dite juste après, dans la demande */
   removeLoses: (count: number) =>
-    `${count} modification${count === 1 ? '' : 's'} que le serveur n’a pas acceptée${count === 1 ? '' : 's'} ${count === 1 ? 'sera perdue' : 'seront perdues'} par ce retrait: copie ${count === 1 ? 'sa' : 'leur'} géométrie d’abord sous «\u00a0Modifications\u00a0».`,
+    `${count} modification${count === 1 ? '' : 's'} que le serveur n’a pas acceptée${count === 1 ? '' : 's'} ${count === 1 ? 'sera perdue' : 'seront perdues'} par ce retrait.`,
   removeAnew: 'Le compagnon télécharge ensuite tes données à nouveau.',
   removeKeeps:
     'Tu restes connecté. Un SIG connecté à cette base de données perd sa connexion.',
@@ -109,6 +130,13 @@ export const fr: Texts = {
   removeDiscarding: (count: number) =>
     `Retirer, en abandonnant ${count} modification${count === 1 ? '' : 's'}`,
   removed: 'Les données locales sont retirées.',
+  /** la demande, là où des modifications seraient perdues: le fichier d’abord — le bureau dit où */
+  removeKeepFirst: 'Les garder d’abord dans un fichier',
+  /** …et là où aucun agent ne sert, donc rien ne peut être gardé d’ici */
+  removeKeepHow: (signedIn: boolean) =>
+    signedIn ?
+      'Pour les garder dans un fichier, démarre d’abord l’agent.'
+    : 'Pour les garder dans un fichier, connecte-toi d’abord.',
 
   connections: 'Connexions',
   inUse: (active: number, max: number, queued: number) =>
@@ -159,6 +187,14 @@ export const fr: Texts = {
   restart: 'Redémarrer l’agent',
   openData: 'Ouvrir le répertoire des données',
 
+  /** si le compagnon démarre avec l’ordinateur — non par défaut, à toi de choisir (proposition, §6) */
+  startWithComputer: 'Démarrer avec l’ordinateur',
+  /** ce que cela signifie: le compagnon travaille à chaque ouverture de session — sans se montrer, là où il a une icône */
+  startWithComputerHow: (tray: boolean) =>
+    tray ?
+      'À chaque ouverture de session, le compagnon démarre et se synchronise en arrière-plan; sa fenêtre reste fermée et s’ouvre depuis son icône.'
+    : 'À chaque ouverture de session, le compagnon démarre dans une fenêtre et se synchronise.',
+
   signIn: 'Se connecter',
   signingIn: 'Connexion…',
   waitingForBrowser:
@@ -180,6 +216,12 @@ export const fr: Texts = {
   log: 'Journal',
   nothingSaid: 'L’agent n’a encore rien dit.',
 
+  /** le rapport pour qui aide un utilisateur (proposition, §10): copié, jamais montré */
+  copyDiagnostics: 'Copier le diagnostic pour l’assistance',
+  diagnosticsWhat:
+    'Versions, l’état de la synchronisation et la fin du journal — aucun jeton, aucune géométrie, aucune donnée d’une ligne.',
+  diagnosticsCopied: 'Le diagnostic est dans le presse-papiers.',
+
   about: (app: {
     version: string
     electron: string
@@ -193,4 +235,6 @@ export const fr: Texts = {
   /** une version plus récente que celle-ci existe — une ligne, avec le lien vers son programme d’installation */
   updateReady: (version: string) => `Une mise à jour est prête: ${version}`,
   download: 'Télécharger',
+  /** où le serveur a refusé une forme (shape) et où aucune version plus récente n’est connue: le chemin vers les versions du dépôt */
+  newestRelease: 'Dernière version',
 }

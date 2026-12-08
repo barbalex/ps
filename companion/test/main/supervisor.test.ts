@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { Overview } from '../../src/agent/protocol.ts'
+import type {
+  Diagnostics,
+  KeptEdit,
+  Overview,
+} from '../../src/agent/protocol.ts'
 import {
   ANSWER_TIMEOUT_MS,
   GRACE_MS,
@@ -141,6 +145,82 @@ describe('the supervisor of the agent', () => {
     )
     await expect(supervisor.discardEdits([AN_EDIT])).rejects.toThrow(
       'the agent is not running',
+    )
+  })
+
+  it('asks for the diagnostics, and lets only what are diagnostics through', async () => {
+    const { spawn, last } = spawns()
+    const supervisor = running(spawn)
+    const quiet = { count: 0, last: null }
+    const known: Diagnostics = {
+      cursors: [],
+      lastAppliedAt: null,
+      errors: { refused: quiet, apply: quiet, timeout: quiet, other: quiet },
+      rows: [],
+      edits: { pending: 0, sent: 0, rejected: 0 },
+    }
+
+    const asking = supervisor.diagnostics()
+    expect(last().sent).toEqual([{ id: 1, command: 'diagnostics' }])
+    last().say({ id: 1, ok: true, result: known })
+    await expect(asking).resolves.toBe(known)
+
+    // the channel is the agent's: an answer that is no diagnostics reaches no report
+    const again = supervisor.diagnostics()
+    last().say({ id: 2, ok: true, result: { cursors: 'all of them' } })
+    await expect(again).rejects.toThrow(
+      'the agent answered something that is not diagnostics',
+    )
+
+    // with no agent: refused
+    last().exit(0)
+    await expect(supervisor.diagnostics()).rejects.toThrow(
+      'the agent is not running',
+    )
+  })
+
+  it('asks for the waiting edits, and hands a file’s text over — and lets only the right answers through', async () => {
+    const { spawn, last } = spawns()
+    const supervisor = running(spawn)
+    const waiting: KeptEdit[] = [
+      {
+        table: 'places',
+        rowId: AN_EDIT,
+        label: null,
+        state: 'pending',
+        message: null,
+        createdAt: '2026-12-05T10:00:03.000Z',
+        baseUpdatedAt: '2026-12-05T09:00:00.000Z',
+        geojson: { type: 'MultiPoint', coordinates: [[8.6, 47.6]] },
+      },
+    ]
+
+    const asking = supervisor.exportEdits()
+    expect(last().sent).toEqual([{ id: 1, command: 'exportEdits' }])
+    last().say({ id: 1, ok: true, result: waiting })
+    await expect(asking).resolves.toBe(waiting)
+
+    // the channel is the agent's: an answer that is no list of edits reaches no file
+    const again = supervisor.exportEdits()
+    last().say({ id: 2, ok: true, result: { edits: waiting } })
+    await expect(again).rejects.toThrow(
+      'the agent answered something that is not a list of edits',
+    )
+
+    // the text, and nothing beside it
+    const bringing = supervisor.importEdits('{"kind":"ps-companion-edits"}')
+    expect(last().sent.at(-1)).toEqual({
+      id: 3,
+      command: 'importEdits',
+      text: '{"kind":"ps-companion-edits"}',
+    })
+    last().say({ id: 3, ok: true, result: { kept: 1, broken: 0 } })
+    await expect(bringing).resolves.toEqual({ kept: 1, broken: 0 })
+
+    const unsaid = supervisor.importEdits('{}')
+    last().say({ id: 4, ok: true, result: { kept: 1 } })
+    await expect(unsaid).rejects.toThrow(
+      'the agent did not say how many edits came back',
     )
   })
 

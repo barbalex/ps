@@ -6,7 +6,13 @@ import {
   attachControl,
   type Handlers,
 } from '../src/agent/control.ts'
-import type { Overview, ToParent } from '../src/agent/protocol.ts'
+import type {
+  BroughtBack,
+  Diagnostics,
+  KeptEdit,
+  Overview,
+  ToParent,
+} from '../src/agent/protocol.ts'
 import { aStatus } from './statusFixture.ts'
 
 // The agent's side of the local protocol on a channel: what a command makes
@@ -15,6 +21,17 @@ import { aStatus } from './statusFixture.ts'
 
 const AN_EDIT = 'a50b4c1e-0000-7000-8000-000000000001'
 const ANOTHER = 'a50b4c1e-0000-7000-8000-000000000002'
+const KEPT = '{"kind":"ps-companion-edits","version":1,"edits":[]}'
+
+/** what the agent knows of its sync for a diagnostics report: nothing yet */
+const quiet = { count: 0, last: null }
+const noDiagnostics: Diagnostics = {
+  cursors: [],
+  lastAppliedAt: null,
+  errors: { refused: quiet, apply: quiet, timeout: quiet, other: quiet },
+  rows: [],
+  edits: { pending: 0, sent: 0, rejected: 0 },
+}
 
 /** a channel to a parent that notes everything it is told, and speaks to the agent when told to */
 const channel = (send: (message: ToParent) => void = () => undefined) => {
@@ -48,6 +65,9 @@ const agent = (changes: Partial<Handlers> = {}): Handlers => ({
     layers: [],
   })),
   discardEdits: vi.fn(),
+  diagnostics: vi.fn((): Diagnostics => noDiagnostics),
+  exportEdits: vi.fn((): KeptEdit[] => []),
+  importEdits: vi.fn((): BroughtBack => ({ kept: 0, broken: 0 })),
   ...changes,
 })
 
@@ -125,6 +145,106 @@ describe('the agent on a channel', () => {
         id: 4,
         ok: false,
         error: 'the database is busy',
+      },
+    )
+  })
+
+  it('says what went wrong where the diagnostics cannot be read', async () => {
+    const { control, sent, tell } = channel()
+    control.serve(
+      agent({
+        diagnostics: vi.fn(async () => {
+          throw new Error('the database is busy')
+        }),
+      }),
+    )
+
+    tell({ id: 1, command: 'diagnostics' })
+    await settled()
+
+    expect(sent).toEqual([{ id: 1, ok: false, error: 'the database is busy' }])
+  })
+
+  it('answers the diagnostics with what the agent knows of its sync', async () => {
+    const known: Diagnostics = {
+      ...noDiagnostics,
+      cursors: [
+        {
+          subscription: 'ps-sync-stage-1',
+          shape: 'projects',
+          handle: 'handle-projects',
+          offset: '100_0',
+          lastLsn: '100',
+        },
+      ],
+      lastAppliedAt: '2026-12-08T00:00:00.000Z',
+      rows: [{ table: 'projects', rows: 2 }],
+    }
+    const own = agent({ diagnostics: vi.fn(async () => known) })
+    const { control, sent, tell } = channel()
+    control.serve(own)
+
+    tell({ id: 1, command: 'diagnostics' })
+    await settled()
+
+    expect(own.diagnostics).toHaveBeenCalledTimes(1)
+    expect(sent).toEqual([{ id: 1, ok: true, result: known }])
+  })
+
+  // keeping waiting edits in a file, and bringing them back (keptEdits.ts):
+  // the agent reads no file and writes none — the text is what travels
+  it('answers the waiting edits for a file, and brings back what a file’s text holds', async () => {
+    const waiting: KeptEdit[] = [
+      {
+        table: 'places',
+        rowId: ANOTHER,
+        label: 'A point',
+        state: 'rejected',
+        message: 'not yours',
+        createdAt: '2026-12-05T10:00:03.000Z',
+        baseUpdatedAt: '2026-12-05T09:00:00.000Z',
+        geojson: { type: 'MultiPoint', coordinates: [[8.6, 47.6]] },
+      },
+    ]
+    const own = agent({
+      exportEdits: vi.fn(async () => waiting),
+      importEdits: vi.fn(async () => ({ kept: 1, broken: 2 })),
+    })
+    const { control, sent, tell } = channel()
+    control.serve(own)
+
+    tell({ id: 1, command: 'exportEdits' })
+    tell({ id: 2, command: 'importEdits', text: KEPT })
+    tell({ id: 3, command: 'importEdits', text: { path: '/etc/passwd' } })
+    await settled()
+
+    expect(own.exportEdits).toHaveBeenCalledTimes(1)
+    expect(own.importEdits).toHaveBeenCalledTimes(1)
+    expect(own.importEdits).toHaveBeenCalledWith(KEPT)
+    expect(
+      [...sent].sort((a, b) => ('id' in a && 'id' in b ? a.id - b.id : 0)),
+    ).toEqual([
+      { id: 1, ok: true, result: waiting },
+      { id: 2, ok: true, result: { kept: 1, broken: 2 } },
+      {
+        id: 3,
+        ok: false,
+        error:
+          'importEdits takes the text of a file of kept edits: at most 67108864 bytes',
+      },
+    ])
+
+    // a file that is none is refused with its words, as every failure is
+    own.importEdits = vi.fn(async () => {
+      throw new Error('this is not a file of kept edits: another kind')
+    })
+    tell({ id: 4, command: 'importEdits', text: KEPT })
+    await settled()
+    expect(sent.find((message) => 'id' in message && message.id === 4)).toEqual(
+      {
+        id: 4,
+        ok: false,
+        error: 'this is not a file of kept edits: another kind',
       },
     )
   })

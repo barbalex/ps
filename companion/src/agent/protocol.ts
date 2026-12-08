@@ -8,11 +8,12 @@
  * The messages are JSON, in both directions:
  *
  * - a command: `{ id, command }` — `status`, `pause`, `resume`, `stop`,
- *   `overview` and `discardEdits`. Nothing else is a command, and nothing in
- *   a message is ever evaluated: the agent does what the command names, and
- *   that is all a channel can make it do. `discardEdits` takes the ids of
- *   edits — the one thing a command takes from the window — and discards
- *   those that are refused.
+ *   `overview`, `diagnostics`, `exportEdits` and `discardEdits`. Nothing
+ *   else is a command, and nothing in a message is ever evaluated: the agent
+ *   does what the command names, and that is all a channel can make it do.
+ *   `discardEdits` takes the ids of edits, and `importEdits` the text of a
+ *   file of kept edits — the two things a command takes from the window —,
+ *   and nothing beside.
  * - the answer: `{ id, ok: true, result }` or `{ id, ok: false, error }`.
  * - an event: `{ event: 'status', status }` whenever the status changed, and
  *   `{ event: 'fatal', error }` right before the agent dies of a failed
@@ -65,6 +66,13 @@ export type AgentStatus = {
     lastError: string | null
     restarts: number
     retryAt: number | null
+    /**
+     * The shape the server refused, once one did — with 403, which it answers
+     * only where a request is not what its shape definitions allow: this
+     * companion is out of step with the server, and nothing is tried again
+     * (sync.ts, Refusal). The window says "update needed".
+     */
+    refused: { table: string } | null
   }
   gate: {
     waitingSince: number | null
@@ -140,6 +148,8 @@ export const isAgentStatus = (value: unknown): value is AgentStatus => {
     is.textOrNull(sync.lastError) &&
     is.number(sync.restarts) &&
     is.numberOrNull(sync.retryAt) &&
+    (sync.refused === null ||
+      (is.object(sync.refused) && is.text(sync.refused.table))) &&
     is.numberOrNull(gate.waitingSince) &&
     is.number(gate.failures) &&
     is.textOrNull(gate.lastFailure) &&
@@ -175,6 +185,12 @@ export type Command =
   | { id: number; command: 'resume' }
   | { id: number; command: 'stop' }
   | { id: number; command: 'overview' }
+  /** what the agent knows of its sync and its data: a diagnostics report's own part (Diagnostics) */
+  | { id: number; command: 'diagnostics' }
+  /** the edits that wait, as a file of kept edits holds them (keptEdits.ts) */
+  | { id: number; command: 'exportEdits' }
+  /** a file of kept edits' text: its edits are brought back */
+  | { id: number; command: 'importEdits'; text: string }
   | { id: number; command: 'discardEdits'; ids: string[] }
 
 /** the tables an edit of a geometry is of, and its states (edits.ts) — as the window names them */
@@ -229,6 +245,162 @@ export type Overview = {
 /** the most edits one overview lists, and one discardEdits names */
 export const MAX_LISTED_EDITS = 200
 
+/** the kinds the sync's errors fall in (sync.ts) — so that a diagnostics report can count them */
+export type ErrorKind = 'refused' | 'apply' | 'timeout' | 'other'
+/** an error kind's count, and the last one's words */
+export type ErrorCount = { count: number; last: string | null }
+
+/**
+ * What the agent read of its sync and its data for a diagnostics report
+ * (diagnostics.ts) — local-postgis-sync-proposal.md, §10: "committed
+ * cursors, … last successful apply and categorized errors". Positions and
+ * counts: no row is in it, and no token. The versions and the state are the
+ * main process's to add (src/main/diagnostics.ts).
+ */
+export type Diagnostics = {
+  /** every subscription's shapes with the position its stream committed: a row per stage and shape */
+  cursors: {
+    /** the stage, as the sync subscribes it: ps-sync-stage-<n> */
+    subscription: string
+    /** the table the shape delivers */
+    shape: string
+    /** the shape's handle as the service gave it; null where none was committed */
+    handle: string | null
+    /** the offset the stream committed; null where none was */
+    offset: string | null
+    /** the last log position the subscription saw */
+    lastLsn: string
+  }[]
+  /** when a commit of the server's changes was applied last; null where none was */
+  lastAppliedAt: string | null
+  /** the sync's errors by kind */
+  errors: Record<ErrorKind, ErrorCount>
+  /** the rows of every table a shape delivers */
+  rows: { table: string; rows: number }[]
+  edits: { pending: number; sent: number; rejected: number }
+}
+
+const kinds: readonly ErrorKind[] = ['refused', 'apply', 'timeout', 'other']
+
+const isErrorCount = (value: unknown): value is ErrorCount =>
+  is.object(value) && is.number(value.count) && is.textOrNull(value.last)
+
+/** whether a value is a diagnostics report as the agent answers one — checked field by field before anything is made of it (isAgentStatus says why) */
+export const isDiagnostics = (value: unknown): value is Diagnostics => {
+  if (
+    !is.object(value) ||
+    !Array.isArray(value.cursors) ||
+    !is.textOrNull(value.lastAppliedAt) ||
+    !is.object(value.errors) ||
+    !Array.isArray(value.rows) ||
+    !is.object(value.edits)
+  ) {
+    return false
+  }
+  for (const cursor of value.cursors) {
+    if (
+      !is.object(cursor) ||
+      !is.text(cursor.subscription) ||
+      !is.text(cursor.shape) ||
+      !is.textOrNull(cursor.handle) ||
+      !is.textOrNull(cursor.offset) ||
+      !is.text(cursor.lastLsn)
+    ) {
+      return false
+    }
+  }
+  for (const row of value.rows) {
+    if (
+      !is.object(row) ||
+      !is.text(row.table) ||
+      !is.number(row.rows) ||
+      !Number.isInteger(row.rows) ||
+      row.rows < 0
+    ) {
+      return false
+    }
+  }
+  const { errors, edits } = value
+  return (
+    kinds.every((kind) => isErrorCount(errors[kind])) &&
+    is.number(edits.pending) &&
+    is.number(edits.sent) &&
+    is.number(edits.rejected)
+  )
+}
+
+/** the most text an importEdits carries — a file of kept edits' —, in bytes */
+export const MAX_KEPT_BYTES = 64 * 1024 * 1024
+
+/** one waiting edit, as a file of kept edits holds it (keptEdits.ts) */
+export type KeptEdit = {
+  table: EditTable
+  rowId: string
+  /** the row's name where its synced row was there: to recognise the work by */
+  label: string | null
+  /** waiting, or refused by the server */
+  state: Exclude<EditState, 'sent'>
+  /** the server's words where it refused the edit */
+  message: string | null
+  createdAt: string
+  /** the synced row's updated_at the edit was made over (edits.ts) */
+  baseUpdatedAt: string
+  /** the geometry the user drew, as GeoJSON */
+  geojson: { type: string } & Record<string, unknown>
+}
+
+/** what a file of kept edits says it is, and in which form — read by the agent (keptEdits.ts), written by the main process (src/main/keptFile.ts) */
+export const KEPT_EDITS_KIND = 'ps-companion-edits'
+export const KEPT_EDITS_VERSION = 1
+
+/** the document a file of kept edits holds: the main process makes it of the agent's list (src/main/keptFile.ts) */
+export type KeptEdits = {
+  kind: typeof KEPT_EDITS_KIND
+  version: typeof KEPT_EDITS_VERSION
+  /** when the file was written */
+  keptAt: string
+  /** the companion that wrote it */
+  companion: string
+  edits: KeptEdit[]
+}
+
+/** what bringing edits back from a file came to */
+export type BroughtBack = {
+  /** how many wait again */
+  kept: number
+  /** how many the file holds that could not be read, or that the database could not take */
+  broken: number
+}
+
+const isWhole = (value: unknown): value is number =>
+  is.number(value) && Number.isInteger(value) && value >= 0
+
+/** whether a value is a list of kept edits as the agent answers one (exportEdits) — an empty list is one */
+export const isKeptEdits = (value: unknown): value is KeptEdit[] => {
+  if (!Array.isArray(value)) return false
+  for (const edit of value) {
+    if (
+      !is.object(edit) ||
+      !isEditTable(edit.table) ||
+      !isEditId(edit.rowId) ||
+      !is.textOrNull(edit.label) ||
+      (edit.state !== 'pending' && edit.state !== 'rejected') ||
+      !is.textOrNull(edit.message) ||
+      !is.text(edit.createdAt) ||
+      !is.text(edit.baseUpdatedAt) ||
+      !is.object(edit.geojson) ||
+      !is.text(edit.geojson.type)
+    ) {
+      return false
+    }
+  }
+  return true
+}
+
+/** whether a value is what the agent answers to importEdits */
+export const isBroughtBack = (value: unknown): value is BroughtBack =>
+  is.object(value) && isWhole(value.kept) && isWhole(value.broken)
+
 /** whose data a data directory holds (ownership.ts) */
 export type OwnerView = { userId: string; email: string; name: string }
 
@@ -262,6 +434,9 @@ const commands = new Set([
   'resume',
   'stop',
   'overview',
+  'diagnostics',
+  'exportEdits',
+  'importEdits',
   'discardEdits',
 ])
 
@@ -400,19 +575,31 @@ export const tellOf = (
 /**
  * Reads a command off the channel. Throws on anything else — a message that
  * is no object, one without a whole number for its id, a command that is not
- * one of the six, one that names no edit to discard. The caller answers with
- * the id where there is one.
+ * one of the nine, one that names no edit to discard, one that brings no
+ * text. The caller answers with the id where there is one.
  */
 export const parseCommand = (value: unknown): Command => {
   if (typeof value !== 'object' || value === null) {
     throw new Error(`a message that is no command: ${say(value)}`)
   }
-  const { id, command, ids } = value as Record<string, unknown>
+  const { id, command, ids, text } = value as Record<string, unknown>
   if (typeof id !== 'number' || !Number.isInteger(id)) {
     throw new Error(`a command without an id: ${say(value)}`)
   }
   if (typeof command !== 'string' || !commands.has(command)) {
     throw new Error(`unknown command: ${say(command)}`)
+  }
+  if (command === 'importEdits') {
+    // the text, and nothing beside it: the agent reads no file
+    if (
+      typeof text !== 'string' ||
+      new TextEncoder().encode(text).length > MAX_KEPT_BYTES
+    ) {
+      throw new Error(
+        `importEdits takes the text of a file of kept edits: at most ${MAX_KEPT_BYTES} bytes`,
+      )
+    }
+    return { id, command, text }
   }
   if (command === 'discardEdits') {
     if (!isEditIds(ids)) {

@@ -1,10 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { DataReport, Overview } from '../../src/agent/protocol.ts'
+import type {
+  DataReport,
+  Diagnostics,
+  KeptEdit,
+  KeptEdits,
+  Overview,
+} from '../../src/agent/protocol.ts'
 import { createApp, type AppDeps } from '../../src/main/app.ts'
 import type { CompanionView } from '../../src/main/bridge.ts'
 import type { IdentityState } from '../../src/main/identity.ts'
 import type { LogLine } from '../../src/main/logs.ts'
+import { RELEASES_AT } from '../../src/main/outside.ts'
 import { createSupervisor } from '../../src/main/supervisor.ts'
 import type { Release } from '../../src/main/update.ts'
 import { aStatus } from '../statusFixture.ts'
@@ -28,6 +35,8 @@ const info = {
   node: '24.23.0',
   platform: 'linux x64',
   language: 'en' as const,
+  // a checkout here: nobody asks for a newer companion (update.test.ts)
+  installed: false,
 }
 
 const AN_EDIT = 'a50b4c1e-0000-7000-8000-000000000001'
@@ -68,6 +77,40 @@ const signedIn: IdentityState = {
   sessionOnly: false,
 }
 
+/** what the serving agent knows of its sync, for a diagnostics report */
+const quiet = { count: 0, last: null }
+const known: Diagnostics = {
+  cursors: [
+    {
+      subscription: 'ps-sync-stage-1',
+      shape: 'projects',
+      handle: 'handle-projects',
+      offset: '100_0',
+      lastLsn: '100',
+    },
+  ],
+  lastAppliedAt: null,
+  errors: { refused: quiet, apply: quiet, timeout: quiet, other: quiet },
+  rows: [],
+  edits: { pending: 0, sent: 0, rejected: 0 },
+}
+
+/** the waiting edits as the agent lists them for a file */
+const waiting: KeptEdit[] = [
+  {
+    table: 'places',
+    rowId: AN_EDIT,
+    label: 'A point',
+    state: 'rejected',
+    message: 'not yours',
+    createdAt: '2026-12-05T10:00:03.000Z',
+    baseUpdatedAt: '2026-12-05T09:00:00.000Z',
+    geojson: { type: 'MultiPoint', coordinates: [[8.6, 47.6]] },
+  },
+]
+/** a file of kept edits, as the main process reads it */
+const KEPT = '{"kind":"ps-companion-edits","version":1,"edits":[]}'
+
 /** what a test may change of the app's — the tray, and what is faked above all, are its own choice here */
 type Overridden = Partial<
   Omit<AppDeps, 'tray' | 'supervisor' | 'identity' | 'removal' | 'log'>
@@ -87,6 +130,14 @@ const harness = ({
   const removal = {
     inspect: vi.fn(async () => report),
     remove: vi.fn(async (_discardEdits: boolean) => undefined),
+  }
+  /** the file of kept edits: the desktop is asked where, and which */
+  const keptFile = {
+    save: vi.fn(
+      async (_document: KeptEdits): Promise<string | null> =>
+        '/home/me/ps-companion-edits.json',
+    ),
+    read: vi.fn(async (): Promise<string | null> => KEPT),
   }
   const deps = {
     showWindow: vi.fn(),
@@ -109,6 +160,7 @@ const harness = ({
       tail: (count) => lines.slice(-count),
     },
     tray: withTray ? tray : null,
+    keptFile,
     ...deps,
     ...extra,
   } satisfies AppDeps)
@@ -117,6 +169,7 @@ const harness = ({
     supervisor,
     identity: identityOf,
     removal,
+    keptFile,
     last,
     processes,
     lines,
@@ -146,7 +199,14 @@ describe('the companion as an application', () => {
     expect(told.at(-1)).toEqual({
       supervisor: expect.objectContaining({ phase: 'starting' }),
       identity: signedIn,
-      app: { ...info, dataDir: DATA_DIR, update: null },
+      app: {
+        ...info,
+        dataDir: DATA_DIR,
+        update: null,
+        releases: RELEASES_AT,
+        startWithComputer: null,
+        tray: true,
+      },
     })
     expect(await app.bridge.view()).toEqual(told.at(-1))
 
@@ -158,7 +218,14 @@ describe('the companion as an application', () => {
     expect(told.at(-1)).toEqual({
       supervisor: expect.objectContaining({ phase: 'running' }),
       identity: signedIn,
-      app: { ...info, dataDir: DATA_DIR, update: null },
+      app: {
+        ...info,
+        dataDir: DATA_DIR,
+        update: null,
+        releases: RELEASES_AT,
+        startWithComputer: null,
+        tray: true,
+      },
     })
     expect(await app.bridge.view()).toEqual(told.at(-1))
   })
@@ -394,6 +461,122 @@ describe('the companion as an application', () => {
     expect(removal.remove).not.toHaveBeenCalled()
   })
 
+  // the report for support (local-postgis-sync-proposal.md, §10): what the
+  // agent knows where it serves — and said where none does
+  it('writes the diagnostics: of the agent where it serves, and says so where none does', async () => {
+    const { app, last, removal, lines } = harness()
+    lines.push({ stream: 'stdout', text: '00:00:01 the agent said this' })
+
+    // no agent: the directory is read by the agent's one run, and said
+    const without = await app.bridge.diagnostics()
+    expect(without).toContain('companion: 0.1.0 (a checkout)')
+    expect(without).toContain('agent: none serves — no sync, no edits sent')
+    expect(without).toContain(
+      'data: 318 B; 1 projects, 1 subprojects, 3 places; 2 edit(s) the server has not accepted; of user 00000000-0000-7000-8000-000000000099',
+    )
+    expect(removal.inspect).toHaveBeenCalledTimes(1)
+
+    // serving: the agent is asked — first what the data holds, as for the
+    // window's own overview, then what it knows of its sync
+    app.start()
+    await settled()
+    last().report(aStatus({ edits: { pending: 1, sent: 0, rejected: 2 } }))
+    const asking = app.bridge.diagnostics()
+    expect(last().sent).toEqual([{ id: 1, command: 'overview' }])
+    last().say({ id: 1, ok: true, result: overview })
+    await settled()
+    expect(last().sent.at(-1)).toEqual({ id: 2, command: 'diagnostics' })
+    last().say({ id: 2, ok: true, result: known })
+    const text = await asking
+    expect(text).toContain('edits: 1 waiting, 0 sent, 2 rejected')
+    expect(text).toContain(
+      'cursors: ps-sync-stage-1/projects handle-projects at 100_0 (lsn 100)',
+    )
+    expect(text).toContain(
+      'data: 318 B; 1 projects, 1 subprojects, 3 places; 3 edit(s) the server has not accepted; of user 00000000-0000-7000-8000-000000000042',
+    )
+    // the log's end is in it
+    expect(text).toContain('  00:00:01 the agent said this')
+    expect(removal.inspect).toHaveBeenCalledTimes(1)
+  })
+
+  // waiting edits kept in a file, and brought back (keptFile.ts): the
+  // window names no path — the main process asks the desktop where and which
+  it('keeps the waiting edits in a file — a document of the main process’s making — and nothing where none was chosen', async () => {
+    const { app, last, keptFile, removal } = harness()
+    // no agent: refused, as every command is
+    await expect(app.bridge.keepEdits()).rejects.toThrow(
+      'the agent is not running',
+    )
+    expect(keptFile.save).not.toHaveBeenCalled()
+
+    app.start()
+    await settled()
+    last().report(aStatus({ edits: { pending: 2, sent: 0, rejected: 1 } }))
+    const keeping = app.bridge.keepEdits()
+    expect(last().sent).toEqual([{ id: 1, command: 'exportEdits' }])
+    last().say({ id: 1, ok: true, result: waiting })
+    await expect(keeping).resolves.toEqual({
+      waiting: waiting.length,
+      kept: waiting.length,
+      path: '/home/me/ps-companion-edits.json',
+    })
+    // what it is, when it was kept and by which companion: said by the main process
+    expect(keptFile.save).toHaveBeenCalledWith({
+      kind: 'ps-companion-edits',
+      version: 1,
+      keptAt: expect.any(String),
+      companion: '0.1.0',
+      edits: waiting,
+    })
+    // keeping is not removing
+    expect(removal.remove).not.toHaveBeenCalled()
+
+    // no file chosen: nothing kept — and said so by the count and the path
+    keptFile.save.mockResolvedValueOnce(null)
+    const cancelled = app.bridge.keepEdits()
+    last().say({ id: 2, ok: true, result: waiting })
+    await expect(cancelled).resolves.toEqual({
+      waiting: waiting.length,
+      kept: 0,
+      path: null,
+    })
+
+    // an answer that is no list of edits: refused, and no file asked for
+    keptFile.save.mockClear()
+    const unsaid = app.bridge.keepEdits()
+    last().say({ id: 3, ok: true, result: { edits: waiting } })
+    await expect(unsaid).rejects.toThrow(
+      'the agent answered something that is not a list of edits',
+    )
+    expect(keptFile.save).not.toHaveBeenCalled()
+
+    // nothing waits at the agent: said so, and no file asked for
+    const none = app.bridge.keepEdits()
+    last().say({ id: 4, ok: true, result: [] })
+    await expect(none).resolves.toEqual({ waiting: 0, kept: 0, path: null })
+    expect(keptFile.save).not.toHaveBeenCalled()
+  })
+
+  it('brings edits back from a file: its text is what reaches the agent', async () => {
+    const { app, last, keptFile } = harness()
+    app.start()
+    await settled()
+    last().report(aStatus())
+
+    const bringing = app.bridge.bringEdits()
+    expect(keptFile.read).toHaveBeenCalledTimes(1)
+    await settled()
+    expect(last().sent).toEqual([{ id: 1, command: 'importEdits', text: KEPT }])
+    last().say({ id: 1, ok: true, result: { kept: 2, broken: 1 } })
+    await expect(bringing).resolves.toEqual({ kept: 2, broken: 1 })
+
+    // no file chosen: nothing is asked of the agent
+    keptFile.read.mockResolvedValueOnce(null)
+    await expect(app.bridge.bringEdits()).resolves.toBeNull()
+    expect(last().sent).toHaveLength(1)
+  })
+
   it('removes the local data: the agent ends first, and starts anew — the sign-in stays', async () => {
     const { app, last, processes, removal, identity, lines } = harness()
     app.start()
@@ -555,6 +738,137 @@ describe('the companion as an application', () => {
     await settled()
     expect(processes).toHaveLength(0)
     expect(lines).toEqual([{ stream: 'stderr', text: '! EACCES: permission denied' }])
+  })
+})
+
+// whether the companion starts with the computer (startUp.ts): the user's
+// choice, said in the view — refused where no desktop starts this companion
+describe('starting with the computer', () => {
+  /** the switch as a stand-in keeps it */
+  const aStartUp = () => {
+    const startUp = {
+      on: null as boolean | null,
+      read: vi.fn(async () => {
+        startUp.on = false
+        return false
+      }),
+      set: vi.fn(async (on: boolean) => {
+        startUp.on = on
+        return on
+      }),
+    }
+    return startUp
+  }
+
+  it('is not offered where the companion was not installed', async () => {
+    const { app } = harness()
+    app.start()
+    await settled()
+    expect(app.view().app.startWithComputer).toBeNull()
+    await expect(app.bridge.startWithComputer(true)).rejects.toThrow(
+      'this companion was not installed: no desktop starts it',
+    )
+  })
+
+  it('is read at the start, said in the view, and turned from the window', async () => {
+    const startUp = aStartUp()
+    const { app, told } = harness({ startUp, tray: false })
+    expect(app.view().app.startWithComputer).toBeNull()
+    app.start()
+    await settled()
+    expect(startUp.read).toHaveBeenCalledTimes(1)
+    // off by default, and this desktop has no tray
+    expect(app.view().app).toMatchObject({
+      startWithComputer: false,
+      tray: false,
+    })
+    const before = told.length
+    await app.bridge.startWithComputer(true)
+    expect(startUp.set).toHaveBeenCalledWith(true)
+    // the window is told, as for any other change
+    expect(told.length).toBeGreaterThan(before)
+    expect(app.view().app.startWithComputer).toBe(true)
+    // what went wrong is the window's to say
+    startUp.set.mockRejectedValueOnce(new Error('EACCES: permission denied'))
+    await expect(app.bridge.startWithComputer(false)).rejects.toThrow(
+      'EACCES: permission denied',
+    )
+
+    // a platform that takes the switch silently not (a Mac may, while the
+    // companion is not signed): said — and the view says what stands
+    startUp.set.mockImplementationOnce(async () => {
+      startUp.on = false
+      return false
+    })
+    await expect(app.bridge.startWithComputer(true)).rejects.toThrow(
+      'The switch did not take: the computer still does not start the companion with it.',
+    )
+    expect(app.view().app.startWithComputer).toBe(false)
+    // turning it off where it stands off is no failure
+    startUp.set.mockImplementationOnce(async () => {
+      startUp.on = false
+      return false
+    })
+    await expect(app.bridge.startWithComputer(false)).resolves.toBeUndefined()
+    // and the other way: off was asked for, on it stands
+    startUp.set.mockImplementationOnce(async () => {
+      startUp.on = true
+      return true
+    })
+    await expect(app.bridge.startWithComputer(false)).rejects.toThrow(
+      'The switch did not take: the computer still starts the companion with it.',
+    )
+  })
+
+  it('says nothing where the switch could not be read — and says so in the log', async () => {
+    const startUp = aStartUp()
+    startUp.read.mockImplementation(async () => {
+      throw new Error('EACCES: permission denied')
+    })
+    const { app, lines } = harness({ startUp })
+    app.start()
+    await settled()
+    expect(app.view().app.startWithComputer).toBeNull()
+    expect(lines).toContainEqual({
+      stream: 'stderr',
+      text: '! whether the companion starts with the computer could not be read — EACCES: permission denied',
+    })
+  })
+
+  it('opens the window where the system started it and nobody is signed in — and only then', async () => {
+    const nobody: IdentityState = { state: 'signed-out', why: 'never' }
+    // started by the system, and nobody is signed in: the window is the way on
+    const signedOut = harness({ left: nobody, startedHidden: true })
+    signedOut.app.start()
+    await settled()
+    expect(signedOut.deps.showWindow).toHaveBeenCalledTimes(1)
+
+    // started by the system, signed in: the companion works on, unseen
+    const signedIn = harness({ startedHidden: true })
+    signedIn.app.start()
+    await settled()
+    expect(signedIn.deps.showWindow).toHaveBeenCalledTimes(0)
+
+    // started by a person: the window is theirs already
+    const person = harness({ left: nobody })
+    person.app.start()
+    await settled()
+    expect(person.deps.showWindow).toHaveBeenCalledTimes(0)
+
+    // no tray: the window was shown at the start, for there is no way back
+    const noTray = harness({ tray: false, left: nobody, startedHidden: true })
+    noTray.app.start()
+    await settled()
+    expect(noTray.deps.showWindow).toHaveBeenCalledTimes(0)
+
+    // the kept sign-in could not be read: opened, for something is wrong
+    const broken = harness({ startedHidden: true })
+    broken.identity.restore.mockRejectedValueOnce(
+      new Error('EACCES: permission denied'),
+    )
+    broken.app.start()
+    await settled()
+    expect(broken.deps.showWindow).toHaveBeenCalledTimes(1)
   })
 })
 
