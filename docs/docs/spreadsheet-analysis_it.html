@@ -1,0 +1,34 @@
+<h1>Analizzare i dati con Excel o Calc</h1>
+<p>Quanti controlli abbiamo registrato quest’anno? Quali siti abbiamo visitato più spesso? Con un foglio di calcolo puoi esplorare queste domande senza cambiare nulla nell’app. Basta poter consultare i dati: non servono permessi di modifica né conoscenze di GIS o SQL.</p>
+<h2>A chi può servire?</h2>
+<ul>
+<li><strong>A chi coordina il lavoro sul campo</strong>, per confrontare le visite per sito e anno prima di pianificare la stagione successiva.</li>
+<li><strong>A chi è responsabile di una specie o di un progetto</strong>, per riutilizzare il grafico del rapporto annuale anziché ricostruirlo ogni anno da un nuovo file.</li>
+<li><strong>A chi conosce le tabelle pivot</strong>, per provare filtri e raggruppamenti senza far modificare un grafico condiviso nell’app.</li>
+</ul>
+<p>Per una <strong>domanda occasionale</strong>, la soluzione più semplice è un’<a href="/docs/exports" target="_blank">esportazione per foglio di calcolo</a>: apri il file <code>.xlsx</code> o <code>.ods</code>. Per un <strong>rapporto periodico</strong> puoi collegare il foglio al <a href="/docs/desktop-gis" target="_blank">compagno PS GIS</a>. La query, la tabella pivot e il grafico restano nella cartella di lavoro; la volta successiva basta aggiornare i dati.</p>
+<h2>Esempio: rappresentare il numero di controlli per anno</h2>
+<ol>
+<li>Avvia il compagno sullo stesso computer, accedi e attendi che i dati siano aggiornati. In <strong>Connessioni</strong> trovi host, porta, database, utente e password. Usa questa password, non quella dell’app.</li>
+<li>Collega il foglio di calcolo:<ul>
+<li><strong>Excel per Windows:</strong> in <strong>Dati → Recupera dati → Da database</strong>, scegli <strong>PostgreSQL</strong> se la tua edizione lo offre. Inserisci il server come <code>host:porta</code>, poi il database e le sue credenziali. Scegli un livello dei controlli nello schema <code>gis</code>. Con <strong>Trasforma dati</strong> mantieni <code>check_id</code>, <code>date</code> e <code>place</code>, poi scegli <strong>Chiudi e carica</strong>. Consulta la <a href="https://learn.microsoft.com/it-it/power-query/connectors/postgresql" target="_blank">guida di Microsoft</a> per i driver necessari.</li>
+<li><strong>LibreOffice Calc:</strong> in <strong>Base</strong> crea un documento di database collegato a un database <strong>PostgreSQL</strong> esistente. Inserisci i parametri, registra il database in LibreOffice e salva il file <code>.odb</code>. Crea una query su un livello dei controlli nello schema <code>gis</code> selezionando <code>check_id</code>, <code>date</code> e <code>place</code>. In Calc apri <strong>Visualizza → Sorgenti dati</strong> e trascina la query salvata sul foglio. Vedi la <a href="https://help.libreoffice.org/latest/it/text/sdatabase/dabawiz02pgsql.html" target="_blank">guida di LibreOffice</a>.</li>
+</ul>
+</li>
+<li>Crea una tabella pivot. Metti <code>date</code> nelle righe, raggruppa le date per anno e scegli il <strong>conteggio</strong> di <code>check_id</code> nei valori. Mostra separatamente i controlli senza data. Aggiungi <code>place</code> come filtro per esaminare un sito. Crea un grafico a colonne con i conteggi.</li>
+<li>La stagione successiva lascia sincronizzare il compagno, aggiorna la query in Excel o l’intervallo importato in Calc, poi aggiorna la tabella pivot.</li>
+</ol>
+<p><strong>Che cosa conta il grafico?</strong> Un livello comprende un sottoprogetto, un livello di luogo e un tipo di geometria. Da un livello di punti restano esclusi i controlli senza punto, compresi quelli senza geometria. Per contarli tutti, usa invece un’esportazione basata sulla tabella dei controlli. Più controlli indicano più visite registrate, non necessariamente più individui di una specie.</p>
+<p><strong>Che cosa rimane nel file?</strong> Le righe importate sono copie. Modificare una cella non cambia i dati nell’app. Revocare un diritto di accesso non ritira una cartella di lavoro già salvata. Se vuoi condividere solo il grafico, invia il grafico anziché il file con i dati di origine e i parametri di connessione.</p>
+<p>Questi percorsi usano la connessione PostgreSQL delle applicazioni desktop. Né Excel né Calc sono ancora stati verificati dall’inizio alla fine con il compagno.</p>
+<h2>Quando conviene un altro strumento?</h2>
+<ul>
+<li><strong>R / RStudio Desktop</strong> è adatto a chi si occupa di ecologia e vuole ripetere un’analisi statistica e rigenerare le figure per un rapporto. <a href="https://rpostgres.r-dbi.org/" target="_blank">RPostgres</a> collega R a PostgreSQL; lo script documenta quali controlli hai incluso.</li>
+<li><strong>Python / Jupyter</strong> è utile per combinare i rilievi con altri dati, per esempio un file meteorologico locale. Un notebook può <a href="https://pandas.pydata.org/docs/reference/api/pandas.read_sql_query.html" target="_blank">leggere una query in pandas</a> tramite una connessione PostgreSQL di SQLAlchemy e mostrare il calcolo accanto al grafico.</li>
+<li><strong>Power BI Desktop</strong> è adatto a chi coordina un progetto e vuole un rapporto con filtri interattivi per sito e anno. Il <a href="https://learn.microsoft.com/it-it/power-query/connectors/postgresql" target="_blank">connettore PostgreSQL</a> permette di importare le colonne utili.</li>
+</ul>
+<p>Sono possibilità da provare, non programmi verificati con il compagno. Avvia il programma o il kernel del notebook <strong>sul computer che esegue il compagno</strong>. Un notebook o un cruscotto ospitato online non può raggiungere il <code>localhost</code> di quel computer. Pubblicare un rapporto può rendere pubblici anche i dati che contiene.</p>
+<h2>Interrogare i dati con un agente IA</h2>
+<p>Conosci la domanda sul lavoro di campo, ma non sai come tradurla in SQL? Un agente IA può preparare una query e creare un grafico dai risultati. L’accesso non è automatico: configura sul tuo computer uno strumento PostgreSQL con i parametri indicati in <strong>Connessioni</strong> nel compagno. Non incollare la password nella chat. Scegli uno strumento che consenta solo la lettura e controlla la query prima di eseguirla.</p>
+<p>Per esempio: <em>«Quanti controlli sono stati registrati ogni anno in questo livello? Mostrami prima la query. Restituisci solo anni e conteggi, indica a parte i controlli senza data e crea un grafico a colonne.»</em> Verifica il totale di un anno con un tuo conteggio prima di usare il grafico in un rapporto.</p>
+<p>Lo strumento può funzionare sul tuo computer mentre il modello di IA viene eseguito nel cloud. In tal caso i risultati possono essere inviati al fornitore. Per dati riservati, come le località di specie sensibili, usa una soluzione interamente locale. In alternativa, fornisci all’agente soltanto esempi di nomi di colonne ed esegui tu la query proposta.</p>
