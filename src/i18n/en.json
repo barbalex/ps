@@ -1914,5 +1914,8 @@
   "settings.desktopCompanions.cancel": "Cancel",
   "settings.desktopCompanions.signOutConfirm": "Sign out companion",
   "settings.desktopCompanions.pleaseWait": "Please wait...",
-  "filePreviewMicrosoftViewerNote": "Microsoft's online service shows this document. To do so it receives the file's URL and downloads it. That works online only."
+  "filePreviewMicrosoftViewerNote": "Microsoft's online service shows this document. To do so it receives the file's URL and downloads it. That works online only.",
+  "homeOwnGisTitle": "Use your own GIS",
+  "homeOwnGisText": "Edit the geometries of your places, checks and actions directly in QGIS or another GIS, with your roles and permissions. Your data sits on your computer as a PostGIS database, kept synchronized. {anleitungUndDownload}",
+  "homeOwnGisText.anleitungUndDownload": "Guide and download"
 }

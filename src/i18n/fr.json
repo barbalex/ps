@@ -1914,5 +1914,8 @@
   "settings.desktopCompanions.cancel": "Annuler",
   "settings.desktopCompanions.signOutConfirm": "Déconnecter le compagnon",
   "settings.desktopCompanions.pleaseWait": "Veuillez patienter...",
-  "filePreviewMicrosoftViewerNote": "Le service en ligne de Microsoft affiche ce document. Pour cela, il reçoit l'URL du fichier et le télécharge. Cela fonctionne uniquement en ligne."
+  "filePreviewMicrosoftViewerNote": "Le service en ligne de Microsoft affiche ce document. Pour cela, il reçoit l'URL du fichier et le télécharge. Cela fonctionne uniquement en ligne.",
+  "homeOwnGisTitle": "Utiliser votre propre SIG",
+  "homeOwnGisText": "Modifie les géométries de tes lieux, contrôles et actions directement dans QGIS ou un autre SIG, avec tes rôles et tes droits. Tes données se trouvent sur ton ordinateur, dans une base de données PostGIS, gardée synchronisée. {anleitungUndDownload}",
+  "homeOwnGisText.anleitungUndDownload": "Guide et téléchargement"
 }

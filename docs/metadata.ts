@@ -73,6 +73,14 @@ export const docsMeta: DocMeta[] = [
     isTechnical: false,
   },
   {
+    id: 'desktop-gis',
+    label_de: 'Das eigene GIS nutzen',
+    label_en: 'Use your own GIS',
+    label_fr: 'Utiliser votre propre SIG',
+    label_it: 'Usare il proprio SIG',
+    isTechnical: false,
+  },
+  {
     id: 'user-accounts',
     label_de: 'Benutzerkonten',
     label_en: 'User Accounts',
