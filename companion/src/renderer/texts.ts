@@ -15,7 +15,7 @@
  */
 import type { EditTable } from '../agent/protocol.ts'
 import { whenSpeaking, type InLanguages, type Language } from '../main/state.ts'
-import { GIS_SCHEMA } from './format.ts'
+import { GIS_SCHEMA, layersDone, saidLayers } from './format.ts'
 import { TESTERS_GUIDES } from './guides.ts'
 import { de } from './texts.de.ts'
 import { fr } from './texts.fr.ts'
@@ -128,8 +128,16 @@ export const en = {
   localDataHolds: (size: string, projects: number, places: number) =>
     `${size} on this computer — ${en.projects(projects)}, ${en.places(places)}`,
   dataOf: (whose: string) => `This is the data of ${whose}.`,
-  projectCounts: (subprojects: number, places: number) =>
-    `${en.subprojects(subprojects)}, ${en.places(places)}`,
+  projectCounts: (subprojects: number, places: number, chosen: number | null) =>
+    [
+      en.subprojects(subprojects),
+      en.places(places),
+      // how many of them the GIS offers (the working set) — nothing to
+      // choose where a project has no subproject
+      ...(subprojects === 0 ?
+        []
+      : [chosen === null ? en.allInGis : en.chosenInGis(chosen, subprojects)]),
+    ].join(', '),
   removeData: 'Remove local data…',
   removeAsk: (whose: string | null) =>
     `${whose === null ? 'The local data' : `The data of ${whose}`} is removed from this computer: every project and place, and the edits the server has not accepted yet.`,
@@ -150,6 +158,58 @@ export const en = {
     signedIn ?
       'To keep them in a file, start the agent first.'
     : 'To keep them in a file, sign in first.',
+
+  /**
+   * The working set: which of a project’s subprojects the GIS offers
+   * (agent/workingSet.ts) — in apflora a subproject is a species. Nothing is
+   * downloaded less for it: the rows stay, the layers are fewer.
+   */
+  allInGis: 'all in the GIS',
+  chosenInGis: (chosen: number, of: number) => `${chosen} of ${of} in the GIS`,
+  /** the button beside a project in the card of the local data, where an agent serves */
+  chooseSubprojects: 'Choose subprojects…',
+  /** what a choice means: said in the picker, under what was pasted */
+  choiceWhat:
+    'The GIS offers the chosen subprojects’ layers alone. The others’ layers leave it — a QGIS project that saved them loses them until they are chosen again. Nothing is deleted, and edits are sent all the same.',
+  /** the picker of a project’s subprojects (SubprojectPicker.tsx) */
+  readingSubprojects: 'Reading the subprojects…',
+  inTheGis: 'Subprojects in the GIS',
+  search: 'Search by name',
+  noneFound: 'No subproject of this project is named so.',
+  chooseAll: 'All',
+  chooseNone: 'None',
+  /** …of those the search lists */
+  chooseFound: (count: number) => `Choose the ${count} found`,
+  /** the way for a list of names — a species list: pasted, one a line, each matched on its whole name */
+  pasteNames: 'Paste names, one a line',
+  chooseThem: 'Choose them',
+  pasted: (found: number, notFound: string[]) =>
+    [
+      `${found} subproject${found === 1 ? '' : 's'} chosen.`,
+      notFound.length === 0 ? null : `Not found: ${notFound.join(', ')}.`,
+    ]
+      .filter((part) => part !== null)
+      .join(' '),
+  chosenOf: (chosen: number, of: number) => `${chosen} of ${of} chosen`,
+  apply: 'Apply',
+  cancel: 'Cancel',
+  /** what a choice came to — the notice once it is made */
+  choiceMade: (what: {
+    chosen: number | null
+    of: number
+    dropped: number
+    created: number
+  }) =>
+    what.chosen === null ?
+      `Every subproject of the project is in the GIS again${what.created === 0 ? '' : ` — ${layersDone(what.created, 'layer made', 'layers made')}`}.`
+    : `${what.chosen} of ${what.of} subprojects in the GIS${saidLayers([
+        what.dropped === 0 ?
+          null
+        : layersDone(what.dropped, 'layer left', 'layers left'),
+        what.created === 0 ?
+          null
+        : layersDone(what.created, 'layer made', 'layers made'),
+      ])}.`,
 
   connections: 'Connections',
   inUse: (active: number, max: number, queued: number) =>

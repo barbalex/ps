@@ -43,6 +43,7 @@ const agent: Diagnostics = {
     { table: 'users', rows: 0 },
   ],
   edits: { pending: 2, sent: 0, rejected: 1 },
+  workingSet: [],
 }
 
 /** what the data directory holds — with a name, a label and a geometry in it that the report must not repeat */
@@ -50,8 +51,14 @@ const report: DataReport = {
   present: true,
   bytes: 1_300_000_000,
   projects: [
-    { id: 'p1', name: 'THE PROJECT’S NAME', subprojects: 1, places: 3 },
-    { id: 'p2', name: 'ANOTHER NAME', subprojects: 2, places: 4 },
+    {
+      id: 'p1',
+      name: 'THE PROJECT’S NAME',
+      subprojects: 1,
+      places: 3,
+      chosen: null,
+    },
+    { id: 'p2', name: 'ANOTHER NAME', subprojects: 2, places: 4, chosen: 2 },
   ],
   edits: [
     {
@@ -201,6 +208,45 @@ describe('the diagnostics report', () => {
     expect(lines_).toContain('  ! the agent went away')
     expect(text.endsWith('\n')).toBe(true)
     for (const word of PRIVATE) expect(text).not.toContain(word)
+  })
+
+  it('says of the working set how many projects are reduced, and how many of their subprojects the GIS offers — and no name', () => {
+    // of what the data directory holds, where that was had: the second
+    // project of the fixture is reduced
+    expect(textOf()).toContain(
+      'working set: 1 project(s) reduced — 2 of 2 subprojects in the GIS',
+    )
+    const whole = {
+      ...report,
+      projects: report.projects.map((project) => ({
+        ...project,
+        chosen: null,
+      })),
+    }
+    const everyProject = textOf({ data: whole })
+    expect(everyProject).toContain(
+      'working set: every project whole — all its subprojects in the GIS',
+    )
+    expect(everyProject).not.toContain('reduced')
+    // where the directory was not read: of what the agent knows
+    expect(
+      textOf({
+        data: null,
+        ofAgent: {
+          ...agent,
+          workingSet: [
+            { chosen: 20, subprojects: 586 },
+            { chosen: 0, subprojects: 3 },
+          ],
+        },
+      }),
+    ).toContain(
+      'working set: 2 project(s) reduced — 20 of 586 subprojects in the GIS; 0 of 3 subprojects in the GIS',
+    )
+    // neither was had: said
+    expect(textOf({ data: null, ofAgent: null })).toContain(
+      'working set: not read',
+    )
   })
 
   it('says of a checkout that it is one, and of a sign-in what it is', () => {

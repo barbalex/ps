@@ -412,11 +412,13 @@ test.describe('the shell as built', () => {
         require: 'undefined',
         process: 'undefined',
         bridge: 'object',
-        // the seventeen calls of the allowlist (bridge.ts): thirteen of
+        // the nineteen calls of the allowlist (bridge.ts): thirteen of
         // phases A and B, and phase C's — the report for support, the file
-        // of kept edits both ways, and the start with the computer
+        // of kept edits both ways, the start with the computer, and the
+        // working set both ways
         calls: [
           'bringEdits',
+          'chooseSubprojects',
           'diagnostics',
           'discardEdit',
           'keepEdits',
@@ -433,6 +435,7 @@ test.describe('the shell as built', () => {
           'signOut',
           'startWithComputer',
           'stop',
+          'subprojects',
           'view',
         ],
       })
@@ -1416,6 +1419,317 @@ test.describe('the shell as built', () => {
       await expect(state).toHaveText('Signed out')
       await quitShell(shell)
     } finally {
+      await revokeDevice(seen)
+      await app.close().catch(() => undefined)
+      await rm(scratch, { recursive: true, force: true })
+    }
+  })
+
+  // the working set (agent/workingSet.ts): which of a project's subprojects
+  // the GIS offers — chosen in the window, and the layers follow with the
+  // choice. Nothing is downloaded less: the rows stay
+  test('offers in the GIS only the subprojects chosen for it — and every one again where the project is made whole', async () => {
+    test.setTimeout(480_000)
+    const scratch = await mkdtemp(join(tmpdir(), 'ps companion-working-set-'))
+    const shell = await startShell(scratch)
+    const { app } = shell
+    let seen: Awaited<ReturnType<typeof browserAllows>> | null = null
+    let gis: Client | null = null
+    try {
+      const page = await itsWindow(shell)
+      const state = page.locator('.state')
+      await catchTheBrowser(shell)
+      seen = await signInFromTheWindow(shell, page)
+
+      const { Client } = await import('pg')
+      gis = new Client({
+        connectionString: `postgresql://postgres:postgres@127.0.0.1:${
+          (await viewOf(page)).supervisor.status!.port
+        }/postgres`,
+      })
+      await gis.connect()
+
+      // a project with layers, and more than one subproject to choose among —
+      // in apflora they are species. One whose subprojects have nothing drawn
+      // has no layer to offer
+      const before = await overviewOf(page)
+      const { rows: drawn } = await gis.query<{
+        project_id: string
+        n: number
+      }>(
+        `SELECT project_id::text AS project_id, count(*)::int AS n
+         FROM ps_gis.gis_layers GROUP BY 1 ORDER BY 2 DESC, 1`,
+      )
+      const project = drawn
+        .map(({ project_id }) =>
+          before.projects.find(({ id }) => id === project_id),
+        )
+        .find((found) => found !== undefined && found.subprojects > 1)
+      test.skip(
+        project === undefined,
+        'the account has no project with layers and more than one subproject to choose among',
+      )
+      const of = project!.subprojects
+      const listed = await page.evaluate(
+        (projectId) =>
+          (
+            globalThis as unknown as { companion: CompanionApi }
+          ).companion.subprojects(projectId),
+        project!.id,
+      )
+      expect(listed).toHaveLength(of)
+      expect(listed.every(({ inGis }) => inGis)).toBe(true)
+      /** what a GIS lists: the views of the gis schema — all but the column
+       * list (gis.field_columns), which has no geometry and is no layer */
+      const viewsNow = async () =>
+        (
+          await gis!.query<{ view: string }>(
+            `SELECT c.relname AS view FROM pg_class c
+             JOIN pg_namespace n ON n.oid = c.relnamespace
+             WHERE n.nspname = 'gis' AND c.relkind = 'v'
+               AND c.relname <> 'field_columns' ORDER BY 1`,
+          )
+        ).rows.map(({ view }) => view)
+      /** the layers the registry knows of the project's own */
+      const layersOfProject = async () =>
+        (
+          await gis!.query<{ n: number }>(
+            `SELECT count(*)::int AS n FROM ps_gis.gis_layers WHERE project_id = $1::uuid`,
+            [project!.id],
+          )
+        ).rows[0]!.n
+      /** the project's subprojects that have a layer, as the list gives them */
+      const withALayer = async () => {
+        const { rows: theirs } = await gis!.query<{ subproject_id: string }>(
+          `SELECT DISTINCT subproject_id::text AS subproject_id
+           FROM ps_gis.gis_layers WHERE project_id = $1::uuid ORDER BY 1`,
+          [project!.id],
+        )
+        return theirs
+          .map(({ subproject_id }) =>
+            listed.findIndex(({ id }) => id === subproject_id),
+          )
+          .filter((at) => at >= 0)
+      }
+      const keptAt = (await withALayer())[0]
+      expect(keptAt, 'a subproject of the project has a layer').toBeDefined()
+      const whole = (await viewsNow()).length
+      const own = await layersOfProject()
+      expect(own).toBeGreaterThan(0)
+
+      // the project's line in the card of the local data — by its name, and
+      // not another's that begins the same
+      const data = page.locator('.card--data')
+      const line = data.locator('.project', {
+        hasText: new RegExp(
+          `^${project!.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\(`,
+        ),
+      })
+      await expect(line).toContainText(
+        `(${texts.projectCounts(of, project!.places, null)})`,
+      )
+
+      // the picker opens under the project's line: every subproject by name, ticked
+      await line.getByRole('button', { name: texts.chooseSubprojects }).click()
+      let picker = line.locator('.picker')
+      let boxes = picker.locator('input[type="checkbox"]')
+      await expect(boxes).toHaveCount(of, { timeout: 30_000 })
+      await expect(picker).toContainText(`${texts.inTheGis} — ${project!.name}`)
+      await expect(
+        picker.locator('input[type="checkbox"]:checked'),
+      ).toHaveCount(of)
+      for (const { name } of listed) await expect(picker).toContainText(name)
+      await expect(picker).toContainText(texts.chosenOf(of, of))
+      await expect(picker).toContainText(texts.choiceWhat)
+      await page.screenshot({
+        path: test.info().outputPath('window-working-set.png'),
+        fullPage: true,
+      })
+
+      // one by one: one that has a layer stays, the others go
+      for (let at = 0; at < of; at += 1) {
+        if (at !== keptAt) await boxes.nth(at).uncheck()
+      }
+      await expect(picker).toContainText(texts.chosenOf(1, of))
+      await picker
+        .getByRole('button', { name: texts.apply, exact: true })
+        .click()
+      // said what it came to — and a GIS sees what the card says
+      await expect(page.locator('.notice')).toHaveText(
+        new RegExp(
+          `^1 of ${of} subprojects in the GIS — [1-9][0-9]* layers? left\\.$`,
+        ),
+        { timeout: 30_000 },
+      )
+      await expect(line).toContainText(
+        `(${texts.projectCounts(of, project!.places, 1)})`,
+      )
+      const reduced = await viewsNow()
+      expect(reduced.length).toBeLessThan(whole)
+      expect(await layersOfProject()).toBeGreaterThan(0)
+      expect((await overviewOf(page)).layers.map(({ name }) => name)).toEqual(
+        reduced,
+      )
+      // the rows are all there still
+      const { rows: rowsNow } = await gis.query<{ n: number }>(
+        `SELECT count(*)::int AS n FROM subprojects WHERE project_id = $1::uuid`,
+        [project!.id],
+      )
+      expect(rowsNow[0]!.n).toBe(of)
+
+      // names pasted, the way for a species list: all of them — one written
+      // otherwise —, and one found by none
+      await line.getByRole('button', { name: texts.chooseSubprojects }).click()
+      picker = line.locator('.picker')
+      boxes = picker.locator('input[type="checkbox"]')
+      await expect(
+        picker.locator('input[type="checkbox"]:checked'),
+      ).toHaveCount(1, { timeout: 30_000 })
+      await picker
+        .locator('textarea')
+        .fill(
+          [
+            ...listed.map(({ name }, at) =>
+              at === 0 ? `  ${name.toUpperCase()} ` : name,
+            ),
+            'No such subproject',
+          ].join('\n'),
+        )
+      await picker.getByRole('button', { name: texts.chooseThem }).click()
+      await expect(picker).toContainText(
+        texts.pasted(of, ['No such subproject']),
+      )
+      await page.screenshot({
+        path: test.info().outputPath('window-working-set-pasted.png'),
+        fullPage: true,
+      })
+      await expect(picker).toContainText(texts.chosenOf(of, of))
+      await picker
+        .getByRole('button', { name: texts.apply, exact: true })
+        .click()
+      await expect(page.locator('.notice')).toHaveText(
+        texts.choiceMade({
+          chosen: null,
+          of,
+          dropped: 0,
+          created: whole - reduced.length,
+        }),
+        { timeout: 30_000 },
+      )
+      await expect(line).toContainText(
+        `(${texts.projectCounts(of, project!.places, null)})`,
+      )
+      expect(await viewsNow()).toHaveLength(whole)
+
+      // none is a choice too — and it outlives the agent
+      await line.getByRole('button', { name: texts.chooseSubprojects }).click()
+      picker = line.locator('.picker')
+      await expect(
+        picker.locator('input[type="checkbox"]:checked'),
+      ).toHaveCount(of, { timeout: 30_000 })
+      await picker.getByRole('button', { name: texts.chooseNone }).click()
+      await expect(picker).toContainText(texts.chosenOf(0, of))
+      await picker
+        .getByRole('button', { name: texts.apply, exact: true })
+        .click()
+      await expect(page.locator('.notice')).toHaveText(
+        texts.choiceMade({ chosen: 0, of, dropped: own, created: 0 }),
+        { timeout: 30_000 },
+      )
+      await expect(line).toContainText(
+        `(${texts.projectCounts(of, project!.places, 0)})`,
+      )
+      expect(await layersOfProject()).toBe(0)
+      expect(await viewsNow()).toHaveLength(whole - own)
+      await gis!.end()
+      gis = null
+
+      // a search that finds nothing says so, and one that finds says how many —
+      // and a cancelled choice changes nothing
+      await line.getByRole('button', { name: texts.chooseSubprojects }).click()
+      picker = line.locator('.picker')
+      await picker.locator('input[type="search"]').fill('No such subproject')
+      await expect(picker).toContainText(texts.noneFound)
+      const searched = listed[0]!.name
+      const found = listed.filter(({ name }) =>
+        name.toLowerCase().includes(searched.toLowerCase()),
+      ).length
+      await picker.locator('input[type="search"]').fill(searched)
+      await expect(picker).toContainText(texts.chooseFound(found))
+      await expect(boxes).toHaveCount(found)
+      await picker
+        .getByRole('button', { name: texts.cancel, exact: true })
+        .click()
+      await expect(picker).toHaveCount(0)
+      await expect(line).toContainText(
+        `(${texts.projectCounts(of, project!.places, 0)})`,
+      )
+
+      // the agent started anew: the choice is where the data is, and outlives it
+      const pidBefore = (await viewOf(page)).supervisor.status!.pid
+      await page.getByRole('button', { name: 'Restart agent' }).click()
+      await expect
+        .poll(
+          async () => {
+            const status = (await viewOf(page)).supervisor.status
+            return (
+              status !== null &&
+              status.pid !== pidBefore &&
+              status.sync.upToDate
+            )
+          },
+          { timeout: 180_000 },
+        )
+        .toBe(true)
+      await expect(line).toContainText(
+        `(${texts.projectCounts(of, project!.places, 0)})`,
+        { timeout: 60_000 },
+      )
+
+      // whole again: every layer comes back
+      await line.getByRole('button', { name: texts.chooseSubprojects }).click()
+      picker = line.locator('.picker')
+      await expect(
+        picker.locator('input[type="checkbox"]:checked'),
+      ).toHaveCount(0, { timeout: 30_000 })
+      await picker.getByRole('button', { name: texts.chooseAll }).click()
+      await expect(picker).toContainText(texts.chosenOf(of, of))
+      await picker
+        .getByRole('button', { name: texts.apply, exact: true })
+        .click()
+      await expect(page.locator('.notice')).toHaveText(
+        texts.choiceMade({ chosen: null, of, dropped: 0, created: own }),
+        { timeout: 30_000 },
+      )
+      await expect(line).toContainText(
+        `(${texts.projectCounts(of, project!.places, null)})`,
+      )
+      // a GIS sees every layer again, as it saw them at first
+      gis = new Client({
+        connectionString: `postgresql://postgres:postgres@127.0.0.1:${
+          (await viewOf(page)).supervisor.status!.port
+        }/postgres`,
+      })
+      await gis.connect()
+      const { rows: viewsAgain } = await gis!.query<{ view: string }>(
+        `SELECT c.relname AS view FROM pg_class c
+         JOIN pg_namespace n ON n.oid = c.relnamespace
+         WHERE n.nspname = 'gis' AND c.relkind = 'v'
+           AND c.relname <> 'field_columns' ORDER BY 1`,
+      )
+      await gis!.end()
+      gis = null
+      expect(viewsAgain.map(({ view }) => view)).toEqual(
+        before.layers.map(({ name }) => name).sort(),
+      )
+
+      await page.getByRole('button', { name: 'Sign out', exact: true }).click()
+      await expect(state).toHaveText('Signed out')
+      await quitShell(shell)
+    } finally {
+      // a connection left open would be cut by the shell's end, and say so
+      // louder than what went wrong
+      await gis?.end().catch(() => undefined)
       await revokeDevice(seen)
       await app.close().catch(() => undefined)
       await rm(scratch, { recursive: true, force: true })

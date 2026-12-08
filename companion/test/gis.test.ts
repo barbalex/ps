@@ -224,6 +224,34 @@ describe('the gis views', () => {
     ]).toEqual(before)
     expect(await db.transaction((tx) => syncFieldViews(tx))).toEqual(NOTHING)
   })
+
+  it('adds the working set’s tables and its function over a database companion 0.1.4 made — and leaves every view as it is', async () => {
+    // as 0.1.4 left it (companion-v0.1.4): no working set, every project whole
+    await db.exec(`
+      DROP FUNCTION ps_gis.in_working_set(uuid, uuid);
+      DROP TABLE ps_gis.chosen_subprojects;
+      DROP TABLE ps_gis.reduced_projects;
+    `)
+    const before = [
+      await oidOf(db, 'ps_gis', 'places_current'),
+      await oidOf(db, 'gis', views.placesPoints),
+    ]
+    await applyGisSchema(db)
+    const { rows } = await db.query(
+      `SELECT ps_gis.in_working_set('${ids.project}'::uuid, '${ids.subproject}'::uuid) AS offered,
+         to_regclass('ps_gis.reduced_projects')::text IS NOT NULL AS reduced_there,
+         to_regclass('ps_gis.chosen_subprojects')::text IS NOT NULL AS chosen_there`,
+    )
+    expect(rows).toEqual([
+      { offered: true, reduced_there: true, chosen_there: true },
+    ])
+    // the same views, not ones made anew: a round finds nothing to do
+    expect([
+      await oidOf(db, 'ps_gis', 'places_current'),
+      await oidOf(db, 'gis', views.placesPoints),
+    ]).toEqual(before)
+    expect(await db.transaction((tx) => syncFieldViews(tx))).toEqual(NOTHING)
+  })
 })
 
 /**

@@ -1,11 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type {
+  Chosen,
   DataReport,
   Diagnostics,
   KeptEdit,
   KeptEdits,
   Overview,
+  SubprojectView,
 } from '../../src/agent/protocol.ts'
 import { createApp, type AppDeps } from '../../src/main/app.ts'
 import type { CompanionView } from '../../src/main/bridge.ts'
@@ -40,13 +42,14 @@ const info = {
 }
 
 const AN_EDIT = 'a50b4c1e-0000-7000-8000-000000000001'
+const ANOTHER = 'a50b4c1e-0000-7000-8000-000000000002'
 const DATA_DIR = '/home/me/.ps-companion'
 
 /** what the agent says of the data directory in its one run over it */
 const report: DataReport = {
   present: true,
   bytes: 318,
-  projects: [{ id: 'p1', name: 'A project', subprojects: 1, places: 3 }],
+  projects: [{ id: 'p1', name: 'A project', subprojects: 1, places: 3, chosen: null }],
   edits: [],
   layers: [],
   owner: {
@@ -61,7 +64,7 @@ const report: DataReport = {
 const overview: Overview = {
   present: true,
   bytes: 318,
-  projects: [{ id: 'p1', name: 'A project', subprojects: 1, places: 3 }],
+  projects: [{ id: 'p1', name: 'A project', subprojects: 1, places: 3, chosen: null }],
   edits: [],
   layers: [],
 }
@@ -93,6 +96,7 @@ const known: Diagnostics = {
   errors: { refused: quiet, apply: quiet, timeout: quiet, other: quiet },
   rows: [],
   edits: { pending: 0, sent: 0, rejected: 0 },
+  workingSet: [],
 }
 
 /** the waiting edits as the agent lists them for a file */
@@ -458,6 +462,35 @@ describe('the companion as an application', () => {
     ])
     last().answer(1, true)
     await expect(discarding).resolves.toBeUndefined()
+    expect(removal.remove).not.toHaveBeenCalled()
+  })
+
+  it('has the agent list a project’s subprojects, and choose them for the GIS — by their ids', async () => {
+    const { app, last, removal } = harness()
+    app.start()
+    await settled()
+
+    const listed: SubprojectView[] = [
+      { id: ANOTHER, name: 'Abies alba Mill.', places: 12, inGis: true },
+    ]
+    const listing = app.bridge.subprojects(AN_EDIT)
+    expect(last().sent).toEqual([
+      { id: 1, command: 'subprojectsOf', projectId: AN_EDIT },
+    ])
+    last().say({ id: 1, ok: true, result: listed })
+    await expect(listing).resolves.toBe(listed)
+
+    const chosen: Chosen = { chosen: 1, dropped: 5, created: 0 }
+    const choosing = app.bridge.chooseSubprojects(AN_EDIT, [ANOTHER])
+    expect(last().sent.at(-1)).toEqual({
+      id: 2,
+      command: 'chooseSubprojects',
+      projectId: AN_EDIT,
+      subprojectIds: [ANOTHER],
+    })
+    last().say({ id: 2, ok: true, result: chosen })
+    await expect(choosing).resolves.toBe(chosen)
+    // the data stays: removing it is the window's own choice
     expect(removal.remove).not.toHaveBeenCalled()
   })
 

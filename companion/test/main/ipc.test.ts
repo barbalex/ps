@@ -13,10 +13,12 @@ import type { SupervisorView } from '../../src/main/supervisor.ts'
 
 // The window's calls: every one of them is one fixed thing, none takes
 // anything from the window but a number of lines, the id of an edit it was
-// shown, or a yes or no — and none is answered to a page that is not the
-// companion's own.
+// shown, a yes or no — or a project's id and the subprojects chosen for the
+// GIS — and none is answered to a page that is not the companion's own.
 
 const AN_EDIT = 'a50b4c1e-0000-7000-8000-000000000001'
+const ANOTHER = 'a50b4c1e-0000-7000-8000-000000000002'
+const A_PROJECT = 'a50b4c1e-0000-7000-8000-0000000000a1'
 const aReport: DataReport = {
   present: true,
   bytes: 318,
@@ -83,6 +85,12 @@ const harness = () => {
       path: '/home/me/kept.json',
     })),
     bringEdits: vi.fn(async () => ({ kept: 2, broken: 0 })),
+    subprojects: vi.fn(async () => []),
+    chooseSubprojects: vi.fn(async () => ({
+      chosen: 2,
+      dropped: 5,
+      created: 0,
+    })),
     startWithComputer: vi.fn(async () => undefined),
     discardEdit: vi.fn(async () => undefined),
     removeData: vi.fn(async () => undefined),
@@ -103,7 +111,7 @@ describe('the window’s calls', () => {
   it('are the allowlist, and no channel beside it', () => {
     const { handlers } = harness()
     expect([...handlers.keys()].sort()).toEqual(Object.values(CHANNELS).sort())
-    expect(Object.values(CHANNELS)).toHaveLength(17)
+    expect(Object.values(CHANNELS)).toHaveLength(19)
     for (const channel of Object.values(CHANNELS)) {
       expect(channel.startsWith('companion:')).toBe(true)
     }
@@ -121,6 +129,8 @@ describe('the window’s calls', () => {
       diagnostics: 'companion:diagnostics',
       keepEdits: 'companion:keep-edits',
       bringEdits: 'companion:bring-edits',
+      subprojects: 'companion:subprojects',
+      chooseSubprojects: 'companion:choose-subprojects',
       startWithComputer: 'companion:start-with-computer',
       discardEdit: 'companion:discard-edit',
       removeData: 'companion:remove-data',
@@ -299,5 +309,73 @@ describe('the window’s calls', () => {
       )
     }
     expect(bridge.startWithComputer).toHaveBeenCalledTimes(2)
+  })
+
+  // the working set: which of a project's subprojects the GIS offers
+  it('take a project’s id for its subprojects — and nothing else', async () => {
+    const { bridge, own, handler } = harness()
+    expect(await handler(CHANNELS.subprojects)(own, A_PROJECT)).toEqual([])
+    expect(vi.mocked(bridge.subprojects).mock.calls).toEqual([[A_PROJECT]])
+
+    for (const notAProject of [
+      '',
+      'Test Project',
+      42,
+      null,
+      undefined,
+      [A_PROJECT],
+      { id: A_PROJECT },
+    ]) {
+      await expect(
+        handler(CHANNELS.subprojects)(own, notAProject),
+      ).rejects.toThrow('the id of a project')
+    }
+    expect(bridge.subprojects).toHaveBeenCalledTimes(1)
+  })
+
+  it('take a project’s id and the ids of the subprojects chosen — or null for all — and nothing else', async () => {
+    const { bridge, own, handler } = harness()
+    const chosen = { chosen: 2, dropped: 5, created: 0 }
+    expect(
+      await handler(CHANNELS.chooseSubprojects)(own, A_PROJECT, [
+        AN_EDIT,
+        ANOTHER,
+      ]),
+    ).toEqual(chosen)
+    // null: every subproject, the project whole again; an empty list: none
+    expect(
+      await handler(CHANNELS.chooseSubprojects)(own, A_PROJECT, null),
+    ).toEqual(chosen)
+    expect(
+      await handler(CHANNELS.chooseSubprojects)(own, A_PROJECT, []),
+    ).toEqual(chosen)
+    expect(vi.mocked(bridge.chooseSubprojects).mock.calls).toEqual([
+      [A_PROJECT, [AN_EDIT, ANOTHER]],
+      [A_PROJECT, null],
+      [A_PROJECT, []],
+    ])
+
+    for (const notAProject of ['Test Project', 42, null, undefined]) {
+      await expect(
+        handler(CHANNELS.chooseSubprojects)(own, notAProject, null),
+      ).rejects.toThrow('the id of a project')
+    }
+    for (const notIds of [
+      undefined,
+      'all',
+      42,
+      {},
+      [AN_EDIT, 'no-uuid'],
+      [42],
+      [null],
+      [AN_EDIT, null],
+    ]) {
+      await expect(
+        handler(CHANNELS.chooseSubprojects)(own, A_PROJECT, notIds),
+      ).rejects.toThrow(
+        'the ids of the subprojects chosen — or null for all of them',
+      )
+    }
+    expect(bridge.chooseSubprojects).toHaveBeenCalledTimes(3)
   })
 })

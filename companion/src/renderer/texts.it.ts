@@ -1,5 +1,5 @@
 import type { EditTable } from '../agent/protocol.ts'
-import { GIS_SCHEMA } from './format.ts'
+import { GIS_SCHEMA, layersDone, saidLayers } from './format.ts'
 import { TESTERS_GUIDES } from './guides.ts'
 import type { Texts } from './texts.ts'
 
@@ -114,8 +114,15 @@ export const it: Texts = {
   localDataHolds: (size: string, projects: number, places: number) =>
     `${size} su questo computer — ${it.projects(projects)}, ${it.places(places)}`,
   dataOf: (whose: string) => `Questi sono i dati di ${whose}.`,
-  projectCounts: (subprojects: number, places: number) =>
-    `${it.subprojects(subprojects)}, ${it.places(places)}`,
+  projectCounts: (subprojects: number, places: number, chosen: number | null) =>
+    [
+      it.subprojects(subprojects),
+      it.places(places),
+      // quanti di questi il GIS offre (l’insieme di lavoro) — niente da scegliere dove un progetto non ne ha
+      ...(subprojects === 0 ?
+        []
+      : [chosen === null ? it.allInGis : it.chosenInGis(chosen, subprojects)]),
+    ].join(', '),
   removeData: 'Rimuovi i dati locali…',
   removeAsk: (whose: string | null) =>
     `${whose === null ? 'I dati locali' : `I dati di ${whose}`} vengono rimossi da questo computer: ogni progetto e ogni luogo, e le modifiche che il server non ha ancora accettato.`,
@@ -136,6 +143,57 @@ export const it: Texts = {
     signedIn ?
       'Per conservarle in un file, avvia prima l’agente.'
     : 'Per conservarle in un file, accedi prima.',
+
+  /** l’insieme di lavoro: quali sottoprogetti di un progetto il GIS offre (agent/workingSet.ts) — in apflora un sottoprogetto è una specie. Nulla viene scaricato di meno: le righe restano, i layer sono meno */
+  allInGis: 'tutti nel GIS',
+  chosenInGis: (chosen: number, of: number) => `${chosen} di ${of} nel GIS`,
+  /** il pulsante accanto a un progetto nella carta dei dati locali, dove un agente serve */
+  chooseSubprojects: 'Scegli i sottoprogetti…',
+  /** cosa significa una scelta: detto nella selezione, sotto quanto incollato */
+  choiceWhat:
+    'Il GIS offre solo i layer dei sottoprogetti scelti. I layer degli altri lo lasciano — un progetto QGIS che li ha salvati li perde finché non vengono scelti di nuovo. Nulla viene cancellato e le modifiche vengono inviate comunque.',
+  /** la selezione dei sottoprogetti di un progetto (SubprojectPicker.tsx) */
+  readingSubprojects: 'Lettura dei sottoprogetti…',
+  inTheGis: 'Sottoprogetti nel GIS',
+  search: 'Cerca per nome',
+  noneFound: 'Nessun sottoprogetto di questo progetto si chiama così.',
+  chooseAll: 'Tutti',
+  chooseNone: 'Nessuno',
+  /** …di quelli che la ricerca elenca */
+  chooseFound: (count: number) => `Scegli i ${count} trovati`,
+  /** la via per una lista di nomi — una lista di specie: incollata, uno per riga, ognuno riconosciuto sul nome intero */
+  pasteNames: 'Incolla dei nomi, uno per riga',
+  chooseThem: 'Sceglierli',
+  pasted: (found: number, notFound: string[]) =>
+    [
+      `${found} sottoprogett${found === 1 ? 'o scelto' : 'i scelti'}.`,
+      notFound.length === 0 ?
+        null
+      : `${notFound.length === 1 ? 'Non trovato' : 'Non trovati'}: ${notFound.join(', ')}.`,
+    ]
+      .filter((part) => part !== null)
+      .join(' '),
+  chosenOf: (chosen: number, of: number) =>
+    `${chosen} di ${of} scelt${chosen === 1 ? 'o' : 'i'}`,
+  apply: 'Applica',
+  cancel: 'Annulla',
+  /** cosa è venuto da una scelta — l’avviso appena è fatta */
+  choiceMade: (what: {
+    chosen: number | null
+    of: number
+    dropped: number
+    created: number
+  }) =>
+    what.chosen === null ?
+      `Ogni sottoprogetto del progetto è di nuovo nel GIS${what.created === 0 ? '' : ` — ${layersDone(what.created, 'layer fatto', 'layer fatti')}`}.`
+    : `${what.chosen} di ${what.of} sottoprogetti nel GIS${saidLayers([
+        what.dropped === 0 ?
+          null
+        : layersDone(what.dropped, 'layer tolto', 'layer tolti'),
+        what.created === 0 ?
+          null
+        : layersDone(what.created, 'layer fatto', 'layer fatti'),
+      ])}.`,
 
   connections: 'Connessioni',
   inUse: (active: number, max: number, queued: number) =>

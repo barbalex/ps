@@ -192,6 +192,19 @@ export type Command =
   /** a file of kept edits' text: its edits are brought back */
   | { id: number; command: 'importEdits'; text: string }
   | { id: number; command: 'discardEdits'; ids: string[] }
+  /** a project’s subprojects by name, and whether the GIS offers each (workingSet.ts) */
+  | { id: number; command: 'subprojectsOf'; projectId: string }
+  /**
+   * The subprojects of a project the GIS offers from now on — null: all of
+   * them. Written, and the layers brought in line, in one transaction
+   * (workingSet.ts).
+   */
+  | {
+      id: number
+      command: 'chooseSubprojects'
+      projectId: string
+      subprojectIds: string[] | null
+    }
 
 /** the tables an edit of a geometry is of, and its states (edits.ts) — as the window names them */
 export type EditTable = 'projects' | 'places' | 'actions' | 'checks'
@@ -213,12 +226,39 @@ export type EditView = {
   geojson: string
 }
 
-/** a project of the local data, with how much of it is there */
+/** a project of the local data, with how much of it is there — and how much of it the GIS offers */
 export type ProjectView = {
   id: string
   name: string
   subprojects: number
   places: number
+  /**
+   * How many of its subprojects the GIS offers — null where the project is
+   * not reduced, and every one is offered (the working set, workingSet.ts).
+   */
+  chosen: number | null
+}
+
+/**
+ * A subproject of a project as the working set’s choice lists it
+ * (workingSet.ts): by its name — in apflora a species —, with how many places
+ * are its own, and whether the GIS offers it.
+ */
+export type SubprojectView = {
+  id: string
+  name: string
+  places: number
+  /** the GIS offers it: the project is not reduced, or the subproject is chosen */
+  inGis: boolean
+}
+
+/** what choosing a project’s subprojects came to */
+export type Chosen = {
+  /** how many of the project’s subprojects the GIS offers now — null where it is whole again */
+  chosen: number | null
+  /** how many views went with the choice, and how many were made — the round that followed it */
+  dropped: number
+  created: number
 }
 
 /** a layer a GIS can load: a view of the gis schema, keyed as it says (fieldViews.ts) */
@@ -278,6 +318,13 @@ export type Diagnostics = {
   /** the rows of every table a shape delivers */
   rows: { table: string; rows: number }[]
   edits: { pending: number; sent: number; rejected: number }
+  /**
+   * The projects of the working set that are reduced — each with how many of
+   * its subprojects the GIS offers: who reads a report must not look for the
+   * layers that were chosen away (workingSet.ts). No name comes with it: a
+   * report repeats none (src/main/diagnostics.ts).
+   */
+  workingSet: { chosen: number; subprojects: number }[]
 }
 
 const kinds: readonly ErrorKind[] = ['refused', 'apply', 'timeout', 'other']
@@ -293,7 +340,8 @@ export const isDiagnostics = (value: unknown): value is Diagnostics => {
     !is.textOrNull(value.lastAppliedAt) ||
     !is.object(value.errors) ||
     !Array.isArray(value.rows) ||
-    !is.object(value.edits)
+    !is.object(value.edits) ||
+    !Array.isArray(value.workingSet)
   ) {
     return false
   }
@@ -320,6 +368,15 @@ export const isDiagnostics = (value: unknown): value is Diagnostics => {
       return false
     }
   }
+  for (const project of value.workingSet) {
+    if (
+      !is.object(project) ||
+      !isWhole(project.chosen) ||
+      !isWhole(project.subprojects)
+    ) {
+      return false
+    }
+  }
   const { errors, edits } = value
   return (
     kinds.every((kind) => isErrorCount(errors[kind])) &&
@@ -331,6 +388,9 @@ export const isDiagnostics = (value: unknown): value is Diagnostics => {
 
 /** the most text an importEdits carries — a file of kept edits' —, in bytes */
 export const MAX_KEPT_BYTES = 64 * 1024 * 1024
+
+/** the most subprojects one chooseSubprojects names — apflora has 586 species in one project */
+export const MAX_CHOSEN_SUBPROJECTS = 5_000
 
 /** one waiting edit, as a file of kept edits holds it (keptEdits.ts) */
 export type KeptEdit = {
@@ -438,12 +498,24 @@ const commands = new Set([
   'exportEdits',
   'importEdits',
   'discardEdits',
+  'subprojectsOf',
+  'chooseSubprojects',
 ])
 
-/** the id of an edit: a uuid, as the outbox gives one */
-export const isEditId = (value: unknown): value is string =>
+/** an id as the app gives one: a uuid */
+export const isUuid = (value: unknown): value is string =>
   typeof value === 'string' &&
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)
+
+/** the id of an edit: a uuid, as the outbox gives one */
+export const isEditId = isUuid
+
+/** what chooseSubprojects names: null — all the project's subprojects — or uuids, at most MAX_CHOSEN_SUBPROJECTS; the main process checks what the window sends against it too (src/main/ipc.ts) */
+export const isSubprojectIds = (value: unknown): value is string[] | null =>
+  value === null ||
+  (Array.isArray(value) &&
+    value.length <= MAX_CHOSEN_SUBPROJECTS &&
+    value.every(isUuid))
 
 export const isEditIds = (value: unknown): value is string[] =>
   Array.isArray(value) &&
@@ -486,7 +558,8 @@ export const isOverview = (value: unknown): value is Overview => {
       !is.text(project.id) ||
       !is.text(project.name) ||
       !is.number(project.subprojects) ||
-      !is.number(project.places)
+      !is.number(project.places) ||
+      !(project.chosen === null || isWhole(project.chosen))
     ) {
       return false
     }
@@ -509,6 +582,30 @@ export const isOverview = (value: unknown): value is Overview => {
   }
   return true
 }
+
+/** whether a value is a project’s subprojects as the agent answers subprojectsOf — an empty list is one */
+export const isSubprojects = (value: unknown): value is SubprojectView[] => {
+  if (!Array.isArray(value)) return false
+  for (const subproject of value) {
+    if (
+      !is.object(subproject) ||
+      !isUuid(subproject.id) ||
+      !is.text(subproject.name) ||
+      !isWhole(subproject.places) ||
+      !is.boolean(subproject.inGis)
+    ) {
+      return false
+    }
+  }
+  return true
+}
+
+/** whether a value is what the agent answers to chooseSubprojects */
+export const isChosen = (value: unknown): value is Chosen =>
+  is.object(value) &&
+  (value.chosen === null || isWhole(value.chosen)) &&
+  isWhole(value.dropped) &&
+  isWhole(value.created)
 
 /** whether a value is what the one run over a data directory reports (localData.ts) */
 export const isDataReport = (value: unknown): value is DataReport => {
@@ -575,19 +672,40 @@ export const tellOf = (
 /**
  * Reads a command off the channel. Throws on anything else — a message that
  * is no object, one without a whole number for its id, a command that is not
- * one of the nine, one that names no edit to discard, one that brings no
- * text. The caller answers with the id where there is one.
+ * one of the eleven, one that names no edit to discard, one that brings no
+ * text, one that names a project by anything but its uuid, or subprojects by
+ * anything but theirs. The caller answers with the id where there is one.
  */
 export const parseCommand = (value: unknown): Command => {
   if (typeof value !== 'object' || value === null) {
     throw new Error(`a message that is no command: ${say(value)}`)
   }
-  const { id, command, ids, text } = value as Record<string, unknown>
+  const { id, command, ids, text, projectId, subprojectIds } = value as Record<
+    string,
+    unknown
+  >
   if (typeof id !== 'number' || !Number.isInteger(id)) {
     throw new Error(`a command without an id: ${say(value)}`)
   }
   if (typeof command !== 'string' || !commands.has(command)) {
     throw new Error(`unknown command: ${say(command)}`)
+  }
+  if (command === 'subprojectsOf' || command === 'chooseSubprojects') {
+    if (!isUuid(projectId)) {
+      throw new Error(`${command} names the project by its id: a uuid`)
+    }
+    if (command === 'subprojectsOf') return { id, command, projectId }
+    if (!isSubprojectIds(subprojectIds)) {
+      throw new Error(
+        `${command} names the subprojects by their id — uuids, at most ${MAX_CHOSEN_SUBPROJECTS} — or gives null for all of them`,
+      )
+    }
+    return {
+      id,
+      command,
+      projectId,
+      subprojectIds: subprojectIds === null ? null : [...subprojectIds],
+    }
   }
   if (command === 'importEdits') {
     // the text, and nothing beside it: the agent reads no file

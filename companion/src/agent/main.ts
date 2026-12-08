@@ -63,6 +63,10 @@ import type { AgentStatus, DataReport, ToParent } from './protocol.ts'
 import { claimOwnership } from './ownership.ts'
 import { reconcileScope, type Pruned } from './scope.ts'
 import { startSync, type SyncOptions } from './sync.ts'
+import {
+  chooseSubprojects as chosenWith,
+  subprojectsOf as subprojectsIn,
+} from './workingSet.ts'
 
 const args = process.argv.slice(2)
 const has = (name: string) => args.includes(name)
@@ -501,6 +505,30 @@ const run = async (control: Control | null) => {
         const gone = await db.transaction((tx) => discardEditsOf(tx, ids))
         if (gone > 0) log(`${gone} refused edit(s) discarded from the window`)
       }
+      // the working set (workingSet.ts): the subprojects read through the
+      // gate like the overview; a choice is written and the layers brought in
+      // line in one transaction of the agent's — not under the overview's
+      // limit, for a choice that is written must not be answered as refused
+      const subprojectsOf = (projectId: string) =>
+        withinLimit(() =>
+          db.transaction((tx) => subprojectsIn(tx, projectId)),
+        )
+      const chooseSubprojects = async (
+        projectId: string,
+        ids: string[] | null,
+      ) => {
+        // a round that is under way ends first: the choice's follows it
+        await inFlight
+        const chosen = await chosenWith(db, projectId, ids)
+        log(
+          `working set: ${
+            chosen.chosen === null ?
+              'every subproject in the GIS again'
+            : `${chosen.chosen} subproject(s) in the GIS`
+          } — ${chosen.dropped} view(s) dropped, ${chosen.created} created`,
+        )
+        return chosen
+      }
       control?.serve({
         status: statusNow,
         pause,
@@ -511,6 +539,8 @@ const run = async (control: Control | null) => {
         exportEdits,
         importEdits,
         discardEdits,
+        subprojectsOf,
+        chooseSubprojects,
       })
       void tick()
 
@@ -529,11 +559,16 @@ const run = async (control: Control | null) => {
   if (diedSignedOut !== null) throw new SignedOut(diedSignedOut)
 }
 
+// more views than this at once — a working set chosen, or widened: then the
+// count is said, and not every name
+const MANY_VIEWS = 20
+
 // the typed views change when the app's fields do, and when its projects and
 // levels do; on most rounds they do not
 function logFieldViews(change: FieldViewsChange) {
   const say = (verb: string, views: string[]) => {
-    if (views.length > 0) log(`${views.join(', ')} ${verb}`)
+    if (views.length > MANY_VIEWS) log(`${views.length} views ${verb}`)
+    else if (views.length > 0) log(`${views.join(', ')} ${verb}`)
   }
   say('created', change.created)
   say('gained columns', change.extended)

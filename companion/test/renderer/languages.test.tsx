@@ -131,7 +131,13 @@ describe('every word, in every language', () => {
     startWithComputerHow: [true],
     localDataHolds: ['1.2 MB', 2, 3],
     dataOf: ['someone-else@example.com'],
-    projectCounts: [2, 3],
+    // how many of its subprojects the GIS offers: null — the project is whole
+    projectCounts: [2, 3, null],
+    chosenInGis: [1, 2],
+    chooseFound: [3],
+    pasted: [2, ['A name', 'Another name']],
+    chosenOf: [1, 3],
+    choiceMade: [{ chosen: 1, of: 3, dropped: 2, created: 0 }],
     removeAsk: ['someone-else@example.com'],
     removeLoses: [2],
     removeKeepHow: [true],
@@ -371,11 +377,128 @@ describe('every word, in every language', () => {
     expect(textsOf('de').localDataHolds('1 MB', 1, 2)).toBe(
       '1 MB auf diesem Computer — 1 Projekt, 2 Orte',
     )
-    expect(textsOf('de').projectCounts(1, 1)).toBe('1 Teilprojekt, 1 Ort')
+    expect(textsOf('de').projectCounts(1, 1, null)).toBe(
+      '1 Teilprojekt, 1 Ort, alle im GIS',
+    )
     expect(textsOf('fr').localDataHolds('1 MB', 2, 1)).toBe(
       '1 MB sur cet ordinateur — 2 projets, 1 lieu',
     )
-    expect(textsOf('it').projectCounts(2, 2)).toBe('2 sottoprogetti, 2 luoghi')
+    expect(textsOf('it').projectCounts(2, 2, null)).toBe(
+      '2 sottoprogetti, 2 luoghi, tutti nel GIS',
+    )
+  })
+
+  // the working set (agent/workingSet.ts): what the card says of it, what
+  // pasted names came to, and what a choice came to
+  it('says of the working set, in every language, how many are offered and what a choice came to', () => {
+    for (const language of ['en', ...others] as const) {
+      const of = textsOf(language)
+      // nothing said of it where a project has no subproject
+      expect(of.projectCounts(0, 0, null), language).toBe(
+        of.projectCounts(0, 0, 1),
+      )
+      expect(of.projectCounts(2, 3, null), language).toContain('2 ')
+      expect(of.projectCounts(2, 3, 1), language).toContain('1 ')
+      expect(of.projectCounts(2, 3, null), language).not.toBe(
+        of.projectCounts(2, 3, 1),
+      )
+      // what was pasted: how many chosen, and the missed ones named where there were — by nothing where none was
+      expect(of.pasted(2, []), language).not.toContain(':')
+      expect(of.pasted(2, ['Fichte']), language).toContain(': Fichte.')
+      expect(of.pasted(1, []), language).not.toBe(of.pasted(2, []))
+      expect(of.chosenOf(1, 3), language).not.toBe(of.chosenOf(2, 3))
+      // what a choice came to: made whole again, reduced, and nothing that moved
+      const whole = of.choiceMade({
+        chosen: null,
+        of: 586,
+        dropped: 0,
+        created: 1100,
+      })
+      expect(whole, language).toContain('1100')
+      expect(
+        of.choiceMade({ chosen: null, of: 586, dropped: 0, created: 0 }),
+        language,
+      ).not.toBe(whole)
+      expect(
+        of.choiceMade({ chosen: 20, of: 586, dropped: 1, created: 2 }),
+        language,
+      ).toContain('1 ')
+      expect(
+        of.choiceMade({ chosen: 20, of: 586, dropped: 0, created: 0 }),
+        language,
+      ).not.toContain(' — ')
+      expect(
+        of.choiceMade({ chosen: 20, of: 586, dropped: 0, created: 0 }),
+        language,
+      ).toContain('20')
+    }
+    expect(en.projectCounts(2, 3, null)).toBe(
+      '2 subprojects, 3 places, all in the GIS',
+    )
+    expect(en.projectCounts(2, 3, 1)).toBe(
+      '2 subprojects, 3 places, 1 of 2 in the GIS',
+    )
+    expect(en.pasted(2, ['Fichte alba', 'Carex x'])).toBe(
+      '2 subprojects chosen. Not found: Fichte alba, Carex x.',
+    )
+    expect(
+      en.choiceMade({ chosen: 20, of: 586, dropped: 1100, created: 0 }),
+    ).toBe('20 of 586 subprojects in the GIS — 1100 layers left.')
+    expect(en.choiceMade({ chosen: 20, of: 586, dropped: 1, created: 2 })).toBe(
+      '20 of 586 subprojects in the GIS — 1 layer left, 2 layers made.',
+    )
+    expect(en.choiceMade({ chosen: 20, of: 586, dropped: 0, created: 0 })).toBe(
+      '20 of 586 subprojects in the GIS.',
+    )
+    expect(
+      en.choiceMade({ chosen: null, of: 586, dropped: 0, created: 1100 }),
+    ).toBe(
+      'Every subproject of the project is in the GIS again — 1100 layers made.',
+    )
+    expect(
+      en.choiceMade({ chosen: null, of: 586, dropped: 0, created: 0 }),
+    ).toBe('Every subproject of the project is in the GIS again.')
+    expect(
+      textsOf('de').choiceMade({ chosen: 20, of: 586, dropped: 1, created: 2 }),
+    ).toBe('20 von 586 Teilprojekten im GIS — 1 Layer weg, 2 Layer gemacht.')
+    expect(
+      textsOf('de').choiceMade({
+        chosen: null,
+        of: 586,
+        dropped: 0,
+        created: 1100,
+      }),
+    ).toBe(
+      'Jedes Teilprojekt des Projekts ist wieder im GIS — 1100 Layer gemacht.',
+    )
+    expect(
+      textsOf('fr').choiceMade({ chosen: 20, of: 586, dropped: 1, created: 2 }),
+    ).toBe(
+      '20 sur 586 sous-projets dans le SIG — 1 couche partie, 2 couches faites.',
+    )
+    expect(
+      textsOf('fr').choiceMade({
+        chosen: null,
+        of: 586,
+        dropped: 0,
+        created: 1100,
+      }),
+    ).toBe(
+      'Chaque sous-projet du projet est de nouveau dans le SIG — 1100 couches faites.',
+    )
+    expect(
+      textsOf('it').choiceMade({ chosen: 20, of: 586, dropped: 1, created: 2 }),
+    ).toBe('20 di 586 sottoprogetti nel GIS — 1 layer tolto, 2 layer fatti.')
+    expect(
+      textsOf('it').choiceMade({
+        chosen: null,
+        of: 586,
+        dropped: 0,
+        created: 1100,
+      }),
+    ).toBe(
+      'Ogni sottoprogetto del progetto è di nuovo nel GIS — 1100 layer fatti.',
+    )
   })
 
   it('follows the language spoken — and is English again when English is', () => {
@@ -718,11 +841,17 @@ describe('the window in German, French and Italian', () => {
             mine={false}
             signedIn
             canKeep
+            canChoose
+            picking={null}
+            subprojects={null}
             asking={false}
             busy={false}
             onAsk={() => undefined}
             onKeep={() => undefined}
             onKeepFile={() => undefined}
+            onPick={() => undefined}
+            onChoose={() => undefined}
+            onClosePicker={() => undefined}
             onRemove={() => undefined}
           />
           <StartUp
@@ -742,11 +871,17 @@ describe('the window in German, French and Italian', () => {
           mine={false}
           signedIn
           canKeep
+          canChoose={false}
+          picking={null}
+          subprojects={null}
           asking
           busy={false}
           onAsk={() => undefined}
           onKeep={() => undefined}
           onKeepFile={() => undefined}
+          onPick={() => undefined}
+          onChoose={() => undefined}
+          onClosePicker={() => undefined}
           onRemove={() => undefined}
         />,
       ),
@@ -754,6 +889,88 @@ describe('the window in German, French and Italian', () => {
     expect(asked).toContain(of.removeLoses(2))
     expect(asked).toContain(of.removeKeepFirst)
     expect(asked).not.toContain(of.removeKeepHow(true))
+    // the working set: the way to choose a project’s subprojects for the GIS,
+    // and its picker — said in that language
+    // …where a project has two subprojects at least to choose among
+    const twoSubprojects: DataReport = {
+      ...REPORT,
+      projects: [{ ...REPORT.projects[0]!, subprojects: 2 }],
+    }
+    expect(shown).not.toContain(of.chooseSubprojects)
+    expect(
+      words(
+        renderToStaticMarkup(
+          <LocalData
+            overview={twoSubprojects}
+            mine={false}
+            signedIn
+            canKeep
+            canChoose
+            picking={null}
+            subprojects={null}
+            asking={false}
+            busy={false}
+            onAsk={() => undefined}
+            onKeep={() => undefined}
+            onKeepFile={() => undefined}
+            onPick={() => undefined}
+            onChoose={() => undefined}
+            onClosePicker={() => undefined}
+            onRemove={() => undefined}
+          />,
+        ),
+      ),
+    ).toContain(of.chooseSubprojects)
+    expect(of.chooseSubprojects).not.toBe(en.chooseSubprojects)
+    const picked = words(
+      renderToStaticMarkup(
+        <LocalData
+          overview={REPORT}
+          mine={false}
+          signedIn
+          canKeep
+          canChoose
+          picking={REPORT.projects[0]!.id}
+          subprojects={[
+            {
+              id: 'a50b4c1e-0000-7000-8000-000000000001',
+              name: 'Abies alba Mill.',
+              places: 3,
+              inGis: true,
+            },
+            {
+              id: 'a50b4c1e-0000-7000-8000-000000000002',
+              name: 'Carex digitata',
+              places: 0,
+              inGis: false,
+            },
+          ]}
+          asking={false}
+          busy={false}
+          onAsk={() => undefined}
+          onKeep={() => undefined}
+          onKeepFile={() => undefined}
+          onPick={() => undefined}
+          onChoose={() => undefined}
+          onClosePicker={() => undefined}
+          onRemove={() => undefined}
+        />,
+      ),
+    )
+    for (const word of [
+      of.inTheGis,
+      of.chooseAll,
+      of.chooseNone,
+      of.chooseThem,
+      of.choiceWhat,
+      of.apply,
+      of.cancel,
+      of.chosenOf(1, 2),
+    ]) {
+      expect(picked).toContain(word)
+      expect(word).not.toBe('')
+    }
+    expect(of.choiceWhat).not.toBe(en.choiceWhat)
     // the switch for starting with the computer, and what it means
     expect(shown).toContain(of.startWithComputer)
     expect(shown).toContain(of.startWithComputerHow(true))
@@ -774,7 +991,7 @@ describe('the window in German, French and Italian', () => {
     expect(shown).toContain(of.localData)
     expect(shown).toContain(of.localDataHolds('318 B', 1, 3))
     expect(shown).toContain(of.dataOf('someone-else@example.com'))
-    expect(shown).toContain(`(${of.projectCounts(1, 3)})`)
+    expect(shown).toContain(`(${of.projectCounts(1, 3, null)})`)
     expect(shown).toContain(of.removeData)
   })
 })
@@ -783,7 +1000,9 @@ describe('the window in German, French and Italian', () => {
 const REPORT: DataReport = {
   present: true,
   bytes: 318,
-  projects: [{ id: 'p1', name: 'A project', subprojects: 1, places: 3 }],
+  projects: [
+    { id: 'p1', name: 'A project', subprojects: 1, places: 3, chosen: null },
+  ],
   edits: [],
   layers: [],
   owner: {

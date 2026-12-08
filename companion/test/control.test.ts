@@ -8,9 +8,11 @@ import {
 } from '../src/agent/control.ts'
 import type {
   BroughtBack,
+  Chosen,
   Diagnostics,
   KeptEdit,
   Overview,
+  SubprojectView,
   ToParent,
 } from '../src/agent/protocol.ts'
 import { aStatus } from './statusFixture.ts'
@@ -31,6 +33,7 @@ const noDiagnostics: Diagnostics = {
   errors: { refused: quiet, apply: quiet, timeout: quiet, other: quiet },
   rows: [],
   edits: { pending: 0, sent: 0, rejected: 0 },
+  workingSet: [],
 }
 
 /** a channel to a parent that notes everything it is told, and speaks to the agent when told to */
@@ -65,6 +68,8 @@ const agent = (changes: Partial<Handlers> = {}): Handlers => ({
     layers: [],
   })),
   discardEdits: vi.fn(),
+  subprojectsOf: vi.fn((): SubprojectView[] => []),
+  chooseSubprojects: vi.fn((): Chosen => ({ chosen: null, dropped: 0, created: 0 })),
   diagnostics: vi.fn((): Diagnostics => noDiagnostics),
   exportEdits: vi.fn((): KeptEdit[] => []),
   importEdits: vi.fn((): BroughtBack => ({ kept: 0, broken: 0 })),
@@ -107,7 +112,7 @@ describe('the agent on a channel', () => {
     const listed: Overview = {
       present: true,
       bytes: 318,
-      projects: [{ id: AN_EDIT, name: 'A project', subprojects: 0, places: 2 }],
+      projects: [{ id: AN_EDIT, name: 'A project', subprojects: 0, places: 2, chosen: null }],
       edits: [],
       layers: [],
     }
@@ -189,6 +194,69 @@ describe('the agent on a channel', () => {
 
     expect(own.diagnostics).toHaveBeenCalledTimes(1)
     expect(sent).toEqual([{ id: 1, ok: true, result: known }])
+  })
+
+  // the working set (workingSet.ts): a project's subprojects are listed, and
+  // a choice is answered with what it came to — once the layers are as chosen
+  it('answers a project’s subprojects, and a choice with what it came to', async () => {
+    const listed: SubprojectView[] = [
+      { id: AN_EDIT, name: 'Abies alba Mill.', places: 12, inGis: true },
+    ]
+    const chosen: Chosen = { chosen: 1, dropped: 1100, created: 0 }
+    const own = agent({
+      subprojectsOf: vi.fn(async () => listed),
+      chooseSubprojects: vi.fn(async () => chosen),
+    })
+    const { control, sent, tell } = channel()
+    control.serve(own)
+
+    tell({ id: 1, command: 'subprojectsOf', projectId: AN_EDIT })
+    tell({
+      id: 2,
+      command: 'chooseSubprojects',
+      projectId: AN_EDIT,
+      subprojectIds: [ANOTHER],
+    })
+    tell({ id: 3, command: 'chooseSubprojects', projectId: AN_EDIT, subprojectIds: null })
+    tell({ id: 4, command: 'subprojectsOf', projectId: 'Test Project' })
+    tell({ id: 5, command: 'chooseSubprojects', projectId: AN_EDIT, subprojectIds: 'all' })
+    await settled()
+
+    expect(own.subprojectsOf).toHaveBeenCalledTimes(1)
+    expect(own.subprojectsOf).toHaveBeenCalledWith(AN_EDIT)
+    expect(own.chooseSubprojects).toHaveBeenCalledTimes(2)
+    expect(own.chooseSubprojects).toHaveBeenNthCalledWith(1, AN_EDIT, [ANOTHER])
+    expect(own.chooseSubprojects).toHaveBeenNthCalledWith(2, AN_EDIT, null)
+    expect(
+      [...sent].sort((a, b) => ('id' in a && 'id' in b ? a.id - b.id : 0)),
+    ).toEqual([
+      { id: 1, ok: true, result: listed },
+      { id: 2, ok: true, result: chosen },
+      { id: 3, ok: true, result: chosen },
+      {
+        id: 4,
+        ok: false,
+        error: 'subprojectsOf names the project by its id: a uuid',
+      },
+      {
+        id: 5,
+        ok: false,
+        error:
+          'chooseSubprojects names the subprojects by their id — uuids, at most 5000 — or gives null for all of them',
+      },
+    ])
+
+    // a project the local data has not is said, as every failure is
+    own.chooseSubprojects = vi.fn(async () => {
+      throw new Error('the local data has no such project — it may not have arrived yet')
+    })
+    tell({ id: 6, command: 'chooseSubprojects', projectId: AN_EDIT, subprojectIds: null })
+    await settled()
+    expect(sent.find((message) => 'id' in message && message.id === 6)).toEqual({
+      id: 6,
+      ok: false,
+      error: 'the local data has no such project — it may not have arrived yet',
+    })
   })
 
   // keeping waiting edits in a file, and bringing them back (keptEdits.ts):

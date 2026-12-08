@@ -10,6 +10,7 @@ import {
   type Overview,
   type ProjectView,
 } from './protocol.ts'
+import { chosenOfProject, hasWorkingSet } from './workingSet.ts'
 
 /**
  * What the local data holds, for the window (local-postgis-sync-proposal.md,
@@ -46,8 +47,15 @@ export const layersOf = async (tx: Transaction): Promise<LayerView[]> => {
   return rows
 }
 
-/** the projects, each with its subprojects and its places — a place of the second level counts for the project its parent lies in */
+/**
+ * The projects, each with its subprojects and its places — a place of the
+ * second level counts for the project its parent lies in — and with how many
+ * of its subprojects the GIS offers (workingSet.ts): null where the project is
+ * whole.
+ */
 export const projectsOf = async (tx: Transaction): Promise<ProjectView[]> => {
+  // whether the working set's tables are there is asked first (workingSet.ts)
+  const chosen = chosenOfProject(await hasWorkingSet(tx))
   const { rows } = await tx.query<ProjectView>(`
     SELECT p.project_id::text AS id,
       COALESCE(NULLIF(p.label, ''), NULLIF(p.name, ''), p.project_id::text) AS name,
@@ -57,7 +65,8 @@ export const projectsOf = async (tx: Transaction): Promise<ProjectView[]> => {
         LEFT JOIN public.places parent ON parent.place_id = pl.parent_id
         JOIN public.subprojects s
           ON s.subproject_id = COALESCE(pl.subproject_id, parent.subproject_id)
-        WHERE s.project_id = p.project_id) AS places
+        WHERE s.project_id = p.project_id) AS places,
+      ${chosen} AS chosen
     FROM public.projects p
     ORDER BY name, id
   `)

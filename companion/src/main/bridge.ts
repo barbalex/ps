@@ -1,4 +1,9 @@
-import type { BroughtBack, DataReport } from '../agent/protocol.ts'
+import type {
+  BroughtBack,
+  Chosen,
+  DataReport,
+  SubprojectView,
+} from '../agent/protocol.ts'
 import type { IdentityState } from './identity.ts'
 import type { LogLine } from './logs.ts'
 import type { Language } from './state.ts'
@@ -9,11 +14,12 @@ import type { Release } from './update.ts'
  * What the window may ask of the main process — local-postgis-sync-proposal.md,
  * §6: "local IPC … and a narrow command allowlist". These channels are the
  * allowlist: each does one fixed thing, and none takes anything from the
- * window but the number of log lines, the id of an edit it was shown, and
- * whether to discard waiting edits. The window has no Node, no file system
- * and no database; the agent has the database, and the main process talks to
- * it (supervisor.ts, dataRemoval.ts). Signing in and out is the main
- * process's too (identity.ts): the window only asks for it.
+ * window but the number of log lines, the id of an edit it was shown, whether
+ * to discard waiting edits — and a project's id with the ids of the
+ * subprojects chosen for the GIS. The window has no Node, no file system and no
+ * database; the agent has the database, and the main process talks to it
+ * (supervisor.ts, dataRemoval.ts). Signing in and out is the main process's
+ * too (identity.ts): the window only asks for it.
  */
 
 export const CHANNELS = {
@@ -30,6 +36,8 @@ export const CHANNELS = {
   diagnostics: 'companion:diagnostics',
   keepEdits: 'companion:keep-edits',
   bringEdits: 'companion:bring-edits',
+  subprojects: 'companion:subprojects',
+  chooseSubprojects: 'companion:choose-subprojects',
   startWithComputer: 'companion:start-with-computer',
   discardEdit: 'companion:discard-edit',
   removeData: 'companion:remove-data',
@@ -117,6 +125,22 @@ export type Bridge = {
    * again, and how many could not be read — or null, where none was chosen.
    */
   bringEdits(): Promise<BroughtBack | null>
+  /**
+   * A project’s subprojects by name — in apflora a species —, each with how
+   * many places are its own and whether the GIS offers it: the working set
+   * (agent/workingSet.ts). Asked of the agent, so only where one serves.
+   */
+  subprojects(projectId: string): Promise<SubprojectView[]>
+  /**
+   * Chooses which of a project’s subprojects the GIS offers — null: all of
+   * them —, and says what it came to. Nothing is deleted and nothing is
+   * downloaded less: the other subprojects’ layers leave the GIS, and come
+   * again where they are chosen.
+   */
+  chooseSubprojects(
+    projectId: string,
+    subprojectIds: string[] | null,
+  ): Promise<Chosen>
   /**
    * Turns on or off that the companion starts with the computer — refused
    * where that is not offered here (a checkout). The view says how it stands

@@ -1,4 +1,10 @@
-import type { BroughtBack, DataReport, Diagnostics } from '../agent/protocol.ts'
+import type {
+  BroughtBack,
+  Chosen,
+  DataReport,
+  Diagnostics,
+  SubprojectView,
+} from '../agent/protocol.ts'
 import type { Removal } from './dataRemoval.ts'
 import { DIAGNOSTIC_LOG_LINES, diagnosticsText } from './diagnostics.ts'
 import type { Identity } from './identity.ts'
@@ -305,6 +311,18 @@ export const createApp = (deps: AppDeps): App => {
   }
 
   /**
+   * The working set: which of a project’s subprojects the GIS offers. Only an
+   * agent that serves holds the database, so it is asked — and refuses in its
+   * own words where none does.
+   */
+  const subprojects = async (projectId: string): Promise<SubprojectView[]> =>
+    supervisor.subprojectsOf(projectId)
+  const chooseSubprojects = async (
+    projectId: string,
+    subprojectIds: string[] | null,
+  ): Promise<Chosen> => supervisor.chooseSubprojects(projectId, subprojectIds)
+
+  /**
    * A start by the system leaves the window closed while there is a tray
    * (index.ts). Where nobody is signed in, it is opened: the window is the
    * way on. Where there is no tray it was shown at the start.
@@ -331,6 +349,8 @@ export const createApp = (deps: AppDeps): App => {
       diagnostics,
       keepEdits,
       bringEdits,
+      subprojects,
+      chooseSubprojects,
       discardEdit: async (id) => supervisor.discardEdits([id]),
       removeData: async (discardEdits) => {
         // the agent holds the database and the lock on its directory: where
