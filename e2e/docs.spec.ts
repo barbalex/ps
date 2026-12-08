@@ -105,6 +105,25 @@ test('the open document is the current row, and the row follows the document', a
   await expectCurrentRow(page, 'Offline arbeiten', LIGHT)
 })
 
+test('a long title wraps fully inside its row in the docs sidebar', async ({ page }) => {
+  await openDocs(page, 'spreadsheet-analysis')
+  const row = currentRow(page)
+  await row.scrollIntoViewIfNeeded()
+  const layout = await row.evaluate((face) => {
+    const range = document.createRange()
+    range.selectNodeContents(face.querySelector('span')!)
+    const lines = [...range.getClientRects()]
+    const bounds = face.closest('.row')!.getBoundingClientRect()
+    return {
+      lines: lines.length,
+      fits: lines.every(line => line.left >= bounds.left && line.right <= bounds.right &&
+        line.top >= bounds.top && line.bottom <= bounds.bottom),
+    }
+  })
+  expect(layout.lines).toBeGreaterThan(1)
+  expect(layout.fits).toBe(true)
+})
+
 test("the type filter's plain buttons carry the list's text colour", async ({
   page,
 }) => {

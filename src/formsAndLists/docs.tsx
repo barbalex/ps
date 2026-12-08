@@ -99,11 +99,11 @@ export const DocsList = () => {
           )}
         </div>
       </div>
-      <div className="list-container">
+      <div className={`list-container ${styles.docsList}`}>
         {filtered.map((doc) => (
           <Row
             key={doc.id}
-            label={getLabel(doc, language)}
+            label={<span className={styles.docTitle}>{getLabel(doc, language)}</span>}
             to={`/docs/${doc.id}`}
             isActive={doc.id === docId}
           />
