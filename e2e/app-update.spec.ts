@@ -47,7 +47,7 @@ test('updating loads the new page during worker installation and preserves offli
         })
         self.addEventListener('fetch', e => {
           const shell = caches.open('shell-' + build)
-          if (e.request.mode === 'navigate') e.respondWith(shell.then(c => c.match('/')))
+          if (e.request.mode === 'navigate' && !new URL(e.request.url).searchParams.has('__ps_update')) e.respondWith(shell.then(c => c.match('/')))
           else if (e.request.url.endsWith('/update.js')) e.respondWith(shell.then(c => c.match('/update.js')))
         })
       `)
@@ -60,8 +60,11 @@ test('updating loads the new page during worker installation and preserves offli
     res.end(`<h1>Version ${version}</h1>
       <button onclick="update()">Update</button>
       <script type="module">
-        import {prepareAppUpdate} from '/update.js'
+        import {prepareAppUpdate, updateOfflineShell} from '/update.js'
         navigator.serviceWorker.register('/sw.js')
+        if (new URL(location.href).searchParams.has('__ps_update')) {
+          updateOfflineShell()
+        }
         window.update = async () => {
           try { await prepareAppUpdate() }
           catch { document.querySelector('button').textContent = 'Retry' }
@@ -73,7 +76,7 @@ test('updating loads the new page during worker installation and preserves offli
     const address = server.address()
     if (!address || typeof address === 'string')
       throw new Error('Missing fixture port')
-    await page.goto(`http://127.0.0.1:${address.port}`)
+    await page.goto(`http://127.0.0.1:${address.port}/project?tab=map#places`)
     await page.waitForFunction(() => !!navigator.serviceWorker.controller)
     await page.evaluate(async () =>
       (await caches.open('offline-files')).put(
@@ -83,16 +86,19 @@ test('updating loads the new page during worker installation and preserves offli
     )
 
     // Hold the new worker in its install event. The old worker remains in
-    // control, but fetched HTML replaces this document without navigating
-    // through the old worker's cached page.
+    // control, but the update must boot a fresh JS realm and preserve the route.
     version = 2
-    await page.evaluate(async () =>
-      (await navigator.serviceWorker.getRegistration())?.update(),
-    )
-    await installRequested
-    expect(releaseInstall).toBeDefined()
+    await page.evaluate(() => Reflect.set(window, 'oldAppSingleton', true))
     await page.getByRole('button', { name: 'Update' }).click()
     await expect(page.getByRole('heading')).toHaveText('Version 2')
+    expect(await page.evaluate(() => 'oldAppSingleton' in window)).toBe(false)
+    const url = new URL(page.url())
+    expect([url.pathname, url.searchParams.get('tab'), url.hash]).toEqual([
+      '/project',
+      'map',
+      '#places',
+    ])
+    await installRequested
     expect(
       await page.evaluate(
         async () =>
@@ -105,9 +111,7 @@ test('updating loads the new page during worker installation and preserves offli
 
     // The replacement can finish and take control after the new page is
     // already running, and the existing offline cache remains available.
-    const reloaded = page.waitForNavigation({ waitUntil: 'domcontentloaded' })
     releaseInstall?.()
-    await reloaded
     await expect(page.getByRole('heading')).toHaveText('Version 2')
     await page.waitForFunction(
       async () =>
@@ -115,22 +119,24 @@ test('updating loads the new page during worker installation and preserves offli
       undefined,
       { timeout: 10_000 },
     )
-    const activeVersion = await page.evaluate(
-      () =>
-        new Promise((resolve) => {
-          const registrationPromise = navigator.serviceWorker.getRegistration()
-          void registrationPromise.then((registration) => {
-            const channel = new MessageChannel()
-            const timeout = setTimeout(() => resolve(null), 1000)
-            channel.port1.onmessage = (event) => {
-              clearTimeout(timeout)
-              resolve(event.data)
-            }
-            registration?.active?.postMessage('get-version', [channel.port2])
-          })
-        }),
-    )
-    expect(activeVersion).toBe(2)
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () =>
+            new Promise((resolve) => {
+              const channel = new MessageChannel()
+              const timeout = setTimeout(() => resolve(null), 1000)
+              channel.port1.onmessage = (event) => {
+                clearTimeout(timeout)
+                resolve(event.data)
+              }
+              navigator.serviceWorker.controller?.postMessage('get-version', [
+                channel.port2,
+              ])
+            }),
+        ),
+      )
+      .toBe(2)
     expect(await page.evaluate(() => caches.has('shell-2'))).toBe(true)
 
     // the new page is not reachable: nothing is let go, the old version stays
@@ -143,6 +149,11 @@ test('updating loads the new page during worker installation and preserves offli
     ).toBe(true)
 
     // so the old version still opens offline, with its offline files
+    await page.evaluate(() => {
+      const current = new URL(location.href)
+      current.searchParams.delete('__ps_update')
+      history.replaceState(null, '', current)
+    })
     await context.setOffline(true)
     await page.reload({ waitUntil: 'domcontentloaded' })
     await expect(page.getByRole('heading')).toHaveText('Version 2')

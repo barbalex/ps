@@ -348,6 +348,11 @@
     <script>
       // Runs before first paint; picks the static shell variant and language
       ;(() => {
+        const url = new URL(location.href)
+        if (url.searchParams.get('__ps_update') === '1') {
+          url.searchParams.delete('__ps_update')
+          history.replaceState(history.state, '', url)
+        }
         const html = document.documentElement
         html.dataset.boot =
           location.pathname === '/' ? 'home' : 'splash'
