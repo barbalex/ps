@@ -2684,6 +2684,12 @@
   "mapHideControls": {
     "defaultMessage": "Kartenwerkzeuge ausblenden"
   },
+  "mapInfoHitIdOnly": {
+    "defaultMessage": "Objekt {id} gefunden. Der Kartendienst hat keine weiteren Angaben zu diesem Objekt zurückgegeben."
+  },
+  "mapInfoHitOnly": {
+    "defaultMessage": "Objekt gefunden. Der Kartendienst hat keine weiteren Angaben zu diesem Objekt zurückgegeben."
+  },
   "mapLayerAdd": {
     "defaultMessage": "Zu {layer} hinzufügen"
   },

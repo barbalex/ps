@@ -12,5 +12,7 @@ export const round = (num: number) => {
 export const formatCoordinate = (num: number | null | undefined) => {
   if (num === undefined || num === null) return undefined
   // Use apostrophe as thousands separator
-  return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, "'")
+  return num.toString().replace(/^-?\d+/, (integer) =>
+    integer.replace(/\B(?=(\d{3})+$)/g, "'"),
+  )
 }

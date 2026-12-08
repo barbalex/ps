@@ -29,8 +29,6 @@ export const LayersDropdown = ({ wmsLayer, validationMessage }: Props) => {
   const { formatMessage } = useIntl()
   const layerLabel = formatMessage({ id: 'Fe4GhI', defaultMessage: 'Ebene' })
 
-  // capabilities are fetched when the user asks for them: a service without
-  // layers on this device offers the button (ServiceLayersNotLoaded)
   const serviceRes = useLiveQuery<{ url: string | null }>(
     `SELECT url FROM wms_services WHERE wms_service_id = $1`,
     [wmsLayer.wms_service_id],
@@ -160,8 +158,8 @@ export const LayersDropdown = ({ wmsLayer, validationMessage }: Props) => {
         // nothing to choose from yet is no missing choice
         validationMessage={options.length ? validationMessage : undefined}
       />
-      {!options.length && serviceUrl && (
-        <ServiceLayersNotLoaded>
+      {serviceUrl && (
+        <ServiceLayersNotLoaded showHint={!options.length}>
           <FetchWmsCapabilities
             wmsLayer={wmsLayer}
             url={serviceUrl}

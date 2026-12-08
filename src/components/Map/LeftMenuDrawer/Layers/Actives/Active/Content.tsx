@@ -401,6 +401,7 @@ export const Content = ({
       void zoomToWmsLayer({
         db,
         layer,
+        formatMessage,
         addNotification,
         setMapBounds,
       })

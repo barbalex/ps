@@ -9,12 +9,25 @@ const PROJ4_2056 =
 const CRS_MAP = new Map([['EPSG:2056', PROJ4_2056]])
 
 describe('wgs84ExtentForLayer', () => {
+  it('places Glarus forest districts in Switzerland when reading its WMS 1.3 EPSG:4326 box', () => {
+    const extent = wgs84ExtentForLayer({
+      BoundingBox: [{ crs: 'EPSG:4326', extent: [46.791848, 8.870042, 47.175629, 9.260834] }],
+    }, CRS_MAP, '1.3.0')
+    expect(extent).toEqual({ xMin: 8.870042, yMin: 46.791848, xMax: 9.260834, yMax: 47.175629 })
+  })
+
+  it('can zoom with just an explicit geographic extent', () => {
+    expect(wgs84ExtentForLayer({ EX_GeographicBoundingBox: [8, 46, 9, 47] }, CRS_MAP, '1.3.0'))
+      .toEqual({ xMin: 8, yMin: 46, xMax: 9, yMax: 47 })
+  })
+
   it('passes an EPSG:4326 bounding box through unchanged', () => {
     const extent = wgs84ExtentForLayer(
       {
         BoundingBox: [{ crs: 'EPSG:4326', extent: [8.1, 47.1, 8.9, 47.6] }],
       },
       CRS_MAP,
+      '1.1.1',
     )
     expect(extent).toEqual({ xMin: 8.1, yMin: 47.1, xMax: 8.9, yMax: 47.6 })
   })
