@@ -19,6 +19,8 @@ import { usePGlite } from '@electric-sql/pglite-react'
 import { useIntl } from 'react-intl'
 
 import { fetchFeatureInfo } from './fetchFeatureInfo.ts'
+import { wmsFeatureInfoParams } from './wmsFeatureInfoParams.ts'
+import { wmsConfigOf } from '../../../modules/offlineMaps/wms.ts'
 import type { LayersDatum } from './layersDataFromRequestData.ts'
 import { filterStringFromFilter } from '../../../modules/filterStringFromFilter.ts'
 import { getVectorLayerLabel } from '../../../modules/vectorLayerLabel.ts'
@@ -81,9 +83,11 @@ const hitsExternalFeature = (
 
 // rows of the wms_layers/layer_presentations/wms_services join below
 type WmsLayerRow = {
-  wms_service_layer_name: string | null
+  wms_service_layer_name: string
   label: string | null
   info_format: string | null
+  image_format: string | null
+  transparent: boolean | null
   info_formats: string[] | null
   version: string | null
   url: string
@@ -185,11 +189,6 @@ export const ClickListener = () => {
     const zoom = map.getZoom()
     const mapSize = map.getSize()
     const bounds = map.getBounds()
-    // leaflet keeps the corners in private _southWest/_northEast fields
-    const boundsCorners = bounds as unknown as {
-      _southWest: LatLng
-      _northEast: LatLng
-    }
 
     const mapInfo: MapInfo = { lat, lng, zoom, layers: [] }
 
@@ -346,6 +345,8 @@ export const ClickListener = () => {
           wl.label,
           ws.info_format, 
           ws.info_formats,
+          ws.image_format,
+          lp.transparent,
           ws.version, 
           ws.url
         FROM wms_layers wl 
@@ -396,19 +397,18 @@ export const ClickListener = () => {
       } = layer
       const layersData = await fetchFeatureInfo({
         url,
-        params: {
-          request: 'GetFeatureInfo',
-          service: 'WMS',
-          version: version ?? '1.3.0',
-          crs: 'EPSG:4326',
-          layers: wms_service_layer_name,
-          query_layers: wms_service_layer_name,
-          x: Math.round(event.containerPoint.x),
-          y: Math.round(event.containerPoint.y),
-          width: mapSize.x,
-          height: mapSize.y,
-          bbox: `${boundsCorners._southWest.lat},${boundsCorners._southWest.lng},${boundsCorners._northEast.lat},${boundsCorners._northEast.lng}`,
-        },
+        params: wmsFeatureInfoParams(
+          wmsConfigOf({
+            url,
+            version,
+            layers: wms_service_layer_name,
+            format: layer.image_format,
+            transparent: layer.transparent,
+          }),
+          bounds,
+          mapSize,
+          event.latlng,
+        ),
         formatParam: 'info_format',
         serviceKey: `wms:${url}`,
         infoFormat: info_format,
