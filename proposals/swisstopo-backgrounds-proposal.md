@@ -79,7 +79,7 @@ enclave tiles, as well as native zoom limits, budgets and queue membership.
 `e2e/background-layers.spec.ts` exercises the eight pairs and the painted
 border; `e2e/offline-maps.spec.ts` exercises the download and offline display
 in Chromium. Run both against the dev stack. The operational notes and
-outline source are in [dev-documentation.md §20](dev-documentation.md).
+outline source are in [dev-documentation.md §20](../dev-documentation.md).
 
 ## Worth knowing
 

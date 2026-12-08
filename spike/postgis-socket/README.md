@@ -1,6 +1,6 @@
 # Step 0: QGIS against PGlite's socket server
 
-The experiment of [local-postgis-sync-proposal.md](../../local-postgis-sync-proposal.md),
+The experiment of [local-postgis-sync-proposal.md](../../proposals/local-postgis-sync-proposal.md),
 §12 step 0. A scratch package, not part of the app: it uses the app's root
 `node_modules` (PGlite, PostGIS, `pglite-sync` with the repository's patches)
 and installs only the socket package next to this file.
