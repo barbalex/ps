@@ -8,6 +8,7 @@ import type { TableRowFilter } from '../../store.ts'
 
 import { createCheck } from '../../modules/createRows.ts'
 import { siblingRecordPath } from '../../modules/siblingRecordPath.ts'
+import { viewSiblingQuery } from '../../modules/tableViewRowOrder.ts'
 import { FormHeader } from '../../components/FormHeader/index.tsx'
 import { Geometry } from '../../components/FormMenu/Geometry.tsx'
 import { HistoryToggleButton } from '../../components/shared/HistoryCompare/HistoryToggleButton.tsx'
@@ -33,7 +34,7 @@ export const Header = ({
   // names of the filtered view this check belongs to (if any)
   const resTableView = useLiveQuery(
     tableViewId
-      ? `SELECT name_singular_de, name_singular_en, name_singular_fr, name_singular_it, filter FROM table_views WHERE table_view_id = $1`
+      ? `SELECT name_singular_de, name_singular_en, name_singular_fr, name_singular_it, filter, label_recipe, label_by, order_by FROM table_views WHERE table_view_id = $1`
       : `SELECT 1 WHERE false`,
     tableViewId ? [tableViewId] : [],
   )
@@ -64,11 +65,16 @@ export const Header = ({
     ? filterStringFromFilter((tableView?.filter ?? []) as TableRowFilter[])
     : ''
   const hasViewFilter = !!viewFilterString
+  const siblings = () => {
+    const { sql, params } = viewSiblingQuery('checks', tableView, viewFilterString, (placeId2 ?? placeId)!)
+    return db.query<{ check_id: string }>(sql, params)
+  }
 
   const basePath = `${placeId2 ? `/data/projects/${projectId}/subprojects/${subprojectId}/places/${placeId}/places/${placeId2}` : `/data/projects/${projectId}/subprojects/${subprojectId}/places/${placeId}`}${tableViewId ? `/table-views/${tableViewId}` : ''}/checks/${checkId}`
 
   const countRes = useLiveQuery(
-    `SELECT COUNT(*) as count FROM checks WHERE place_id = '${placeId2 ?? placeId}'${hasViewFilter ? ` AND (${viewFilterString})` : ''}`,
+    `SELECT COUNT(*) as count FROM checks WHERE place_id = $1${hasViewFilter ? ` AND (${viewFilterString})` : ''}`,
+    [placeId2 ?? placeId],
   )
   const rowCount = (countRes?.rows?.[0]?.count as number) ?? 2
 
@@ -91,53 +97,16 @@ export const Header = ({
       navigateTo: isForm ? ('../..' as '..') : '..',
     })
 
-  const toNext = async () => {
+  const toSibling = async (direction: 1 | -1) => {
     try {
-      const res = await db.query(
-        `SELECT check_id FROM checks WHERE place_id = $1${hasViewFilter ? ` AND (${viewFilterString})` : ''} ORDER BY label`,
-        [placeId2 ?? placeId],
-      )
-      const checks = res?.rows as { check_id: string }[]
+      const { rows: checks } = await siblings()
       const len = checks.length
       const index = checks.findIndex((p) => p.check_id === checkIdRef.current)
-      const next = checks[(index + 1) % len]
-      navigate({
-        to: allInline
-          ? isForm
-            ? `../../${next.check_id}`
-            : `../${next.check_id}`
-          : isForm
-            ? `../../${next.check_id}/check`
-            : `../${next.check_id}`,
-        params: (prev) => ({ ...prev, checkId: next.check_id }),
-      })
+      if (index < 0) return
+      const sibling = checks[(index + len + direction) % len]
+      navigate({ to: siblingRecordPath(basePath, sibling.check_id, isForm && !allInline ? 'check' : undefined) })
     } catch (error) {
-      console.error('Error navigating to next check:', error)
-    }
-  }
-
-  const toPrevious = async () => {
-    try {
-      const res = await db.query(
-        `SELECT check_id FROM checks WHERE place_id = $1${hasViewFilter ? ` AND (${viewFilterString})` : ''} ORDER BY label`,
-        [placeId2 ?? placeId],
-      )
-      const checks = res?.rows as { check_id: string }[]
-      const len = checks.length
-      const index = checks.findIndex((p) => p.check_id === checkIdRef.current)
-      const previous = checks[(index + len - 1) % len]
-      navigate({
-        to: allInline
-          ? isForm
-            ? `../../${previous.check_id}`
-            : `../${previous.check_id}`
-          : isForm
-            ? `../../${previous.check_id}/check`
-            : `../${previous.check_id}`,
-        params: (prev) => ({ ...prev, checkId: previous.check_id }),
-      })
-    } catch (error) {
-      console.error('Error navigating to previous check:', error)
+      console.error('Error navigating to sibling check:', error)
     }
   }
 
@@ -146,8 +115,8 @@ export const Header = ({
       title={checkTitle}
       addRow={addRow}
       deleteRow={deleteRow}
-      toNext={toNext}
-      toPrevious={toPrevious}
+      toNext={() => toSibling(1)}
+      toPrevious={() => toSibling(-1)}
       toNextDisabled={rowCount <= 1}
       toPreviousDisabled={rowCount <= 1}
       tableName={checkTitle}

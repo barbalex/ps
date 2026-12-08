@@ -1,0 +1,15 @@
+.group {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
+.fields {
+  margin: 0;
+  padding-inline-start: 1.5rem;
+}
+
+.fields li {
+  margin-block-end: 0.3rem;
+}

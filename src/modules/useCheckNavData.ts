@@ -12,6 +12,7 @@ type Props = {
   subprojectId: string
   placeId: string
   placeId2?: string
+  tableViewId?: string
   checkId: string
 }
 
@@ -28,6 +29,7 @@ export const useCheckNavData = ({
   subprojectId,
   placeId,
   placeId2,
+  tableViewId,
   checkId,
 }: Props) => {
   const { formatMessage } = useIntl()
@@ -74,6 +76,7 @@ export const useCheckNavData = ({
     'places',
     placeId,
     ...(placeId2 ? ['places', placeId2] : []),
+    ...(tableViewId ? ['table-views', tableViewId] : []),
     'checks',
   ]
   const parentUrl = `/${parentArray.join('/')}`
