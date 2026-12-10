@@ -1,11 +1,13 @@
 import * as fluentUiReactComponents from '@fluentui/react-components'
-const { Checkbox } = fluentUiReactComponents
+const { Checkbox, Field } = fluentUiReactComponents
 import type { CheckboxOnChangeData } from '@fluentui/react-components'
 
 import styles from './CheckboxField.module.css'
 import type { FieldChangeHandler } from './fieldChange.ts'
 
-type Props = {
+type FieldProps = React.ComponentProps<typeof Field>
+
+type Props = Pick<FieldProps, 'validationMessage' | 'validationState'> & {
   label?: string
   name?: string
   value?: boolean | null | string
@@ -15,8 +17,6 @@ type Props = {
   indeterminate?: boolean
   button?: React.ReactNode
   ref?: React.Ref<HTMLInputElement>
-  validationMessage?: React.ReactNode
-  validationState?: 'error' | 'warning' | 'success' | 'none'
 }
 
 export const CheckboxField = ({
@@ -29,6 +29,8 @@ export const CheckboxField = ({
   indeterminate = false,
   button,
   ref,
+  validationMessage,
+  validationState,
 }: Props) => {
   // consumers pass Fluent's (ev, data) change handlers;
   // called here with the computed checked value
@@ -60,15 +62,20 @@ export const CheckboxField = ({
 
   return (
     <div className={styles.container}>
-      <Checkbox
-        label={label}
-        name={name}
-        checked={checked as 'mixed' | boolean | undefined}
-        onChange={onChange}
-        autoFocus={autoFocus}
-        ref={ref}
-        size={size}
-      />
+      <Field
+        validationMessage={validationMessage}
+        validationState={validationState}
+      >
+        <Checkbox
+          label={label}
+          name={name}
+          checked={checked as 'mixed' | boolean | undefined}
+          onChange={onChange}
+          autoFocus={autoFocus}
+          ref={ref}
+          size={size}
+        />
+      </Field>
       {button ? button : null}
     </div>
   )

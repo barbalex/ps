@@ -14,19 +14,15 @@ type Props = Omit<Partial<TextareaProps>, 'onChange' | 'value'> &
     button?: React.ReactNode
   }
 
-export const TextArea = (props: Props) => {
-  const {
-    label,
-    name,
-    validationMessage,
-    validationState = 'none',
-    autoFocus,
-    button,
-    onChange: onChangeIn,
-    value,
-    ref,
-  } = props
-
+export const TextArea = ({
+  label,
+  validationMessage,
+  validationState = 'none',
+  button,
+  onChange: onChangeIn,
+  value,
+  ...textareaProps
+}: Props) => {
   const [stateValue, setStateValue] = useState(
     value || value === 0 ? value : '',
   )
@@ -57,17 +53,14 @@ export const TextArea = (props: Props) => {
     >
       <div className={styles.row}>
         <Textarea
-          {...props}
-          name={name}
+          {...textareaProps}
           value={stateValue as string}
           onChange={onChange}
           onKeyPress={onKeyPress}
           onBlur={onChangeEvent}
           appearance="outline"
-          autoFocus={autoFocus}
           resize="vertical"
           className={styles.textarea}
-          ref={ref}
         />
         {!!button && button}
       </div>
