@@ -15,7 +15,6 @@ type Props = {
   ref?: InputProps['ref']
   onChange: (e: React.ChangeEvent<HTMLInputElement>) => void
   button?: React.ReactNode
-  // accepted for consistency with other fields but not used
   validationMessage?: FieldProps['validationMessage']
   validationState?: FieldProps['validationState']
 }
@@ -28,24 +27,15 @@ export const TimeFields = ({
   ref,
   onChange,
   button,
+  validationMessage,
+  validationState,
 }: Props) => {
   const valArray = (value ?? '').split(':')
   const [hours, setHours] = useState(valArray[0] ?? '')
   const [minutes, setMinutes] = useState(valArray[1] ?? '')
 
-  const [hoursValidationState, hoursValidationMessage] =
-    hours !== ''
-      ? (['none', ''] as const)
-      : minutes === ''
-        ? (['none', ''] as const)
-        : (['warning', 'must be set'] as const)
-
-  const [minutesValidationState, minutesValidationMessage] =
-    minutes !== ''
-      ? (['none', ''] as const)
-      : hours === ''
-        ? (['none', ''] as const)
-        : (['warning', 'must be set'] as const)
+  const hoursMissing = hours === '' && minutes !== ''
+  const minutesMissing = minutes === '' && hours !== ''
 
   const onChangeHours = (
     _ev: React.ChangeEvent<HTMLInputElement>,
@@ -74,42 +64,60 @@ export const TimeFields = ({
   }
 
   return (
-    <Field label={label ?? '(no label provided)'}>
-      <div className={styles.row}>
-        <div className="field-group-horizontal">
-          <Field
-            label="hours"
-            validationMessage={hoursValidationMessage}
-            validationState={hoursValidationState}
+    <Field
+      label={label ?? '(no label provided)'}
+      validationMessage={validationMessage}
+      validationState={validationState}
+    >
+      {({
+        'aria-describedby': describedBy,
+        'aria-invalid': invalid,
+        ...groupProps
+      }) => (
+        <div className={styles.row}>
+          <div
+            className="field-group-horizontal"
+            role="group"
+            {...groupProps}
           >
-            <Input
-              value={hours}
-              type="number"
-              min={0}
-              max={23}
-              onChange={onChangeHours}
-              appearance="underline"
-              autoFocus={autoFocus}
-              ref={ref}
-            />
-          </Field>
-          <Field
-            label="minutes"
-            validationMessage={minutesValidationMessage}
-            validationState={minutesValidationState}
-          >
-            <Input
-              value={minutes}
-              type="number"
-              min={0}
-              max={59}
-              onChange={onChangeMinutes}
-              appearance="underline"
-            />
-          </Field>
+            <Field
+              label="hours"
+              validationMessage={hoursMissing ? 'must be set' : undefined}
+              validationState={hoursMissing ? 'warning' : 'none'}
+            >
+              <Input
+                aria-describedby={describedBy}
+                aria-invalid={invalid}
+                value={hours}
+                type="number"
+                min={0}
+                max={23}
+                onChange={onChangeHours}
+                appearance="underline"
+                autoFocus={autoFocus}
+                ref={ref}
+              />
+            </Field>
+            <Field
+              label="minutes"
+              validationMessage={minutesMissing ? 'must be set' : undefined}
+              validationState={minutesMissing ? 'warning' : 'none'}
+            >
+              <Input
+                aria-describedby={describedBy}
+                aria-invalid={invalid}
+                value={minutes}
+                type="number"
+                min={0}
+                max={59}
+                onChange={onChangeMinutes}
+                appearance="underline"
+              />
+            </Field>
+          </div>
+          {button && button}
         </div>
-        {button && button}
-      </div>
+      )}
     </Field>
   )
 }
