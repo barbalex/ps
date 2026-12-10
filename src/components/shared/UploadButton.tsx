@@ -121,8 +121,6 @@ export const UploadButton = ({ processData, additionalData = {} }: Props) => {
       validationState={errorMessage ? 'error' : 'none'}
     >
       <input
-        // label is not a valid attribute for input but is passed through unchanged
-        {...({ label: 'Upload' } as Record<string, string>)}
         type="file"
         onChange={onUpload}
         accept=".csv, .tsv, .xlsx, .xls, .ods, .txt"
