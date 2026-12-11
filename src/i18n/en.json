@@ -1926,7 +1926,7 @@
   "settings.desktopCompanions.signOutConfirm": "Sign out companion",
   "settings.desktopCompanions.pleaseWait": "Please wait...",
   "filePreviewMicrosoftViewerNote": "Microsoft's online service shows this document. To do so it receives the file's URL and downloads it. That works online only.",
-  "homeOwnGisTitle": "Use your own GIS",
+  "homeOwnGisTitle": "Edit geometries with your own GIS",
   "homeAnalysisTitle": "Analyze using your favorite tool",
   "homeAnalysisText": "How many checks were recorded each year? Create your own charts in Excel, Calc or R. {guide}",
   "homeAnalysisGuide": "Read the data analysis guide",

@@ -1,4 +1,4 @@
-<h1>Das eigene GIS nutzen</h1>
+<h1>Geometrien mit dem eigenen GIS bearbeiten</h1>
 <p><em>Zuletzt aktualisiert am 08.12.2026</em></p>
 <hr>
 <p>Der <strong>PS GIS companion</strong> hält eine Kopie deiner Daten von promote-species.app als PostGIS-Datenbank auf deinem Computer – laufend synchronisiert. QGIS oder ein anderes GIS verbindet sich mit dieser Datenbank. So bearbeitest du die Geometrien deiner Orte, Kontrollen und Massnahmen direkt im GIS, mit deinen Rollen und Rechten. Jede Änderung sendet der Begleiter an promote-species.app.</p>
@@ -56,6 +56,10 @@
 <p>Das Fenster des Begleiters zeigt unter <strong>In QGIS</strong> dieselben Schritte mit jedem Feld von QGIS&#39; Verbindungsfenster und nennt jeden Layer der Datenbank mit seinem Schlüssel.</p>
 <p>Im Schema <code>gis</code> gibt es pro Projekt, Teilprojekt und Ortsebene für Orte, Massnahmen und Kontrollen jeweils bis zu drei Layer: einen für Punkte, einen für Linien und einen für Polygone. Du siehst nur Layer für Geometrietypen, die in den Daten vorkommen. Die Projektflächen findest du separat. QGIS wählt den Schlüssel eines Layers von selbst; wo es einen Primärschlüssel verlangt, ist es der, den das Fenster des Begleiters neben dem Layer nennt.</p>
 <p>Getestet ist QGIS 3.40. ArcGIS Pro konnte mangels Lizenzen nicht getestet werden. Ein <a href="https://github.com/barbalex/ps/blob/main/companion/testing/arcgis-pro_de.md" target="_blank">Leitfaden zum Test mit ArcGIS Pro</a> führt in zehn Schritten hindurch.</p>
+<h2>Geometrien als Dateien austauschen</h2>
+<p>Du kannst auch in deinem eigenen GIS arbeiten, ohne es mit dem Begleiter zu verbinden. Öffne in promote-species.app das gewünschte Projekt, Teilprojekt oder den Ort und wähle im Kopf <strong>Geometrien der untergeordneten Tabellen importieren oder exportieren</strong>. Wähle eine aktivierte Tabelle oder Ansicht und exportiere sie als <strong>GeoPackage</strong>. Der Export enthält die passenden Datensätze, die bereits eine Geometrie haben, samt UUIDs und Attributen.</p>
+<p>Öffne das GeoPackage in deinem GIS, bearbeite die Geometrien und exportiere den bearbeiteten Layer wieder als GeoPackage. Wähle danach in promote-species.app für dieselbe Tabelle oder Ansicht <strong>Geometrien importieren</strong> und lade die Datei hoch. Behalte das ursprüngliche UUID-Feld: Es ordnet jedes Objekt dem passenden Datensatz zu. Der Import prüft, ob alle UUIDs zum gewählten Bereich gehören, und ändert nur Geometrien, keine anderen Attribute. Du brauchst eine Internetverbindung und Schreibrechte für die betroffenen Objekte.</p>
+<p>Der gewählte Bereich und ein gespeicherter Filter einer Ansicht gelten für Export und Import. Temporäre Listen- und Kartenfilter gelten nicht. Unterstützte Formate und das Verhalten beim Hinzufügen oder Ersetzen sind unter <a href="/docs/configuration" target="_blank">Karten und Datenaustausch</a> beschrieben.</p>
 <h2>Was du bearbeiten kannst – und was nicht</h2>
 <ul>
 <li><strong>Nur Geometrien.</strong> Im GIS bearbeitest du die Geometrie von Orten, Massnahmen und Kontrollen. Alles andere änderst du in promote-species.app: Zeilen erstellen und löschen, andere Felder bearbeiten. Ein Schreiben an einem anderen Feld verweigert die Datenbank und sagt, wo es hingehört.</li>

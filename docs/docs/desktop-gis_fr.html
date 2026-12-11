@@ -1,4 +1,4 @@
-<h1>Utiliser votre propre SIG</h1>
+<h1>Modifier les géométries avec ton propre SIG</h1>
 <p><em>Dernière mise à jour : 8 décembre 2026</em></p>
 <hr>
 <p>Le <strong>PS GIS companion</strong> garde une copie de tes données de promote-species.app sur ton ordinateur, sous forme de base de données PostGIS, gardée synchronisée. QGIS ou un autre SIG se connecte à cette base. Tu modifies ainsi les géométries de tes lieux, contrôles et actions directement dans le SIG, avec tes rôles et tes droits. Le compagnon envoie chaque modification à promote-species.app.</p>
@@ -56,6 +56,10 @@
 <p>La fenêtre du compagnon montre les mêmes étapes sous <strong>Dans QGIS</strong>, avec chaque champ de la fenêtre de connexion de QGIS, et nomme chaque couche de la base avec sa clé.</p>
 <p>Pour chaque projet, sous-projet et niveau de lieu, le schéma <code>gis</code> propose jusqu’à trois couches pour chacune des catégories (lieux, actions et contrôles) : une pour les points, une pour les lignes et une pour les polygones. Seuls les types de géométrie présents dans les données apparaissent. Les périmètres des projets figurent à part. QGIS sélectionne automatiquement la clé de chaque couche ; là où il demande une clé primaire, c&#39;est celle que la fenêtre du compagnon nomme à côté de la couche.</p>
 <p>Testé : QGIS 3.40. Faute de licences, ArcGIS Pro n’a pas pu être testé. Un <a href="https://github.com/barbalex/ps/blob/main/companion/testing/arcgis-pro_en.md" target="_blank">guide pour tester ArcGIS Pro</a> y mène en dix étapes (en anglais).</p>
+<h2>Échanger les géométries sous forme de fichiers</h2>
+<p>Tu peux aussi travailler dans ton propre SIG sans le connecter au compagnon. Dans promote-species.app, ouvre le projet, le sous-projet ou le lieu concerné et choisis <strong>Importer ou exporter les géométries des tables enfants</strong> dans son en-tête. Choisis une table ou une vue activée et exporte-la en <strong>GeoPackage</strong>. L’export contient les objets correspondants qui possèdent déjà une géométrie, ainsi que leurs UUID et attributs.</p>
+<p>Ouvre le GeoPackage dans ton SIG, modifie les géométries, puis exporte à nouveau la couche modifiée en GeoPackage. Dans promote-species.app, choisis ensuite <strong>Importer les géométries</strong> pour la même table ou vue et téléverse le fichier. Conserve le champ UUID d’origine : il associe chaque entité au bon objet. L’import vérifie que chaque UUID appartient au périmètre choisi et ne modifie que les géométries, pas les autres attributs. Une connexion Internet et des droits d’écriture sur les objets concernés sont nécessaires.</p>
+<p>Le périmètre choisi et le filtre enregistré d’une vue s’appliquent à l’export comme à l’import. Les filtres temporaires de liste ou de carte ne s’appliquent pas. Les formats pris en charge et le fonctionnement de l’ajout ou du remplacement sont décrits dans <a href="/docs/configuration" target="_blank">Cartes et échanges de données</a>.</p>
 <h2>Ce que tu peux modifier — et ce que tu ne peux pas</h2>
 <ul>
 <li><strong>Les géométries seulement.</strong> Dans le SIG, tu modifies la géométrie des lieux, des actions et des contrôles. Tout le reste se change dans promote-species.app : créer et supprimer des lignes, modifier d&#39;autres champs. Une écriture sur un autre champ est refusée par la base, qui dit où elle a sa place.</li>

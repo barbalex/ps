@@ -74,10 +74,10 @@ export const docsMeta: DocMeta[] = [
   },
   {
     id: 'desktop-gis',
-    label_de: 'Das eigene GIS nutzen',
-    label_en: 'Use your own GIS',
-    label_fr: 'Utiliser votre propre SIG',
-    label_it: 'Usare il proprio SIG',
+    label_de: 'Geometrien mit dem eigenen GIS bearbeiten',
+    label_en: 'Edit geometries with your own GIS',
+    label_fr: 'Modifier les géométries avec ton propre SIG',
+    label_it: 'Modificare le geometrie con il proprio GIS',
     isTechnical: false,
   },
   {

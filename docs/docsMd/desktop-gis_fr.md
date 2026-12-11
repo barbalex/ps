@@ -1,4 +1,4 @@
-# Utiliser votre propre SIG
+# Modifier les géométries avec ton propre SIG
 
 _Dernière mise à jour : 8 décembre 2026_
 
@@ -54,6 +54,14 @@ La fenêtre du compagnon montre les mêmes étapes sous **Dans QGIS**, avec chaq
 Pour chaque projet, sous-projet et niveau de lieu, le schéma `gis` propose jusqu’à trois couches pour chacune des catégories (lieux, actions et contrôles) : une pour les points, une pour les lignes et une pour les polygones. Seuls les types de géométrie présents dans les données apparaissent. Les périmètres des projets figurent à part. QGIS sélectionne automatiquement la clé de chaque couche ; là où il demande une clé primaire, c'est celle que la fenêtre du compagnon nomme à côté de la couche.
 
 Testé : QGIS 3.40. Faute de licences, ArcGIS Pro n’a pas pu être testé. Un [guide pour tester ArcGIS Pro](https://github.com/barbalex/ps/blob/main/companion/testing/arcgis-pro_en.md) y mène en dix étapes (en anglais).
+
+## Échanger les géométries sous forme de fichiers
+
+Tu peux aussi travailler dans ton propre SIG sans le connecter au compagnon. Dans promote-species.app, ouvre le projet, le sous-projet ou le lieu concerné et choisis **Importer ou exporter les géométries des tables enfants** dans son en-tête. Choisis une table ou une vue activée et exporte-la en **GeoPackage**. L’export contient les objets correspondants qui possèdent déjà une géométrie, ainsi que leurs UUID et attributs.
+
+Ouvre le GeoPackage dans ton SIG, modifie les géométries, puis exporte à nouveau la couche modifiée en GeoPackage. Dans promote-species.app, choisis ensuite **Importer les géométries** pour la même table ou vue et téléverse le fichier. Conserve le champ UUID d’origine : il associe chaque entité au bon objet. L’import vérifie que chaque UUID appartient au périmètre choisi et ne modifie que les géométries, pas les autres attributs. Une connexion Internet et des droits d’écriture sur les objets concernés sont nécessaires.
+
+Le périmètre choisi et le filtre enregistré d’une vue s’appliquent à l’export comme à l’import. Les filtres temporaires de liste ou de carte ne s’appliquent pas. Les formats pris en charge et le fonctionnement de l’ajout ou du remplacement sont décrits dans [Cartes et échanges de données](/docs/configuration).
 
 ## Ce que tu peux modifier — et ce que tu ne peux pas
 

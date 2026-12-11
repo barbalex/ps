@@ -1,4 +1,4 @@
-# Use your own GIS
+# Edit geometries with your own GIS
 
 _Last updated: 8 December 2026_
 
@@ -54,6 +54,14 @@ The companion's window shows the same steps under **In QGIS**, with every field 
 For each project, subproject and place level, the `gis` schema offers up to three layers each for places, actions and checks: one for points, one for lines and one for polygons. Only geometry types present in the data appear. Project areas are listed separately. QGIS selects a layer's key automatically; where it asks for a primary key, it is the one the companion's window names beside the layer.
 
 Tested is QGIS 3.40. ArcGIS Pro could not be tested because no licenses were available. A [guide to testing ArcGIS Pro](https://github.com/barbalex/ps/blob/main/companion/testing/arcgis-pro_en.md) leads through in ten steps.
+
+## Exchange geometries as files
+
+You can also work in your own GIS without connecting it to the companion. In promote-species.app, open the project, subproject or place you want to exchange and choose **Import or export child table geometries** in its header. Select an enabled table or named view and export a **GeoPackage**. The export contains the matching rows that already have geometries, along with their UUIDs and attributes.
+
+Open the GeoPackage in your GIS, edit the geometries, and export the edited layer again as a GeoPackage. Then choose **Import geometries** for the same table or view in promote-species.app and upload that file. Keep the original UUID field: it matches each feature to its object. The import checks that every UUID belongs to the selected scope and updates geometries only; other attributes are not written. You need an internet connection and write access to the matching objects.
+
+The chosen scope and any saved filter on a named view apply to both export and import. Temporary list and map filters do not. For details on the supported formats and append or replace behavior, see [Maps and data exchange](/docs/configuration).
 
 ## What you can edit — and what not
 

@@ -255,17 +255,19 @@ const INSTALLERS = [
   'ps-gis-companion-linux-x86_64.rpm',
 ]
 
-test('the page for using one’s own GIS is listed, and opens', async ({
+const desktopGisTitle = 'Geometrien mit dem eigenen GIS bearbeiten'
+
+test('the page for editing geometries with one’s own GIS is listed, and opens', async ({
   page,
 }) => {
   await page.goto('/docs')
-  await rowFace(page, 'Das eigene GIS nutzen').click()
+  await rowFace(page, desktopGisTitle).click()
   await expect(page).toHaveURL(/\/docs\/desktop-gis$/)
-  await expectCurrentRow(page, 'Das eigene GIS nutzen', LIGHT)
+  await expectCurrentRow(page, desktopGisTitle, LIGHT)
 
   const doc = page.locator('.doc')
   await expect(doc.getByRole('heading', { level: 1 })).toHaveText(
-    'Das eigene GIS nutzen',
+    desktopGisTitle,
   )
   // one link per system, straight to the installer
   for (const file of INSTALLERS) {
@@ -279,14 +281,14 @@ test('the tile on the home page leads to the page, in a tab of its own', async (
   page,
 }) => {
   await page.goto('/')
-  const tile = page.getByRole('heading', { level: 3, name: 'Eigenes GIS' })
+  const tile = page.getByRole('heading', { level: 3, name: desktopGisTitle })
   await expect(tile).toBeVisible()
   // where the proposal puts it: after "Zeitmaschine", in its neighbours' form
   const names = (await page.locator('h3').allTextContents()).map((name) =>
     name.trim(),
   )
-  expect(names.indexOf('Eigenes GIS')).toBe(names.indexOf('Zeitmaschine') + 1)
-  expect(names[names.indexOf('Eigenes GIS') + 1]).toBe(
+  expect(names.indexOf(desktopGisTitle)).toBe(names.indexOf('Zeitmaschine') + 1)
+  expect(names[names.indexOf(desktopGisTitle) + 1]).toBe(
     'Daten mit deinem Lieblingswerkzeug auswerten',
   )
 
@@ -311,8 +313,8 @@ test('the tile on the home page leads to the page, in a tab of its own', async (
   // the docs page has headings of its own beside the document
   await expect(
     popup.locator('.doc').getByRole('heading', { level: 1 }),
-  ).toHaveText('Das eigene GIS nutzen')
-  await expectCurrentRow(popup, 'Das eigene GIS nutzen', LIGHT)
+  ).toHaveText(desktopGisTitle)
+  await expectCurrentRow(popup, desktopGisTitle, LIGHT)
 })
 
 test('on a phone the way back is the arrow alone, beside the home link', async ({

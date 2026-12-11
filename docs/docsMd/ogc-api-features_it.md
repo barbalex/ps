@@ -29,4 +29,4 @@ Un livello può essere pubblicato più volte. Ogni pubblicazione è una raccolta
 - Le modifiche ai tuoi dati raggiungono il SIG al prossimo caricamento.
 - Eliminare un livello elimina anche le sue pubblicazioni. Vieni avvisato prima.
 - Pubblicare funziona anche offline: la raccolta viene fornita non appena la modifica è sincronizzata.
-- Preferisci leggere i dati direttamente da un database sul tuo computer e modificarne lì le geometrie? La strada si trova sotto [Usare il proprio GIS](/docs/desktop-gis).
+- Preferisci leggere i dati direttamente da un database sul tuo computer e modificarne lì le geometrie? Vedi [Modificare le geometrie con il proprio GIS](/docs/desktop-gis).

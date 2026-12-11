@@ -1,4 +1,4 @@
-<h1>Use your own GIS</h1>
+<h1>Edit geometries with your own GIS</h1>
 <p><em>Last updated: 8 December 2026</em></p>
 <hr>
 <p>The <strong>PS GIS companion</strong> keeps a copy of your promote-species.app data on your computer as a PostGIS database, kept synchronized. QGIS or another GIS connects to this database. So you edit the geometries of your places, checks and actions directly in the GIS, with your roles and permissions. The companion sends every change to promote-species.app.</p>
@@ -56,6 +56,10 @@
 <p>The companion&#39;s window shows the same steps under <strong>In QGIS</strong>, with every field of QGIS&#39;s connection window, and names every layer of the database with its key.</p>
 <p>For each project, subproject and place level, the <code>gis</code> schema offers up to three layers each for places, actions and checks: one for points, one for lines and one for polygons. Only geometry types present in the data appear. Project areas are listed separately. QGIS selects a layer&#39;s key automatically; where it asks for a primary key, it is the one the companion&#39;s window names beside the layer.</p>
 <p>Tested is QGIS 3.40. ArcGIS Pro could not be tested because no licenses were available. A <a href="https://github.com/barbalex/ps/blob/main/companion/testing/arcgis-pro_en.md" target="_blank">guide to testing ArcGIS Pro</a> leads through in ten steps.</p>
+<h2>Exchange geometries as files</h2>
+<p>You can also work in your own GIS without connecting it to the companion. In promote-species.app, open the project, subproject or place you want to exchange and choose <strong>Import or export child table geometries</strong> in its header. Select an enabled table or named view and export a <strong>GeoPackage</strong>. The export contains the matching rows that already have geometries, along with their UUIDs and attributes.</p>
+<p>Open the GeoPackage in your GIS, edit the geometries, and export the edited layer again as a GeoPackage. Then choose <strong>Import geometries</strong> for the same table or view in promote-species.app and upload that file. Keep the original UUID field: it matches each feature to its object. The import checks that every UUID belongs to the selected scope and updates geometries only; other attributes are not written. You need an internet connection and write access to the matching objects.</p>
+<p>The chosen scope and any saved filter on a named view apply to both export and import. Temporary list and map filters do not. For details on the supported formats and append or replace behavior, see <a href="/docs/configuration" target="_blank">Maps and data exchange</a>.</p>
 <h2>What you can edit — and what not</h2>
 <ul>
 <li><strong>Geometries only.</strong> In the GIS you edit the geometry of places, actions and checks. Everything else you change in promote-species.app: creating and deleting rows, editing other fields. A write to another field is refused by the database, which says where it belongs.</li>

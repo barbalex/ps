@@ -1,4 +1,4 @@
-<h1>Usare il proprio GIS</h1>
+<h1>Modificare le geometrie con il proprio GIS</h1>
 <p><em>Ultimo aggiornamento: 8 dicembre 2026</em></p>
 <hr>
 <p>Il <strong>PS GIS companion</strong> mantiene una copia dei tuoi dati di promote-species.app sul tuo computer, come database PostGIS, tenuto sincronizzato. QGIS o un altro SIG si collega a questo database. Così modifichi le geometrie dei tuoi luoghi, controlli e azioni direttamente nel SIG, con i tuoi ruoli e i tuoi permessi. Il compagno invia ogni modifica a promote-species.app.</p>
@@ -56,6 +56,10 @@
 <p>La finestra del compagno mostra gli stessi passi sotto <strong>In QGIS</strong>, con ogni campo della finestra di connessione di QGIS, e nomina ogni layer del database con la sua chiave.</p>
 <p>Per ogni progetto, sottoprogetto e livello di luogo, lo schema <code>gis</code> offre fino a tre layer per ciascuna categoria (luoghi, azioni e controlli): uno per i punti, uno per le linee e uno per i poligoni. Compaiono solo i tipi di geometria presenti nei dati. Le aree dei progetti sono elencate a parte. QGIS seleziona automaticamente la chiave di ogni layer; dove chiede una chiave primaria, è quella che la finestra del compagno indica accanto al layer.</p>
 <p>Testato: QGIS 3.40. Non è stato possibile testare ArcGIS Pro per mancanza di licenze. Una <a href="https://github.com/barbalex/ps/blob/main/companion/testing/arcgis-pro_en.md" target="_blank">guida per testare ArcGIS Pro</a> ci porta in dieci passi (in inglese).</p>
+<h2>Scambiare geometrie come file</h2>
+<p>Puoi lavorare anche nel tuo GIS senza collegarlo al compagno. In promote-species.app apri il progetto, sottoprogetto o luogo desiderato e scegli <strong>Importa o esporta le geometrie delle tabelle figlie</strong> nell’intestazione. Seleziona una tabella o vista abilitata ed esportala come <strong>GeoPackage</strong>. L’esportazione contiene gli oggetti corrispondenti che hanno già una geometria, insieme ai rispettivi UUID e attributi.</p>
+<p>Apri il GeoPackage nel tuo GIS, modifica le geometrie ed esporta di nuovo il layer modificato come GeoPackage. Poi, in promote-species.app, scegli <strong>Importa geometrie</strong> per la stessa tabella o vista e carica il file. Conserva il campo UUID originale: associa ogni elemento all’oggetto corretto. L’importazione verifica che ogni UUID appartenga all’ambito scelto e aggiorna solo le geometrie, senza scrivere gli altri attributi. Servono una connessione Internet e i permessi di scrittura sugli oggetti interessati.</p>
+<p>L’ambito scelto e l’eventuale filtro salvato di una vista si applicano sia all’esportazione sia all’importazione. I filtri temporanei della lista e della mappa non si applicano. I formati supportati e il comportamento di aggiunta o sostituzione sono descritti in <a href="/docs/configuration" target="_blank">Mappe e scambio di dati</a>.</p>
 <h2>Cosa puoi modificare — e cosa no</h2>
 <ul>
 <li><strong>Solo le geometrie.</strong> Nel SIG modifichi la geometria di luoghi, azioni e controlli. Tutto il resto lo cambi in promote-species.app: creare ed eliminare righe, modificare altri campi. Una scrittura su un altro campo viene rifiutata dal database, che dice dove va fatta.</li>

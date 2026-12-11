@@ -1,4 +1,4 @@
-# Usare il proprio GIS
+# Modificare le geometrie con il proprio GIS
 
 _Ultimo aggiornamento: 8 dicembre 2026_
 
@@ -54,6 +54,14 @@ La finestra del compagno mostra gli stessi passi sotto **In QGIS**, con ogni cam
 Per ogni progetto, sottoprogetto e livello di luogo, lo schema `gis` offre fino a tre layer per ciascuna categoria (luoghi, azioni e controlli): uno per i punti, uno per le linee e uno per i poligoni. Compaiono solo i tipi di geometria presenti nei dati. Le aree dei progetti sono elencate a parte. QGIS seleziona automaticamente la chiave di ogni layer; dove chiede una chiave primaria, è quella che la finestra del compagno indica accanto al layer.
 
 Testato: QGIS 3.40. Non è stato possibile testare ArcGIS Pro per mancanza di licenze. Una [guida per testare ArcGIS Pro](https://github.com/barbalex/ps/blob/main/companion/testing/arcgis-pro_en.md) ci porta in dieci passi (in inglese).
+
+## Scambiare geometrie come file
+
+Puoi lavorare anche nel tuo GIS senza collegarlo al compagno. In promote-species.app apri il progetto, sottoprogetto o luogo desiderato e scegli **Importa o esporta le geometrie delle tabelle figlie** nell’intestazione. Seleziona una tabella o vista abilitata ed esportala come **GeoPackage**. L’esportazione contiene gli oggetti corrispondenti che hanno già una geometria, insieme ai rispettivi UUID e attributi.
+
+Apri il GeoPackage nel tuo GIS, modifica le geometrie ed esporta di nuovo il layer modificato come GeoPackage. Poi, in promote-species.app, scegli **Importa geometrie** per la stessa tabella o vista e carica il file. Conserva il campo UUID originale: associa ogni elemento all’oggetto corretto. L’importazione verifica che ogni UUID appartenga all’ambito scelto e aggiorna solo le geometrie, senza scrivere gli altri attributi. Servono una connessione Internet e i permessi di scrittura sugli oggetti interessati.
+
+L’ambito scelto e l’eventuale filtro salvato di una vista si applicano sia all’esportazione sia all’importazione. I filtri temporanei della lista e della mappa non si applicano. I formati supportati e il comportamento di aggiunta o sostituzione sono descritti in [Mappe e scambio di dati](/docs/configuration).
 
 ## Cosa puoi modificare — e cosa no
 
