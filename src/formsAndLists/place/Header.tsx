@@ -9,6 +9,7 @@ import { placeRowOrder } from '../../modules/rowOrder.ts'
 import { siblingRecordPath } from '../../modules/siblingRecordPath.ts'
 import { FormHeader } from '../../components/FormHeader/index.tsx'
 import { Geometry } from '../../components/FormMenu/Geometry.tsx'
+import { ChildGeometryMenu } from './ChildGeometryMenu.tsx'
 import { HistoryToggleButton } from '../../components/shared/HistoryCompare/HistoryToggleButton.tsx'
 import { useRequestRowDelete } from '../../modules/deleteRow.ts'
 
@@ -108,6 +109,7 @@ export const Header = ({ autoFocusRef, from, nameSingular }: Props) => {
             rowId={placeId2 ?? placeId}
             level={placeId2 ? 2 : 1}
           />
+          {placeId2 && <ChildGeometryMenu key={placeId2} placeId={placeId2} />}
           <HistoryToggleButton
             historiesPath={`${basePath}/histories`}
             formPath={`${basePath}/place`}

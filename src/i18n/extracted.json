@@ -1721,6 +1721,9 @@
   "checkFilesOffline": {
     "defaultMessage": "Dateien offline verfügbar"
   },
+  "childGeometryTools": {
+    "defaultMessage": "Geometrien der untergeordneten Tabellen importieren oder exportieren"
+  },
   "chooseAccountForProject": {
     "defaultMessage": "Konto für das neue Projekt wählen"
   },

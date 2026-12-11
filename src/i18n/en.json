@@ -41,6 +41,7 @@
   "pdMissingReferences": "{count} references point to records outside this local export.",
   "geometryExport": "Export geometries",
   "geometryExportEmpty": "This list contains no geometries.",
+  "childGeometryTools": "Import or export child table geometries",
   "geometryImport": "Import geometries",
   "geometryImportUuid": "Target object UUID",
   "geometryImportAppend": "Append geometries to matched objects",

@@ -14,6 +14,7 @@ import { useSetAtom } from 'jotai'
 import { useIntl } from 'react-intl'
 import { addNotificationAtom } from '../../store.ts'
 import { projectTypeOptions } from '../../modules/constants.ts'
+import { safeFileName } from '../../modules/projectDump/exportProjectDump.ts'
 import {
   exportOwnGeometries,
   type GeometryFormat,
@@ -30,9 +31,11 @@ const formats = {
 export function GeometryExport({
   table,
   rowIds,
+  submenuLabel,
 }: {
   table: GeometryTable
   rowIds: string[]
+  submenuLabel?: string
 }) {
   const db = usePGlite()
   const notify = useSetAtom(addNotificationAtom)
@@ -52,7 +55,11 @@ export function GeometryExport({
         ]),
       )
       const blob = await exportOwnGeometries(db, table, rowIds, format, labels)
-      if (blob) saveAs(blob, `${table}.${format}`)
+      if (blob)
+        saveAs(
+          blob,
+          `${submenuLabel ? safeFileName(submenuLabel) : table}.${format}`,
+        )
       else
         notify({
           intent: 'info',
@@ -73,12 +80,21 @@ export function GeometryExport({
   return (
     <Menu>
       <MenuTrigger disableButtonEnhancement>
-        <Button
-          icon={<FaFileExport />}
-          disabled={busy || !rowIds.length}
-          aria-label={title}
-          title={title}
-        />
+        {submenuLabel ?
+          <MenuItem
+            icon={<FaFileExport />}
+            disabled={busy || !rowIds.length}
+            hasSubmenu
+          >
+            {title}
+          </MenuItem>
+        : <Button
+            icon={<FaFileExport />}
+            disabled={busy || !rowIds.length}
+            aria-label={title}
+            title={title}
+          />
+        }
       </MenuTrigger>
       <MenuPopover>
         <MenuList>

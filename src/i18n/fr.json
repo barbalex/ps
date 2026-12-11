@@ -43,6 +43,7 @@
   "pdMissingReferences": "{count} références pointent vers des enregistrements absents de cet export local.",
   "geometryExport": "Exporter les géométries",
   "geometryExportEmpty": "Cette liste ne contient aucune géométrie.",
+  "childGeometryTools": "Importer ou exporter les géométries des tables enfants",
   "geometryImport": "Importer des géométries",
   "geometryImportUuid": "UUID de l’objet cible",
   "geometryImportAppend": "Ajouter les géométries aux objets correspondants",

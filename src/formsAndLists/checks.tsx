@@ -53,7 +53,7 @@ export const Checks = ({ from }: { from: string }) => {
               from={from}
             />
             <FilterButton isFiltered={isFiltered} />
-            <GeometryListTools table="checks" rowIds={navs.map((row) => row.id)} />
+            {!placeId2 && <GeometryListTools table="checks" rowIds={navs.map((row) => row.id)} />}
           </>
         }
       />

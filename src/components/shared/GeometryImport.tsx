@@ -22,9 +22,11 @@ import { GeometryExport } from './GeometryExport.tsx'
 export function GeometryImportDialog({
   target,
   close,
+  label,
 }: {
   target: GeometryTarget
   close: () => void
+  label?: string
 }) {
   const { formatMessage } = useIntl()
   const [busy, setBusy] = useState(false)
@@ -42,6 +44,7 @@ export function GeometryImportDialog({
               id: 'geometryImport',
               defaultMessage: 'Geometrien importieren',
             })}
+            {label && `: ${label}`}
           </DialogTitle>
           <DialogContent>
             <p>

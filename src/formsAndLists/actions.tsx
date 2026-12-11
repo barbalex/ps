@@ -50,7 +50,7 @@ export const Actions = ({ from }: { from: string }) => {
           <>
             <LayerMenu table="actions" level={placeId2 ? 2 : 1} from={from} />
             <FilterButton isFiltered={isFiltered} />
-            <GeometryListTools table="actions" rowIds={navs.map((row) => row.id)} />
+            {!placeId2 && <GeometryListTools table="actions" rowIds={navs.map((row) => row.id)} />}
           </>
         }
       />
