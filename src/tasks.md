@@ -21,21 +21,6 @@
 
 ---
 
-we now have geometry imports and exports:
-
-- on places level 1 for places level 1 (?)
-- on places level 2 for places level 2 (?)
-- did I miss some?
-
-We need:
-
-- on project, for each of its tables with geometries (only the ones configured to be used, named according to the configuration, separately for every level if two levels are configured) an export and import. Imports/exports all rows of this project
-- same on subproject. Imports/exports all rows of this subproject
-- same on project
-- same on subproject
-
-Lets do this step by step. Lets begin with subproject only. We will later work our way up the relations.
-
 ---
 
 ---
