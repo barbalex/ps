@@ -3,7 +3,7 @@
 A local PostGIS database on the user's own computer, synced with the signed-in
 user's data, served on loopback for a GIS — with views through which the user
 edits geometries in QGIS or another GIS, under their own roles. The proposal
-is [local-postgis-sync-proposal.md](../local-postgis-sync-proposal.md); this
+is [local-postgis-sync-proposal.md](../proposals/local-postgis-sync-proposal.md); this
 package is its §12 so far: phase A, the headless agent, as a script against
 the development stack, and the four parts of phase B — the Electron shell
 around it (a tray, a window, and the agent in a process of its own), the

@@ -29,4 +29,4 @@ One layer can be published several times. Each publication is its own collection
 - Changes to your data reach the GIS with the next load.
 - Deleting a layer deletes its publications with it. You are asked first.
 - Publishing works offline too: the collection is served once the change has synced.
-- Would you rather read the data straight from a database on your computer, and edit the geometries there? The way there is under [Use your own GIS](/docs/desktop-gis).
+- Would you rather read the data straight from a database on your computer, and edit the geometries there? See [Edit geometries with your own GIS](/docs/desktop-gis).

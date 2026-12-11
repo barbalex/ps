@@ -33,6 +33,8 @@ export const ComboboxFilteringForTable = ({
   onChange,
   autoFocus,
   ref,
+  validationMessage,
+  validationState,
 }: Props) => {
   const [filter, setFilter] = useState('')
   const [debouncedFilter, setDebouncedFilter] = useState('')
@@ -95,7 +97,11 @@ export const ComboboxFilteringForTable = ({
   // })
 
   return (
-    <Field label={label ?? '(no label provided)'}>
+    <Field
+      label={label ?? '(no label provided)'}
+      validationMessage={validationMessage}
+      validationState={validationState}
+    >
       <Combobox
         name={name}
         value={filter}

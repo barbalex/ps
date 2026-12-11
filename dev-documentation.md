@@ -2029,7 +2029,15 @@ geometry collection with refreshed bounds and no GPS accuracy estimate.
 Apply the RPC on an existing backend before releasing this frontend. As for vector
 uploads, check the objects before retrying an append after a connection loss.
 
-**Geometry exports** read only the displayed IDs with non-empty geometries from
+**Bulk geometry exchange** lives in the project, subproject and place object headers
+(list and form). [ChildGeometryMenu](src/components/shared/ChildGeometryMenu.tsx)
+gets its targets from `own_vector_layers_needed` in PGlite: child places, actions
+and checks, including enabled named views, separated by place level. It selects
+accessible descendants of the owner and applies only the saved view filter, not
+temporary list or map filters. Import matches against this set, including rows
+without geometry. The separate object geometry menu needs no UUID.
+
+**Geometry exports** read the matching IDs with non-empty geometries from
 PGlite. They do not change the database or require a server RPC. GeoPackage,
 GeoJSON, CSV (WKT) and KML keep the native UUID column. The export flattens
 custom `data` fields into `data_<key>` columns, then adds `<column>_label`
@@ -2275,7 +2283,7 @@ localStorage) and hidden when running standalone or in desktop view.
   browser's HTTP cache still holding it. The cache keeps one copy: when
   a dependency upgrade changes the bundle, the previous one is dropped.
 - **Files marked offline** (`offline-files`, see
-  [offline-files-proposal.md](offline-files-proposal.md); user docs:
+  [offline-files-proposal.md](proposals/offline-files-proposal.md); user docs:
   `docs/docsMd/offline-files_*.md`). Its route serves what a controlled page
   fetches: the list thumbnail, the preview image, what the document viewer and
   the download button fetch. A navigation of another origin is outside the
@@ -2634,7 +2642,7 @@ pieces are versioned with the code:
 A search palette in the header finds rows across every entity and opens the
 form of the hit that is chosen. It runs one query over the rows the browser
 already holds, so it works offline and can only ever find what the user may
-see. Design and measurements: [global-search-proposal.md](global-search-proposal.md).
+see. Design and measurements: [global-search-proposal.md](proposals/global-search-proposal.md).
 
 ## How a search works
 
@@ -2751,11 +2759,11 @@ auth). One layer can be published several times, each publication with its
 own row filter and property selection. Observations and `wfs` layers cannot
 be published: their data is imported, not the project's to hand out.
 
-Design and decisions: [ogc-api-features-proposal.md](ogc-api-features-proposal.md).
+Design and decisions: [ogc-api-features-proposal.md](proposals/ogc-api-features-proposal.md).
 User docs: `docs/docsMd/ogc-api-features_*.md`.
 
 For a continuously synchronized local SQL database rather than an online
-feature service, see [the local PostGIS companion proposal](local-postgis-sync-proposal.md)
+feature service, see [the local PostGIS companion proposal](proposals/local-postgis-sync-proposal.md)
 (the agent, the shell and the desktop sign-in are built, from a checkout, and
 the installers — a pilot's, unsigned — since phase B's fourth part; chapter 23).
 
@@ -3105,12 +3113,12 @@ The same tile rule applies to rendering, estimates and offline downloads:
 - Each source keeps its own native zoom ceiling: for example, CARTO outside
   goes to level 20 even when its Swiss cover stops at level 19.
 
-Design and decisions: [offline-maps-proposal.md](offline-maps-proposal.md).
+Design and decisions: [offline-maps-proposal.md](proposals/offline-maps-proposal.md).
 User docs: `docs/docsMd/offline-maps_*.md`.
 
 Own layers and uploaded vector layers rendered offline before this: they
 live in PGlite. WMS and WFS layers download too since 2026-12-02
-([offline-maps-wms-wfs-proposal.md](offline-maps-wms-wfs-proposal.md)): a
+([offline-maps-wms-wfs-proposal.md](proposals/offline-maps-wms-wfs-proposal.md)): a
 WMS layer's pictures come from the device offline, and online the WMS is
 asked first; a WFS layer's features are rows of a client-only PGlite table,
 shown whenever the connection is not `online`.
@@ -3886,7 +3894,7 @@ afterwards; not reproduced since.
 ## What it is
 
 A desktop companion — the local PostGIS database of
-[local-postgis-sync-proposal.md](local-postgis-sync-proposal.md), phase B's
+[local-postgis-sync-proposal.md](proposals/local-postgis-sync-proposal.md), phase B's
 second part — signs a user in through the browser and holds a credential of
 its own. The auth server gained one small flow for it: an authorization code
 with PKCE (S256) and state over loopback (RFC 8252, §7.3), and no client

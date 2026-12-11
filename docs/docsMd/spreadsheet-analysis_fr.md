@@ -1,6 +1,6 @@
-# Analyser tes données avec Excel ou Calc
+# Analyser tes données avec l’outil de ton choix
 
-Combien de contrôles avons-nous enregistrés cette année ? Quels sites avons-nous visités le plus souvent ? Un tableur permet d’explorer ces questions sans rien changer dans l’application. Il suffit de pouvoir consulter les données ; tu n’as besoin ni de droits de modification, ni de connaissances en SIG ou en SQL.
+Combien de contrôles avons-nous enregistrés cette année ? Quels sites avons-nous visités le plus souvent ? L’exemple ci-dessous montre comment y répondre avec Microsoft Excel ou LibreOffice Calc sans rien changer dans l’application. Il suffit de pouvoir consulter les données ; tu n’as besoin de connaître ni les SIG ni le SQL. Si tu préfères R, Python ou Power BI, ces options sont présentées plus bas.
 
 ## À qui cela peut-il servir ?
 

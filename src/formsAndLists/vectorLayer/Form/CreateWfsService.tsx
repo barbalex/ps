@@ -31,7 +31,6 @@ export const CreateWfsService = ({ vectorLayer }: { vectorLayer: VectorLayers })
       <div className={styles.row}>
         <Field
           label={formatMessage({ id: 'Yb8ZcE', defaultMessage: 'URL' })}
-          {...({ value: url, onChange } as Record<string, unknown>)}
           validationMessage={
             urlIsInvalid
               ? formatMessage({ id: 'Zc9AdF', defaultMessage: 'Ungültige URL' })
@@ -67,6 +66,8 @@ export const CreateWfsService = ({ vectorLayer }: { vectorLayer: VectorLayers })
           className={styles.field}
         >
           <Input
+            value={url}
+            onChange={onChange}
             contentAfter={
               <FetchWfsCapabilities
                 vectorLayer={vectorLayer}

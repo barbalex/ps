@@ -27,7 +27,6 @@ export const CreateWmsService = ({ wmsLayer }: { wmsLayer: WmsLayers }) => {
       <div className={styles.row}>
         <Field
           label="URL"
-          {...({ value: url, onChange } as Record<string, unknown>)}
           validationMessage={urlIsInvalid ? formatMessage({ id: 'Hg6IjK', defaultMessage: 'Ungültige URL' }) : ''}
           validationState={urlIsInvalid ? 'warning' : 'none'}
           hint={
@@ -44,6 +43,8 @@ export const CreateWmsService = ({ wmsLayer }: { wmsLayer: WmsLayers }) => {
           className={styles.field}
         >
           <Input
+            value={url}
+            onChange={onChange}
             contentAfter={
               <FetchWmsCapabilities
                 wmsLayer={wmsLayer}

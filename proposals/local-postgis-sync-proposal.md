@@ -13,7 +13,7 @@ same day after review ([history](#history)).
    by the rules the web app is checked by: the sync shapes for reading, the
    database's permission functions for writing. No project service credential
    and no separate database account. This rules out editing through the
-   [OGC API – Features service](dev-documentation.md#18-ogc-api--features-serving-vector-layers):
+   [OGC API – Features service](../dev-documentation.md#18-ogc-api--features-serving-vector-layers):
    it authenticates a project's service credential and knows nothing of the
    signed-in user's roles.
 3. **The installation provides the database.** One installer; no administrator
@@ -80,7 +80,7 @@ Sync and edits use what exists.
 
 The database inside today's PS browser tab is not a PostgreSQL server that
 QGIS can connect to: it runs in a web worker and persists to IndexedDB
-([`PGlite.create('idb://ps', …)`](src/pglite-worker.ts#L24)), with no listening
+([`PGlite.create('idb://ps', …)`](../src/pglite-worker.ts#L24)), with no listening
 socket. But PGlite runs outside a browser too, and its official
 `@electric-sql/pglite-socket` package exposes an instance through the
 PostgreSQL wire protocol.
@@ -115,83 +115,83 @@ browser already is a synced PostgreSQL/PostGIS replica of the user's data.
 ### Download
 
 - **Authorized rows.**
-  [`shapeDefinitions`](backend/auth/shapeDefinitions.mjs#L53), with nested
+  [`shapeDefinitions`](../backend/auth/shapeDefinitions.mjs#L53), with nested
   project, subproject and place role predicates. The agent uses these shapes
   unchanged; it does not approximate permissions.
 - **The sync request gate.**
-  [`/auth/electric/check`](backend/auth/server.mjs#L339) verifies the JWT and
+  [`/auth/electric/check`](../backend/auth/server.mjs#L339) verifies the JWT and
   passes the request to
-  [`authorizeShapeRequest({ method, forwardedUri, userId })`](backend/auth/shapeDefinitions.mjs#L776),
+  [`authorizeShapeRequest({ method, forwardedUri, userId })`](../backend/auth/shapeDefinitions.mjs#L776),
   which requires the table, the exact `where`, the caller parameter and the
   allowed columns to match a definition with the caller's own user id. Nothing
   in it is specific to a browser: an agent holding the user's token gets the
   same shapes. Narrowing the download to selected projects would need new
   server-side shapes — a later optimisation (§8), not a prerequisite.
 - **Download orchestration.**
-  [`startSyncing(userId: string)`](src/modules/startSyncing.ts#L53) builds the
+  [`startSyncing(userId: string)`](../src/modules/startSyncing.ts#L53) builds the
   shapes, refreshes the authorization per request and calls
-  [`electric.syncShapesToTables`](src/modules/startSyncing.ts#L248).
+  [`electric.syncShapesToTables`](../src/modules/startSyncing.ts#L248).
   Dependent shapes wait for the parent stage's local commit, in the order of
-  [`dependencyLevels(db, tables)`](src/modules/syncStages.ts#L16).
-- **The destination.** [`@electric-sql/pglite-sync`](package.json#L57) applies
+  [`dependencyLevels(db, tables)`](../src/modules/syncStages.ts#L16).
+- **The destination.** [`@electric-sql/pglite-sync`](../package.json#L57) applies
   shapes to PGlite. The repository patches it after every install
-  ([`scripts/patch-pglite-sync.mjs`](scripts/patch-pglite-sync.mjs)):
+  ([`scripts/patch-pglite-sync.mjs`](../scripts/patch-pglite-sync.mjs)):
   serialized batch applies, the initial commit only once every shape's
   snapshot marker has arrived, no offset persisted after a failed apply, and
   an explicit column list for bulk inserts.
 - **Log replay.** Electric keeps a shape's whole log, so a new client replays
   rows that were deleted since. Three client-only mechanisms in `src/sql/`
   keep that from failing the apply:
-  [`syncIgnoreDuplicateInsertTriggers.sql`](src/sql/syncIgnoreDuplicateInsertTriggers.sql),
-  [`syncReplaceStaleUniqueRows.sql`](src/sql/syncReplaceStaleUniqueRows.sql)
-  and [`syncParkOrphanedRows.sql`](src/sql/syncParkOrphanedRows.sql).
+  [`syncIgnoreDuplicateInsertTriggers.sql`](../src/sql/syncIgnoreDuplicateInsertTriggers.sql),
+  [`syncReplaceStaleUniqueRows.sql`](../src/sql/syncReplaceStaleUniqueRows.sql)
+  and [`syncParkOrphanedRows.sql`](../src/sql/syncParkOrphanedRows.sql).
 - **A changed shape.** The service answers it with `must-refetch`, and
   pglite-sync replaces the table in one transaction. The clear is
-  [`clearForRefetch(tx, table, schema = 'public')`](src/modules/syncRefetch.ts#L29),
+  [`clearForRefetch(tx, table, schema = 'public')`](../src/modules/syncRefetch.ts#L29),
   which does not cascade to other tables
-  ([hook](src/modules/startSyncing.ts#L101)).
+  ([hook](../src/modules/startSyncing.ts#L101)).
 - **Schema and partial updates.**
-  [`SqlInitializer`](src/components/SqlInitializer.tsx) sets the browser
+  [`SqlInitializer`](../src/components/SqlInitializer.tsx) sets the browser
   database up from the mirrored SQL, and
-  [`mapColumnsByTable`](src/modules/mapColumns.ts#L13) keeps the keys a change
+  [`mapColumnsByTable`](../src/modules/mapColumns.ts#L13) keeps the keys a change
   actually delivered — an absent field is not SQL NULL.
 
 ### Write
 
 - **Geometries.**
-  [`import_own_geometries(p_table, p_rows, p_mode)`](backend/db/init/23_importOwnGeometries.sql#L2)
+  [`import_own_geometries(p_table, p_rows, p_mode)`](../backend/db/init/23_importOwnGeometries.sql#L2)
   is the server's write path for the geometry of existing projects, places,
   actions and checks: geometries keyed by UUID, `append` or `replace`, the
   objects locked in UUID order, write permission checked on each
   (`user_can_design_project`, `user_can_write_subproject`,
   `user_can_write_place`), the geometry validated as WGS 84, one transaction
   per call. It is granted to `app_user` only. The web app calls it through
-  [`importOwnGeometries`](src/modules/importOwnGeometries.ts#L12)
-  ([`GeometryImport`](src/components/shared/GeometryImport.tsx)).
+  [`importOwnGeometries`](../src/modules/importOwnGeometries.ts#L12)
+  ([`GeometryImport`](../src/components/shared/GeometryImport.tsx)).
   **This is the write path for GIS edits.**
 - **Everything else.**
-  [`apply_operations`](backend/db/init/14_applyOperations.sql#L137) is the
+  [`apply_operations`](../backend/db/init/14_applyOperations.sql#L137) is the
   single write path for the web app's queued operations: one transaction per
   batch, one savepoint per operation and a status per operation (`applied`,
   `duplicate`, `no-row`, `permission`, `rejected`, `error`).
-  [`executeOperation`](src/modules/executeOperation.ts#L14) is the
+  [`executeOperation`](../src/modules/executeOperation.ts#L14) is the
   per-operation fallback. The first version needs neither; they are the model
   if more than geometries becomes editable (§9).
 - **Conflict model.** Both paths filter an update by row id and set
   `updated_at` from the client
-  ([`executeOperation`](src/modules/executeOperation.ts#L98)): the later
+  ([`executeOperation`](../src/modules/executeOperation.ts#L98)): the later
   write wins and every version is in the history tables. The companion starts
   with the same model (§9).
 
 ### GIS presentation
 
-- [`ownProperties({ table, baseColumns, fields })`](backend/auth/oapifProperties.mjs#L86)
+- [`ownProperties({ table, baseColumns, fields })`](../backend/auth/oapifProperties.mjs#L86)
   allocates property and label names, and
-  [`geometryOf(source)`](backend/auth/oapifCore.mjs#L305) unwraps homogeneous
+  [`geometryOf(source)`](../backend/auth/oapifCore.mjs#L305) unwraps homogeneous
   geometry collections — for the OGC service. Reuse the naming, label and
   geometry rules for the `gis` views, without the publication-based
   authorization.
-- [`exportOwnGeometries`](src/modules/exportOwnGeometries.ts#L86) writes
+- [`exportOwnGeometries`](../src/modules/exportOwnGeometries.ts#L86) writes
   GeoPackage, GeoJSON, CSV and KML with the UUID column. With the import
   above, the manual round trip — export, edit in QGIS, import — works today
   and satisfies requirement 2 (§11).
@@ -229,7 +229,7 @@ QGIS / SQL / compatible GIS
 ```
 
 `workspace` is a proposed name. `gis` and `ps_gis` exist since phase A;
-[companion/README.md](companion/README.md) has what they hold.
+[companion/README.md](../companion/README.md) has what they hold.
 
 Only the central service produces shared authoritative data; the local
 database is an authorized replica, not a second backend. Do not install local
@@ -293,7 +293,7 @@ transaction`, its rollback destroys QGIS's cursor (a read with no rows and
 
 **A row that leaves the user's reach goes with the sync** — since 2026-12-05,
 in the browser and in the agent, in one code
-([`src/modules/syncMoveOuts.ts`](src/modules/syncMoveOuts.ts), mirrored into
+([`src/modules/syncMoveOuts.ts`](../src/modules/syncMoveOuts.ts), mirrored into
 the companion). Electric reports a row that leaves one of the app's shapes —
 deleted on the server, moved out of reach, a role revoked — as a `move-out`
 event without a key; every one of the 69 shapes selects through subqueries,
@@ -311,14 +311,14 @@ commit, after what the library held back, with the referential triggers
 suspended: the server did not delete it, and rows still in reach may refer to
 it. A row that lost one role and keeps another stays. Two hooks hand the
 patch of the library the batch on arrival and the commit's transaction
-([`scripts/patch-pglite-sync.mjs`](scripts/patch-pglite-sync.mjs)). Measured
+([`scripts/patch-pglite-sync.mjs`](../scripts/patch-pglite-sync.mjs)). Measured
 against the dev stack on the final code: a rename arrives at once, a place
 deleted on the server is gone in 202 ms, one moved out of reach in 102 ms,
 and a revoked role takes the place, its subproject, its project and the role
 rows in 102 ms. A local database from before the tags is read anew, once —
 its rows have tags it can never learn —; nothing on the server changes. The
 reconciliations
-([`src/components/SyncScopeReconciler.tsx`](src/components/SyncScopeReconciler.tsx),
+([`src/components/SyncScopeReconciler.tsx`](../src/components/SyncScopeReconciler.tsx),
 `companion/src/agent/scope.ts`) stay as the safety net, five seconds after
 the sync has settled and then every ten minutes, and hand what they prune to
 the sync, which forgets it with its tags.
@@ -396,7 +396,7 @@ where old readable data can remain indefinitely.
 
 Connecting to raw tables is useful for SQL users, but not a complete GIS
 experience. PS stores every geometry column as
-[`geometry(GeometryCollection, 4326)`](backend/db/init/04_createTables.sql#L759)
+[`geometry(GeometryCollection, 4326)`](../backend/db/init/04_createTables.sql#L759)
 and its configurable fields in JSONB.
 
 Provide a generated, versioned `gis` schema:
@@ -480,7 +480,7 @@ workflows preserve them or back them up explicitly.
   ([sidecar](https://v2.tauri.app/develop/sidecar/)), and adds a Rust
   toolchain. Its real advantage would be an agent rewritten in Rust, which
   would redo the sync logic in another language.
-- **This is not the web app.** [dev-documentation.md](dev-documentation.md)
+- **This is not the web app.** [dev-documentation.md](../dev-documentation.md)
   names Tauri for wrapping the web app as a desktop app. The companion is a
   separate, small window; that advice does not apply to it.
 - **The agent stays runnable without the window** — the same package in a
@@ -618,8 +618,8 @@ with PKCE and state, a registered or validated loopback callback, and no
 embedded client secret. Whether to build it on a suitable better-auth plugin
 or as a small dedicated flow is a prototype decision; the current
 session-and-token endpoint
-([`/auth/postgrest-token`](backend/auth/server.mjs#L368),
-[`signPostgrestToken`](backend/auth/postgrestToken.mjs#L44), 3,600 seconds)
+([`/auth/postgrest-token`](../backend/auth/server.mjs#L368),
+[`signPostgrestToken`](../backend/auth/postgrestToken.mjs#L44), 3,600 seconds)
 must not be assumed to provide it. Step 0 confirmed it: a script's sign-in
 needs an `Origin` header the auth server trusts, and the endpoint reads the
 session cookie only — a bearer session token gets a 401.
@@ -892,7 +892,7 @@ cannot be protected, or it is too slow — means the native fallback of §4 and
 
 ### Result of step 0 (2026-12-04)
 
-Run in [`spike/postgis-socket/`](spike/postgis-socket/README.md), with QGIS
+Run in [`spike/postgis-socket/`](../spike/postgis-socket/README.md), with QGIS
 3.40's real provider driven without a window, against the dev stack as the dev
 preview user. The README has every check and number.
 
@@ -1968,7 +1968,7 @@ companion/
 ### Staying current
 
 **1. Nothing is copied by hand: the existing mirror.**
-[`scripts/sync-sql.mjs`](scripts/sync-sql.mjs) already copies
+[`scripts/sync-sql.mjs`](../scripts/sync-sql.mjs) already copies
 `shapeDefinitions.mjs` from `backend/auth/` into the dev backend and the
 browser, from one `[source, [targets]]` list. `npm run sync-sql:check` — run by
 the pre-commit hook, `npm run verify` and CI — rejects a commit whose copy is
@@ -2007,7 +2007,7 @@ it for the companion, without the companion's install:
 - `companion/package.json` pins the same versions of the PGlite and Electric
   packages as the root `package.json` (the repository saves exact versions),
   and its `postinstall` runs the same
-  [`scripts/patch-pglite-sync.mjs`](scripts/patch-pglite-sync.mjs), which
+  [`scripts/patch-pglite-sync.mjs`](../scripts/patch-pglite-sync.mjs), which
   takes the directory to patch since phase A;
 - what is mirrored is what the sync script names, and nothing else;
 - the shell's boundaries since phase B: the main process holds no database
@@ -2025,7 +2025,7 @@ and that test.
 **3. A released companion fails closed against a newer server.** Released
 companions lag behind: the web ships near-daily, installers do not. The server
 already insists on the exact `where` and allows only columns of the current
-definition ([`authorizeShapeRequest`](backend/auth/shapeDefinitions.mjs#L776)).
+definition ([`authorizeShapeRequest`](../backend/auth/shapeDefinitions.mjs#L776)).
 An old companion keeps working through additive changes — a new column is
 simply not requested — and receives a 403 when a `where` changes or a column
 it requests is removed. It shows that as "update needed" instead of retrying,
@@ -2091,7 +2091,7 @@ installed from the app.
 ### The way in: a docs page, reached from a tile on the home page
 
 **The docs page** `desktop-gis`: `docs/docsMd/desktop-gis_{de,en,fr,it}.md`,
-registered in [`docs/metadata.ts`](docs/metadata.ts) like `ogc-api-features` —
+registered in [`docs/metadata.ts`](../docs/metadata.ts) like `ogc-api-features` —
 "Das eigene GIS nutzen" / "Use your own GIS" / "Utiliser votre propre SIG" /
 "Usare il proprio GIS". It is written like the other user docs, in steps:
 
@@ -2114,7 +2114,7 @@ The page for publishing layers (`ogc-api-features`) gets one sentence pointing
 here for anyone who wants a local database or editing.
 
 **The tile:** one more card in `cardContainer` of the home page
-([`src/components/index.tsx`](src/components/index.tsx)), after
+([`src/components/index.tsx`](../src/components/index.tsx)), after
 "Zeitmaschine". The same form as its neighbours — a title, a sentence or two,
 an inline link — so it does not read as an advertisement. Proposed text.
 German is the default message; the translations go to `src/i18n/en.json`,
@@ -2190,35 +2190,35 @@ not test an authenticated GIS session.
 
 Read in the repository. No test, socket server, QGIS or agent was run:
 
-- [`/auth/electric/check`](backend/auth/server.mjs#L339) verifies the JWT and
+- [`/auth/electric/check`](../backend/auth/server.mjs#L339) verifies the JWT and
   matches the shape definitions with the caller's user id. Nothing in it is
   specific to a browser.
 - Both write paths filter an update by row id, with no version check:
-  [`executeOperation`](src/modules/executeOperation.ts#L98) and
-  [`apply_operations`](backend/db/init/14_applyOperations.sql#L137).
-- [`import_own_geometries`](backend/db/init/23_importOwnGeometries.sql#L2)
+  [`executeOperation`](../src/modules/executeOperation.ts#L98) and
+  [`apply_operations`](../backend/db/init/14_applyOperations.sql#L137).
+- [`import_own_geometries`](../backend/db/init/23_importOwnGeometries.sql#L2)
   checks the write permission per object and is granted to `app_user`. History
   is written by a trigger on the table itself
-  ([`versioning_places_trigger`](backend/db/init/05_createHistoryTables.sql#L2407)),
+  ([`versioning_places_trigger`](../backend/db/init/05_createHistoryTables.sql#L2407)),
   so an update through the function is historized.
 - The geometry import and export exist in the web app:
-  [`GeometryImport`](src/components/shared/GeometryImport.tsx),
-  [`importOwnGeometries`](src/modules/importOwnGeometries.ts#L12),
-  [`exportOwnGeometries`](src/modules/exportOwnGeometries.ts#L86), with
+  [`GeometryImport`](../src/components/shared/GeometryImport.tsx),
+  [`importOwnGeometries`](../src/modules/importOwnGeometries.ts#L12),
+  [`exportOwnGeometries`](../src/modules/exportOwnGeometries.ts#L86), with
   `tests/importOwnGeometries.test.ts`.
-- [`authorizeShapeRequest`](backend/auth/shapeDefinitions.mjs#L776) requires
+- [`authorizeShapeRequest`](../backend/auth/shapeDefinitions.mjs#L776) requires
   the exact `where`; the requested columns must all be in the definition's.
-- [`scripts/sync-sql.mjs`](scripts/sync-sql.mjs) copies from one
+- [`scripts/sync-sql.mjs`](../scripts/sync-sql.mjs) copies from one
   `[source, [targets]]` list, and `--check` exits with 1 on a stale target.
   The pre-commit hook, `npm run verify` and the CI workflow run it.
-- [`syncStages.ts`](src/modules/syncStages.ts),
-  [`mapColumns.ts`](src/modules/mapColumns.ts) and
-  [`syncRefetch.ts`](src/modules/syncRefetch.ts) import types only;
-  [`startSyncing.ts`](src/modules/startSyncing.ts#L7) also imports the store.
-- The home page is [`Home`](src/components/index.tsx#L9): a container of
+- [`syncStages.ts`](../src/modules/syncStages.ts),
+  [`mapColumns.ts`](../src/modules/mapColumns.ts) and
+  [`syncRefetch.ts`](../src/modules/syncRefetch.ts) import types only;
+  [`startSyncing.ts`](../src/modules/startSyncing.ts#L7) also imports the store.
+- The home page is [`Home`](../src/components/index.tsx#L9): a container of
   cards, each a title, a text and often a link to a docs page. Docs pages are
   `docs/docsMd/<id>_<language>.md`, registered in
-  [`docs/metadata.ts`](docs/metadata.ts).
+  [`docs/metadata.ts`](../docs/metadata.ts).
 
 Looked up:
 
@@ -2240,7 +2240,7 @@ Looked up:
 
 ### Run for step 0, 2026-12-04
 
-In [`spike/postgis-socket/`](spike/postgis-socket/README.md), against the dev
+In [`spike/postgis-socket/`](../spike/postgis-socket/README.md), against the dev
 stack as the dev preview user; QGIS 3.40.15's provider without a window;
 PGlite 0.6.1, PostGIS 3.7.0, `@electric-sql/pglite-socket` 0.3.1. The README
 lists the checks and their numbers; §12 has the result.

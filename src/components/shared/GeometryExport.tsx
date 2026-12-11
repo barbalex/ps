@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { usePGlite } from '@electric-sql/pglite-react'
 import {
-  Button,
   Menu,
   MenuItem,
   MenuList,
@@ -14,6 +13,7 @@ import { useSetAtom } from 'jotai'
 import { useIntl } from 'react-intl'
 import { addNotificationAtom } from '../../store.ts'
 import { projectTypeOptions } from '../../modules/constants.ts'
+import { safeFileName } from '../../modules/projectDump/exportProjectDump.ts'
 import {
   exportOwnGeometries,
   type GeometryFormat,
@@ -30,9 +30,11 @@ const formats = {
 export function GeometryExport({
   table,
   rowIds,
+  submenuLabel,
 }: {
   table: GeometryTable
   rowIds: string[]
+  submenuLabel: string
 }) {
   const db = usePGlite()
   const notify = useSetAtom(addNotificationAtom)
@@ -52,13 +54,13 @@ export function GeometryExport({
         ]),
       )
       const blob = await exportOwnGeometries(db, table, rowIds, format, labels)
-      if (blob) saveAs(blob, `${table}.${format}`)
+      if (blob) saveAs(blob, `${safeFileName(submenuLabel)}.${format}`)
       else
         notify({
           intent: 'info',
           body: formatMessage({
             id: 'geometryExportEmpty',
-            defaultMessage: 'Die Liste enthält keine Geometrien.',
+            defaultMessage: 'Die passenden Objekte enthalten keine Geometrien.',
           }),
         })
     } catch (error) {
@@ -73,12 +75,13 @@ export function GeometryExport({
   return (
     <Menu>
       <MenuTrigger disableButtonEnhancement>
-        <Button
+        <MenuItem
           icon={<FaFileExport />}
           disabled={busy || !rowIds.length}
-          aria-label={title}
-          title={title}
-        />
+          hasSubmenu
+        >
+          {title}
+        </MenuItem>
       </MenuTrigger>
       <MenuPopover>
         <MenuList>

@@ -235,7 +235,7 @@ export const Home = () => {
             <h3 className={styles.cardTitle}>
               <FormattedMessage
                 id="homeOwnGisTitle"
-                defaultMessage="Eigenes GIS"
+                defaultMessage="Geometrien mit dem eigenen GIS bearbeiten"
               />
             </h3>
             <FormattedMessage

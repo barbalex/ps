@@ -1,4 +1,4 @@
-# Usare il proprio GIS
+# Modificare le geometrie con il proprio GIS
 
 _Ultimo aggiornamento: 8 dicembre 2026_
 
@@ -43,7 +43,7 @@ Il compagno scarica tutti i progetti a cui i tuoi ruoli utente ti consentono di 
 
 ## Collegare QGIS
 
-Al posto di una mappa ti serve un grafico per il rapporto annuale? Leggi [Analizzare i dati con Excel o Calc](/docs/spreadsheet-analysis).
+Al posto di una mappa ti serve un grafico per il rapporto annuale? Leggi [Analizzare i dati con lo strumento che preferisci](/docs/spreadsheet-analysis).
 
 1. La finestra del compagno mostra sotto **Connessioni** i valori del database: host, porta, database, utente e password. **Copia stringa di connessione** li dà come un'unica stringa, per i programmi che li vogliono così.
 2. In QGIS: **Layer ▸ Aggiungi Layer ▸ Aggiungi Layer PostGIS…**, poi **Nuovo**. Dai un nome, inserisci host, porta e database e, sotto **Autenticazione**, nella scheda **Base**, nome utente e password — con **Memorizza** spuntato per entrambi, altrimenti QGIS li chiede a ogni avvio. **Prova Connessione**, poi **OK**.
@@ -54,6 +54,14 @@ La finestra del compagno mostra gli stessi passi sotto **In QGIS**, con ogni cam
 Per ogni progetto, sottoprogetto e livello di luogo, lo schema `gis` offre fino a tre layer per ciascuna categoria (luoghi, azioni e controlli): uno per i punti, uno per le linee e uno per i poligoni. Compaiono solo i tipi di geometria presenti nei dati. Le aree dei progetti sono elencate a parte. QGIS seleziona automaticamente la chiave di ogni layer; dove chiede una chiave primaria, è quella che la finestra del compagno indica accanto al layer.
 
 Testato: QGIS 3.40. Non è stato possibile testare ArcGIS Pro per mancanza di licenze. Una [guida per testare ArcGIS Pro](https://github.com/barbalex/ps/blob/main/companion/testing/arcgis-pro_en.md) ci porta in dieci passi (in inglese).
+
+## Scambiare geometrie come file
+
+Puoi lavorare anche nel tuo GIS senza collegarlo al compagno. In promote-species.app apri il progetto, sottoprogetto o luogo desiderato e scegli **Importa o esporta le geometrie delle tabelle figlie** nell’intestazione. Seleziona una tabella o vista abilitata ed esportala come **GeoPackage**. L’esportazione contiene gli oggetti corrispondenti che hanno già una geometria, insieme ai rispettivi UUID e attributi.
+
+Apri il GeoPackage nel tuo GIS, modifica le geometrie ed esporta di nuovo il layer modificato come GeoPackage. Poi, in promote-species.app, scegli **Importa geometrie** per la stessa tabella o vista e carica il file. Conserva il campo UUID originale: associa ogni elemento all’oggetto corretto. L’importazione verifica che ogni UUID appartenga all’ambito scelto e aggiorna solo le geometrie, senza scrivere gli altri attributi. Servono una connessione Internet e i permessi di scrittura sugli oggetti interessati.
+
+L’ambito scelto e l’eventuale filtro salvato di una vista si applicano sia all’esportazione sia all’importazione. I filtri temporanei della lista e della mappa non si applicano. I formati supportati e il comportamento di aggiunta o sostituzione sono descritti in [Mappe e scambio di dati](/docs/configuration).
 
 ## Cosa puoi modificare — e cosa no
 

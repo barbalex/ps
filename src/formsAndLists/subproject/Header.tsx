@@ -4,6 +4,7 @@ import { useRef, useEffect } from 'react'
 
 import { createSubproject } from '../../modules/createRows.ts'
 import { FormHeader } from '../../components/FormHeader/index.tsx'
+import { ChildGeometryMenu } from '../../components/shared/ChildGeometryMenu.tsx'
 import { HistoryToggleButton } from '../../components/shared/HistoryCompare/HistoryToggleButton.tsx'
 import { useRequestRowDelete } from '../../modules/deleteRow.ts'
 
@@ -122,13 +123,18 @@ export const Header = ({
       tableName={nameSingularLower}
       formDesignTable={isForm ? 'subprojects' : undefined}
       siblings={
-        <HistoryToggleButton
-          historiesPath={`${basePath}/histories`}
-          formPath={`${basePath}/subproject`}
-          historyTable="subprojects_history"
-          rowIdField="subproject_id"
-          rowId={subprojectId}
-        />
+        <>
+          {subprojectId && (
+            <ChildGeometryMenu key={subprojectId} owner="subproject" id={subprojectId} />
+          )}
+          <HistoryToggleButton
+            historiesPath={`${basePath}/histories`}
+            formPath={`${basePath}/subproject`}
+            historyTable="subprojects_history"
+            rowIdField="subproject_id"
+            rowId={subprojectId}
+          />
+        </>
       }
     />
   )
