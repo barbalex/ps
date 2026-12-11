@@ -8,13 +8,11 @@ Open the project, turn on design mode with the pencil, and open the map. Choose 
 
 There is one template per project. A new member receives the version saved **when their email is first added to the project**, not when they first sign in. Saving again does not reset existing members. Layer styles still follow the project's current settings. Choose an extent and filters suitable for **all** members; hiding a layer is not a way to protect confidential data.
 
-## 2. Add the email and set access from the top down
+## 2. Choose access before saving
 
-**Before pressing Save:** the add-user dialog asks for an email, not an initial role. A new address starts as **Reader for the whole project**, even if you enter it from a subproject or place. Changing the role afterwards cannot recall data already downloaded. **If even temporary project-wide read access is unacceptable, do not use this dialog for that person.** A map filter or delaying the welcome message is not a safeguard.
-
-1. In design mode, open the project's **Users** list, either in the project form or in the navigation tree, depending on the [configuration](/docs/configuration). Choose **+ (Create new user)**, enter the sign-in email, and save. This creates a project entry, not a login or an invitation email.
-2. In the member's form, keep **Reader** if they should read the whole project, or choose **Writer** if they should edit throughout. General roles extend to the levels below.
-3. For the North-only example, choose **Reader (specific)** on the project and confirm. This removes the member's lower-level roles. Then open **North → Users**, add the **same email** and choose **Writer** there. They can now work throughout North. For access to selected places only, use a specific role on the subproject too, then assign roles down the chain to the intended places. Set parent roles first so you do not erase the exceptions you just made. See [User roles](/docs/user-roles).
+1. In design mode, open **Users** on the project, subproject or place where the person will work. Depending on the [configuration](/docs/configuration), the list is in the form or the navigation tree.
+2. Choose **+ (Create new user)**, enter the sign-in email and select a role. No role is preselected. For project-wide access, choose **Reader** or **Writer** on the project. For the North-only example, open **North → Users** instead and choose **Writer** there. Then save. This adds a project member; it does not create a login or send an invitation.
+3. A new member added at North gets **Reader (specific)** on the project and **Writer** at North, without ever gaining access to sibling subprojects. For a single place, start from that place’s **Users** list; missing parent roles are added as **Reader (specific)**. To add another place, use the same email there. Existing assignments are not replaced: if the person already has a role at the selected level, their form opens unchanged. See [User roles](/docs/user-roles).
 
 ## 3. Send a welcome message and check the first session
 

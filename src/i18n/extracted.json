@@ -818,6 +818,24 @@
   "addUser.emailRequired": {
     "defaultMessage": "Bitte eine E-Mail-Adresse eingeben."
   },
+  "addUser.existingChildren": {
+    "defaultMessage": "Eine übergeordnete Rolle fehlt. Prüfe zuerst die bestehenden untergeordneten Rollen, damit sie erhalten bleiben."
+  },
+  "addUser.existingRole": {
+    "defaultMessage": "Hat diese Person hier bereits eine Rolle, öffnet sich der bestehende Eintrag unverändert."
+  },
+  "addUser.invalidScope": {
+    "defaultMessage": "Die gewählte Stelle gehört nicht zu diesem Projekt."
+  },
+  "addUser.permission": {
+    "defaultMessage": "Du darfst diese Rolle hier nicht vergeben."
+  },
+  "addUser.projectHint": {
+    "defaultMessage": "Leser und Schreiber gelten hier für alle Teilprojekte. Soll die Person nur in einem Teilprojekt oder an einem Ort arbeiten, füge sie dort hinzu."
+  },
+  "addUser.roleAtScope": {
+    "defaultMessage": "{scope, select, project {Rolle in diesem Projekt} subproject {Rolle in diesem Teilprojekt} other {Rolle an diesem Ort}}"
+  },
   "addUser.saveBtn": {
     "defaultMessage": "Speichern"
   },

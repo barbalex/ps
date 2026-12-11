@@ -8,13 +8,11 @@ Apri il progetto, attiva la modalità progettazione con la matita e apri la mapp
 
 C’è un solo modello per progetto. Un nuovo membro riceve la versione in vigore **quando il suo indirizzo viene aggiunto per la prima volta al progetto**, non al primo accesso. Salvare una nuova versione non reimposta le viste dei membri già presenti. Gli stili dei livelli seguono le impostazioni attuali del progetto. Scegli un’inquadratura e filtri adatti a **tutti** i membri: nascondere un livello non protegge i dati riservati.
 
-## 2. Aggiungi l’indirizzo e assegna i ruoli dall’alto verso il basso
+## 2. Scegli l’accesso prima di salvare
 
-**Prima di salvare:** la finestra di aggiunta chiede un indirizzo e-mail, non il ruolo iniziale. Un nuovo indirizzo riceve il ruolo di **Lettore per l’intero progetto**, anche se lo inserisci da un sottoprogetto o da un luogo. Una restrizione successiva non può ritirare dati già scaricati. **Se non è accettabile nemmeno un accesso temporaneo in lettura a tutto il progetto, non usare questa finestra per quella persona.** Un filtro della mappa o un messaggio di benvenuto inviato più tardi non impediscono tale accesso.
-
-1. In modalità progettazione apri l’elenco **Utenti** del progetto, nel modulo del progetto o nell’albero di navigazione secondo la [configurazione](/docs/configuration). Scegli **+ (Crea nuovo utente)**, inserisci l’indirizzo usato per accedere e salva. Viene creata una voce nel progetto, non un account per l’accesso. L’app non invia un invito.
-2. Nel modulo del membro lascia **Lettore** per consentire la lettura di tutto il progetto, oppure scegli **Redattore** per consentire le modifiche in tutto il progetto. Un ruolo generale si estende ai livelli inferiori.
-3. Nell’esempio di Nord, scegli **Lettore (specifico)** sul progetto e conferma. Questo rimuove i ruoli della persona ai livelli inferiori. Apri quindi **Nord → Utenti**, aggiungi **lo stesso indirizzo** e scegli **Redattore** a quel livello. Ora la persona può lavorare in tutto il sottoprogetto Nord. Per limitare l’accesso ad alcuni luoghi, scegli un ruolo specifico anche sul sottoprogetto e assegna i ruoli a ogni livello fino ai luoghi desiderati. Inizia dai livelli superiori per non cancellare le eccezioni appena impostate. Vedi [Ruoli utente](/docs/user-roles).
+1. In modalità progettazione apri **Utenti** nel progetto, sottoprogetto o luogo in cui lavorerà la persona. A seconda della [configurazione](/docs/configuration), l’elenco si trova nel modulo o nell’albero di navigazione.
+2. Scegli **+ (Crea nuovo utente)**, inserisci l’indirizzo usato per accedere e scegli un ruolo. Nessun ruolo è preselezionato. Per tutto il progetto, scegli **Lettore** o **Redattore** a livello di progetto. Se la persona lavorerà solo in Nord, apri invece **Nord → Utenti** e scegli **Redattore**. Poi salva. Questo aggiunge un membro al progetto, senza creare un account né inviare un invito.
+3. Un nuovo membro aggiunto in Nord riceve **Lettore (specifico)** nel progetto e **Redattore** in Nord, senza mai ottenere accesso agli altri sottoprogetti. Per un solo luogo, parti dal suo elenco **Utenti**. L’app aggiunge i ruoli mancanti ai livelli superiori come **Lettore (specifico)**. Per aggiungere un altro luogo, usa lo stesso indirizzo in quel luogo. I ruoli esistenti vengono conservati: se la persona ha già un ruolo a quel livello, la sua scheda si apre senza modifiche. Vedi [Ruoli utente](/docs/user-roles).
 
 ## 3. Invia un messaggio di benvenuto e verificate il primo accesso
 

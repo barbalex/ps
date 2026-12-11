@@ -90,7 +90,21 @@ test('a new member starts with the invitation map and can explicitly replace it 
     await expect(page.getByRole('combobox', { name: 'Surveys filter' })).toHaveValue('North', { timeout: 120_000 })
     await page.getByRole('combobox', { name: 'Project area filter' }).selectOption('inside')
     await save()
-    await grantRoles({ email: readerEmail, userId: reader, projectId: a, role: 'read-specific', subprojectIds: [first, second] })
+    await page.goto(`${root}/subprojects/${first}/users?panes=form&designing=1`)
+    await page.getByRole('button', { name: 'Create new user' }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByRole('textbox', { name: 'Email address' }).fill(readerEmail)
+    const saveMember = dialog.getByRole('button', { name: 'Save' })
+    await expect(saveMember).toBeDisabled()
+    await expect(dialog.getByRole('radio', { name: 'Designer', exact: true })).toHaveCount(0)
+    await dialog.getByRole('radio', { name: 'Reader', exact: true }).check()
+    await saveMember.click()
+    await expect(dialog).toHaveCount(0)
+    await expect.poll(() => psql(`SELECT pr.role || ':' || sr.subproject_id || ':' || sr.role
+      FROM project_users pu JOIN project_roles pr USING (project_user_id)
+      JOIN subproject_roles sr USING (project_user_id)
+      WHERE pu.project_id='${a}' AND pu.email='${readerEmail}'`)).toBe(`read-specific:${first}:read-all`)
+    await expect(page.getByRole('radio', { name: 'Reader', exact: true })).toBeChecked()
     await grantRoles({ email: readerEmail, userId: reader, projectId: b, role: 'read-all' })
     await page.goto(`${root}?panes=map&designing=1&layers=&c=46.5,7.5&z=11`)
     await page.getByRole('combobox', { name: 'Project area filter' }).selectOption('all')
@@ -139,7 +153,7 @@ test('a new member starts with the invitation map and can explicitly replace it 
     psql(`BEGIN; SET LOCAL electric.syncing=true;
       DELETE FROM map_preferences.templates WHERE project_id='${a}';
       UPDATE projects SET geometry=NULL WHERE project_id='${a}';
-      DELETE FROM project_users WHERE auth_user_id='${reader}' AND email='${readerEmail}';
+      DELETE FROM project_users WHERE project_id IN ('${a}', '${b}') AND email='${readerEmail}';
       DELETE FROM users WHERE user_id='${reader}' AND email='${readerEmail}'; COMMIT;`)
   }
 })

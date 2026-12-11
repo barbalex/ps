@@ -8,13 +8,11 @@ Als Eigentümer oder Designer eines Projekts legst du fest, wo neue Mitglieder a
 
 Pro Projekt gibt es eine Vorlage. Ein neues Mitglied erhält die Version, die gilt, **wenn seine E-Mail-Adresse erstmals zum Projekt hinzugefügt wird** – nicht diejenige bei der ersten Anmeldung. Erneutes Speichern setzt bestehende Ansichten nicht zurück. Die Darstellung der Ebenen folgt weiterhin den aktuellen Projekteinstellungen. Wähle Ausschnitt und Filter so, dass sie für **alle** Mitglieder geeignet sind. Das Ausblenden einer Ebene schützt keine vertraulichen Daten.
 
-## 2. E-Mail-Adresse hinzufügen und Rollen von oben nach unten setzen
+## 2. Zugriff vor dem Speichern wählen
 
-**Vor dem Speichern:** Beim Hinzufügen fragt die App nach der E-Mail-Adresse, nicht nach der Startrolle. Eine neue Adresse erhält zunächst die Rolle **Leser für das ganze Projekt**, auch wenn du sie bei einem Teilprojekt oder Ort eingibst. Bereits heruntergeladene Daten lassen sich durch eine spätere Einschränkung nicht zurückholen. **Ist auch ein vorübergehender Lesezugriff auf das ganze Projekt unzulässig, verwende diesen Dialog für diese Person nicht.** Ein Kartenfilter oder eine später verschickte Begrüssung schützt nicht davor.
-
-1. Öffne im Entwurfsmodus die Liste **Benutzer** des Projekts. Je nach [Konfiguration](/docs/configuration) steht sie im Projektformular oder im Navigationsbaum. Wähle **+ (Neuen Benutzer erstellen)**, gib die Anmeldeadresse ein und speichere. Damit entsteht ein Projekteintrag, kein Login. Die App verschickt keine Einladung.
-2. Soll die Person das ganze Projekt lesen, lass **Leser** stehen. Soll sie überall Daten bearbeiten, wähle **Schreiber**. Allgemeine Rollen gelten auch auf den Ebenen darunter.
-3. Für das Beispiel Nord wählst du im Projekt **Leser (spezifisch)** und bestätigst. Das entfernt die untergeordneten Rollen dieser Person. Öffne danach **Nord → Benutzer**, füge **dieselbe E-Mail-Adresse** hinzu und wähle dort **Schreiber**. Jetzt kann die Person im ganzen Teilprojekt Nord arbeiten. Soll sie nur an einzelnen Orten arbeiten, setze auch beim Teilprojekt eine spezifische Rolle und vergib die Rollen entlang der Hierarchie bis zu den gewünschten Orten. Beginne oben, damit du die gerade gesetzten Ausnahmen nicht wieder löschst. Siehe [Benutzer-Rollen](/docs/user-roles).
+1. Öffne im Entwurfsmodus **Benutzer** beim Projekt, Teilprojekt oder Ort, wo die Person arbeiten soll. Je nach [Konfiguration](/docs/configuration) findest du die Liste im Formular oder im Navigationsbaum.
+2. Wähle **+ (Neuen Benutzer erstellen)**, gib die Anmeldeadresse ein und wähle eine Rolle. Keine Rolle ist vorausgewählt. Für Zugriff im ganzen Projekt wählst du beim Projekt **Leser** oder **Schreiber**. Soll die Person nur in Nord arbeiten, öffne stattdessen **Nord → Benutzer** und wähle dort **Schreiber**. Speichere dann. So entsteht ein Projekteintrag, kein Login. Die App verschickt keine Einladung.
+3. Ein neues Mitglied in Nord erhält beim Projekt **Leser (spezifisch)** und bei Nord **Schreiber**, ohne je Zugriff auf andere Teilprojekte zu erhalten. Für einen einzelnen Ort beginnst du in dessen Liste **Benutzer**. Fehlende Rollen auf den übergeordneten Ebenen ergänzt die App als **Leser (spezifisch)**. Für einen weiteren Ort verwendest du dort dieselbe E-Mail-Adresse. Bestehende Rollen bleiben erhalten. Hat die Person an der gewählten Stelle schon eine Rolle, öffnet sich ihr Formular unverändert. Siehe [Benutzer-Rollen](/docs/user-roles).
 
 ## 3. Die Person begrüssen und den ersten Einstieg prüfen
 
