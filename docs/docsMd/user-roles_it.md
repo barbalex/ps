@@ -46,6 +46,8 @@ I ruoli vengono assegnati a quattro livelli:
 
 Quando viene impostato un ruolo generale, il suo effetto si estende a tutti i livelli inferiori. L'app imposta automaticamente tutti i ruoli dei livelli inferiori.
 
+Per esempio, una persona può essere **Lettore (specifico)** nel progetto e nella specie, ma **Redattore** nella popolazione 2. Può quindi modificare tutte le sottopopolazioni della popolazione 2, anche quelle aggiunte in seguito. Questo non le dà accesso alle altre popolazioni.
+
 Diritti superiori possono essere assegnati a livelli inferiori, con effetto che si estende anch'esso verso il basso. L'impostazione di diritti inferiori a livelli inferiori è supportata solo per i ruoli specifici.
 
 È importante sapere che quando si impostano ruoli generali, l'app copia automaticamente quel ruolo a tutti i livelli inferiori. Pertanto, **i ruoli generali devono essere assegnati dall'alto verso il basso (progetti → sottoprogetti → luoghi livello 1 → luoghi livello 2)**.

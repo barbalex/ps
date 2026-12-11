@@ -23,6 +23,7 @@ const SQL_FILES = [
   'projectArea.sql',
   'ownVectorLayers.sql',
   'triggers.sql',
+  'placeRoleInheritance.sql',
   'labelRecipes.sql',
   'projectAreaLayer.sql',
   'mapProviders.sql',

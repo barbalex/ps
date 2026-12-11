@@ -25,6 +25,7 @@ export const PlaceLayout = () => {
     location.pathname === `${baseUrl}/files` ||
     location.pathname.startsWith(`${baseUrl}/files/`)
 
+  if (isUsersRoute && !usersInPlace) return <Outlet />
   if (mapChildren && !placeId2 && !location.pathname.startsWith(`${baseUrl}/histories/`)) {
     return <PlaceWithFiles from={from} mapChildren />
   }

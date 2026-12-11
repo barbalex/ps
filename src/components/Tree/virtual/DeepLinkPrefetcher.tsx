@@ -1,5 +1,4 @@
 import { useAtomValue } from 'jotai'
-import { useLocation } from '@tanstack/react-router'
 
 import { Registrar } from './Registrar.tsx'
 import { treeRegisteredRowsAtom } from './atoms.ts'
@@ -276,8 +275,7 @@ const levelsForPath = (path: string[]): Level[] => {
  * per-open-row Registrars in the Tree (plus FocusPathLoader for folders
  * not covered above) take over the live subscriptions as rows register.
  */
-export const DeepLinkPrefetcher = () => {
-  const { pathname } = useLocation()
+export const DeepLinkPrefetcher = ({ pathname }: { pathname: string }) => {
   const registeredRows = useAtomValue(treeRegisteredRowsAtom)
 
   const urlPath = pathname.split('/').filter((p) => p !== '')

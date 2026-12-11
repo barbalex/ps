@@ -89,6 +89,14 @@ export const docsMeta: DocMeta[] = [
     isTechnical: false,
   },
   {
+    id: 'onboard-users',
+    label_de: 'Neue Projektmitglieder einführen',
+    label_en: 'Onboard new project members',
+    label_fr: 'Accueillir de nouveaux membres dans un projet',
+    label_it: 'Accogliere nuovi membri nel progetto',
+    isTechnical: false,
+  },
+  {
     id: 'user-accounts',
     label_de: 'Benutzerkonten',
     label_en: 'User Accounts',

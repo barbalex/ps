@@ -59,6 +59,8 @@ Una vista mostra record esistenti; non crea una copia separata dei dati. Le vist
 
 ### Mappe e scambio di dati
 
+In **Livelli → Modello di mappa**, chi progetta può salvare in modalità progettazione la mappa attuale come vista iniziale del progetto. Il modello conserva lo sfondo, i livelli visibili e il loro ordine, i filtri per sottoprogetto e per area di progetto e l’estensione geografica. Gli stili dei livelli restano quelli del progetto. I nuovi membri ricevono il modello in vigore quando vengono aggiunti; salvare una nuova versione non reimposta le viste esistenti. Ogni membro può scegliere **Applica il modello del progetto** online e confermare per sostituire la propria vista con l’ultima versione. I diritti di accesso non cambiano.
+
 - Possibilità di importare osservazioni da qualsiasi fonte
 - Integrazione di diverse fonti per livelli mappa (WMS, WFS, importazioni...)
   - Per geometrie suddivise, selezionare insieme i file, spuntare i livelli desiderati e scegliere il campo UUID di ogni livello (non necessario per un singolo oggetto). L’aggiunta o la sostituzione avviene una sola volta per oggetto su tutti i livelli selezionati. In caso di errore non viene modificato nulla.

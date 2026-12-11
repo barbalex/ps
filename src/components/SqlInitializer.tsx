@@ -669,6 +669,7 @@ export const SqlInitializer = () => {
           projectAreaLayerSql,
           mapProvidersSql,
           triggersSql,
+          placeRoleInheritanceSql,
           labelRecipesSql,
           rowOrderSql,
           writeAccessHelpersSql,
@@ -697,6 +698,7 @@ export const SqlInitializer = () => {
           import(`../sql/projectAreaLayer.sql?raw`).then((m) => m.default),
           import(`../sql/mapProviders.sql?raw`).then((m) => m.default),
           import(`../sql/triggers.sql?raw`).then((m) => m.default),
+          import(`../sql/placeRoleInheritance.sql?raw`).then((m) => m.default),
           import(`../sql/labelRecipes.sql?raw`).then((m) => m.default),
           import(`../sql/rowOrder.sql?raw`).then((m) => m.default),
           import(`../sql/writeAccessHelpers.sql?raw`).then((m) => m.default),
@@ -727,6 +729,7 @@ export const SqlInitializer = () => {
             projectAreaLayerSql,
             mapProvidersSql,
             triggersSql,
+            placeRoleInheritanceSql,
             labelRecipesSql,
             rowOrderSql,
             writeAccessHelpersSql,
@@ -839,6 +842,7 @@ export const SqlInitializer = () => {
             'healExistingDbSql (duplicate-guard triggers et al)',
           )
           await exec(labelRecipesSql, 'labelRecipes.sql')
+          await exec(placeRoleInheritanceSql, 'placeRoleInheritance.sql')
           await exec(rowOrderSql, 'rowOrder.sql')
           await exec(writeAccessHelpersSql, 'writeAccessHelpers.sql')
           await exec(
@@ -898,6 +902,7 @@ export const SqlInitializer = () => {
         await exec(projectAreaSql, 'projectArea.sql')
         await exec(ownVectorLayersSql, 'ownVectorLayers.sql')
         await exec(triggersSql, 'triggers.sql')
+        await exec(placeRoleInheritanceSql, 'placeRoleInheritance.sql')
         await exec(labelRecipesSql, 'labelRecipes.sql')
         await exec(rowOrderSql, 'rowOrder.sql')
         await exec(projectAreaLayerSql, 'projectAreaLayer.sql')

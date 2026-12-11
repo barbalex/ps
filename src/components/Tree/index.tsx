@@ -5,7 +5,7 @@ import { useVirtualizer } from '@tanstack/react-virtual'
 import type { Virtualizer } from '@tanstack/react-virtual'
 import { createElement, useEffect, useRef } from 'react'
 import { useAtomValue } from 'jotai'
-import { useLocation, useNavigate } from '@tanstack/react-router'
+import { useNavigate } from '@tanstack/react-router'
 import { isEqual } from 'es-toolkit'
 
 import { Node } from './Node.tsx'
@@ -20,6 +20,7 @@ import { treeConfigs, useTreeRoots } from './virtual/treeConfigs.tsx'
 import { treeRegisteredRowsAtom } from './virtual/atoms.ts'
 import { removeChildNodes } from '../../modules/tree/removeChildNodes.ts'
 import { addOpenNodes } from '../../modules/tree/addOpenNodes.ts'
+import { useTreePathname } from '../../modules/tree/useTreePathname.ts'
 import { operationsQueueAtom } from '../../store.ts'
 
 import styles from './index.module.css'
@@ -33,8 +34,8 @@ import styles from './index.module.css'
 const useScrollActiveNodeIntoView = (
   rows: TreeRow[],
   virtualizer: Virtualizer<HTMLDivElement, Element>,
+  pathname: string,
 ) => {
-  const { pathname } = useLocation()
   const rowsRef = useRef(rows)
   const virtualizerRef = useRef(virtualizer)
   const scrolledForKeyRef = useRef<string | null>(null)
@@ -91,8 +92,7 @@ const useScrollActiveNodeIntoView = (
  * loads children of the active node's ancestors even when their rows are
  * outside the virtualized window (scroll-into-view deadlock)
  */
-const FocusPathLoader = ({ rows }: { rows: TreeRow[] }) => {
-  const { pathname } = useLocation()
+const FocusPathLoader = ({ rows, pathname }: { rows: TreeRow[]; pathname: string }) => {
   const registeredRows = useAtomValue(treeRegisteredRowsAtom)
 
   // find the deepest row that is an ancestor of the active node; if the
@@ -108,6 +108,8 @@ const FocusPathLoader = ({ rows }: { rows: TreeRow[] }) => {
     if (rowArray.length >= urlPath.length) continue
     if (!isEqual(rowArray, urlPath.slice(0, rowArray.length))) continue
     for (const child of row.children ?? []) {
+      // Form links have no query; their current label comes from the parent.
+      if (child.type === 'formLink') continue
       const nav = (child.nav ?? {}) as { id?: string }
       if (!nav.id) continue
       const childArray = [
@@ -141,7 +143,7 @@ export const Tree = () => {
   const rows = useVisibleTreeRows()
   const roots = useTreeRoots()
   const operationsQueue = useAtomValue(operationsQueueAtom)
-  const { pathname } = useLocation()
+  const pathname = useTreePathname()
   const urlPath = pathname.split('/').filter((p) => p !== '')
   const navigate = useNavigate()
 
@@ -156,7 +158,7 @@ export const Tree = () => {
     overscan: 15,
   })
 
-  useScrollActiveNodeIntoView(rows, virtualizer)
+  useScrollActiveNodeIntoView(rows, virtualizer, pathname)
 
   return (
     <div
@@ -178,14 +180,14 @@ export const Tree = () => {
           level={1}
         />
       )}
-      <DeepLinkPrefetcher />
-      <FocusPathLoader rows={rows} />
+      <DeepLinkPrefetcher pathname={pathname} />
+      <FocusPathLoader rows={rows} pathname={pathname} />
       {/* one registrar per OPEN row, independent of the virtualized window:
           its navData hook must stay subscribed for the row's label and
           children to follow the live queries; closed rows keep their last
           registration (or the parent's nav data when never registered) */}
       {rows.map(({ key, row: registered, isOpen }) =>
-        isOpen && registered.descriptor ?
+        isOpen && registered.descriptor && registered.descriptor.type !== 'formLink' ?
           <Registrar
             key={`${registered.descriptor.type}-${key}`}
             type={registered.descriptor.type}

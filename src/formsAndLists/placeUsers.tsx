@@ -18,6 +18,7 @@ export const PlaceUsers = ({ hideHeader = false }) => {
     subprojectId: subprojectId!,
     placeId: placeId!,
     placeId2,
+    list: true,
   });
   const { navs, label, nameSingular } = navData;
 

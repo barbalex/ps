@@ -1,3 +1,5 @@
+import type UserRolesEnum from '../models/public/UserRolesEnum.ts'
+
 export const chartSubjectTypeOptions: {
   value: string
   labelId: string
@@ -375,7 +377,7 @@ export const taxonomyTypeOptions: {
 ]
 
 export const userRoleOptions: {
-  value: string
+  value: UserRolesEnum
   labelId: string
   defaultMessage: string
   sort: number

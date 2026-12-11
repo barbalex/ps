@@ -12,7 +12,7 @@ import { OfflineMaps } from './OfflineMaps/index.tsx'
 import { OFFLINE_MAPS_DRAWER_TAB } from './OfflineMaps/useOpenOfflineMaps.ts'
 import styles from './Content.module.css'
 
-export const Content = () => {
+export const Content = ({ templateMenu }: { templateMenu?: React.ReactNode }) => {
   const { formatMessage } = useIntl()
   const navigate = useNavigate() as unknown as (options: {
     search: (prev: Record<string, unknown>) => Record<string, unknown>
@@ -50,6 +50,7 @@ export const Content = () => {
           {tab === 'layers' ?
             <>
               <MapScope />
+              {templateMenu}
               <Layers />
             </>
           : tab === OFFLINE_MAPS_DRAWER_TAB ?

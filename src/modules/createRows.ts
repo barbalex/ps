@@ -561,49 +561,6 @@ export const createTaxonomy = async ({ projectId }: { projectId: string }) => {
   return taxonomy_id
 }
 
-export const createProjectUser = async ({
-  projectId,
-  email,
-}: {
-  projectId: string
-  email: string
-}) => {
-  const db = store.get(pgliteDbAtom)!
-  const normalizedEmail = email.trim().toLowerCase()
-  const project_user_id = uuidv7()
-
-  await db.query(
-    `insert into project_users (project_user_id, project_id, email) values ($1, $2, $3)
-     on conflict (project_id, email) do update set updated_at = now()`,
-    [project_user_id, projectId, normalizedEmail],
-  )
-
-  store.set(addOperationAtom, {
-    table: 'project_users',
-    operation: 'insert',
-    draft: { project_user_id, project_id: projectId, email: normalizedEmail },
-  })
-
-  // default role so the person is visible in the project immediately
-  const project_role_id = uuidv7()
-  await db.query(
-    `insert into project_roles (project_role_id, project_id, project_user_id, role) values ($1, $2, $3, $4)`,
-    [project_role_id, projectId, project_user_id, 'read-all'],
-  )
-  store.set(addOperationAtom, {
-    table: 'project_roles',
-    operation: 'insert',
-    draft: {
-      project_role_id,
-      project_id: projectId,
-      project_user_id,
-      role: 'read-all',
-    },
-  })
-
-  return project_user_id
-}
-
 export const createProjectReport = async ({
   projectId,
 }: {
@@ -849,62 +806,6 @@ export const createGoalReport = async ({
   })
 
   return goal_report_id
-}
-
-export const createSubprojectRole = async ({
-  subprojectId,
-  projectUserId,
-}: {
-  subprojectId: string
-  projectUserId: string
-}) => {
-  const db = store.get(pgliteDbAtom)!
-  const subproject_role_id = uuidv7()
-  await db.query(
-    `insert into subproject_roles (subproject_role_id, subproject_id, project_user_id, role) values ($1, $2, $3, $4)`,
-    [subproject_role_id, subprojectId, projectUserId, 'read-all'],
-  )
-
-  store.set(addOperationAtom, {
-    table: 'subproject_roles',
-    operation: 'insert',
-    draft: {
-      subproject_role_id,
-      subproject_id: subprojectId,
-      project_user_id: projectUserId,
-      role: 'read-all',
-    },
-  })
-
-  return subproject_role_id
-}
-
-export const createPlaceRole = async ({
-  placeId,
-  projectUserId,
-}: {
-  placeId: string
-  projectUserId: string
-}) => {
-  const db = store.get(pgliteDbAtom)!
-  const place_role_id = uuidv7()
-  await db.query(
-    `insert into place_roles (place_role_id, place_id, project_user_id, role) values ($1, $2, $3, $4)`,
-    [place_role_id, placeId, projectUserId, 'read-all'],
-  )
-
-  store.set(addOperationAtom, {
-    table: 'place_roles',
-    operation: 'insert',
-    draft: {
-      place_role_id,
-      place_id: placeId,
-      project_user_id: projectUserId,
-      role: 'read-all',
-    },
-  })
-
-  return place_role_id
 }
 
 export const createSubprojectTaxon = async ({
