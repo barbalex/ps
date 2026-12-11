@@ -49,6 +49,12 @@ preliminary examination
 
 Sometimes project leads wish to be able to do a preliminary examination before accepting recorded data into the dataset.
 
+status field in rows?
+
+validation: to validate, validated, returned (with comment)
+
+Validators should be able to work efficiently: validate single rows or all rows or a filtered set
+
 ---
 
 ---
