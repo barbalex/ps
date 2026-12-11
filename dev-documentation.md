@@ -812,6 +812,8 @@ All guarded with `WHEN (pg_trigger_depth() < 1)` and skipped when `electric.sync
 3. Role cascade (replaces items 7/9): setting a general role copies it into the lower `*_roles` tables; setting a `-specific` role removes lower rows; inserting a subproject/place copies roles from the parent scope. Symmetric because all role tables share the same shape.
 4. Label triggers: denormalize `email (role)` labels onto the `*_roles` rows from the directory, so list views don't join. Editing a person's email in the directory refreshes labels everywhere (replaces `users_*_label_trigger`).
 
+`07b_placeRoleInheritance.sql` handles the two place levels. A general population role grants the same role on its subpopulations; a newly created subpopulation inherits from its population, not directly from the subproject. Changing the population role to specific or removing it clears that member's child assignments. For an existing server, apply this file in one transaction before updating the frontend. It installs the triggers without changing existing grants. Review any missing historical assignments with the project owner before repairing them; do not replay all population grants, since doing so would overwrite deliberate child roles.
+
 ### Access resolution (login -> roles)
 
 1. On login (or app start), match the authenticated email against `project_users.email` (normalized) — for an invitation, an entry nobody has claimed. An entry that carries `auth_user_id` belongs to that user alone, whatever address it carries: the address may be an old one, and a later owner of it must not inherit the entry's roles. A changed login address moves the entries the user claimed (`users_email_update_trigger`, 07_triggers.sql).

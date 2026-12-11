@@ -34,6 +34,7 @@ Just as in real life, ownership is not only a privilege but also a burden 😁: 
 </ol>
 <h2>How general roles work</h2>
 <p>When a general role is set, its effect extends to all lower levels. The app automatically sets all lower-level roles.</p>
+<p>For example, someone can be <strong>Reader (specific)</strong> on the project and species, but <strong>Writer</strong> on population 2. They are then also a Writer on every subpopulation of population 2, including ones added later. This does not grant access to other populations.</p>
 <p>Higher rights can be granted at lower levels, and their effect also extends downward. Setting lower rights at lower levels is only supported for specific roles.</p>
 <p>It is important to know that when setting general roles, the app automatically copies this role to all lower levels. Therefore <strong>general roles should be assigned from top (projects) to bottom (subprojects, places level 1, places level 2)</strong>.</p>
 <p>Example: If you give <a href="mailto:test@test.ch" target="_blank">test@test.ch</a> the Reader role on the project, the app automatically gives them Reader roles in all subprojects and places. You can additionally grant them write access on specific subprojects or places.</p>

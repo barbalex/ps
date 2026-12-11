@@ -26,6 +26,7 @@ export const firstRunSql: readonly string[] = [
   'projectArea.sql',
   'ownVectorLayers.sql',
   'triggers.sql',
+  'placeRoleInheritance.sql',
   'labelRecipes.sql',
   'rowOrder.sql',
   'projectAreaLayer.sql',
@@ -79,6 +80,7 @@ export const setupSchema = async (
   db: Pick<PGlite, 'query' | 'exec'>,
 ): Promise<'created' | 'exists'> => {
   if (await hasSchema(db)) {
+    await db.exec(readFileSync(join(sharedDir, 'sql', 'placeRoleInheritance.sql'), 'utf8'))
     await db.exec(readFileSync(join(sharedDir, 'sql', 'rowOrder.sql'), 'utf8'))
     return 'exists'
   }
