@@ -37,6 +37,8 @@
 
 ---
 
+designers should be able to prepare the map for their users. My idea is that they configure the map the way they want their project users to see it. This includes all you can set in the map: Project, maybe subproject filter, wms, wmts, vector and own layers including their presentation. Plus: what layers are active. Plus: current map extent. They should then be able to save this map configuration as template to be seeded when new users are added to the project. The menu to do this should of course only be visible while designing. It should also contain a menu to load the saved template. I suppose one template should be enough.
+
 ---
 
 ---
