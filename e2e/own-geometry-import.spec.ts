@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { expect, test } from '@playwright/test'
 import { ensureUser, grantRoles, login, psql } from './helpers.ts'
 
-test('import a project polygon without IDs, then import place geometry by UUID from its list', async ({
+test('import a project polygon without IDs, then import child place geometry by UUID', async ({
   page,
 }) => {
   const projectId = randomUUID()
@@ -33,12 +33,21 @@ test('import a project polygon without IDs, then import place geometry by UUID f
       .click({ timeout: 60_000 })
     await page.getByRole('menuitem', { name: 'Import geometries' }).click()
     const dialog = page.getByRole('dialog')
+    const openPlaceImport = async () => {
+      await page
+        .getByRole('button', {
+          name: 'Import or export child table geometries',
+        })
+        .click()
+      await page
+        .getByRole('group', { name: 'Populations', exact: true })
+        .getByRole('menuitem', { name: 'Import geometries' })
+        .click()
+    }
     for (const [index, lon] of [7, 9, 11].entries()) {
       if (index) {
-        await page.goto(
-          `/data/projects/${projectId}/subprojects/${sub}/places?panes=data`,
-        )
-        await page.getByRole('button', { name: 'Import geometries' }).click()
+        await page.goto(`/data/projects/${projectId}/project?panes=data`)
+        await openPlaceImport()
       }
       const feature = {
         type: 'Feature',
@@ -82,7 +91,7 @@ test('import a project polygon without IDs, then import place geometry by UUID f
       await dialog.getByRole('button', { name: 'Close' }).click()
     }
 
-    await page.getByRole('button', { name: 'Import geometries' }).click()
+    await openPlaceImport()
     const folder = (
       name: string,
       field: string,

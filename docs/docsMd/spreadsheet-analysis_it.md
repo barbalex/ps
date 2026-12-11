@@ -1,6 +1,6 @@
-# Analizzare i dati con Excel o Calc
+# Analizzare i dati con lo strumento che preferisci
 
-Quanti controlli abbiamo registrato quest’anno? Quali siti abbiamo visitato più spesso? Con un foglio di calcolo puoi esplorare queste domande senza cambiare nulla nell’app. Basta poter consultare i dati: non servono permessi di modifica né conoscenze di GIS o SQL.
+Quanti controlli abbiamo registrato quest’anno? Quali siti abbiamo visitato più spesso? L’esempio qui sotto mostra come rispondere con Microsoft Excel o LibreOffice Calc senza cambiare nulla nell’app. Basta poter consultare i dati: non servono conoscenze di GIS o SQL. Se preferisci R, Python o Power BI, trovi queste alternative più avanti.
 
 ## A chi può servire?
 

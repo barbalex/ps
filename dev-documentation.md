@@ -2029,7 +2029,15 @@ geometry collection with refreshed bounds and no GPS accuracy estimate.
 Apply the RPC on an existing backend before releasing this frontend. As for vector
 uploads, check the objects before retrying an append after a connection loss.
 
-**Geometry exports** read only the displayed IDs with non-empty geometries from
+**Bulk geometry exchange** lives in the project, subproject and place object headers
+(list and form). [ChildGeometryMenu](src/components/shared/ChildGeometryMenu.tsx)
+gets its targets from `own_vector_layers_needed` in PGlite: child places, actions
+and checks, including enabled named views, separated by place level. It selects
+accessible descendants of the owner and applies only the saved view filter, not
+temporary list or map filters. Import matches against this set, including rows
+without geometry. The separate object geometry menu needs no UUID.
+
+**Geometry exports** read the matching IDs with non-empty geometries from
 PGlite. They do not change the database or require a server RPC. GeoPackage,
 GeoJSON, CSV (WKT) and KML keep the native UUID column. The export flattens
 custom `data` fields into `data_<key>` columns, then adds `<column>_label`

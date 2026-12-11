@@ -1,6 +1,6 @@
-# Eigene Auswertungen mit Excel oder Calc
+# Daten mit deinem Lieblingswerkzeug auswerten
 
-Wie viele Kontrollen haben wir dieses Jahr erfasst? Welche Orte haben wir besonders oft besucht? Solchen Fragen kannst du in einer Tabellenkalkulation nachgehen, ohne in der App etwas zu ändern. Du brauchst Zugriff auf die Daten, aber weder Schreibrechte noch GIS- oder SQL-Kenntnisse.
+Wie viele Kontrollen haben wir dieses Jahr erfasst? Welche Orte haben wir besonders oft besucht? Das Beispiel zeigt, wie du solche Fragen mit Microsoft Excel oder LibreOffice Calc beantwortest, ohne in der App etwas zu ändern. Du brauchst Lesezugriff auf die Daten, aber keine GIS- oder SQL-Kenntnisse. Wenn du lieber mit R, Python oder Power BI arbeitest, findest du weiter unten Hinweise dazu.
 
 ## Für wen lohnt sich das?
 

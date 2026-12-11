@@ -1,4 +1,4 @@
-# Das eigene GIS nutzen
+# Geometrien mit dem eigenen GIS bearbeiten
 
 _Zuletzt aktualisiert am 08.12.2026_
 
@@ -43,7 +43,7 @@ Der Begleiter lädt alle Projekte herunter, die deine Benutzer-Rollen erlauben. 
 
 ## QGIS verbinden
 
-Möchtest du statt einer Karte ein Diagramm für den Jahresbericht erstellen? Siehe [Eigene Auswertungen mit Excel oder Calc](/docs/spreadsheet-analysis).
+Möchtest du statt einer Karte ein Diagramm für den Jahresbericht erstellen? Siehe [Daten mit deinem Lieblingswerkzeug auswerten](/docs/spreadsheet-analysis).
 
 1. Im Fenster des Begleiters stehen unter **Verbindungen** die Werte der Datenbank: Host, Port, Datenbank, Benutzer und Passwort. **Verbindungsstring kopieren** gibt sie als eine einzige Zeichenfolge, für Programme, die sie so erwarten.
 2. In QGIS: **Layer ▸ Layer hinzufügen ▸ PostGIS-Layer hinzufügen…**, dann **Neu**. Einen Namen geben, Host, Port und Datenbank eintragen, unter **Authentifizierung** im Reiter **Basic** Benutzername und Kennwort – und bei beiden **Speichern** ankreuzen, sonst fragt QGIS bei jedem Start. **Verbindung testen**, dann **OK**.
@@ -54,6 +54,14 @@ Das Fenster des Begleiters zeigt unter **In QGIS** dieselben Schritte mit jedem 
 Im Schema `gis` gibt es pro Projekt, Teilprojekt und Ortsebene für Orte, Massnahmen und Kontrollen jeweils bis zu drei Layer: einen für Punkte, einen für Linien und einen für Polygone. Du siehst nur Layer für Geometrietypen, die in den Daten vorkommen. Die Projektflächen findest du separat. QGIS wählt den Schlüssel eines Layers von selbst; wo es einen Primärschlüssel verlangt, ist es der, den das Fenster des Begleiters neben dem Layer nennt.
 
 Getestet ist QGIS 3.40. ArcGIS Pro konnte mangels Lizenzen nicht getestet werden. Ein [Leitfaden zum Test mit ArcGIS Pro](https://github.com/barbalex/ps/blob/main/companion/testing/arcgis-pro_de.md) führt in zehn Schritten hindurch.
+
+## Geometrien als Dateien austauschen
+
+Du kannst auch in deinem eigenen GIS arbeiten, ohne es mit dem Begleiter zu verbinden. Öffne in promote-species.app das gewünschte Projekt, Teilprojekt oder den Ort und wähle im Kopf **Geometrien der untergeordneten Tabellen importieren oder exportieren**. Wähle eine aktivierte Tabelle oder Ansicht und exportiere sie als **GeoPackage**. Der Export enthält die passenden Datensätze, die bereits eine Geometrie haben, samt UUIDs und Attributen.
+
+Öffne das GeoPackage in deinem GIS, bearbeite die Geometrien und exportiere den bearbeiteten Layer wieder als GeoPackage. Wähle danach in promote-species.app für dieselbe Tabelle oder Ansicht **Geometrien importieren** und lade die Datei hoch. Behalte das ursprüngliche UUID-Feld: Es ordnet jedes Objekt dem passenden Datensatz zu. Der Import prüft, ob alle UUIDs zum gewählten Bereich gehören, und ändert nur Geometrien, keine anderen Attribute. Du brauchst eine Internetverbindung und Schreibrechte für die betroffenen Objekte.
+
+Der gewählte Bereich und ein gespeicherter Filter einer Ansicht gelten für Export und Import. Temporäre Listen- und Kartenfilter gelten nicht. Unterstützte Formate und das Verhalten beim Hinzufügen oder Ersetzen sind unter [Karten und Datenaustausch](/docs/configuration) beschrieben.
 
 ## Was du bearbeiten kannst – und was nicht
 

@@ -1721,6 +1721,9 @@
   "checkFilesOffline": {
     "defaultMessage": "Dateien offline verfügbar"
   },
+  "childGeometryTools": {
+    "defaultMessage": "Geometrien der untergeordneten Tabellen importieren oder exportieren"
+  },
   "chooseAccountForProject": {
     "defaultMessage": "Konto für das neue Projekt wählen"
   },
@@ -2193,7 +2196,7 @@
     "defaultMessage": "Geometrien exportieren"
   },
   "geometryExportEmpty": {
-    "defaultMessage": "Die Liste enthält keine Geometrien."
+    "defaultMessage": "Die passenden Objekte enthalten keine Geometrien."
   },
   "geometryHistoryChanged": {
     "defaultMessage": "Die Geometrie wurde inzwischen geändert. Bearbeitung erneut öffnen."
@@ -2205,7 +2208,7 @@
     "defaultMessage": "Geometrien zu den Zielobjekten hinzufügen"
   },
   "geometryImportList": {
-    "defaultMessage": "Jede UUID muss zu einem Objekt dieser Liste gehören. Bei einem Fehler wird nichts geändert."
+    "defaultMessage": "Jede UUID muss zu einem Objekt der gewählten Tabelle oder Ansicht in diesem Bereich gehören. Bei einem Fehler wird nichts geändert."
   },
   "geometryImportObject": {
     "defaultMessage": "Alle Geometrien der gewählten Ebenen werden gemeinsam in dieses Objekt importiert."
@@ -2325,7 +2328,7 @@
     "defaultMessage": "Anleitung und Download"
   },
   "homeOwnGisTitle": {
-    "defaultMessage": "Eigenes GIS"
+    "defaultMessage": "Geometrien mit dem eigenen GIS bearbeiten"
   },
   "homeWorkflowText": {
     "defaultMessage": "Du kannst deine Daten im hierarchischen Baum durchsuchen und bearbeiten. Oder du erledigst beides direkt auf der Karte, ohne sie zu verlassen."

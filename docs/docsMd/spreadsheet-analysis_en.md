@@ -1,6 +1,6 @@
-# Analyse your data in Excel or Calc
+# Analyse your data in your tool of choice
 
-How many checks did we record this year, and which sites did we visit most often? You can explore questions like these in a spreadsheet without changing anything in the app. You need access to the data, but not permission to edit it. No GIS or SQL knowledge is needed.
+How many checks did we record this year, and which sites did we visit most often? The example below shows how to answer these questions in Microsoft Excel or LibreOffice Calc without changing anything in the app. You need read access to the data, but no GIS or SQL knowledge. If you prefer R, Python or Power BI, you’ll find those options further down.
 
 ## Who is it for?
 

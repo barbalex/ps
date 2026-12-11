@@ -8,7 +8,6 @@ import { ListHeader } from '../components/ListHeader.tsx'
 import { Row } from '../components/shared/Row.tsx'
 import { LayerMenu } from '../components/shared/LayerMenu.tsx'
 import { FilterButton } from '../components/shared/FilterButton.tsx'
-import { GeometryListTools } from '../components/shared/GeometryImport.tsx'
 import { Loading } from '../components/shared/Loading.tsx'
 
 import '../form.css'
@@ -53,7 +52,6 @@ export const Checks = ({ from }: { from: string }) => {
               from={from}
             />
             <FilterButton isFiltered={isFiltered} />
-            <GeometryListTools table="checks" rowIds={navs.map((row) => row.id)} />
           </>
         }
       />
