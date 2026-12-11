@@ -1933,7 +1933,7 @@
   "homeOwnGisTitle": "Modificare le geometrie con il proprio GIS",
   "homeOwnGisText": "Modifica le geometrie dei tuoi luoghi, controlli e azioni direttamente in QGIS o in un altro SIG, con i tuoi ruoli e i tuoi permessi. I tuoi dati stanno sul tuo computer come database PostGIS, tenuto sincronizzato. {anleitungUndDownload}",
   "homeOwnGisText.anleitungUndDownload": "Guida e download",
-  "homeAnalysisTitle": "Analizza i dati con il tuo strumento preferito",
+  "homeAnalysisTitle": "Analizzare i dati con lo strumento che preferisci",
   "homeAnalysisText": "Quanti controlli sono stati registrati ogni anno? Crea i tuoi grafici con Excel, Calc o R. {guide}",
   "homeAnalysisGuide": "Leggi la guida all’analisi dei dati"
 }

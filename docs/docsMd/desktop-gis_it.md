@@ -43,7 +43,7 @@ Il compagno scarica tutti i progetti a cui i tuoi ruoli utente ti consentono di 
 
 ## Collegare QGIS
 
-Al posto di una mappa ti serve un grafico per il rapporto annuale? Leggi [Analizzare i dati con Excel o Calc](/docs/spreadsheet-analysis).
+Al posto di una mappa ti serve un grafico per il rapporto annuale? Leggi [Analizzare i dati con lo strumento che preferisci](/docs/spreadsheet-analysis).
 
 1. La finestra del compagno mostra sotto **Connessioni** i valori del database: host, porta, database, utente e password. **Copia stringa di connessione** li dà come un'unica stringa, per i programmi che li vogliono così.
 2. In QGIS: **Layer ▸ Aggiungi Layer ▸ Aggiungi Layer PostGIS…**, poi **Nuovo**. Dai un nome, inserisci host, porta e database e, sotto **Autenticazione**, nella scheda **Base**, nome utente e password — con **Memorizza** spuntato per entrambi, altrimenti QGIS li chiede a ogni avvio. **Prova Connessione**, poi **OK**.

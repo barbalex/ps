@@ -82,10 +82,10 @@ export const docsMeta: DocMeta[] = [
   },
   {
     id: 'spreadsheet-analysis',
-    label_de: 'Eigene Auswertungen mit Excel oder Calc',
-    label_en: 'Analyse your data in Excel or Calc',
-    label_fr: 'Analyser tes données avec Excel ou Calc',
-    label_it: 'Analizzare i dati con Excel o Calc',
+    label_de: 'Daten mit deinem Lieblingswerkzeug auswerten',
+    label_en: 'Analyse your data in your tool of choice',
+    label_fr: 'Analyser tes données avec l’outil de ton choix',
+    label_it: 'Analizzare i dati con lo strumento che preferisci',
     isTechnical: false,
   },
   {

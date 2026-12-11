@@ -297,7 +297,7 @@ test('the tile on the home page leads to the page, in a tab of its own', async (
   await analysis.click()
   const guide = await guideOpened
   await expect(guide).toHaveURL(/\/docs\/spreadsheet-analysis$/)
-  await expect(guide.locator('.doc h1')).toHaveText('Eigene Auswertungen mit Excel oder Calc')
+  await expect(guide.locator('.doc h1')).toHaveText('Daten mit deinem Lieblingswerkzeug auswerten')
   await guide.close()
 
   const link = page.getByRole('link', {

@@ -43,7 +43,7 @@ Der Begleiter lädt alle Projekte herunter, die deine Benutzer-Rollen erlauben. 
 
 ## QGIS verbinden
 
-Möchtest du statt einer Karte ein Diagramm für den Jahresbericht erstellen? Siehe [Eigene Auswertungen mit Excel oder Calc](/docs/spreadsheet-analysis).
+Möchtest du statt einer Karte ein Diagramm für den Jahresbericht erstellen? Siehe [Daten mit deinem Lieblingswerkzeug auswerten](/docs/spreadsheet-analysis).
 
 1. Im Fenster des Begleiters stehen unter **Verbindungen** die Werte der Datenbank: Host, Port, Datenbank, Benutzer und Passwort. **Verbindungsstring kopieren** gibt sie als eine einzige Zeichenfolge, für Programme, die sie so erwarten.
 2. In QGIS: **Layer ▸ Layer hinzufügen ▸ PostGIS-Layer hinzufügen…**, dann **Neu**. Einen Namen geben, Host, Port und Datenbank eintragen, unter **Authentifizierung** im Reiter **Basic** Benutzername und Kennwort – und bei beiden **Speichern** ankreuzen, sonst fragt QGIS bei jedem Start. **Verbindung testen**, dann **OK**.

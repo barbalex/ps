@@ -1927,7 +1927,7 @@
   "settings.desktopCompanions.pleaseWait": "Please wait...",
   "filePreviewMicrosoftViewerNote": "Microsoft's online service shows this document. To do so it receives the file's URL and downloads it. That works online only.",
   "homeOwnGisTitle": "Edit geometries with your own GIS",
-  "homeAnalysisTitle": "Analyze using your favorite tool",
+  "homeAnalysisTitle": "Analyse your data in your tool of choice",
   "homeAnalysisText": "How many checks were recorded each year? Create your own charts in Excel, Calc or R. {guide}",
   "homeAnalysisGuide": "Read the data analysis guide",
   "homeOwnGisText": "Edit the geometries of your places, checks and actions directly in QGIS or another GIS, with your roles and permissions. Your data sits on your computer as a PostGIS database, kept synchronized. {anleitungUndDownload}",
