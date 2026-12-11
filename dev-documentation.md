@@ -1770,6 +1770,9 @@ editor also presents the object's tree children as collapsible sections.
 Place sections use the configured tree labels and table views; checks,
 actions and reports show enabled child collections even when configured
 as separate tree entries. Opening a section uses the real child route.
+For place Users, the setting on that place level also controls the member form:
+inline Users keep the place form selected in the tree, while a Users branch
+opens its own list and member form, including in the map's Info drawer.
 Showing the tree or data pane restores the regular inline configuration.
 In map-only mode, opening an object's form shows the regular breadcrumb trail
 below the Info header. Location results and read-only properties have no

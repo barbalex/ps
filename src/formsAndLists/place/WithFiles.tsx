@@ -115,7 +115,7 @@ export const PlaceWithFiles = ({ from, mapChildren = false }: { from: string; ma
   const onClickAddFile = () => uploaderApi?.initFlow?.()
 
   const placeUserHeaderActions =
-    isDesigning && (mapChildren || usersInPlace) && isUsersList ?
+    isDesigning && usersInPlace && isUsersList ?
       <>
         <FilterButton isFiltered={placeUsersIsFiltered} />
         <AddProjectUserButton
@@ -221,7 +221,7 @@ export const PlaceWithFiles = ({ from, mapChildren = false }: { from: string; ma
         {mapChildren && (
           <MapChildSections projectId={projectId!} subprojectId={subprojectId!} placeId={placeId} placeId2={placeId2} />
         )}
-        {mapChildren || (isDesigning && usersInPlace) ?
+        {usersInPlace && (mapChildren || isDesigning) ?
           <Section
             title={`${formatMessage({ id: 'eZ3yEB', defaultMessage: 'Benutzer' })} (${placeUsersCount})`}
             parentUrl={placeUrl}

@@ -14,6 +14,7 @@ type Props = {
   subprojectId: string
   placeId: string
   placeId2?: string
+  list?: boolean
 }
 
 type NavData = {
@@ -28,6 +29,7 @@ export const usePlaceUsersNavData = ({
   subprojectId,
   placeId,
   placeId2,
+  list = false,
 }: Props) => {
   const [openNodesSet] = useAtom(treeOpenNodesSetAtom)
   const location = useLocation()
@@ -54,7 +56,7 @@ export const usePlaceUsersNavData = ({
   const isOpen = openNodesSet.has(ownArray.join('/'))
 
   const sql =
-    isOpen ?
+    isOpen || list ?
       `
       WITH
         count_unfiltered AS (SELECT count(*) FROM place_roles WHERE place_id = '${placeId2 ?? placeId}'),
