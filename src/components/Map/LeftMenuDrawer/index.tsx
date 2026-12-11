@@ -4,10 +4,12 @@ const { Tooltip, InlineDrawer, Button } = fluentUiReactComponents
 import { BiSolidLeftArrow, BiSolidRightArrow } from 'react-icons/bi'
 import { useAtomValue } from 'jotai'
 import { useIntl } from 'react-intl'
+import { useParams } from '@tanstack/react-router'
 
 import { Content } from './Content.tsx'
 import { Resizer } from './Resizer.tsx'
-import { mapHideUiAtom, openLeftDrawerAtom } from '../../../store.ts'
+import { ProjectMapTemplate } from './ProjectMapTemplate.tsx'
+import { mapHideUiAtom, openLeftDrawerAtom, userIdAtom } from '../../../store.ts'
 import { mapCreationAtom } from '../../../modules/mapCreation.ts'
 import { useElementSize } from '../../../modules/useElementSize.ts'
 import styles from './index.module.css'
@@ -28,6 +30,8 @@ export const LeftMenuDrawer = ({
   isNarrow: measuredNarrow,
   mapHeight,
 }: Props) => {
+  const { projectId } = useParams({ strict: false })
+  const userId = useAtomValue(userIdAtom)
   // the commit before the measurement is never painted (the drawer is
   // hidden for it, see .unmeasured)
   const isNarrow = measuredNarrow ?? false
@@ -177,6 +181,20 @@ export const LeftMenuDrawer = ({
     }
   }, [resize, stopResizing])
 
+  const renderDrawer = (templateMenu?: React.ReactNode) => (
+    <InlineDrawer
+      open={!mapHideUi}
+      className={`map-layers-drawer ${styles.drawer}${isNarrow ? ` ${styles.drawerNarrow}` : ` ${styles.drawerWide}`}`}
+      ref={sidebarRef}
+      style={{ '--left-drawer-size': `${size}px` } as React.CSSProperties}
+      position={isNarrow ? 'bottom' : 'start'}
+      onMouseDown={(e) => isResizing && e.preventDefault()}
+    >
+      <Content templateMenu={templateMenu} />
+      <Resizer startResizing={startResizing} isResizing={isResizing} />
+    </InlineDrawer>
+  )
+
   return (
     <div
       className={`${styles.container}${measuredNarrow === undefined ? ` ${styles.unmeasured}` : ''}${isResizing ? ` ${styles.dragging}` : ''}`}
@@ -201,17 +219,11 @@ export const LeftMenuDrawer = ({
             />
           </Tooltip>
         )}
-        <InlineDrawer
-          open={!mapHideUi}
-          className={`map-layers-drawer ${styles.drawer}${isNarrow ? ` ${styles.drawerNarrow}` : ` ${styles.drawerWide}`}`}
-          ref={sidebarRef}
-          style={{ '--left-drawer-size': `${size}px` } as React.CSSProperties}
-          position={isNarrow ? 'bottom' : 'start'}
-          onMouseDown={(e) => isResizing && e.preventDefault()}
-        >
-          <Content />
-          <Resizer startResizing={startResizing} isResizing={isResizing} />
-        </InlineDrawer>
+        {projectId && userId ? (
+          <ProjectMapTemplate key={`${userId}:${projectId}`} projectId={projectId} userId={userId}>
+            {renderDrawer}
+          </ProjectMapTemplate>
+        ) : renderDrawer()}
       </div>
     </div>
   )

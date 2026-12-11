@@ -59,6 +59,8 @@ A view presents existing records; it does not create a separate copy of the data
 
 ### Maps and data exchange
 
+In the map’s **Layers → Map template** menu, designers in design mode can save the current map as the project’s starting view. It keeps the background, visible layers and their order, subproject and project-area filters, and geographic extent. Layer styles stay linked to the project. New members start with the template in effect when they were added; saving another version does not reset existing members. Any member can choose **Apply project template** while online and confirm to replace their own map view with the latest version. Access rights do not change.
+
 - Ability to import observations from any source
 - Inclusion of various sources for map layers (WMS, WFS, imports...)
   - For split geometries, select the files together, check the source layers to include, and choose the UUID field separately for each layer (not needed for a single target object). Append or replace runs once per matched object across all selected layers. If any layer fails, nothing is changed.

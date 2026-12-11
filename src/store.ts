@@ -442,10 +442,14 @@ export const mapShowCenterAtom = atomWithStorage('mapShowCenterAtom', false)
 export const personalMapCrsAtom = atomWithStorage<Record<string, string>>(
   'personalMapCrs',
   {},
+  undefined,
+  { getOnInit: true },
 )
 export const personalClusteringAtom = atomWithStorage<Record<string, boolean>>(
   'personalLayerClustering',
   {},
+  undefined,
+  { getOnInit: true },
 )
 // The order of layers in the map. An array of layer_presentation_ids
 export const mapLayerSortingAtom = atomWithStorage<string[]>(

@@ -2783,6 +2783,27 @@
   "mapSubprojectFilter": {
     "defaultMessage": "{name} Filter"
   },
+  "mapTemplate": {
+    "defaultMessage": "Kartenvorlage"
+  },
+  "mapTemplateApplied": {
+    "defaultMessage": "Kartenvorlage angewendet."
+  },
+  "mapTemplateApply": {
+    "defaultMessage": "Projektvorlage anwenden"
+  },
+  "mapTemplateConfirm": {
+    "defaultMessage": "Deine Kartenansicht für dieses Projekt durch die Vorlage ersetzen?"
+  },
+  "mapTemplateMissing": {
+    "defaultMessage": "Für dieses Projekt ist keine Kartenvorlage gespeichert."
+  },
+  "mapTemplateSave": {
+    "defaultMessage": "Aktuelle Karte als Projektvorlage speichern"
+  },
+  "mapTemplateSaved": {
+    "defaultMessage": "Kartenvorlage gespeichert."
+  },
   "mapTileLayers": {
     "defaultMessage": "Kachelebenen"
   },

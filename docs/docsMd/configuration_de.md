@@ -59,6 +59,8 @@ Eine Ansicht zeigt bestehende Datensätze und legt keine separate Kopie der Date
 
 ### Karten und Datenaustausch
 
+Unter **Ebenen → Kartenvorlage** kannst du im Entwurfsmodus die aktuelle Karte als Startansicht des Projekts speichern. Die Vorlage enthält Hintergrund, sichtbare Ebenen und ihre Reihenfolge, Teilprojekt- und Projektgebietsfilter sowie den Kartenausschnitt. Die Darstellung der Ebenen folgt weiterhin den Projekteinstellungen. Neue Mitglieder erhalten die beim Hinzufügen gültige Vorlage; späteres Speichern setzt bestehende Ansichten nicht zurück. Jedes Mitglied kann online **Projektvorlage anwenden** wählen und bestätigen, um die eigene Ansicht durch die aktuelle Vorlage zu ersetzen. Die Zugriffsrechte bleiben unverändert.
+
 - Möglichkeit, Beobachtungen aus jeglicher Quelle zu importieren
 - Einbezug diverser Quellen für Karten-Layer (WMS, WFS, Importe...)
   - Bei aufgeteilten Geometrien die Dateien gemeinsam auswählen, die gewünschten Ebenen markieren und je Ebene das UUID-Feld wählen (bei einem einzelnen Zielobjekt nicht nötig). Hinzufügen oder Ersetzen erfolgt einmal pro Zielobjekt über alle gewählten Ebenen. Bei einem Fehler wird nichts geändert.

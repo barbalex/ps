@@ -2171,6 +2171,10 @@ agree; drag reordering rewrites the param while an override is active.
 The design flags remain the default view and the config forms keep
 writing them.
 
+## Project map templates
+
+Apply `backend/db/init/34_projectMapTemplates.sql` once on an existing backend before releasing the frontend (in one transaction; the script notifies PostgREST). There is no backfill. The insert of a `project_users` directory row snapshots the current template, including for an unclaimed invitation. Private tables in `map_preferences` are neither synced nor exposed by PostgREST. The authenticated RPCs check the caller’s project role; only designers/owners save. A member can acknowledge only their own starting view. An explicit load fetches the latest template instead. The applied view uses ordinary map URL state and a user/project-specific device fallback cleared at logout. It references presentation IDs, not copied styles, downloads or credentials. Shared links take priority over automatic initialization.
+
 ## Conventions for adding a param
 
 1. Register the key in `urlSearchKeys.ts`.
