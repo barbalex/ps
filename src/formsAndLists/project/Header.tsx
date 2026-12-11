@@ -9,6 +9,7 @@ import { FormHeader } from '../../components/FormHeader/index.tsx'
 import { HistoryToggleButton } from '../../components/shared/HistoryCompare/HistoryToggleButton.tsx'
 import { DesigningButton } from './DesigningButton.tsx'
 import { Geometry } from '../../components/FormMenu/Geometry.tsx'
+import { ChildGeometryMenu } from '../../components/shared/ChildGeometryMenu.tsx'
 import { useMayDesignProject } from '../../modules/useMayDesignProject.ts'
 import { ProjectAreaFilterMenu } from '../../components/shared/ProjectAreaFilter.tsx'
 import { ExportDumpButton } from '../projectDump/ExportDumpButton.tsx'
@@ -161,6 +162,9 @@ export const Header = ({ autoFocusRef, from, label }: Props) => {
           {projectId && <ProjectAreaFilterMenu projectId={projectId} />}
           {mayDesign && <DesigningButton />}
           <Geometry table="projects" rowId={projectId} editable={mayDesign} />
+          {projectId && (
+            <ChildGeometryMenu key={projectId} owner="project" id={projectId} />
+          )}
           {projectId && <ExportDumpButton projectId={projectId} />}
           <HistoryToggleButton
             historiesPath={`${basePath}/histories`}

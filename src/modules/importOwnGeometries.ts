@@ -26,7 +26,7 @@ export async function importOwnGeometries(
       const id = typeof raw === 'string' ? raw.trim().toLowerCase() : ''
       if (!isUuid(id) || (allowed && !allowed.has(id)))
         throw new Error(
-          `${name}, feature ${i + 1}: UUID ${id || '—'} does not match an object in this list.`,
+          `${name}, feature ${i + 1}: UUID ${id || '—'} does not match an object in the selected scope.`,
         )
       if (!feature.geometry)
         throw new Error(`${name}, feature ${i + 1}: missing geometry.`)
