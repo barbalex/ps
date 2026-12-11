@@ -135,14 +135,16 @@ export const Home = () => {
           </div>
           <div className={styles.card}>
             <h3 className={styles.cardTitle}>
-              <FormattedMessage
-                id="VP9dXS"
-                defaultMessage="Einfaches Onboarding"
-              />
+              <Link to="/docs/$docId" params={{ docId: 'onboard-users' }} target="_blank">
+                <FormattedMessage
+                  id="VP9dXS"
+                  defaultMessage="Einfaches Onboarding"
+                />
+              </Link>
             </h3>
             <FormattedMessage
               id="pTRYGx"
-              defaultMessage="Erfasse neue Mitarbeitende mit ihrer E-Mail. Ergänze diese Person bei allen Arten, in denen sie mitarbeiten soll. Fertig!"
+              defaultMessage="Bereite die Startkarte vor, vergib passende Rollen und begleite neue Mitarbeitende beim ersten Einstieg."
             />
           </div>
           <div className={styles.card}>

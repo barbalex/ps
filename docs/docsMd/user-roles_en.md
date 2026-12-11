@@ -46,6 +46,8 @@ Roles are assigned at four levels:
 
 When a general role is set, its effect extends to all lower levels. The app automatically sets all lower-level roles.
 
+For example, someone can be **Reader (specific)** on the project and species, but **Writer** on population 2. They are then also a Writer on every subpopulation of population 2, including ones added later. This does not grant access to other populations.
+
 Higher rights can be granted at lower levels, and their effect also extends downward. Setting lower rights at lower levels is only supported for specific roles.
 
 It is important to know that when setting general roles, the app automatically copies this role to all lower levels. Therefore **general roles should be assigned from top (projects) to bottom (subprojects, places level 1, places level 2)**.

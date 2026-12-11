@@ -442,10 +442,14 @@ export const mapShowCenterAtom = atomWithStorage('mapShowCenterAtom', false)
 export const personalMapCrsAtom = atomWithStorage<Record<string, string>>(
   'personalMapCrs',
   {},
+  undefined,
+  { getOnInit: true },
 )
 export const personalClusteringAtom = atomWithStorage<Record<string, boolean>>(
   'personalLayerClustering',
   {},
+  undefined,
+  { getOnInit: true },
 )
 // The order of layers in the map. An array of layer_presentation_ids
 export const mapLayerSortingAtom = atomWithStorage<string[]>(
@@ -682,6 +686,19 @@ async function revertOperationInPlace(db: PGlite, operation: QueuedOperation) {
     )
   }
 }
+// Publish dependent inserts together: sync must not start on the directory
+// row while the grants from the same local transaction are still being queued.
+export const queueCheckedInsertsAtom = atom(null, (get, set, inserts: {
+  table: string
+  operation: 'insert'
+  draft: Record<string, unknown>
+}[]) => {
+  if (!inserts.length) return
+  flushAggregatedUpdates()
+  const operations = inserts.map(op => ({ ...op, id: uuidv7(), time: new Date().toISOString() }))
+  set(operationsQueueAtom, [...operations.reverse(), ...get(operationsQueueAtom)])
+})
+
 export const addOperationAtom = atom(
   (_get) => null,
   async (

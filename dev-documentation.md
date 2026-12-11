@@ -812,6 +812,8 @@ All guarded with `WHEN (pg_trigger_depth() < 1)` and skipped when `electric.sync
 3. Role cascade (replaces items 7/9): setting a general role copies it into the lower `*_roles` tables; setting a `-specific` role removes lower rows; inserting a subproject/place copies roles from the parent scope. Symmetric because all role tables share the same shape.
 4. Label triggers: denormalize `email (role)` labels onto the `*_roles` rows from the directory, so list views don't join. Editing a person's email in the directory refreshes labels everywhere (replaces `users_*_label_trigger`).
 
+`07b_placeRoleInheritance.sql` handles the two place levels. A general population role grants the same role on its subpopulations; a newly created subpopulation inherits from its population, not directly from the subproject. Changing the population role to specific or removing it clears that member's child assignments. For an existing server, apply this file in one transaction before updating the frontend. It installs the triggers without changing existing grants. Review any missing historical assignments with the project owner before repairing them; do not replay all population grants, since doing so would overwrite deliberate child roles.
+
 ### Access resolution (login -> roles)
 
 1. On login (or app start), match the authenticated email against `project_users.email` (normalized) — for an invitation, an entry nobody has claimed. An entry that carries `auth_user_id` belongs to that user alone, whatever address it carries: the address may be an old one, and a later owner of it must not inherit the entry's roles. A changed login address moves the entries the user claimed (`users_email_update_trigger`, 07_triggers.sql).
@@ -1768,6 +1770,9 @@ editor also presents the object's tree children as collapsible sections.
 Place sections use the configured tree labels and table views; checks,
 actions and reports show enabled child collections even when configured
 as separate tree entries. Opening a section uses the real child route.
+For place Users, the setting on that place level also controls the member form:
+inline Users keep the place form selected in the tree, while a Users branch
+opens its own list and member form, including in the map's Info drawer.
 Showing the tree or data pane restores the regular inline configuration.
 In map-only mode, opening an object's form shows the regular breadcrumb trail
 below the Info header. Location results and read-only properties have no
@@ -2170,6 +2175,10 @@ section sorts by the effective list so drawer order, map order and url
 agree; drag reordering rewrites the param while an override is active.
 The design flags remain the default view and the config forms keep
 writing them.
+
+## Project map templates
+
+Apply `backend/db/init/34_projectMapTemplates.sql` once on an existing backend before releasing the frontend (in one transaction; the script notifies PostgREST). There is no backfill. The insert of a `project_users` directory row snapshots the current template, including for an unclaimed invitation. Private tables in `map_preferences` are neither synced nor exposed by PostgREST. The authenticated RPCs check the caller’s project role; only designers/owners save. A member can acknowledge only their own starting view. An explicit load fetches the latest template instead. The applied view uses ordinary map URL state and a user/project-specific device fallback cleared at logout. It references presentation IDs, not copied styles, downloads or credentials. Shared links take priority over automatic initialization.
 
 ## Conventions for adding a param
 

@@ -59,6 +59,8 @@ Une vue présente des fiches existantes ; elle ne crée pas une copie séparée 
 
 ### Cartes et échanges de données
 
+Dans **Couches → Modèle de carte**, les concepteurs en mode conception peuvent enregistrer la carte actuelle comme vue de départ du projet. Le modèle conserve le fond, les couches visibles et leur ordre, les filtres de sous-projets et de périmètre, ainsi que l’étendue géographique. Les styles restent ceux du projet. Les nouveaux membres reçoivent le modèle en vigueur au moment de leur ajout. Un nouvel enregistrement ne réinitialise pas les vues existantes. Chaque membre peut choisir **Appliquer le modèle du projet** en ligne et confirmer pour remplacer sa vue par la dernière version, sans modifier ses droits d’accès.
+
 - Possibilité d'importer des observations de n'importe quelle source
 - Intégration de diverses sources de couches cartographiques (WMS, WFS, imports...)
   - Pour les géométries réparties, sélectionner les fichiers ensemble, cocher les couches souhaitées et choisir le champ UUID de chaque couche (inutile pour un seul objet cible). L’ajout ou le remplacement est appliqué une seule fois par objet pour toutes les couches choisies. En cas d’erreur, rien n’est modifié.

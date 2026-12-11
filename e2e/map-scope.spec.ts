@@ -61,6 +61,103 @@ test.beforeAll(() => {
       VALUES ('c2100000-0000-7000-8000-000000000032','${a}','${layer}',true,false) ON CONFLICT DO NOTHING;`)
 })
 
+test('a new member starts with the invitation map and can explicitly replace it with the latest template', async ({
+  page, browser, scopeUser: { email, signIn, userId },
+}) => {
+  const readerEmail = `map-template-${randomUUID()}@example.com`
+  const password = randomBytes(32).toString('base64url')
+  const reader = await ensureUser({ email: readerEmail, password, name: 'Template test' })
+  const root = `/data/projects/${a}`
+  const presentation = 'c2100000-0000-7000-8000-000000000032'
+  const baseLayer = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'
+  const stack = `${presentation},${baseLayer}`
+  const context = await browser.newContext({ baseURL: 'http://localhost:5176', ignoreHTTPSErrors: true,
+    viewport: { width: 1920, height: 1000 } })
+  const member = await context.newPage()
+  const save = async () => {
+    await page.getByRole('button', { name: 'Map template', exact: true }).click()
+    const response = page.waitForResponse(r => r.url().endsWith('/rpc/save_project_map_template'))
+    await page.getByRole('menuitem', { name: 'Save current map as project template' }).click()
+    expect((await response).ok()).toBe(true)
+  }
+  try {
+    psql(`SET electric.syncing=true; UPDATE projects SET geometry=ST_Multi(ST_MakeEnvelope(8.53,47.36,8.55,47.38,4326))
+      WHERE project_id='${a}'`)
+    await grantRoles({ email, userId, projectId: a, role: 'design', subprojectIds: [first, second] })
+    await page.setViewportSize({ width: 1920, height: 1000 })
+    await signIn()
+    await page.goto(`${root}/subprojects/${first}?panes=map&designing=1&layers=${stack}&c=47.37,8.54&z=17`)
+    await expect(page.getByRole('combobox', { name: 'Surveys filter' })).toHaveValue('North', { timeout: 120_000 })
+    await page.getByRole('combobox', { name: 'Project area filter' }).selectOption('inside')
+    await save()
+    await page.goto(`${root}/subprojects/${first}/users?panes=form&designing=1`)
+    await page.getByRole('button', { name: 'Create new user' }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByRole('textbox', { name: 'Email address' }).fill(readerEmail)
+    const saveMember = dialog.getByRole('button', { name: 'Save' })
+    await expect(saveMember).toBeDisabled()
+    await expect(dialog.getByRole('radio', { name: 'Designer', exact: true })).toHaveCount(0)
+    await dialog.getByRole('radio', { name: 'Reader', exact: true }).check()
+    await saveMember.click()
+    await expect(dialog).toHaveCount(0)
+    await expect.poll(() => psql(`SELECT pr.role || ':' || sr.subproject_id || ':' || sr.role
+      FROM project_users pu JOIN project_roles pr USING (project_user_id)
+      JOIN subproject_roles sr USING (project_user_id)
+      WHERE pu.project_id='${a}' AND pu.email='${readerEmail}'`)).toBe(`read-specific:${first}:read-all`)
+    await expect(page.getByRole('radio', { name: 'Reader', exact: true })).toBeChecked()
+    await grantRoles({ email: readerEmail, userId: reader, projectId: b, role: 'read-all' })
+    await page.goto(`${root}?panes=map&designing=1&layers=&c=46.5,7.5&z=11`)
+    await page.getByRole('combobox', { name: 'Project area filter' }).selectOption('all')
+    await save()
+
+    await login(member, readerEmail, password)
+    // The selector retains c/z from the old project, but those aren't
+    // an explicit viewport for the new one.
+    await member.goto(`/data/projects/${b}?panes=map&c=44,6&z=8`)
+    await member.getByRole('combobox', { name: 'Project', exact: true }).selectOption(a)
+    const param = (name: string) => new URL(member.url()).searchParams.get(name)
+    await expect.poll(() => param('layers'), { timeout: 120_000 }).toBe(stack)
+    await expect(member.getByRole('combobox', { name: 'Surveys filter' })).toHaveValue('North')
+    await expect(member.getByRole('combobox', { name: 'Project area filter' })).toHaveValue('inside')
+    await expect.poll(() => Number(param('c')?.split(',')[0])).toBeCloseTo(47.37, 2)
+    await expect.poll(() => Number(param('z'))).toBe(17)
+    await expect.poll(() => psql(`SELECT count(*) FROM map_preferences.starting_views s
+      JOIN project_users pu USING(project_user_id) WHERE pu.auth_user_id='${reader}'`)).toBe('0')
+
+    const menu = member.getByRole('button', { name: 'Map template', exact: true })
+    const apply = member.getByRole('menuitem', { name: 'Apply project template' })
+    await menu.click()
+    await expect(member.getByRole('menuitem', { name: 'Save current map as project template' })).toHaveCount(0)
+    member.once('dialog', d => d.dismiss())
+    await apply.click()
+    expect(param('layers')).toBe(stack)
+    await menu.click()
+    member.once('dialog', d => d.accept())
+    await apply.click()
+    await expect.poll(() => param('layers')).toBe('')
+    await expect.poll(() => Number(param('c')?.split(',')[0])).toBeCloseTo(46.5, 2)
+    expect(param('f-subprojects')).toBeNull()
+    await expect(member.getByRole('combobox', { name: 'Project area filter' })).toHaveValue('all')
+    await expect.poll(() => Number(param('z'))).toBe(11)
+
+    // A later deep link wins. A plain return remembers the member's view,
+    // not either version of the designer's template.
+    await member.goto(`${root}?panes=map&layers=${baseLayer}&c=48,9&z=12`)
+    await expect.poll(() => member.evaluate((k) =>
+      JSON.parse(localStorage.getItem(k) ?? '{}').layers?.join(','), `projectMapView:${reader}:${a}`)).toBe(baseLayer)
+    await member.goto(`${root}?panes=map`)
+    await expect.poll(() => param('layers')).toBe(baseLayer)
+    await expect.poll(() => Number(param('c')?.split(',')[0])).toBeCloseTo(48, 2)
+  } finally {
+    await context.close()
+    psql(`BEGIN; SET LOCAL electric.syncing=true;
+      DELETE FROM map_preferences.templates WHERE project_id='${a}';
+      UPDATE projects SET geometry=NULL WHERE project_id='${a}';
+      DELETE FROM project_users WHERE project_id IN ('${a}', '${b}') AND email='${readerEmail}';
+      DELETE FROM users WHERE user_id='${reader}' AND email='${readerEmail}'; COMMIT;`)
+  }
+})
+
 test('project area filter is shared by the map, list, tree and project header', async ({
   page, scopeUser: { email, signIn, userId },
 }) => {

@@ -9,8 +9,8 @@ export const MapChildSections = (
   const { navData } = usePlaceNavData(params)
   const { pathname } = useLocation()
   return navData.navs.map(({ id, label }) => {
-    // The parent form, users and files already have their own UI.
-    if (['place', 'users', 'files'].includes(id)) return null
+    // Inline users are absent from navs. Standalone users open their own route.
+    if (['place', 'files'].includes(id)) return null
     const url = `${navData.ownUrl}/${id}`
     const open = pathname === url || pathname.startsWith(`${url}/`)
     return (

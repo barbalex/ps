@@ -88,6 +88,7 @@ const frontendMappings = [
   ['04_fieldSortItems.sql', 'fieldSortItems.sql'],
   ['04_apfloraValueFields.sql', 'apfloraValueFields.sql'],
   ['07_triggers.sql', 'triggers.sql'],
+  ['07b_placeRoleInheritance.sql', 'placeRoleInheritance.sql'],
   ['08_projectAreaLayer.sql', 'projectAreaLayer.sql'],
   ['08_mapProviders.sql', 'mapProviders.sql'],
   ['08_labelRecipes.sql', 'labelRecipes.sql'],

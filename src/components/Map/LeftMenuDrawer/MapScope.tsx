@@ -21,6 +21,11 @@ import { validate as isUuid } from 'uuid'
 import styles from './Content.module.css'
 
 type Choice = { id: string; label: string }
+declare module '@tanstack/history' {
+  interface HistoryState {
+    mapProjectSwitch?: string
+  }
+}
 const key = filterUrlKey('subprojects')
 const exactChoice = (rule: Record<string, unknown>) =>
   Object.keys(rule).length === 1 &&
@@ -64,6 +69,9 @@ export const MapScope = () => {
               void navigate({
                 to: '/data/projects/$projectId',
                 params: { projectId: value },
+                // c/z carry over when switching projects; unlike a shared
+                // link, this is a request for the destination's personal map.
+                state: { mapProjectSwitch: value },
                 search: {
                   layers: undefined,
                   mapOverview: undefined,

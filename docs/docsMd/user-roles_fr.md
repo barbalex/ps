@@ -46,6 +46,8 @@ Les rôles sont attribués à quatre niveaux:
 
 Lorsqu'un rôle général est défini, son effet s'étend à tous les niveaux inférieurs. L'app définit automatiquement tous les rôles des niveaux inférieurs.
 
+Par exemple, une personne peut être **Lecteur (spécifique)** pour le projet et l’espèce, mais **Rédacteur** pour la population 2. Elle peut alors aussi modifier toutes les sous-populations de la population 2, même celles ajoutées plus tard. Cela ne lui donne pas accès aux autres populations.
+
 Des droits supérieurs peuvent être accordés à des niveaux inférieurs, leur effet s'étendant également vers le bas. La définition de droits inférieurs à des niveaux inférieurs n'est prise en charge que pour les rôles spécifiques.
 
 Il est important de savoir que lors de la définition de rôles généraux, l'app copie automatiquement ce rôle à tous les niveaux inférieurs. Ainsi, **les rôles généraux doivent être attribués de haut en bas (projets → sous-projets → lieux niveau 1 → lieux niveau 2)**.

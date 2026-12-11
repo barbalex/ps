@@ -84,12 +84,12 @@ export const BoundsListener = () => {
 
   useEffect(() => {
     if (!mapBounds) return
-    map.fitBounds(mapBounds)
     zoomCommandsRef.current += 1
     // the fitted view is the one to keep: it gets persisted on moveend (see
     // saveCenterAndZoom) — also when a restore is still settling — and
     // nothing may apply this command again when the map mounts later
     isInitializingRef.current = false
+    map.fitBounds(mapBounds)
     setMapBounds(null)
   }, [map, mapBounds, setMapBounds])
 

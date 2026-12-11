@@ -46,6 +46,8 @@ Rollen werden auf vier Ebenen vergeben:
 
 Wenn eine generelle Rolle gesetzt wird, erstreckt sich ihre Wirkung auf alle tieferen Ebenen. Die App setzt automatisch alle niedrigeren Rollen.
 
+Beispiel: Eine Person ist **Leser (spezifisch)** im Projekt und bei der Art, aber **Schreiber** bei Population 2. Sie ist damit auch Schreiber bei allen Teilpopulationen von Population 2, selbst wenn diese erst später hinzukommen. Andere Populationen werden dadurch nicht freigegeben.
+
 Auf tieferen Ebenen können höhere Rechte vergeben werden. Ihre Wirkung erstreckt sich ebenfalls nach unten. Das Setzen niedrigerer Rechte auf tieferen Ebenen wird nur bei spezifischen Rollen unterstützt.
 
 Es ist wichtig zu wissen, dass die App beim Setzen von generellen Rollen diese Rolle automatisch auf alle tieferen Ebenen kopiert. Daher **sollten generelle Rollen von oben (Projekte) nach unten (Teilprojekte, Orte Ebene 1, Orte Ebene 2) vergeben werden**.

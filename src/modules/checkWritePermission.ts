@@ -1,4 +1,4 @@
-import type { PGlite } from '@electric-sql/pglite'
+import type { QueryableDb } from './geoQueries.ts'
 
 type RowData = Record<string, unknown>
 type Permission = 'write-specific' | 'write-all' | 'design'
@@ -51,7 +51,7 @@ const SKIP_TABLES = new Set([
 // their e-mail. An entry somebody else claimed is that user's alone, whatever
 // address it carries (the same rule as user_project_user_ids on the server)
 async function projectUserIds(
-  db: PGlite,
+  db: QueryableDb,
   userId: string,
 ): Promise<string[] | null> {
   const res = await db.query<{ project_user_id: string }>(
@@ -90,12 +90,22 @@ const TABLE_CONFIG: Record<string, CheckConfig> = {
   project_users: projectDesign(),
   project_roles: projectDesign(),
   subproject_roles: {
-    sql: `SELECT role FROM subproject_roles WHERE subproject_id = $2 AND project_user_id = ANY($1) LIMIT 1`,
+    sql: `SELECT max(role) AS role FROM (
+      SELECT role FROM subproject_roles WHERE subproject_id = $2 AND project_user_id = ANY($1)
+      UNION ALL SELECT role FROM project_roles JOIN subprojects USING (project_id)
+        WHERE subproject_id = $2 AND project_user_id = ANY($1)
+    ) roles`,
     getParentId: (row) => row.subproject_id as string,
     minPermission: 'design',
   },
   place_roles: {
-    sql: `SELECT role FROM place_roles WHERE place_id = $2 AND project_user_id = ANY($1) LIMIT 1`,
+    sql: `SELECT max(role) AS role FROM (
+      SELECT role FROM place_roles WHERE place_id = $2 AND project_user_id = ANY($1)
+      UNION ALL SELECT role FROM subproject_roles JOIN places USING (subproject_id)
+        WHERE place_id = $2 AND project_user_id = ANY($1)
+      UNION ALL SELECT role FROM project_roles JOIN subprojects USING (project_id)
+        JOIN places USING (subproject_id) WHERE place_id = $2 AND project_user_id = ANY($1)
+    ) roles`,
     getParentId: (row) => row.place_id as string,
     minPermission: 'design',
   },
@@ -221,7 +231,7 @@ const TABLE_CONFIG: Record<string, CheckConfig> = {
  * Returns an object: { allowed: boolean; userRole?: string }
  */
 export async function checkWritePermission(
-  db: PGlite,
+  db: QueryableDb,
   userId: string,
   table: string,
   row: RowData,
@@ -291,7 +301,7 @@ export async function checkWritePermission(
 // account (accounts.user_id) may create a project in it. A missing or
 // foreign account_id is denied.
 async function checkProjectInsert(
-  db: PGlite,
+  db: QueryableDb,
   userId: string,
   row: RowData,
 ): Promise<{ allowed: boolean; userRole?: string }> {
@@ -307,7 +317,7 @@ async function checkProjectInsert(
 // requires design or own on its parent project. A missing project_id is
 // denied (every creation flow carries one).
 async function checkSubprojectInsert(
-  db: PGlite,
+  db: QueryableDb,
   userId: string,
   row: RowData,
 ): Promise<{ allowed: boolean; userRole?: string }> {
@@ -323,7 +333,7 @@ async function checkSubprojectInsert(
 }
 
 async function checkMultiParent(
-  db: PGlite,
+  db: QueryableDb,
   userId: string,
   row: RowData,
 ): Promise<{ allowed: boolean; userRole?: string }> {
@@ -359,7 +369,7 @@ async function checkMultiParent(
 }
 
 async function checkChartSubjects(
-  db: PGlite,
+  db: QueryableDb,
   userId: string,
   row: RowData,
 ): Promise<{ allowed: boolean; userRole?: string }> {
@@ -379,7 +389,7 @@ async function checkChartSubjects(
 }
 
 async function checkLayerPresentation(
-  db: PGlite,
+  db: QueryableDb,
   userId: string,
   row: RowData,
 ): Promise<{ allowed: boolean; userRole?: string }> {
@@ -438,7 +448,7 @@ async function checkLayerPresentation(
 // role on their subproject or on the subproject's project. Level-2 places
 // carry parent_id instead of subproject_id, so navigate up one level.
 async function checkPlaces(
-  db: PGlite,
+  db: QueryableDb,
   userId: string,
   row: RowData,
 ): Promise<{ allowed: boolean; userRole?: string }> {

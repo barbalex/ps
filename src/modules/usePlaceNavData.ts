@@ -152,13 +152,14 @@ export const usePlaceNavData = ({
     string | null | undefined
 
   const resPlaceLevel = useLiveQuery(
-    `SELECT place_files, place_files_in_place, table_views, checks, check_reports, actions, action_reports, observations FROM place_levels WHERE project_id = $1 AND level = $2`,
+    `SELECT place_roles_in_place, place_files, place_files_in_place, table_views, checks, check_reports, actions, action_reports, observations FROM place_levels WHERE project_id = $1 AND level = $2`,
     [projectId, placeId2 ? 2 : 1],
   )
   const placeLevel = resPlaceLevel?.rows?.[0]
   const showFiles = placeLevel?.place_files !== false
   const filesInPlace = placeLevel?.place_files_in_place !== false
   const currentLevel: 1 | 2 = placeId2 ? 2 : 1
+  const usersInTree = placeLevel?.place_roles_in_place === false
 
   // table views enabled on this place level (design mode shows all):
   // row-list views on checks and actions, form views on places
@@ -402,7 +403,7 @@ export const usePlaceNavData = ({
           },
         ]
       : []),
-      {
+      ...(usersInTree ? [{
         id: 'users',
         label: buildNavLabel({
           loading,
@@ -412,7 +413,7 @@ export const usePlaceNavData = ({
             defaultMessage: 'Benutzer',
           }),
         }),
-      },
+      }] : []),
       ...(showFiles && !filesInPlace ?
         [
           {

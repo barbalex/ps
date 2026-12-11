@@ -518,35 +518,109 @@ describe('role policies: writes the role triggers make as the caller', () => {
     ).toBe(0)
   })
 
-  it('a designer grants a role on one place, and a specific one on a level 1 place clears what is below', async () => {
+  it('a general population role reaches its existing and future children; narrowing or removing it revokes child access', async () => {
+    await asSuperuser(db)
     const stranger = await projectUserOf('stranger@example.com')
-    const grant = (place: string, role: string) =>
+    const later = randomUUID()
+    const grant = (role: string) =>
       attempt(
         ids.designer,
         `INSERT INTO place_roles (place_id, project_user_id, role) VALUES ($1, $2, $3::user_roles_enum)
          ON CONFLICT (project_user_id, place_id) DO UPDATE SET role = EXCLUDED.role, label = EXCLUDED.label`,
-        [place, stranger, role],
+        [own.place, stranger, role],
       )
-    expect(await grant(own.place, 'write-all')).toBeNull()
-    expect(await grant(f.childPlace, 'write-all')).toBeNull()
+    const rolesAt = async (places: string[]) =>
+      (
+        await run(
+          ids.stranger,
+          `SELECT role FROM place_roles WHERE project_user_id = $1 AND place_id = ANY($2) ORDER BY place_id`,
+          [stranger, places],
+        )
+      ).rows.map((r) => r.role)
+    for (const [table, column, id] of [
+      ['project_roles', 'project_id', own.project],
+      ['subproject_roles', 'subproject_id', own.subproject],
+    ]) {
+      expect(
+        await attempt(
+          ids.designer,
+          `INSERT INTO ${table} (${column}, project_user_id, role) VALUES ($1, $2, 'read-specific')
+         ON CONFLICT (project_user_id, ${column}) DO UPDATE SET role = EXCLUDED.role`,
+          [id, stranger],
+        ),
+      ).toBeNull()
+    }
+    expect(await rolesAt([f.childPlace])).toEqual([])
+    expect(await grant('write-all')).toBeNull()
+    expect(await rolesAt([f.childPlace])).toEqual(['write-all'])
+    expect(await rolesAt([ids.otherPlace])).toEqual([])
     expect(
-      await count(
-        `SELECT count(*)::int AS n FROM place_roles WHERE project_user_id = $1 AND place_id = $2`,
-        [stranger, f.childPlace],
+      (
+        await run(
+          ids.stranger,
+          `SELECT user_can_write_place($1, $2) AS allowed`,
+          [f.childPlace, ids.stranger],
+        )
+      ).rows,
+    ).toEqual([{ allowed: true }])
+    expect(
+      await attempt(
+        ids.writer,
+        `INSERT INTO places (place_id, parent_id, subproject_id, level) VALUES ($1, $2, $3, 2)`,
+        [later, own.place, own.subproject],
       ),
-    ).toBe(1)
-
+    ).toBeNull()
+    const children = [f.childPlace, later]
+    expect(await rolesAt(children)).toEqual(['write-all', 'write-all'])
+    expect(await grant('read-all')).toBeNull()
+    expect(await rolesAt(children)).toEqual(['read-all', 'read-all'])
+    expect(await grant('read-specific')).toBeNull()
+    expect(await rolesAt(children)).toEqual([])
+    expect(await grant('write-all')).toBeNull()
     expect(
       await attempt(
         ids.designer,
-        `UPDATE place_roles SET role = 'read-specific' WHERE project_user_id = $1 AND place_id = $2`,
+        `DELETE FROM place_roles WHERE project_user_id = $1 AND place_id = $2`,
         [stranger, own.place],
       ),
     ).toBeNull()
+    expect(await rolesAt(children)).toEqual([])
+  })
+
+  it('a new subpopulation does not bypass a specific population role by inheriting from the subproject', async () => {
+    const parent = randomUUID()
+    const child = randomUUID()
+    await run(
+      ids.writer,
+      `INSERT INTO places (place_id, subproject_id, level) VALUES ($1, $2, 1)`,
+      [parent, own.subproject],
+    )
+    await asSuperuser(db)
+    const reader = await projectUserOf('reader@example.com')
+    const change = await run(
+      ids.designer,
+      `UPDATE place_roles SET role = 'read-specific' WHERE project_user_id = $1 AND place_id = $2`,
+      [reader, parent],
+    )
+    expect(change.affectedRows).toBe(1)
+    await run(
+      ids.writer,
+      `INSERT INTO places (place_id, parent_id, subproject_id, level) VALUES ($1, $2, $3, 2)`,
+      [child, parent, own.subproject],
+    )
+    expect(
+      (
+        await run(
+          ids.reader,
+          `SELECT place_id FROM places WHERE place_id IN ($1, $2)`,
+          [parent, child],
+        )
+      ).rows,
+    ).toEqual([{ place_id: parent }])
     expect(
       await count(
-        `SELECT count(*)::int AS n FROM place_roles WHERE project_user_id = $1 AND place_id = $2`,
-        [stranger, f.childPlace],
+        `SELECT count(*)::int AS n FROM place_roles WHERE place_id = $1 AND project_user_id = $2`,
+        [child, reader],
       ),
     ).toBe(0)
   })

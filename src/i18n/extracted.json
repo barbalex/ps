@@ -818,6 +818,24 @@
   "addUser.emailRequired": {
     "defaultMessage": "Bitte eine E-Mail-Adresse eingeben."
   },
+  "addUser.existingChildren": {
+    "defaultMessage": "Eine übergeordnete Rolle fehlt. Prüfe zuerst die bestehenden untergeordneten Rollen, damit sie erhalten bleiben."
+  },
+  "addUser.existingRole": {
+    "defaultMessage": "Hat diese Person hier bereits eine Rolle, öffnet sich der bestehende Eintrag unverändert."
+  },
+  "addUser.invalidScope": {
+    "defaultMessage": "Die gewählte Stelle gehört nicht zu diesem Projekt."
+  },
+  "addUser.permission": {
+    "defaultMessage": "Du darfst diese Rolle hier nicht vergeben."
+  },
+  "addUser.projectHint": {
+    "defaultMessage": "Leser und Schreiber gelten hier für alle Teilprojekte. Soll die Person nur in einem Teilprojekt oder an einem Ort arbeiten, füge sie dort hinzu."
+  },
+  "addUser.roleAtScope": {
+    "defaultMessage": "{scope, select, project {Rolle in diesem Projekt} subproject {Rolle in diesem Teilprojekt} other {Rolle an diesem Ort}}"
+  },
   "addUser.saveBtn": {
     "defaultMessage": "Speichern"
   },
@@ -2783,6 +2801,27 @@
   "mapSubprojectFilter": {
     "defaultMessage": "{name} Filter"
   },
+  "mapTemplate": {
+    "defaultMessage": "Kartenvorlage"
+  },
+  "mapTemplateApplied": {
+    "defaultMessage": "Kartenvorlage angewendet."
+  },
+  "mapTemplateApply": {
+    "defaultMessage": "Projektvorlage anwenden"
+  },
+  "mapTemplateConfirm": {
+    "defaultMessage": "Deine Kartenansicht für dieses Projekt durch die Vorlage ersetzen?"
+  },
+  "mapTemplateMissing": {
+    "defaultMessage": "Für dieses Projekt ist keine Kartenvorlage gespeichert."
+  },
+  "mapTemplateSave": {
+    "defaultMessage": "Aktuelle Karte als Projektvorlage speichern"
+  },
+  "mapTemplateSaved": {
+    "defaultMessage": "Kartenvorlage gespeichert."
+  },
   "mapTileLayers": {
     "defaultMessage": "Kachelebenen"
   },
@@ -3267,7 +3306,7 @@
     "defaultMessage": "Felder im Projekt anzeigen"
   },
   "pTRYGx": {
-    "defaultMessage": "Erfasse neue Mitarbeitende mit ihrer E-Mail. Ergänze diese Person bei allen Arten, in denen sie mitarbeiten soll. Fertig!"
+    "defaultMessage": "Bereite die Startkarte vor, vergib passende Rollen und begleite neue Mitarbeitende beim ersten Einstieg."
   },
   "pV2cX1": {
     "defaultMessage": "Noch keine Feldergruppe. Mit dem Plus oben rechts eine erstellen."

@@ -91,6 +91,7 @@ const FIRST_RUN_SQL = [
   'projectArea.sql',
   'ownVectorLayers.sql',
   'triggers.sql',
+  'placeRoleInheritance.sql',
   'labelRecipes.sql',
   'projectAreaLayer.sql',
   'mapProviders.sql',
