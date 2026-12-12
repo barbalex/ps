@@ -3082,7 +3082,21 @@ apply `35_rowValidation.sql`, `12_writePermissionTriggers.sql` and
 `31_rolePolicies.sql` in that order, in one transaction. Reload the
 PostgREST schema, then ship the auth service with the expanded shape column
 lists before shipping clients that request them. No reset or reseed is
-necessary. The schema and permission tests are in
+necessary. **Applied to production on 12 December 2026**, after a dump
+(`/root/ps-backup-20261212-2029-before-row-validation.dump`) and a rehearsal
+on a restored copy in a scratch database of the server's own cluster: the
+rehearsal's catalog matched the dev database's for every validation object,
+grants included, and production's end state matched the rehearsal's. Then
+backend, then frontend 0.1.207.
+
+`places`, `projects` and `observations` have no column list, so their new
+columns also reach clients that predate them, and pglite-sync's live insert
+names every column a message carries. A browser on an older frontend fails
+such an apply until it loads the new one, which adds the columns to its
+local database before syncing (`SqlInitializer.tsx`). A failed apply
+persists no offset, so nothing is lost. The desktop companion heals the same
+way from the release after 0.1.6 (`setupSchema`, `companion/src/agent/database.ts`);
+an installed 0.1.6 needs that release. The schema and permission tests are in
 `tests/rowValidation.test.ts`; `e2e/row-validation.spec.ts` exercises a
 designer and an appointed reader through their separate browser sessions.
 
