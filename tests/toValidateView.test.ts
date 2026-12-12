@@ -163,4 +163,41 @@ describe('setToValidateViewShown', () => {
     )
     expect(res.rows[0].count).toBe(2)
   })
+
+  it('keeps the checks and actions views independent on the same level', async () => {
+    await show(1, true)
+    const [checkView] = await checkViews()
+    const showActions = async (shown: boolean) =>
+      setToValidateViewShown({
+        db,
+        addOperation,
+        projectId,
+        level: await level(1),
+        tableName: 'actions',
+        show: shown,
+      })
+
+    await showActions(true)
+    const { rows: actionViews } = await db.query<{
+      table_view_id: string
+      filter: unknown
+    }>(
+      `SELECT table_view_id, filter FROM table_views
+       WHERE project_id = $1 AND table_name = 'actions'`,
+      [projectId],
+    )
+    expect(actionViews).toHaveLength(1)
+    const actionView = actionViews[0]
+    expect(actionView.filter).toEqual(toValidateFilter)
+    expect((await level(1)).table_views).toEqual({
+      [checkView.table_view_id]: true,
+      [actionView.table_view_id]: true,
+    })
+
+    await showActions(false)
+    expect((await level(1)).table_views).toEqual({
+      [checkView.table_view_id]: true,
+      [actionView.table_view_id]: false,
+    })
+  })
 })
