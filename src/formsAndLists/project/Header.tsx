@@ -155,59 +155,61 @@ export const Header = ({ autoFocusRef, from, label }: Props) => {
   }
 
   return (
-    <FormHeader
-      title={
-        label ?? formatMessage({ id: 'fz2AhZ', defaultMessage: 'Projekt' })
-      }
-      addRow={addRow}
-      deleteRow={deleteRow}
-      toNext={toNext}
-      toPrevious={toPrevious}
-      toNextDisabled={rowCount <= 1}
-      toPreviousDisabled={rowCount <= 1}
-      tableName="project"
-      siblings={
-        <>
-          {projectId && <ProjectAreaFilterMenu projectId={projectId} />}
-          {mayDesign && <DesigningButton />}
-          {mayConfigure && projectId && (
-            <>
+    <>
+      <FormHeader
+        title={
+          label ?? formatMessage({ id: 'fz2AhZ', defaultMessage: 'Projekt' })
+        }
+        addRow={addRow}
+        deleteRow={deleteRow}
+        toNext={toNext}
+        toPrevious={toPrevious}
+        toNextDisabled={rowCount <= 1}
+        toPreviousDisabled={rowCount <= 1}
+        tableName="project"
+        siblings={
+          <>
+            {projectId && <ProjectAreaFilterMenu projectId={projectId} />}
+            {mayDesign && <DesigningButton />}
+            {mayConfigure && projectId && (
               <Button onClick={() => setValidationOpen(true)}>
                 {formatMessage({
                   id: 'validationSettings',
                   defaultMessage: 'Validierung konfigurieren',
                 })}
               </Button>
-              {validationOpen && (
-                <ValidationSettingsDialog
-                  projectId={projectId}
-                  onClose={() => setValidationOpen(false)}
-                />
-              )}
-            </>
-          )}
-          <Geometry
-            table="projects"
-            rowId={projectId}
-            editable={mayDesign}
-          />
-          {projectId && (
-            <ChildGeometryMenu
-              key={projectId}
-              owner="project"
-              id={projectId}
+            )}
+            <Geometry
+              table="projects"
+              rowId={projectId}
+              editable={mayDesign}
             />
-          )}
-          {projectId && <ExportDumpButton projectId={projectId} />}
-          <HistoryToggleButton
-            historiesPath={`${basePath}/histories`}
-            formPath={`${basePath}/project`}
-            historyTable="projects_history"
-            rowIdField="project_id"
-            rowId={projectId}
-          />
-        </>
-      }
-    />
+            {projectId && (
+              <ChildGeometryMenu
+                key={projectId}
+                owner="project"
+                id={projectId}
+              />
+            )}
+            {projectId && <ExportDumpButton projectId={projectId} />}
+            <HistoryToggleButton
+              historiesPath={`${basePath}/histories`}
+              formPath={`${basePath}/project`}
+              historyTable="projects_history"
+              rowIdField="project_id"
+              rowId={projectId}
+            />
+          </>
+        }
+      />
+      {/* outside the menu bar: there a dialog would count as a button and
+        vanish with the overflow menu */}
+      {validationOpen && projectId && (
+        <ValidationSettingsDialog
+          projectId={projectId}
+          onClose={() => setValidationOpen(false)}
+        />
+      )}
+    </>
   )
 }
