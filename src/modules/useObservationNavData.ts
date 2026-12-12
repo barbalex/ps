@@ -5,11 +5,7 @@ import { isEqual } from 'es-toolkit'
 import { useIntl } from 'react-intl'
 
 import { treeOpenNodesSetAtom } from '../store.ts'
-import {
-  type ValidationMark,
-  validationMarker,
-  validationMarkSql,
-} from './validationAccess.ts'
+import { type ValidationMark, validationMarkSql } from './validationAccess.ts'
 
 type Props = {
   projectId: string
@@ -94,7 +90,6 @@ export const useObservationNavData = ({
     notFound ?
       formatMessage({ id: 'p+ORxp', defaultMessage: 'Nicht gefunden' })
     : (nav?.label ?? nav?.id)
-  const validationLabel = validationMarker(nav?.validation_mark, formatMessage)
 
   const navData = {
     isInActiveNodeArray,
@@ -104,7 +99,8 @@ export const useObservationNavData = ({
     ownArray,
     urlPath,
     ownUrl,
-    label: validationLabel ? `${label}${validationLabel}` : label,
+    label,
+    validationMark: nav?.validation_mark ?? null,
     notFound,
     nameSingular,
   }

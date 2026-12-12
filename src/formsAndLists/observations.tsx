@@ -133,7 +133,12 @@ export const Observations = ({
             }}
           >
             {virtualRows.map((virtualRow) => {
-              const { id, label: rowLabel, is_absenz } = navs[virtualRow.index]
+              const {
+                id,
+                label: rowLabel,
+                is_absenz,
+                validation_mark,
+              } = navs[virtualRow.index]
               return (
                 <div
                   key={id}
@@ -154,6 +159,7 @@ export const Observations = ({
                         </span>
                       : (rowLabel ?? id)
                     }
+                    validationMark={validation_mark}
                     to={id}
                   />
                 </div>

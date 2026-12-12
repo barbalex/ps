@@ -23,7 +23,14 @@ La decisione indica chi l’ha presa e quando. Una correzione di chi può scrive
 
 ## Trovare i dati da validare
 
-L’albero di navigazione segnala i dati **Da validare** o **Restituito** e ne indica il numero per sottoprogetto, luogo e cartella di controlli, misure o viste di tabella. Filtra per **Da validare**, **Validato** o **Restituito**. Nelle liste dei controlli e delle misure, **Valida tutti i dati mostrati** indica il numero prima della conferma; i dati esclusi dal filtro non cambiano.
+L’albero di navigazione e le liste indicano con delle icone ciò che è ancora aperto:
+
+- **Orologio grigio:** da validare
+- **Freccia arancione all’indietro:** restituito
+
+Su un sottoprogetto, un luogo e una cartella di controlli, misure o viste di tabella, un numero accanto all’icona conta i dati che contiene. Passa con il mouse su un’icona per vederne il testo. La navigazione non segnala i dati validati; nel modulo, lo stato **Validato** ha un **segno di spunta verde**.
+
+Filtra per **Da validare**, **Validato** o **Restituito**. Nelle liste dei controlli e delle misure, **Valida tutti i dati mostrati** indica il numero prima della conferma; i dati esclusi dal filtro non cambiano.
 
 **Osservazioni:** chi ha il diritto di scrittura nel sottoprogetto dell’importazione può validarne le osservazioni anche prima che siano assegnate a un luogo. La decisione non cambia l’assegnazione. Per lavorare solo con osservazioni ritenute attendibili, scegli **Validato** nella lista. Gli altri stati non sono esclusi automaticamente da mappe, esportazioni o rapporti.
 

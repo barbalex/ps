@@ -5,11 +5,7 @@ import { isEqual } from 'es-toolkit'
 import { useIntl } from 'react-intl'
 
 import { useUrlFilter } from './useUrlFilter.ts'
-import {
-  markedLabels,
-  validationCountSuffix,
-  type ValidationMark,
-} from './validationAccess.ts'
+import { type ValidationMark } from './validationAccess.ts'
 import { filterStringFromFilter } from './filterStringFromFilter.ts'
 import { useProjectAreaFilter } from './useProjectAreaFilter.ts'
 import { andFilters } from './projectAreaFilter.ts'
@@ -116,7 +112,7 @@ export const useTableChecksNavData = ({
     viewFilterString,
   )
 
-  const navs = markedLabels(res?.rows, formatMessage)
+  const navs: NavData = res?.rows.filter((row) => row.id) ?? []
   const countUnfiltered = res?.rows[0]?.count_unfiltered ?? 0
   const countFiltered = res?.rows[0]?.count_filtered ?? 0
 
@@ -141,13 +137,14 @@ export const useTableChecksNavData = ({
     ownArray,
     urlPath,
     ownUrl,
-    label: `${buildNavLabel({
+    label: buildNavLabel({
       loading,
       isFiltered,
       countFiltered,
       countUnfiltered,
       namePlural,
-    })}${validationCountSuffix(validationCounts, formatMessage)}`,
+    }),
+    validationCounts,
     namePlural,
     nameSingular,
     navs,

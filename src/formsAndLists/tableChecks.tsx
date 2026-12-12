@@ -68,10 +68,11 @@ export const TableChecks = ({ from }: { from: string }) => {
       <div className="list-container">
         {loading ?
           <Loading />
-        : navs.map(({ id, label }) => (
+        : navs.map(({ id, label, validation_mark }) => (
             <Row
               key={id}
               label={label ?? id}
+              validationMark={validation_mark}
               to={id}
             />
           ))

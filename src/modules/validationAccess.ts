@@ -1,5 +1,3 @@
-import type { IntlShape } from 'react-intl'
-
 // Keep the tables visible to PGlite live queries: appointing or revoking a
 // validator, or changing their ordinary scope, must update an open form.
 const member = `pu.project_user_id IN (SELECT project_user_id FROM user_project_user_ids($2))`
@@ -75,37 +73,6 @@ export const validationMarkSql = (
      WHERE vr.table_name = '${table}' AND vr.row_id = ${alias}.${validationKeys[table]})
    THEN ${alias}.validation_state END`
 
-export const validationMarker = (
-  mark: ValidationMark | undefined,
-  formatMessage: IntlShape['formatMessage'],
-) =>
-  mark === 'to_validate' ?
-    ` · ${formatMessage({ id: 'validationToValidate', defaultMessage: 'Zu validieren' })}`
-  : mark === 'returned' ?
-    ` · ${formatMessage({ id: 'validationReturned', defaultMessage: 'Zurückgegeben' })}`
-  : ''
-
-export const markedLabels = <
-  T extends {
-    id: string
-    label: string | null
-    validation_mark?: ValidationMark
-  },
->(
-  rows: T[] | undefined,
-  formatMessage: IntlShape['formatMessage'],
-) =>
-  (rows ?? [])
-    .filter((row) => row.id)
-    .map((row) =>
-      row.validation_mark ?
-        {
-          ...row,
-          label: `${row.label ?? row.id}${validationMarker(row.validation_mark, formatMessage)}`,
-        }
-      : row,
-    )
-
 // A place's checks or actions awaiting validation or returned, optionally
 // only those of a view. Like a folder's other counts they ignore user filters.
 export const placeValidationCountsSql = (
@@ -123,16 +90,5 @@ export const placeValidationCountsSql = (
        : ''
      }`
 
-export const validationCountSuffix = (
-  { toValidate, returned }: { toValidate: number; returned: number },
-  formatMessage: IntlShape['formatMessage'],
-) =>
-  `${
-    toValidate > 0 ?
-      ` · ${formatMessage({ id: 'validationToValidateCount', defaultMessage: '{count} zu validieren' }, { count: toValidate })}`
-    : ''
-  }${
-    returned > 0 ?
-      ` · ${formatMessage({ id: 'validationReturnedCount', defaultMessage: '{count} zurückgegeben' }, { count: returned })}`
-    : ''
-  }`
+// A folder's open validations: rendered as icons with counts.
+export type ValidationCounts = { toValidate: number; returned: number }

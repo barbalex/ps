@@ -4535,6 +4535,9 @@
   "validationReturned": {
     "defaultMessage": "Zurückgegeben"
   },
+  "validationReturnedCount": {
+    "defaultMessage": "{count} zurückgegeben"
+  },
   "validationSaveReturn": {
     "defaultMessage": "Zurückgeben"
   },
@@ -4555,6 +4558,9 @@
   },
   "validationToValidate": {
     "defaultMessage": "Zu validieren"
+  },
+  "validationToValidateCount": {
+    "defaultMessage": "{count} zu validieren"
   },
   "validationValidate": {
     "defaultMessage": "Validieren"

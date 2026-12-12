@@ -1,9 +1,5 @@
 import { useLiveQuery } from '@electric-sql/pglite-react'
-import {
-  type ValidationMark,
-  validationMarker,
-  validationMarkSql,
-} from './validationAccess.ts'
+import { type ValidationMark, validationMarkSql } from './validationAccess.ts'
 import { useAtom, useAtomValue } from 'jotai'
 import { isEqual } from 'es-toolkit'
 import { useIntl } from 'react-intl'
@@ -102,7 +98,6 @@ export const useActionNavData = ({
     notFound ?
       formatMessage({ id: 'p+ORxp', defaultMessage: 'Nicht gefunden' })
     : (nav?.label ?? nav?.id)
-  const validationLabel = validationMarker(nav?.validation_mark, formatMessage)
 
   const navData = {
     isInActiveNodeArray,
@@ -113,7 +108,8 @@ export const useActionNavData = ({
     ownArray,
     urlPath,
     ownUrl,
-    label: validationLabel ? `${label}${validationLabel}` : label,
+    label,
+    validationMark: nav?.validation_mark ?? null,
     notFound,
     navs: [
       ...(!allInline ?

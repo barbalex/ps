@@ -14,7 +14,6 @@ import { useNavRollups } from './navRollupsContext.ts'
 import { buildNavLabel } from './buildNavLabel.ts'
 import { filterStringFromFilter } from './filterStringFromFilter.ts'
 import { getPlaceFallbackNames } from './placeNameFallback.ts'
-import { validationCountSuffix } from './validationAccess.ts'
 
 type Props = {
   projectId: string
@@ -143,10 +142,9 @@ export const useSubprojectNavData = ({ projectId, subprojectId }: Props) => {
 
   const notFound = !loading && !nav
   const label =
-    notFound ? formatMessage({ id: 'p+ORxp', defaultMessage: 'Nicht gefunden' })
-    : nav ?
-      `${nav.label ?? nav.id}${validationCountSuffix(validationCounts, formatMessage)}`
-    : undefined
+    notFound ?
+      formatMessage({ id: 'p+ORxp', defaultMessage: 'Nicht gefunden' })
+    : (nav?.label ?? nav?.id)
 
   const navData = {
     isInActiveNodeArray,
@@ -158,6 +156,7 @@ export const useSubprojectNavData = ({ projectId, subprojectId }: Props) => {
     urlPath,
     ownUrl,
     label,
+    validationCounts,
     notFound,
     navs: [
       { id: 'subproject', label: subprojectNameSingular },

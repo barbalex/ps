@@ -14,6 +14,7 @@ import {
 import { useMayResubmit } from '../../modules/useMayValidatePlace.ts'
 import { RadioGroupField } from './RadioGroupField.tsx'
 import { Section } from './Section.tsx'
+import { ValidationStateLabel } from './ValidationMarks.tsx'
 import { TextField } from './TextField.tsx'
 import type { FieldChangeHandler } from './fieldChange.ts'
 import type Checks from '../../models/public/Checks.ts'
@@ -68,20 +69,12 @@ export const ValidationPanel = ({
   )
   if (!enabled) return null
 
-  const stateLabelMap = {
-    to_validate: formatMessage({
-      id: 'validationToValidate',
-      defaultMessage: 'Zu validieren',
-    }),
-    validated: formatMessage({
-      id: 'validationValidated',
-      defaultMessage: 'Validiert',
-    }),
-    returned: formatMessage({
-      id: 'validationReturned',
-      defaultMessage: 'Zurückgegeben',
-    }),
-  }
+  const stateLabelMap = Object.fromEntries(
+    validationStates.map((value) => [
+      value,
+      <ValidationStateLabel state={value} />,
+    ]),
+  )
   const state = validationStates.find((s) => s === row.validation_state) ?? ''
 
   const saveDecision = async (
@@ -148,7 +141,7 @@ export const ValidationPanel = ({
               {
                 state:
                   state ?
-                    stateLabelMap[state]
+                    <ValidationStateLabel state={state} />
                   : formatMessage({
                       id: 'validationNotIncluded',
                       defaultMessage: 'Nicht in Validierung',

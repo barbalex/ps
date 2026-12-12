@@ -121,7 +121,9 @@ test('appoint a reader, choose a view, and review matching checks and unassigned
       INSERT INTO observations(observation_id,observation_import_id,label) VALUES ('${obsId}','${importId}','New observation');`)
     await reviewer.goto(`${project}/subprojects?panes=tree,data`)
     await expect(
-      reviewer.locator('.list-container').getByText(/ · 2 to validate$/),
+      reviewer
+        .locator('.list-container')
+        .getByRole('img', { name: '2 to validate' }),
     ).toBeVisible()
     await reviewer.goto(
       `${subproject}/places/${placeId}/table-views/${viewId}/checks?panes=tree,data`,

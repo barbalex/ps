@@ -1,6 +1,11 @@
 import { useContext, type MouseEvent, type RefObject } from 'react'
 import { Link, useLocation } from '@tanstack/react-router'
 import { MapInfoNavigation } from '../../../../modules/mapInfoFormContext.ts'
+import { ValidationMarks } from '../../../shared/ValidationMarks.tsx'
+import type {
+  ValidationCounts,
+  ValidationMark,
+} from '../../../../modules/validationAccess.ts'
 
 // import { toggleNodeSymbol } from '../../Projekte/TreeContainer/Tree/toggleNodeSymbol.js'
 
@@ -8,6 +13,8 @@ type NavData = {
   id?: string
   // can be an element (e.g. observations' Absenz badge next to the label)
   label?: React.ReactNode
+  validationMark?: ValidationMark
+  validationCounts?: ValidationCounts
   labelShort?: string
   ownUrl?: string
 }
@@ -62,6 +69,16 @@ export const Label = ({ navData, outerContainerRef }: Props) => {
     // })
   }
 
+  const content = (
+    <>
+      {navData.labelShort ?? navData.label}
+      <ValidationMarks
+        mark={navData.validationMark}
+        counts={navData.validationCounts}
+      />
+    </>
+  )
+
   const label = linksToSomewhereElse ? (
     <Link
       className="crumb-label-link"
@@ -69,10 +86,10 @@ export const Label = ({ navData, outerContainerRef }: Props) => {
       {...(browseInInfo && dataLink && { search: true })}
       onClick={onClick}
     >
-      {navData.labelShort ?? navData.label}
+      {content}
     </Link>
   ) : (
-    <div className="crumb-label-text">{navData.labelShort ?? navData.label}</div>
+    <div className="crumb-label-text">{content}</div>
   )
 
   return label

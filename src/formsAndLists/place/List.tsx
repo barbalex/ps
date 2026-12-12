@@ -52,6 +52,7 @@ export const PlaceList = ({ from }: { from: string }) => {
             <Row
               key={nav.id}
               label={nav.label}
+              validationCounts={nav.validation_counts}
               to={nav.id}
             />
           ))

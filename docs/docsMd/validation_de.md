@@ -23,7 +23,14 @@ Die Entscheidung zeigt, wer sie wann getroffen hat. Korrigiert eine schreibberec
 
 ## Datensätze zur Validierung finden
 
-Der Navigationsbaum markiert Datensätze als **Zu validieren** oder **Zurückgegeben** und zeigt beide Anzahlen je Teilprojekt, Ort und Ordner von Kontrollen, Massnahmen oder Tabellenansichten. Filtere nach **Zu validieren**, **Validiert** oder **Zurückgegeben**. In Kontroll- und Massnahmenlisten zeigt **Alle angezeigten validieren** die Anzahl vor dem Bestätigen; ausgefilterte Einträge bleiben unverändert.
+Navigationsbaum und Listen zeigen mit Symbolen, was noch offen ist:
+
+- **Graue Uhr:** zu validieren
+- **Oranger Pfeil zurück:** zurückgegeben
+
+Neben einem Teilprojekt, einem Ort und einem Ordner von Kontrollen, Massnahmen oder Tabellenansichten zählt eine Zahl beim Symbol die betroffenen Datensätze darin. Zeigst du mit der Maus auf ein Symbol, erscheint sein Text. Validierte Datensätze markiert die Navigation nicht; im Formular steht beim Stand **Validiert** ein **grünes Häkchen**.
+
+Filtere nach **Zu validieren**, **Validiert** oder **Zurückgegeben**. In Kontroll- und Massnahmenlisten zeigt **Alle angezeigten validieren** die Anzahl vor dem Bestätigen; ausgefilterte Einträge bleiben unverändert.
 
 **Beobachtungen:** Wer im Teilprojekt des Imports schreiben darf, kann dessen Beobachtungen auch vor der Zuordnung zu einem Ort validieren. Die Entscheidung ändert die Zuordnung nicht. Willst du nur mit vertrauenswürdigen Beobachtungen arbeiten, wähle **Validiert** in der Beobachtungsliste. Andere Zustände werden nicht automatisch aus Karten, Exporten oder Berichten ausgeschlossen.
 

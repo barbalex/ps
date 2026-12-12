@@ -1,5 +1,10 @@
 import type { ReactNode } from 'react'
 
+import type {
+  ValidationCounts,
+  ValidationMark,
+} from '../../../modules/validationAccess.ts'
+
 /**
  * ordered child descriptor, registered by a Registrar
  */
@@ -33,6 +38,9 @@ export interface TreeRegisteredRow {
   id?: string
   childrenCount: number
   siblingType?: 'editing'
+  // data, not elements: the row renderer draws the validation icons
+  validationMark?: ValidationMark
+  validationCounts?: ValidationCounts
   children?: TreeChild[]
   // this row's own descriptor, to lazily mount its Registrar when open
   descriptor?: TreeChild
@@ -48,6 +56,8 @@ export interface NavDataLike {
   // marker, not an element: the row renderer materializes it
   // (elements would break the deep-equal registration guard)
   siblingType?: 'editing'
+  validationMark?: ValidationMark
+  validationCounts?: ValidationCounts
 }
 
 /**

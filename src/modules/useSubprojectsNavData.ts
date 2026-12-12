@@ -8,7 +8,6 @@ import { useIntl } from 'react-intl'
 import { filterStringFromFilter } from './filterStringFromFilter.ts'
 import { buildNavLabel } from './buildNavLabel.ts'
 import { useNavRollups } from './navRollupsContext.ts'
-import { validationCountSuffix } from './validationAccess.ts'
 import { treeOpenNodesSetAtom, languageAtom } from '../store.ts'
 import {
   subprojectNameSingularExpr,
@@ -101,17 +100,14 @@ export const useSubprojectsNavData = ({ projectId, list }: Props) => {
   })[]
   const navs = rows
     .filter((row): row is NavDataOpen => !!row.id)
-    .map((row) => {
-      const suffix = validationCountSuffix(
-        {
-          toValidate:
-            subprojectCount(row.id, 'validations_to_validate')?.count ?? 0,
-          returned: subprojectCount(row.id, 'validations_returned')?.count ?? 0,
-        },
-        formatMessage,
-      )
-      return suffix ? { ...row, label: `${row.label ?? row.id}${suffix}` } : row
-    })
+    .map((row) => ({
+      ...row,
+      validation_counts: {
+        toValidate:
+          subprojectCount(row.id, 'validations_to_validate')?.count ?? 0,
+        returned: subprojectCount(row.id, 'validations_returned')?.count ?? 0,
+      },
+    }))
   const countUnfiltered = rows[0]?.count_unfiltered ?? 0
   const countFiltered = rows[0]?.count_filtered ?? 0
 

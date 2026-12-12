@@ -15,8 +15,6 @@ import { filesScopeWhere } from './filesScopeWhere.ts'
 import {
   type ValidationMark,
   placeValidationCountsSql,
-  validationCountSuffix,
-  validationMarker,
   validationMarkSql,
 } from './validationAccess.ts'
 
@@ -260,13 +258,19 @@ export const usePlaceNavData = ({
       },
     ]),
   )
-  const viewLabel = (viewId: string, namePlural: string) => {
+  const viewNav = (viewId: string, namePlural: string) => {
     const counts = viewCounts.get(viewId)
-    return `${buildNavLabel({
-      loading,
-      countFiltered: counts?.count ?? 0,
-      namePlural,
-    })}${counts ? validationCountSuffix(counts, formatMessage) : ''}`
+    return {
+      label: buildNavLabel({
+        loading,
+        countFiltered: counts?.count ?? 0,
+        namePlural,
+      }),
+      validation_counts: {
+        toValidate: counts?.toValidate ?? 0,
+        returned: counts?.returned ?? 0,
+      },
+    }
   }
   const fallbackCurrent = getPlaceFallbackNames(
     projectType,
@@ -301,8 +305,6 @@ export const usePlaceNavData = ({
     notFound ?
       formatMessage({ id: 'p+ORxp', defaultMessage: 'Nicht gefunden' })
     : (nav?.label ?? nav?.id)
-  const validationLabel = validationMarker(nav?.validation_mark, formatMessage)
-  const placeLabel = validationLabel ? `${label}${validationLabel}` : label
 
   const navData = {
     isInActiveNodeArray,
@@ -313,7 +315,8 @@ export const usePlaceNavData = ({
     ownArray,
     urlPath,
     ownUrl,
-    label: placeLabel,
+    label,
+    validationMark: nav?.validation_mark ?? null,
     notFound,
     nameSingular,
     navs: [
@@ -336,7 +339,7 @@ export const usePlaceNavData = ({
         [
           {
             id: 'checks',
-            label: `${buildNavLabel({
+            label: buildNavLabel({
               loading,
               isFiltered: checksIsFiltered,
               countFiltered: nav?.checks_count_filtered ?? 0,
@@ -345,7 +348,11 @@ export const usePlaceNavData = ({
                 id: 'oPMDm+',
                 defaultMessage: 'Kontrollen',
               }),
-            })}${validationCountSuffix({ toValidate: nav?.checks_to_validate_count ?? 0, returned: nav?.checks_returned_count ?? 0 }, formatMessage)}`,
+            }),
+            validation_counts: {
+              toValidate: nav?.checks_to_validate_count ?? 0,
+              returned: nav?.checks_returned_count ?? 0,
+            },
           },
         ]
       : []),
@@ -353,7 +360,7 @@ export const usePlaceNavData = ({
         .filter((view) => view.table_name === 'checks')
         .map((view) => ({
           id: `table-views/${view.table_view_id}/checks`,
-          label: viewLabel(
+          ...viewNav(
             view.table_view_id,
             view?.[`name_plural_${language}`] ??
               view?.name_plural_de ??
@@ -367,7 +374,7 @@ export const usePlaceNavData = ({
         [
           {
             id: 'actions',
-            label: `${buildNavLabel({
+            label: buildNavLabel({
               loading,
               isFiltered: actionsIsFiltered,
               countFiltered: nav?.actions_count_filtered ?? 0,
@@ -376,7 +383,11 @@ export const usePlaceNavData = ({
                 id: 'eJfllL',
                 defaultMessage: 'Massnahmen',
               }),
-            })}${validationCountSuffix({ toValidate: nav?.actions_to_validate_count ?? 0, returned: nav?.actions_returned_count ?? 0 }, formatMessage)}`,
+            }),
+            validation_counts: {
+              toValidate: nav?.actions_to_validate_count ?? 0,
+              returned: nav?.actions_returned_count ?? 0,
+            },
           },
         ]
       : []),
@@ -384,7 +395,7 @@ export const usePlaceNavData = ({
         .filter((view) => view.table_name === 'actions')
         .map((view) => ({
           id: `table-views/${view.table_view_id}/actions`,
-          label: viewLabel(
+          ...viewNav(
             view.table_view_id,
             view?.[`name_plural_${language}`] ??
               view?.name_plural_de ??

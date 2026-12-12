@@ -1,11 +1,7 @@
 import { useUrlFilter } from './useUrlFilter.ts'
 import { useStringSearchParam } from './useUrlSearchParam.ts'
 import { useNavRollups } from './navRollupsContext.ts'
-import {
-  markedLabels,
-  type ValidationMark,
-  validationStates,
-} from './validationAccess.ts'
+import { type ValidationMark, validationStates } from './validationAccess.ts'
 import { useProjectAreaFilter } from './useProjectAreaFilter.ts'
 import { andFilters } from './projectAreaFilter.ts'
 import { spatialListQuery } from './spatialListQuery.ts'
@@ -116,7 +112,7 @@ export const useObservationsNavData = ({
 
   const loading = res === undefined
 
-  const navs = markedLabels(res?.rows, formatMessage)
+  const navs: NavData = res?.rows.filter((row) => row.id) ?? []
   const countUnfiltered = res?.rows[0]?.count_unfiltered ?? 0
   const countFiltered = res?.rows[0]?.count_filtered ?? 0
   const urlPath = location.pathname.split('/').filter((p) => p !== '')

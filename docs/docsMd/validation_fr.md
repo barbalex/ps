@@ -23,7 +23,14 @@ La décision indique qui l’a prise et quand. Lorsqu’une personne ayant le dr
 
 ## Trouver les fiches à valider
 
-L’arbre de navigation signale les fiches **À valider** ou **Renvoyé** et en indique le nombre par sous-projet, lieu et dossier de contrôles, de mesures ou de vues de tableau. Filtre par état : **À valider**, **Validé** ou **Renvoyé**. Dans les listes de contrôles et de mesures, **Valider les fiches affichées** indique combien de fiches seront validées avant confirmation ; les autres restent inchangées.
+L’arbre de navigation et les listes signalent par des icônes ce qui reste ouvert :
+
+- **Horloge grise :** à valider
+- **Flèche orange vers l’arrière :** renvoyé
+
+Sur un sous-projet, un lieu et un dossier de contrôles, de mesures ou de vues de tableau, un nombre à côté de l’icône compte les fiches qu’il contient. Survole une icône avec la souris pour voir son texte. La navigation ne signale pas les fiches validées ; dans le formulaire, l’état **Validé** porte une **coche verte**.
+
+Filtre par état : **À valider**, **Validé** ou **Renvoyé**. Dans les listes de contrôles et de mesures, **Valider les fiches affichées** indique combien de fiches seront validées avant confirmation ; les autres restent inchangées.
 
 **Observations :** toute personne pouvant écrire dans le sous-projet de l’import peut valider ses observations, même avant leur attribution à un lieu. Cette décision ne change pas l’attribution. Pour ne travailler qu’avec les observations jugées fiables, choisis **Validé** dans la liste. Les autres états ne sont pas automatiquement exclus des cartes, exports ou rapports.
 

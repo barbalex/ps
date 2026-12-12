@@ -2,12 +2,7 @@ import { useUrlFilter } from './useUrlFilter.ts'
 import { useProjectAreaFilter } from './useProjectAreaFilter.ts'
 import { andFilters } from './projectAreaFilter.ts'
 import { spatialListQuery } from './spatialListQuery.ts'
-import {
-  markedLabels,
-  validationCountSuffix,
-  type ValidationMark,
-  validationMarkSql,
-} from './validationAccess.ts'
+import { type ValidationMark, validationMarkSql } from './validationAccess.ts'
 import { useLiveQuery } from '@electric-sql/pglite-react'
 import { useAtom } from 'jotai'
 import { useLocation } from '@tanstack/react-router'
@@ -83,7 +78,7 @@ export const useChecksNavData = ({
     placeId2 ?? placeId,
   )
 
-  const navs = markedLabels(res?.rows, formatMessage)
+  const navs: NavData = res?.rows.filter((row) => row.id) ?? []
   const countUnfiltered = res?.rows[0]?.count_unfiltered ?? 0
   const countFiltered = res?.rows[0]?.count_filtered ?? 0
 
@@ -99,13 +94,14 @@ export const useChecksNavData = ({
     ownArray,
     urlPath,
     ownUrl,
-    label: `${buildNavLabel({
+    label: buildNavLabel({
       loading,
       isFiltered,
       countFiltered,
       countUnfiltered,
       namePlural: formatMessage({ id: 'oPMDm+', defaultMessage: 'Kontrollen' }),
-    })}${validationCountSuffix(validationCounts, formatMessage)}`,
+    }),
+    validationCounts,
     nameSingular: formatMessage({ id: 'ZCwpER', defaultMessage: 'Kontrolle' }),
     navs,
   }

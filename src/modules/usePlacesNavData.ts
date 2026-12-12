@@ -13,11 +13,7 @@ import { filterStringFromFilter } from './filterStringFromFilter.ts'
 import { buildNavLabel } from './buildNavLabel.ts'
 import { getPlaceLevelNames } from './placeNameFallback.ts'
 import { useNavRollups } from './navRollupsContext.ts'
-import {
-  markedLabels,
-  type ValidationMark,
-  validationMarkSql,
-} from './validationAccess.ts'
+import { type ValidationMark, validationMarkSql } from './validationAccess.ts'
 import { treeOpenNodesSetAtom, languageAtom } from '../store.ts'
 
 type Props = {
@@ -111,10 +107,7 @@ export const usePlacesNavData = ({
 
   const loading = res === undefined
 
-  const navs = markedLabels(
-    res?.rows as NavDataOpen[] | undefined,
-    formatMessage,
-  )
+  const navs = (res?.rows ?? []).filter((row) => row.id) as NavDataOpen[]
   const counts = res?.rows[0] as NavDataClosed | undefined
   const countUnfiltered = counts?.count_unfiltered ?? 0
   const countFiltered = counts?.count_filtered ?? 0

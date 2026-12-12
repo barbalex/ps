@@ -5,11 +5,7 @@ import { useIntl } from 'react-intl'
 
 import { treeOpenNodesSetAtom, isDesigningAtom } from '../store.ts'
 import { useNavRollups } from './navRollupsContext.ts'
-import {
-  type ValidationMark,
-  validationMarker,
-  validationMarkSql,
-} from './validationAccess.ts'
+import { type ValidationMark, validationMarkSql } from './validationAccess.ts'
 import { buildNavLabel } from './buildNavLabel.ts'
 
 type Props = {
@@ -99,7 +95,6 @@ export const useCheckNavData = ({
     notFound ?
       formatMessage({ id: 'p+ORxp', defaultMessage: 'Nicht gefunden' })
     : (nav?.label ?? nav?.id)
-  const validationLabel = validationMarker(nav?.validation_mark, formatMessage)
 
   const showQuantitiesNav =
     !quantitiesInCheck &&
@@ -121,7 +116,8 @@ export const useCheckNavData = ({
     ownArray,
     urlPath,
     ownUrl,
-    label: validationLabel ? `${label}${validationLabel}` : label,
+    label,
+    validationMark: nav?.validation_mark ?? null,
     notFound,
     navs: [
       ...(!allInline ?
