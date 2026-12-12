@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useIntl } from 'react-intl'
 import { useLiveQuery, usePGlite } from '@electric-sql/pglite-react'
-import { useSetAtom } from 'jotai'
+import { useAtom, useSetAtom } from 'jotai'
 import {
   Button,
   Dialog,
@@ -12,8 +12,9 @@ import {
   DialogActions,
 } from '@fluentui/react-components'
 
-import { addOperationAtom } from '../../store.ts'
+import { addOperationAtom, languageAtom } from '../../store.ts'
 import type { ValidationSetting } from '../../modules/validationAccess.ts'
+import { getPlaceFallbackNames } from '../../modules/placeNameFallback.ts'
 import { SwitchField } from './SwitchField.tsx'
 import { Loading } from './Loading.tsx'
 
@@ -22,6 +23,8 @@ type Level = {
   project_id: string
   level: number
   name: string | null
+  checks: boolean | null
+  actions: boolean | null
   table_views: Record<string, boolean> | null
   validate_table_views: Record<string, boolean>
   validate_places: boolean
@@ -30,6 +33,10 @@ type Level = {
 }
 type Kind = 'places' | 'checks' | 'actions'
 
+// Lists what the project uses, as the tree does (usePlaceNavData): the
+// level's own name, checks and actions only where the level has them, the
+// views enabled on the level. A scope that is on stays listed, so it can be
+// switched off after its table was.
 export const ValidationSettings = ({
   projectId,
   levelId,
@@ -37,28 +44,34 @@ export const ValidationSettings = ({
   projectId: string
   levelId?: string
 }) => {
-  const { formatMessage, locale } = useIntl()
+  const { formatMessage } = useIntl()
   const db = usePGlite()
   const addOperation = useSetAtom(addOperationAtom)
+  const [language] = useAtom(languageAtom)
   const [error, setError] = useState('')
-  const lang = locale.split('-')[0]
   const levels = useLiveQuery<Level>(
-    `SELECT pl.*, coalesce(to_jsonb(pl)->>('name_plural_' || $2), name_plural_de) AS name
+    `SELECT pl.*, to_jsonb(pl)->>('name_plural_' || $2) AS name
      FROM place_levels pl WHERE project_id = $1 AND ($3::uuid IS NULL OR place_level_id = $3) ORDER BY level`,
-    [projectId, lang, levelId ?? null],
+    [projectId, language, levelId ?? null],
   )
-  const views = useLiveQuery<{ id: string; name: string; table_name: Kind }>(
+  const views = useLiveQuery<{
+    id: string
+    name: string | null
+    table_name: Kind
+  }>(
     `SELECT table_view_id AS id, CASE WHEN table_name = 'places'
        THEN coalesce(to_jsonb(tv)->>('name_singular_' || $2), name_singular_de, label)
-       ELSE coalesce(to_jsonb(tv)->>('name_plural_' || $2), label) END AS name, table_name
+       ELSE coalesce(to_jsonb(tv)->>('name_plural_' || $2), name_plural_de) END AS name, table_name
      FROM table_views tv WHERE project_id = $1 AND table_name IN ('places','checks','actions') ORDER BY sort, label`,
-    [projectId, lang],
+    [projectId, language],
   )
   const project = useLiveQuery<{
     project_id: string
+    type: string | null
+    occurrences: boolean | null
     validate_observations: boolean
   }>(
-    'SELECT project_id, validate_observations FROM projects WHERE project_id = $1',
+    'SELECT project_id, type, occurrences, validate_observations FROM projects WHERE project_id = $1',
     [projectId],
   )?.rows[0]
   if (!levels || !views || !project) return <Loading />
@@ -90,93 +103,119 @@ export const ValidationSettings = ({
       setError(cause instanceof Error ? cause.message : String(cause))
     }
   }
-  const labels = {
-    places: formatMessage({
-      id: 'validationPlacesEnabled',
-      defaultMessage: 'Orte validieren',
-    }),
-    checks: formatMessage({
-      id: 'validationChecksEnabled',
-      defaultMessage: 'Kontrollen validieren',
-    }),
-    actions: formatMessage({
-      id: 'validationActionsEnabled',
-      defaultMessage: 'Massnahmen validieren',
-    }),
-  }
+  const inactiveHint = formatMessage({
+    id: 'validationInactiveHint',
+    defaultMessage:
+      'Im Projekt ausgeschaltet. Neue Einträge werden trotzdem vorgemerkt, bis du das hier ausschaltest.',
+  })
+  const showObservations =
+    project.occurrences !== false || project.validate_observations
   return (
     <>
       <p>
         {formatMessage({
           id: 'validationScopeHelp',
           defaultMessage:
-            'Wähle ganze Tabellen oder einzelne Ansichten. Nur neue oder neu passende Einträge werden zur Validierung vorgemerkt.',
+            'Wähle ganze Tabellen oder einzelne Ansichten, so wie das Projekt sie verwendet. Nur neue oder neu passende Einträge werden zur Validierung vorgemerkt.',
         })}
       </p>
-      {!levelId && (
+      {!levelId && showObservations && (
         <SwitchField
           label={formatMessage({
             id: 'validationObservationsEnabled',
             defaultMessage: 'Beobachtungen im Projekt validieren',
           })}
           value={project.validate_observations}
+          hint={project.occurrences === false ? inactiveHint : undefined}
           onChange={(_, data) =>
             void save(null, 'validate_observations', data?.checked === true)
           }
         />
       )}
-      {levels.rows.map((level) => (
-        <fieldset key={level.place_level_id}>
-          <legend>
-            {formatMessage(
-              {
-                id: 'validationLevel',
-                defaultMessage: 'Stufe {level}: {name}',
-              },
-              { level: level.level, name: level.name ?? '' },
-            )}
-          </legend>
-          {(['places', 'checks', 'actions'] as const).map((kind) => (
-            <div key={kind}>
-              <SwitchField
-                label={labels[kind]}
-                value={level[`validate_${kind}`]}
-                onChange={(_, data) =>
-                  void save(level, `validate_${kind}`, data?.checked === true)
-                }
-              />
-              {views.rows
-                .filter(
-                  (view) =>
-                    view.table_name === kind && level.table_views?.[view.id],
-                )
-                .map((view) => (
-                  <SwitchField
-                    key={view.id}
-                    label={formatMessage(
-                      {
-                        id: 'validationView',
-                        defaultMessage: 'Ansicht: {name}',
-                      },
-                      { name: view.name },
-                    )}
-                    disabled={level[`validate_${kind}`]}
-                    value={
-                      level[`validate_${kind}`] ||
-                      !!level.validate_table_views[view.id]
-                    }
-                    onChange={(_, data) =>
-                      void save(level, 'validate_table_views', {
-                        ...level.validate_table_views,
-                        [view.id]: data?.checked === true,
-                      })
-                    }
-                  />
-                ))}
-            </div>
-          ))}
-        </fieldset>
-      ))}
+      {levels.rows.map((level) => {
+        const levelName =
+          level.name ??
+          getPlaceFallbackNames(
+            project.type,
+            level.level === 2 ? 2 : 1,
+            formatMessage,
+          ).plural
+        const tables: { kind: Kind; name: string; active: boolean }[] = [
+          { kind: 'places', name: levelName, active: true },
+          {
+            kind: 'checks',
+            name: formatMessage({ id: 'oPMDm+', defaultMessage: 'Kontrollen' }),
+            active: !!level.checks,
+          },
+          {
+            kind: 'actions',
+            name: formatMessage({ id: 'eJfllL', defaultMessage: 'Massnahmen' }),
+            active: !!level.actions,
+          },
+        ]
+        return (
+          <fieldset key={level.place_level_id}>
+            <legend>
+              {formatMessage(
+                {
+                  id: 'validationLevel',
+                  defaultMessage: 'Stufe {level}: {name}',
+                },
+                { level: level.level, name: levelName },
+              )}
+            </legend>
+            {tables.map(({ kind, name, active }) => {
+              const wholeTable = level[`validate_${kind}`]
+              return (
+                <div key={kind}>
+                  {(active || wholeTable) && (
+                    <SwitchField
+                      label={name}
+                      value={wholeTable}
+                      hint={active ? undefined : inactiveHint}
+                      onChange={(_, data) =>
+                        void save(
+                          level,
+                          `validate_${kind}`,
+                          data?.checked === true,
+                        )
+                      }
+                    />
+                  )}
+                  {views.rows
+                    .filter(
+                      (view) =>
+                        view.table_name === kind &&
+                        level.table_views?.[view.id] === true,
+                    )
+                    .map((view) => (
+                      <SwitchField
+                        key={view.id}
+                        label={formatMessage(
+                          {
+                            id: 'validationView',
+                            defaultMessage: 'Ansicht: {name}',
+                          },
+                          { name: view.name ?? name },
+                        )}
+                        disabled={wholeTable}
+                        value={
+                          wholeTable || !!level.validate_table_views[view.id]
+                        }
+                        onChange={(_, data) =>
+                          void save(level, 'validate_table_views', {
+                            ...level.validate_table_views,
+                            [view.id]: data?.checked === true,
+                          })
+                        }
+                      />
+                    ))}
+                </div>
+              )
+            })}
+          </fieldset>
+        )
+      })}
       {error && <p role="alert">{error}</p>}
     </>
   )

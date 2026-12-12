@@ -4472,9 +4472,6 @@
   "vX4YzA": {
     "defaultMessage": "WFS-Dienste und Vektor-Ebenen"
   },
-  "validationActionsEnabled": {
-    "defaultMessage": "Massnahmen validieren"
-  },
   "validationAllStates": {
     "defaultMessage": "Alle Validierungsstände"
   },
@@ -4499,9 +4496,6 @@
   "validationCancel": {
     "defaultMessage": "Abbrechen"
   },
-  "validationChecksEnabled": {
-    "defaultMessage": "Kontrollen validieren"
-  },
   "validationClose": {
     "defaultMessage": "Schliessen"
   },
@@ -4514,6 +4508,9 @@
   "validationCurrentState": {
     "defaultMessage": "Stand: {state}"
   },
+  "validationInactiveHint": {
+    "defaultMessage": "Im Projekt ausgeschaltet. Neue Einträge werden trotzdem vorgemerkt, bis du das hier ausschaltest."
+  },
   "validationLastDecision": {
     "defaultMessage": "Letzte Entscheidung: {date} von {user}"
   },
@@ -4525,9 +4522,6 @@
   },
   "validationObservationsEnabled": {
     "defaultMessage": "Beobachtungen im Projekt validieren"
-  },
-  "validationPlacesEnabled": {
-    "defaultMessage": "Orte validieren"
   },
   "validationReopen": {
     "defaultMessage": "Erneut zur Validierung vorlegen"
@@ -4545,7 +4539,7 @@
     "defaultMessage": "Zurückgeben"
   },
   "validationScopeHelp": {
-    "defaultMessage": "Wähle ganze Tabellen oder einzelne Ansichten. Nur neue oder neu passende Einträge werden zur Validierung vorgemerkt."
+    "defaultMessage": "Wähle ganze Tabellen oder einzelne Ansichten, so wie das Projekt sie verwendet. Nur neue oder neu passende Einträge werden zur Validierung vorgemerkt."
   },
   "validationSettings": {
     "defaultMessage": "Validierung konfigurieren"
