@@ -744,6 +744,38 @@ it. What was read of it, none of it installed:
   of the kept edits, failed on a fault of the test's own and passed on its
   second run (Tests).
 
+The seventh is `companion-v0.1.6`, of 8 December 2026: a running companion
+hears of a newer release within five minutes.
+
+The eighth is `companion-v0.1.7`, of 12 December 2026: the companion's side
+of row validation, row order and the subpopulations' inherited roles. On
+an existing database, `setupSchema` applies `placeRoleInheritance.sql`,
+`rowOrder.sql` and `rowValidation.sql` (`src/agent/database.ts`), as the
+browser does. The release was needed, not optional: `places`, `projects`
+and `observations` sync without a column list, so the server's new
+validation columns reach every companion. A fresh 0.1.6 on the development
+stack, already migrated, stopped its first sync at stage 5 with `column
+"validation_at" of relation "places" does not exist` and failed the same
+way on every retry. An installed 0.1.6 fails on such a row too. A failed
+apply keeps no offset, so nothing is lost: 0.1.7 resumes. What was read:
+
+- Before the release, this checkout's agent over the directory that 0.1.6
+  had left (scratch data and port): `schema: exists`, listening 1.4 seconds
+  after the start, all seven stages applied, 20 layers made. A place
+  inserted on the server arrived with the four validation columns and left
+  when it was deleted, with no sync error. The real QGIS's browser listed
+  and loaded every layer of `gis`. `npm run verify`: 538 tests passed, and
+  the root's `tests/companionParity.test.ts` passed.
+- The deb: `ps-companion` 0.1.7, and its app says 0.1.7. Its 50 files under
+  `src/agent` and `src/shared` are this checkout's, byte for byte.
+- The deb's checksum agrees with `SHA256SUMS`, and its sha512 and size
+  with `latest-linux.yml`. The three update files say 0.1.7.
+- The release is regular and "latest". Its four
+  `releases/latest/download/<file>` addresses answer to a visitor who is
+  not signed in, with the published sizes.
+- Not run: the shell's check (`npm run test:desktop`), for the shell is
+  unchanged since 0.1.6.
+
 **Not signed.** Windows shows SmartScreen's "unrecognized app" (More info →
 Run anyway); macOS Gatekeeper refuses at first — System Settings → Privacy &
 Security → Open Anyway is the way — and may ask for the keychain's password

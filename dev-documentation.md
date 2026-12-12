@@ -3095,8 +3095,14 @@ names every column a message carries. A browser on an older frontend fails
 such an apply until it loads the new one, which adds the columns to its
 local database before syncing (`SqlInitializer.tsx`). A failed apply
 persists no offset, so nothing is lost. The desktop companion heals the same
-way from the release after 0.1.6 (`setupSchema`, `companion/src/agent/database.ts`);
-an installed 0.1.6 needs that release. The schema and permission tests are in
+way from `companion-v0.1.7` (`setupSchema`, `companion/src/agent/database.ts`).
+0.1.6 does not: an installed one fails on such an insert, and a fresh one
+cannot finish its first sync — on the dev stack it stopped at stage 5 with
+`column "validation_at" of relation "places" does not exist` and failed the
+same way on every retry. 0.1.7 over the directory that 0.1.6 had left
+logged `schema: exists` and applied all seven stages. A place inserted and
+deleted on the server arrived and left, and the real QGIS loaded every
+layer. The schema and permission tests are in
 `tests/rowValidation.test.ts`; `e2e/row-validation.spec.ts` exercises a
 designer and an appointed reader through their separate browser sessions.
 
