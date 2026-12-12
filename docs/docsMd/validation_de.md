@@ -21,6 +21,8 @@ Das Einschalten markiert keine bestehenden Datensätze zur Prüfung. Neue passen
 
 Die Entscheidung zeigt, wer sie wann getroffen hat. Korrigiert eine schreibberechtigte Person ohne Validierungsrecht einen validierten oder zurückgegebenen Datensatz, steht er wieder auf **Zu validieren**. Mengen, Taxa und angehängte Dateien zählen zum übergeordneten Datensatz.
 
+Hat jemand anderes den Datensatz – oder seine Mengen, Taxa oder Dateien – geändert, nachdem du ihn angeschaut hast, nimmt der Server deine Entscheidung nicht an. Das kann vor allem offline passieren. Die App zeigt dann wieder den Stand des Servers und bittet dich, den Datensatz erneut zu prüfen. Hat inzwischen jemand anderes über den Datensatz entschieden, zählt das ebenfalls als Änderung.
+
 Eine schreibberechtigte Person kann einen zurückgegebenen Datensatz auch ohne Änderung erneut einreichen. Dabei bleibt derzeit der Kommentar des Validators erhalten; eine Antwort lässt sich noch nicht hinzufügen.
 
 ## Datensätze zur Validierung finden

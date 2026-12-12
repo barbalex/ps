@@ -213,6 +213,73 @@ CREATE OR REPLACE VIEW ps_validation.records WITH (security_invoker = true) AS
   JOIN subprojects s USING (subproject_id) JOIN projects pr USING (project_id)
   WHERE pr.validate_observations;
 
+-- What a validator reviews: the record and the parts its form shows (taxa,
+-- quantities, files; a place's own files only, as filesScopeWhere.ts reads
+-- them). The browser records each row's updated_at with a decision, and the
+-- server refuses the decision when one of them changed since
+-- (apply_row_validation, changed_since).
+CREATE OR REPLACE FUNCTION ps_validation.record_versions(p_table text, p_id uuid)
+RETURNS TABLE(row_id uuid, updated_at timestamptz, updated_by text,
+  decided_by text, decided_at timestamptz)
+LANGUAGE sql STABLE AS $$
+  SELECT c.check_id, c.updated_at, c.updated_by, c.validation_by, c.validation_at
+  FROM checks c WHERE p_table = 'checks' AND c.check_id = p_id
+  UNION ALL
+  SELECT q.check_quantity_id, q.updated_at, q.updated_by, NULL, NULL
+  FROM check_quantities q WHERE p_table = 'checks' AND q.check_id = p_id
+  UNION ALL
+  SELECT t.check_taxon_id, t.updated_at, t.updated_by, NULL, NULL
+  FROM check_taxa t WHERE p_table = 'checks' AND t.check_id = p_id
+  UNION ALL
+  SELECT f.file_id, f.updated_at, f.updated_by, NULL, NULL
+  FROM files f WHERE p_table = 'checks' AND f.check_id = p_id
+  UNION ALL
+  SELECT a.action_id, a.updated_at, a.updated_by, a.validation_by, a.validation_at
+  FROM actions a WHERE p_table = 'actions' AND a.action_id = p_id
+  UNION ALL
+  SELECT q.action_quantity_id, q.updated_at, q.updated_by, NULL, NULL
+  FROM action_quantities q WHERE p_table = 'actions' AND q.action_id = p_id
+  UNION ALL
+  SELECT t.action_taxon_id, t.updated_at, t.updated_by, NULL, NULL
+  FROM action_taxa t WHERE p_table = 'actions' AND t.action_id = p_id
+  UNION ALL
+  SELECT f.file_id, f.updated_at, f.updated_by, NULL, NULL
+  FROM files f WHERE p_table = 'actions' AND f.action_id = p_id
+  UNION ALL
+  SELECT p.place_id, p.updated_at, p.updated_by, p.validation_by, p.validation_at
+  FROM places p WHERE p_table = 'places' AND p.place_id = p_id
+  UNION ALL
+  SELECT f.file_id, f.updated_at, f.updated_by, NULL, NULL
+  FROM files f WHERE p_table = 'places' AND f.place_id = p_id
+    AND f.action_id IS NULL AND f.check_id IS NULL
+  UNION ALL
+  SELECT o.observation_id, o.updated_at, o.updated_by, o.validation_by, o.validation_at
+  FROM observations o WHERE p_table = 'observations' AND o.observation_id = p_id
+$$;
+
+-- p_base maps row ids to the updated_at the validator saw. Changed means
+-- someone else wrote a row since, added one or deleted one. The validator's
+-- own writes do not count, nor their own decisions: a reader's decision
+-- keeps the record's updated_by and sets validation_at to its updated_at.
+CREATE OR REPLACE FUNCTION ps_validation.changed_since(
+  p_table text, p_id uuid, p_base jsonb, p_email text)
+RETURNS boolean LANGUAGE sql STABLE AS $$
+  WITH current_rows AS (
+    SELECT * FROM ps_validation.record_versions(p_table, p_id)
+  )
+  SELECT EXISTS (
+    SELECT FROM current_rows v
+    WHERE CASE WHEN pg_input_is_valid(p_base->>v.row_id::text, 'timestamptz')
+          THEN (p_base->>v.row_id::text)::timestamptz END
+        IS DISTINCT FROM v.updated_at
+      AND v.updated_by IS DISTINCT FROM p_email
+      AND NOT coalesce(v.decided_by = p_email AND v.decided_at = v.updated_at, false)
+  ) OR EXISTS (
+    SELECT FROM jsonb_object_keys(p_base) k
+    WHERE NOT EXISTS (SELECT FROM current_rows v WHERE v.row_id::text = k)
+  )
+$$;
+
 CREATE OR REPLACE FUNCTION apply_row_validation()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = public, pg_temp AS $$
@@ -231,6 +298,7 @@ DECLARE
   v_content_changed boolean := false;
   v_is_resubmission boolean := false;
   v_email text;
+  v_base jsonb;
 BEGIN
   IF COALESCE(NULLIF(current_setting('electric.syncing', true), ''), 'false')::boolean THEN
     RETURN NEW;
@@ -338,6 +406,27 @@ BEGIN
               HINT = 'Add a comment explaining what needs to change';
     END IF;
     SELECT email INTO v_email FROM users WHERE user_id = v_user_id;
+    -- apply_operations hands on what the validator saw (ps.validation_base).
+    -- Without it the decision is taken as before: older clients, and the
+    -- one-by-one fallback path.
+    v_base := NULLIF(current_setting('ps.validation_base', true), '')::jsonb;
+    IF v_base IS NOT NULL
+      AND v_base->>'table' = TG_TABLE_NAME
+      AND v_base->>'id' = v_old->>(CASE TG_TABLE_NAME WHEN 'checks' THEN 'check_id'
+        WHEN 'actions' THEN 'action_id' WHEN 'observations' THEN 'observation_id'
+        ELSE 'place_id' END)
+      AND ps_validation.changed_since(TG_TABLE_NAME, (v_base->>'id')::uuid,
+        CASE WHEN jsonb_typeof(v_base->'rows') = 'object' THEN v_base->'rows'
+          ELSE '{}'::jsonb END, v_email) THEN
+      RAISE EXCEPTION 'This record was changed after you reviewed it'
+        USING ERRCODE = 'PSV01',
+              DETAIL = jsonb_build_object(
+                'validation_state', OLD.validation_state,
+                'validation_comment', OLD.validation_comment,
+                'validation_by', OLD.validation_by,
+                'validation_at', OLD.validation_at)::text,
+              HINT = 'Review it again';
+    END IF;
     NEW.validation_by := v_email;
     NEW.validation_at := now();
   ELSIF v_is_resubmission THEN

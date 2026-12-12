@@ -12,6 +12,7 @@ import {
   type ValidationTable,
 } from '../../modules/validationAccess.ts'
 import { useMayResubmit } from '../../modules/useMayValidatePlace.ts'
+import { readValidationBase } from '../../modules/validationBase.ts'
 import { RadioGroupField } from './RadioGroupField.tsx'
 import { ValidationStateLabel } from './ValidationMarks.tsx'
 import { ValidationQueueNavigation } from './ValidationQueueNavigation.tsx'
@@ -91,6 +92,8 @@ export const ValidationPanel = ({
     }
     try {
       if (typeof rowId !== 'string') throw new Error(`Missing ${idField}`)
+      // before the UPDATE, which bumps the local updated_at
+      const validationBase = await readValidationBase(db, table, rowId)
       await db.query(
         `UPDATE ${table}
          SET validation_state = $1, validation_comment = $2
@@ -105,6 +108,7 @@ export const ValidationPanel = ({
         separateEdit: true,
         draft,
         prev: { ...row },
+        validationBase,
       })
       setError('')
       setIsReturning(false)

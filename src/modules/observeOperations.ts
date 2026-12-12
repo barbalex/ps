@@ -8,6 +8,8 @@ import {
   operationsRetryTickAtom,
   addNotificationAtom,
   postgrestClientAtom,
+  pgliteDbAtom,
+  intlAtom,
   store,
 } from '../store.ts'
 import type { QueuedOperation } from '../store.ts'
@@ -18,6 +20,7 @@ import {
   APPLY_OPERATIONS_BATCH_SIZE,
 } from './applyOperations.ts'
 import { revertOperation } from './revertOperation.ts'
+import { restoreServerValidation } from './validationBase.ts'
 import { removeOperation } from './removeOperation.ts'
 import {
   invalidatePostgrestToken,
@@ -140,6 +143,7 @@ const processBatch = async (operations: QueuedOperation[]) => {
   }
   isProcessing = false
 
+  let staleDecisions = 0
   for (let index = 0; index < batch.length; index++) {
     const operation = batch[index]!
     const result = results[index]!
@@ -187,6 +191,26 @@ const processBatch = async (operations: QueuedOperation[]) => {
         })
         finishOperation(operation)
         break
+      case 'stale': {
+        // a validation decision on a record someone else changed after the
+        // validator saw it: show the server's state again, to be reviewed anew
+        const db = store.get(pgliteDbAtom)
+        const restored = db
+          ? await restoreServerValidation(
+              db,
+              operation.table,
+              String(operation.rowId),
+              result.detail,
+            ).catch((error) => {
+              console.error('observeOperations, restoring validation:', error)
+              return false
+            })
+          : false
+        if (!restored) await revertOperation(operation)
+        staleDecisions++
+        finishOperation(operation)
+        break
+      }
       case 'error': {
         // apply the classification the per-operation path used
         const detail = result.detail ?? ''
@@ -222,6 +246,30 @@ const processBatch = async (operations: QueuedOperation[]) => {
       }
     }
   }
+  if (staleDecisions) notifyStaleDecisions(staleDecisions)
+}
+
+const notifyStaleDecisions = (count: number) => {
+  const intl = store.get(intlAtom)
+  store.set(addNotificationAtom, {
+    intent: 'warning',
+    duration: 15000,
+    title:
+      intl?.formatMessage({
+        id: 'validationStaleTitle',
+        defaultMessage: 'Validierung nicht gespeichert',
+      }) ?? 'Validation not saved',
+    body:
+      intl?.formatMessage(
+        {
+          id: 'validationStaleBody',
+          defaultMessage:
+            '{count, plural, one {Ein Datensatz wurde} other {# Datensätze wurden}} geändert, nachdem du {count, plural, one {ihn} other {sie}} angeschaut hast. Bitte prüfe {count, plural, one {ihn} other {sie}} erneut.',
+        },
+        { count },
+      ) ??
+      `${count} record(s) changed after you reviewed them. Please review them again.`,
+  })
 }
 
 /** the per-operation fallback path (localStorage 'ps-apply-operations'='off') */

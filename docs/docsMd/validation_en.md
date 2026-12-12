@@ -21,6 +21,8 @@ Open the record. A validator, or a designer or owner responsible for it, can:
 
 The decision shows who made it and when. If someone who can edit but not validate the record corrects it, a returned or validated record goes back to **To validate**. Quantities, taxa and attached files count as part of their parent record.
 
+If someone else changed the record – or its quantities, taxa or files – after you looked at it, the server does not accept your decision. This happens mostly when working offline. The app then shows the server's state again and asks you to review the record anew. Another validator deciding in the meantime counts as a change too.
+
 A writer can also resubmit a returned record without changing its contents. Currently, this keeps the validator's comment but does not let the writer add a reply.
 
 ## Find records awaiting validation

@@ -1996,5 +1996,7 @@
   "validationBulkSuccessTitle": "Validation complete",
   "validationBulkSuccessBody": "Validated {count} records.",
   "validationBulkErrorTitle": "Bulk validation stopped",
-  "validationBulkErrorBody": "Validated {completed} of {total} records. {message}"
+  "validationBulkErrorBody": "Validated {completed} of {total} records. {message}",
+  "validationStaleTitle": "Validation not saved",
+  "validationStaleBody": "{count, plural, one {A record was} other {# records were}} changed after you looked at {count, plural, one {it} other {them}}. Please review {count, plural, one {it} other {them}} again."
 }

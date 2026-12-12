@@ -1985,6 +1985,8 @@
   "validationBulkSuccessBody": "Validati {count} dati.",
   "validationBulkErrorTitle": "Validazione in blocco interrotta",
   "validationBulkErrorBody": "Validati {completed} dati su {total}. {message}",
+  "validationStaleTitle": "Validazione non salvata",
+  "validationStaleBody": "{count, plural, one {Un dato è stato modificato} other {# dati sono stati modificati}} dopo che {count, plural, one {l’hai visto} other {li hai visti}}. {count, plural, one {Verificalo} other {Verificali}} di nuovo.",
   "validationValidated": "Validato",
   "validationReturned": "Restituito",
   "validationReturnedCount": "{count, plural, one {# restituito} other {# restituiti}}",

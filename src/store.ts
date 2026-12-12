@@ -59,6 +59,9 @@ export interface QueuedOperation {
   newValue?: unknown
   draft?: Record<string, unknown> | Record<string, unknown>[]
   prev?: Record<string, unknown>
+  // a validation decision: the row versions the validator saw
+  // (modules/validationBase.ts)
+  validationBase?: Record<string, string>
 }
 
 export interface AppNotification {
