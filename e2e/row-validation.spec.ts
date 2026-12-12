@@ -9,6 +9,7 @@ import {
 } from './helpers.ts'
 
 const projectId = randomUUID()
+const toValidateSwitch = 'Show the view «To validate» in the tree'
 test.afterEach(() => {
   psql(
     `SET electric.syncing = true; DELETE FROM projects WHERE project_id='${projectId}'`,
@@ -111,6 +112,10 @@ test('appoint a reader, choose a view, and review matching checks and unassigned
     })
     await observationScope.click()
     await expect(observationScope).toBeChecked()
+    // the view is project configuration: a validator who only reads is not offered it
+    await expect(
+      settings.getByRole('switch', { name: toValidateSwitch }),
+    ).toHaveCount(0)
     await settings.getByRole('button', { name: 'Close' }).click()
     await expect
       .poll(() =>
@@ -356,6 +361,38 @@ test('appoint a reader, choose a view, and review matching checks and unassigned
     await expect(
       reviewer.getByRole('button', { name: /Validate all shown/ }),
     ).toHaveCount(0)
+
+    // the designer shows the "To validate" view on level 1 with one switch
+    psql(`SELECT set_config('request.jwt.claims','{"user_id":"${designer}"}',false);
+      UPDATE checks SET validation_state='to_validate' WHERE check_id='${match}';`)
+    await page.goto(`${project}/project?panes=data`)
+    await page
+      .getByRole('button', { name: 'Configure validation' })
+      .click({ timeout: 120_000 })
+    const configure = page.getByRole('dialog', {
+      name: 'Configure validation',
+    })
+    const showView = configure
+      .getByRole('switch', { name: toValidateSwitch })
+      .first()
+    await showView.click()
+    await expect(showView).toBeChecked()
+    const toValidateViewOn = () =>
+      psql(`SELECT tv.table_view_id FROM table_views tv JOIN place_levels pl USING (project_id)
+        WHERE tv.project_id='${projectId}' AND tv.table_name='checks'
+          AND tv.filter='[{"validation_state":{"$eq":"to_validate"}}]'::jsonb
+          AND pl.level=1 AND pl.table_views->>tv.table_view_id::text='true'`)
+    await expect.poll(toValidateViewOn).toMatch(/^[0-9a-f-]{36}$/)
+    const toValidateId = toValidateViewOn()
+    await configure.getByRole('button', { name: 'Close' }).click()
+    await page.goto(`${subproject}/places/${placeId}/place?panes=tree,data`)
+    await expect(
+      page
+        .locator(
+          `a[class*="contentLink"][href*="/table-views/${toValidateId}/checks"]`,
+        )
+        .first(),
+    ).toContainText('To validate (1)', { timeout: 60_000 })
   } finally {
     await context.close()
   }

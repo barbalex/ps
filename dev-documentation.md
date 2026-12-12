@@ -3122,6 +3122,25 @@ release's `md5(pg_get_functiondef(…))`; a rehearsal in a rolled-back
 transaction and the commit both gave the dev database's. Then frontend
 0.1.208.
 
+The third increment, also frontend-only, offers the *To validate* view with
+one switch per level and table (checks, actions) in the validation dialog
+(`src/modules/toValidateView.ts`). It is an ordinary table view whose filter
+is exactly `[{"validation_state":{"$eq":"to_validate"}}]`:
+`filterStringFromFilter` compiles it for the list and the tree's count, and
+`ps_validation.matches_row` reads it on the server. Showing reuses the
+project's first view with that filter — one a designer made by hand
+included — or inserts one named in all four languages, then sets
+`place_levels.table_views[id]`; hiding sets it false on that level and keeps
+the view. Both writes are project configuration, which the server allows from
+`write-all` up, so the dialog offers the switch only then: a validator who
+only reads would be refused. A view whose filter reads a `validation_*`
+column is not offered as a validation scope unless it already is one — a new
+row has no state when its scope is decided, so such a scope never matches.
+Only the dialog holds this; the server would accept it. The view form's
+filter editor offers *Validation state* for checks and actions, its option
+values being the stored filter keys. `tests/toValidateView.test.ts` covers
+the module, the validation e2e the switch and the tree's count.
+
 On an **existing database**, with separate authorization for production,
 apply `35_rowValidation.sql`, `12_writePermissionTriggers.sql` and
 `31_rolePolicies.sql` in that order, in one transaction. Reload the

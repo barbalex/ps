@@ -4589,6 +4589,12 @@
   "validationSettings": {
     "defaultMessage": "Validierung konfigurieren"
   },
+  "validationShowToValidateView": {
+    "defaultMessage": "Ansicht «{view}» im Baum zeigen"
+  },
+  "validationShowToValidateViewHint": {
+    "defaultMessage": "Listet unter jedem Ort, was zu validieren ist."
+  },
   "validationState": {
     "defaultMessage": "Validierungsstand"
   },

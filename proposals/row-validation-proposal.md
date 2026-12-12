@@ -1,6 +1,6 @@
 # Proposal: validate recorded rows
 
-**Status: core implemented; phase 2 started.** The phase-2 increments so far are the subproject-wide review queue, with filters, permission-aware bulk validation and next-record navigation, and the guard against decisions on stale copies. Projects opt in to reviewing recorded data. New matching rows start **to validate**; a reviewer **validates** them or **returns** them with a comment. Validation is a **marker, not a gate**: it changes neither access nor the ability to save, including offline. See the [user guide](../docs/docsMd/validation_en.md) for what is available now.
+**Status: core implemented; phase 2 started.** The phase-2 increments so far are the subproject-wide review queue, with filters, permission-aware bulk validation and next-record navigation, the guard against decisions on stale copies, and the *To validate* view offered with one switch. Projects opt in to reviewing recorded data. New matching rows start **to validate**; a reviewer **validates** them or **returns** them with a comment. Validation is a **marker, not a gate**: it changes neither access nor the ability to save, including offline. See the [user guide](../docs/docsMd/validation_en.md) for what is available now.
 
 ## What this could feel like
 
@@ -113,7 +113,8 @@ Phase 1:
 Phase 2:
 
 - **Implemented: one list across places** at the subproject's `validation` route, reachable from its header and, while work is open, its tree. Places, checks, actions and observations share one list, using `ps_validation.records` so overlapping scopes produce one entry. Filters cover pending/returned, table and label/place text. Labels show the place path and configured view or place-level name. Bulk validation rechecks scope and the user's permission per row; filtered-out rows stay untouched. Form links preserve the queue's filters and offer *next to validate* and *back to validation queue*. The next cursor uses table and row ID, remaining stable when the current record leaves the queue after a decision. Writers can filter the visible returned records; there is no claim that `updated_by` identifies an assignee.
-- **State icons in lists** were included in the core. Still ahead: a *To validate* table view offered with one click. A designer can already make one by filtering on the state; its count then shows under each place.
+- **State icons in lists** were included in the core.
+- **Implemented: the *To validate* view, offered with one switch** per level for checks and actions in the validation dialog, to those who may write the project's configuration. It is an ordinary table view filtering `validation_state` on *to validate*, enabled on that level, so the tree shows it with its count under each place. The view form's filter editor also offers the validation state. A view filtering on the state is not offered as a validation scope: a new row has no state when its scope is decided.
 
 ## Readers and outputs
 
@@ -147,7 +148,7 @@ What *accepting recorded data into the dataset* means for **outputs** is a separ
 ## Phases
 
 1. **Core, on places, checks and actions.** Switches with server enforcement; columns, migration and shapes; the triggers (default, transitions, edit and part resets); the form block and filter; the tree count; *Validate all shown*; documents, translations, tests.
-2. **Working efficiently.** The list across places and *next to validate* are implemented. The stale-decision guard is implemented. Still ahead: the *To validate* view, *put the existing rows into validation*; then the report tables, goals and goal reports. Open-state icons in ordinary lists were included in the core.
+2. **Working efficiently.** The list across places and *next to validate* are implemented. The stale-decision guard and the *To validate* view are implemented. Still ahead: *put the existing rows into validation*; then the report tables, goals and goal reports. Open-state icons in ordinary lists were included in the core.
 3. **Downstream ideas, not part of this implementation.** Explicit *validated only* output options for exports, OGC, charts and reports. No automatic exclusion or four-eyes requirement.
 
 Not proposed: **notifications** (the count and the filter are the signal) and **locking** (writers can still edit and delete a validated row; an edit sends it back and a deletion shows in the history. A lock would block offline edits for little gain).
