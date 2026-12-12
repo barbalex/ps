@@ -57,13 +57,9 @@ Map templates (map_preferences.*) are server-only and not in the export. Minor.
 
 ---
 
-DOING:
-**validation** card on home (/)
-
-Title: 'Know what has been reviewed' > 'Validate data entry'
-Text: 'Choose which places, checks, actions and observations are validated. Appoint validators. See what rows need validating. Data entry is never blocked. Guide' (Guide is a link to the guide)
-
 ---
+
+DOING:
 
 **Validation** doc (/docs/validation)
 
@@ -71,7 +67,7 @@ Text: 'Choose which places, checks, actions and observations are validated. Appo
 
 2. 'A reader who becomes a validator still cannot edit the contents or see any additional places' > 'If a reader becomes a validator he can only validate, not edit contents'
 
-3. 'A writer can also resubmit a returned record without changing its contents.': This makes sense _if_ the user can comment, i.e. explain why this is correct without changing the content or: why the validator is wrong. How can we achieve this? Maybe: make the validation comment a jsonb column containing an array of comments so it can be a mini conversation? Something like in whattsapp? Yep, this is not small :-)
+3. 'A writer can also resubmit a returned record without changing its contents.': This makes sense _if_ the user can comment, i.e. explain why this is correct without changing the content or: why the validator is wrong. How can we achieve this? Maybe: make the validation comment a jsonb column containing an array of comments so it can be a mini conversation? Something like in whatsapp? Yep, this is not small :-)
 
 4. 'Validation is not a quality control: quality controls identify records that may need attention, while validation records a person's review decision' > 'Quality controls are queries designed to find inconsistencies in data. Validation is a manual quality control step performed on newly edited data'
 
