@@ -2348,6 +2348,15 @@
   "homeOwnGisTitle": {
     "defaultMessage": "Geometrien mit dem eigenen GIS bearbeiten"
   },
+  "homeValidationGuide": {
+    "defaultMessage": "Zur Anleitung für die Validierung"
+  },
+  "homeValidationText": {
+    "defaultMessage": "Wähle, welche Orte, Kontrollen, Massnahmen und Beobachtungen validiert werden, und setze Validatoren ein. Der Baum zeigt, was noch zu validieren ist. Die Erfassung wird dabei nie blockiert. {guide}"
+  },
+  "homeValidationTitle": {
+    "defaultMessage": "Wissen, was geprüft ist"
+  },
   "homeWorkflowText": {
     "defaultMessage": "Du kannst deine Daten im hierarchischen Baum durchsuchen und bearbeiten. Oder du erledigst beides direkt auf der Karte, ohne sie zu verlassen."
   },

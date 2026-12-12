@@ -236,6 +236,32 @@ export const Home = () => {
           <div className={styles.card}>
             <h3 className={styles.cardTitle}>
               <FormattedMessage
+                id="homeValidationTitle"
+                defaultMessage="Wissen, was geprüft ist"
+              />
+            </h3>
+            <FormattedMessage
+              id="homeValidationText"
+              defaultMessage="Wähle, welche Orte, Kontrollen, Massnahmen und Beobachtungen validiert werden, und setze Validatoren ein. Der Baum zeigt, was noch zu validieren ist. Die Erfassung wird dabei nie blockiert. {guide}"
+              values={{
+                guide: (
+                  <Link
+                    to="/docs/$docId"
+                    params={{ docId: 'validation' }}
+                    target="_blank"
+                  >
+                    <FormattedMessage
+                      id="homeValidationGuide"
+                      defaultMessage="Zur Anleitung für die Validierung"
+                    />
+                  </Link>
+                ),
+              }}
+            />
+          </div>
+          <div className={styles.card}>
+            <h3 className={styles.cardTitle}>
+              <FormattedMessage
                 id="homeOwnGisTitle"
                 defaultMessage="Geometrien mit dem eigenen GIS bearbeiten"
               />
