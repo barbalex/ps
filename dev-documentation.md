@@ -3113,6 +3113,14 @@ earlier unseen change of that part by someone else. A designer's change of
 a label configuration rewrites labels and so refuses pending decisions once.
 No schema or shape change: apply `35_rowValidation.sql` and
 `14_applyOperations.sql` on an existing database before the frontend ships.
+**Applied to production on 12 December 2026**, after a dump
+(`/root/ps-backup-20261212-2302-before-validation-stale-guard.dump`): only
+the four functions the increment changes (`record_versions`,
+`changed_since`, `apply_row_validation`, `apply_operations`), in one
+transaction. Before, production's two existing functions had the previous
+release's `md5(pg_get_functiondef(…))`; a rehearsal in a rolled-back
+transaction and the commit both gave the dev database's. Then frontend
+0.1.208.
 
 On an **existing database**, with separate authorization for production,
 apply `35_rowValidation.sql`, `12_writePermissionTriggers.sql` and
