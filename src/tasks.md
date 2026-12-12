@@ -60,13 +60,14 @@ DOING:
 
 ---
 
-**validation** card:
+**validation** card on home (/)
+
 Title: 'Know what has been reviewed' > 'Validate data entry'
 Text: 'Choose which places, checks, actions and observations are validated. Appoint validators. See what rows need validating. Data entry is never blocked. Guide' (Guide is a link to the guide)
 
 ---
 
-**Validation** doc
+**Validation** doc (/docs/validation)
 
 1. 'Validation tells the team which records someone has reviewed' > 'Validation can ensure data quality meets expectations'
 
@@ -78,7 +79,7 @@ Text: 'Choose which places, checks, actions and observations are validated. Appo
 
 ---
 
-continue with phase 2 of validation
+**Validation**: continue with phase 2
 
 ---
 
