@@ -34,6 +34,14 @@ Su un sottoprogetto, un luogo e una cartella di controlli, misure o viste di tab
 
 Filtra per **Da validare**, **Validato** o **Restituito**. Nelle liste dei controlli e delle misure, **Valida tutti i dati mostrati** indica il numero prima della conferma; i dati esclusi dal filtro non cambiano.
 
+### Verificare più luoghi
+
+Apri la **Lista di validazione** nell’intestazione del sottoprogetto o nel suo albero di navigazione quando ci sono validazioni in sospeso. Riunisce luoghi, controlli, misure e osservazioni dei diversi livelli di luogo del sottoprogetto. Compaiono solo i dati negli ambiti di validazione attivati; le viste sovrapposte non creano duplicati.
+
+Filtra per **Da validare**, **Restituito** o entrambi, scegli una tabella e cerca un’etichetta o un luogo. Ogni voce mostra il percorso del luogo e l’eventuale commento di restituzione. **Valida tutti i dati mostrati** considera solo i dati filtrati che puoi validare; la conferma ne indica il numero. Funziona anche offline; il server verifica i diritti durante la sincronizzazione.
+
+Apri un dato nel suo modulo abituale. **Dato successivo da validare** segue la stessa lista filtrata, anche dopo la validazione del dato attuale. Il pulsante non valida nulla e il passaggio al dato successivo non è automatico. **Torna alla lista di validazione** conserva i filtri. Se non rimangono altri dati corrispondenti, il pulsante successivo è disattivato. Chi ha il diritto di scrittura può usare **Restituito** per trovare le correzioni da apportare nei diversi luoghi.
+
 **Osservazioni:** chi ha il diritto di scrittura nel sottoprogetto dell’importazione può validarne le osservazioni anche prima che siano assegnate a un luogo. La decisione non cambia l’assegnazione. Per lavorare solo con osservazioni ritenute attendibili, scegli **Validato** nella lista. Gli altri stati non sono esclusi automaticamente da mappe, esportazioni o rapporti.
 
 ## Controlli di qualità e validazione

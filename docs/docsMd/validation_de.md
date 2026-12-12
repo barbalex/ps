@@ -34,6 +34,14 @@ Neben einem Teilprojekt, einem Ort und einem Ordner von Kontrollen, Massnahmen o
 
 Filtere nach **Zu validieren**, **Validiert** oder **Zurückgegeben**. In Kontroll- und Massnahmenlisten zeigt **Alle angezeigten validieren** die Anzahl vor dem Bestätigen; ausgefilterte Einträge bleiben unverändert.
 
+### Ortsübergreifend prüfen
+
+Öffne die **Validierungsliste** im Teilprojektkopf oder, solange Prüfungen offen sind, im Navigationsbaum. Sie vereint Orte, Kontrollen, Massnahmen und Beobachtungen über die Ort-Stufen des Teilprojekts hinweg. Es erscheinen nur Datensätze aus eingeschalteten Validierungsbereichen; überlappende Tabellenansichten erzeugen keine doppelten Einträge.
+
+Filtere nach **Zu validieren**, **Zurückgegeben** oder beidem, wähle eine Tabelle und suche nach Bezeichnung oder Ort. Jeder Eintrag zeigt seinen Ort-Pfad und einen allfälligen Rückgabekommentar. **Alle angezeigten validieren** berücksichtigt nur gefilterte Datensätze, die du validieren darfst; die Bestätigung nennt die Anzahl. Das funktioniert auch offline; beim Synchronisieren prüft der Server die Berechtigungen.
+
+Öffne einen Datensatz zum Prüfen im gewohnten Formular. **Nächster Datensatz zur Validierung** folgt derselben gefilterten Liste, auch nachdem du den aktuellen Datensatz validiert hast. Die Schaltfläche validiert nicht selbst und wechselt nicht automatisch. **Zur Validierungsliste** kehrt mit unveränderten Filtern zurück. Gibt es keine weiteren passenden Datensätze, ist die Weiter-Schaltfläche deaktiviert. Schreibberechtigte können mit **Zurückgegeben** ortsübergreifend nach nötigen Korrekturen suchen.
+
 **Beobachtungen:** Wer im Teilprojekt des Imports schreiben darf, kann dessen Beobachtungen auch vor der Zuordnung zu einem Ort validieren. Die Entscheidung ändert die Zuordnung nicht. Willst du nur mit vertrauenswürdigen Beobachtungen arbeiten, wähle **Validiert** in der Beobachtungsliste. Andere Zustände werden nicht automatisch aus Karten, Exporten oder Berichten ausgeschlossen.
 
 ## Qualitätskontrollen vs. Validierung

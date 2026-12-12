@@ -4523,6 +4523,48 @@
   "validationObservationsEnabled": {
     "defaultMessage": "Beobachtungen im Projekt validieren"
   },
+  "validationQueueActions": {
+    "defaultMessage": "Massnahmen"
+  },
+  "validationQueueAllTables": {
+    "defaultMessage": "Alle Tabellen"
+  },
+  "validationQueueBack": {
+    "defaultMessage": "Zur Validierungsliste"
+  },
+  "validationQueueChecks": {
+    "defaultMessage": "Kontrollen"
+  },
+  "validationQueueDescription": {
+    "defaultMessage": "Offene Validierungen im ganzen Teilprojekt. Die Liste zeigt nur Datensätze in eingeschalteten Validierungsbereichen."
+  },
+  "validationQueueEmpty": {
+    "defaultMessage": "Keine offenen Validierungen für diese Auswahl."
+  },
+  "validationQueueNext": {
+    "defaultMessage": "Nächster Datensatz zur Validierung"
+  },
+  "validationQueueNoNext": {
+    "defaultMessage": "Keine weiteren offenen Validierungen in dieser Auswahl."
+  },
+  "validationQueueObservations": {
+    "defaultMessage": "Beobachtungen"
+  },
+  "validationQueueOpen": {
+    "defaultMessage": "Zu validieren und zurückgegeben"
+  },
+  "validationQueuePlaces": {
+    "defaultMessage": "Orte"
+  },
+  "validationQueueSearch": {
+    "defaultMessage": "Bezeichnung oder Ort suchen"
+  },
+  "validationQueueTable": {
+    "defaultMessage": "Tabelle"
+  },
+  "validationQueueTitle": {
+    "defaultMessage": "Validierungsliste"
+  },
   "validationReopen": {
     "defaultMessage": "Erneut zur Validierung vorlegen"
   },

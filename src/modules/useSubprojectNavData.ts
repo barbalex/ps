@@ -160,6 +160,18 @@ export const useSubprojectNavData = ({ projectId, subprojectId }: Props) => {
     notFound,
     navs: [
       { id: 'subproject', label: subprojectNameSingular },
+      ...(validationCounts.toValidate + validationCounts.returned > 0 ?
+        [
+          {
+            id: 'validation',
+            label: formatMessage({
+              id: 'validationQueueTitle',
+              defaultMessage: 'Validierungsliste',
+            }),
+            validationCounts,
+          },
+        ]
+      : []),
       {
         id: 'places',
         label: buildNavLabel({

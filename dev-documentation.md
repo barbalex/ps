@@ -3077,6 +3077,19 @@ importing subproject. Enrollment, the browser's markers and the bulk button
 use those definitions. Selecting a scope does not backfill; sync applies
 the server's marker rather than treating downloaded rows as new records.
 
+The first phase-2 increment is frontend-only: the subproject's `validation`
+route lists open records across places. `validationQueue.ts` reads the same
+scope view, resolves the place path and a matching configured view, and
+reuses the form's permission expressions. URL parameters keep the queue's
+state/table/text filters and the originating subproject while a record is
+open; next-record navigation uses a stable table/ID cursor even after the
+current row is validated. The list is virtualized. Its bulk action shares
+`ValidationRecordsBulkButton` with the existing check/action lists and
+rechecks eligibility before each write. This increment changes no schema or
+sync shape and needs no migration. The validation e2e covers level-2 view
+links, preserved filters, next-record navigation, offline filtered bulk
+validation and revocation.
+
 On an **existing database**, with separate authorization for production,
 apply `35_rowValidation.sql`, `12_writePermissionTriggers.sql` and
 `31_rolePolicies.sql` in that order, in one transaction. Reload the
