@@ -7,6 +7,7 @@ import { FormHeader } from '../../components/FormHeader/index.tsx'
 import { ChildGeometryMenu } from '../../components/shared/ChildGeometryMenu.tsx'
 import { HistoryToggleButton } from '../../components/shared/HistoryCompare/HistoryToggleButton.tsx'
 import { useRequestRowDelete } from '../../modules/deleteRow.ts'
+import { ValidationQueueButton } from '../../components/shared/ValidationQueueButton.tsx'
 
 export const Header = ({
   autoFocusRef,
@@ -124,8 +125,18 @@ export const Header = ({
       formDesignTable={isForm ? 'subprojects' : undefined}
       siblings={
         <>
+          {projectId && subprojectId && (
+            <ValidationQueueButton
+              projectId={projectId}
+              subprojectId={subprojectId}
+            />
+          )}
           {subprojectId && (
-            <ChildGeometryMenu key={subprojectId} owner="subproject" id={subprojectId} />
+            <ChildGeometryMenu
+              key={subprojectId}
+              owner="subproject"
+              id={subprojectId}
+            />
           )}
           <HistoryToggleButton
             historiesPath={`${basePath}/histories`}

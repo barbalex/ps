@@ -1,6 +1,6 @@
 # Proposal: validate recorded rows
 
-**Status: core design agreed.** Projects opt in to reviewing recorded data. New matching rows start **to validate**; a reviewer **validates** them or **returns** them with a comment. Validation is a **marker, not a gate**: it changes neither access nor the ability to save, including offline. See the [user guide](../docs/docsMd/validation_en.md) for what is available now.
+**Status: core implemented; phase 2 started.** The phase-2 increments so far are the subproject-wide review queue, with filters, permission-aware bulk validation and next-record navigation, and the guard against decisions on stale copies. Projects opt in to reviewing recorded data. New matching rows start **to validate**; a reviewer **validates** them or **returns** them with a comment. Validation is a **marker, not a gate**: it changes neither access nor the ability to save, including offline. See the [user guide](../docs/docsMd/validation_en.md) for what is available now.
 
 ## What this could feel like
 
@@ -17,11 +17,11 @@ The project's goals have validation switched off. Their forms and filters never 
 | Requirement | How this proposal meets it |
 |---|---|
 | Owners, designers and appointed validators choose **if** and **what** to validate | Whole tables or existing table views per place level; a separate project switch for observations. **Off by default.** The database enforces who can change the settings |
-| Rows awaiting validation are **easily visible** | A chip in the form, a **count** in the navigation tree, a **filter**; phase 2 adds one list across places |
+| Rows awaiting validation are **easily visible** | A chip in the form, a **count** in the navigation tree, a **filter** and one review list across places |
 | Users **filter** by validation state | The state is a column, so the normal filter, table views, exports and charts can use it |
 | Switched off: **hidden** from forms and filters | Where the switch is off, no validation column is drawn anywhere |
 | New matching rows start as **to validate** | The same enrollment trigger runs in PostgreSQL and in the local database. Applying a sync snapshot preserves the state from the server |
-| Validators work efficiently: **single rows, all rows, a filtered set** | *Validate* in the form; *Validate all shown* in lists, with a count to confirm; phase 2 adds one list across places |
+| Validators work efficiently: **single rows, all rows, a filtered set** | *Validate* in the form; *Validate all shown* in lists and the cross-place review queue, with a count to confirm |
 
 ## Words
 
@@ -112,8 +112,8 @@ Phase 1:
 
 Phase 2:
 
-- **One list across places** for a subproject: every row to validate, filterable, with the same bulk action and *next to validate* in the form. Recorders get the same list for the rows **returned to them**, with the validator's comment, so they need not look through every place, as Info Flora's *Stand der Validierungen* page does for observers.
-- **State chips in lists,** and a *To validate* table view offered with one click. A designer can already make one by filtering on the state; its count then shows under each place.
+- **Implemented: one list across places** at the subproject's `validation` route, reachable from its header and, while work is open, its tree. Places, checks, actions and observations share one list, using `ps_validation.records` so overlapping scopes produce one entry. Filters cover pending/returned, table and label/place text. Labels show the place path and configured view or place-level name. Bulk validation rechecks scope and the user's permission per row; filtered-out rows stay untouched. Form links preserve the queue's filters and offer *next to validate* and *back to validation queue*. The next cursor uses table and row ID, remaining stable when the current record leaves the queue after a decision. Writers can filter the visible returned records; there is no claim that `updated_by` identifies an assignee.
+- **State icons in lists** were included in the core. Still ahead: a *To validate* table view offered with one click. A designer can already make one by filtering on the state; its count then shows under each place.
 
 ## Readers and outputs
 
@@ -135,7 +135,7 @@ What *accepting recorded data into the dataset* means for **outputs** is a separ
 - **A decision is not an edit.** Ideally it leaves `updated_at` and `updated_by` alone, so *last edited by* still names the recorder. The history list and the map's edit version both read `updated_at`; check them first.
 - **What counts as content.** Every column except a short list: label, bounding box, sort and row-order columns, timestamps, `updated_by`, the validation columns. A write made by another trigger, such as recalculating a label, never resets (`pg_trigger_depth()`). A new column counts by default, so forgetting it errs towards *to validate*.
 - **Parts send the parent back through a narrow door:** a `SECURITY DEFINER` function that can change the validation columns only, on one row by its key. Deleting a validated check with its parts must not fail.
-- **Offline races.** A validator offline may decide on a stale copy, and [`apply_operations`](../backend/db/init/14_applyOperations.sql) has no base-version check. Phase 2: a decision carries the `updated_at` the validator saw, and the server refuses a stale one with a clear message.
+- **Offline races.** A validator offline may decide on a stale copy. **Implemented:** a decision carries the `updated_at` the validator saw of the record and of each part its form shows, and [`apply_operations`](../backend/db/init/14_applyOperations.sql) refuses it as `stale` when someone else changed, added or removed one of them since; the browser shows the server's state again and asks for a new review. The validator's own edits and decisions do not count.
 
 ## Tests, documents and translations
 
@@ -147,10 +147,12 @@ What *accepting recorded data into the dataset* means for **outputs** is a separ
 ## Phases
 
 1. **Core, on places, checks and actions.** Switches with server enforcement; columns, migration and shapes; the triggers (default, transitions, edit and part resets); the form block and filter; the tree count; *Validate all shown*; documents, translations, tests.
-2. **Working efficiently.** The list across places, *next to validate*, chips in lists, the *To validate* view, *put the existing rows into validation*, the stale-decision guard; then the report tables, goals and goal reports.
+2. **Working efficiently.** The list across places and *next to validate* are implemented. The stale-decision guard is implemented. Still ahead: the *To validate* view, *put the existing rows into validation*; then the report tables, goals and goal reports. Open-state icons in ordinary lists were included in the core.
 3. **Downstream ideas, not part of this implementation.** Explicit *validated only* output options for exports, OGC, charts and reports. No automatic exclusion or four-eyes requirement.
 
 Not proposed: **notifications** (the count and the filter are the signal) and **locking** (writers can still edit and delete a validated row; an edit sends it back and a deletion shows in the history. A lock would block offline edits for little gain).
+
+**Additional phase-2 proposal, not implemented:** a conversation for returned records, with one separate, append-only record per message rather than a JSON array on the data row. A writer could explain why the data is correct with *Reply and resubmit*, storing the reply and transition atomically; *Reply* alone would leave the state unchanged. Messages would follow the underlying record's read scope, retain their authors and timestamps, and remain after validation. Permissions, offline concurrent replies, migration of existing comments and stale decisions need their own implementation and tests.
 
 A pilot first: one project, checks only, one place level, one validator, a few weeks of real recording. Count how many rows come back and why, and how long a validator needs per row. If it works for checks, switch on actions and places.
 

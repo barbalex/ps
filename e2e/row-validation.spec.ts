@@ -28,6 +28,8 @@ test('appoint a reader, choose a view, and review matching checks and unassigned
     obsId = randomUUID()
   const match = randomUUID(),
     other = randomUUID()
+  const childPlace = randomUUID(),
+    returnedCheck = randomUUID()
   const password = 'e2e-test-password-123'
   const project = `/data/projects/${projectId}`
   const subproject = `${project}/subprojects/${subprojectId}`
@@ -118,6 +120,13 @@ test('appoint a reader, choose a view, and review matching checks and unassigned
       .toBe('t')
     psql(`SELECT set_config('request.jwt.claims','{"user_id":"${designer}"}',false);
       INSERT INTO checks(check_id,place_id,data) VALUES ('${match}','${placeId}','{"kind":"survey"}'), ('${other}','${placeId}','{"kind":"other"}');
+      INSERT INTO place_levels(project_id,level,name_singular_en,table_views,validate_table_views)
+        VALUES ('${projectId}',2,'Plot','{"${viewId}":true}','{"${viewId}":true}');
+      INSERT INTO places(place_id,subproject_id,parent_id,level,name)
+        VALUES ('${childPlace}','${subprojectId}','${placeId}',2,'Child plot');
+      INSERT INTO checks(check_id,place_id,data) VALUES ('${returnedCheck}','${childPlace}','{"kind":"survey"}');
+      UPDATE checks SET validation_state='returned',validation_comment='Please explain the count'
+        WHERE check_id='${returnedCheck}';
       INSERT INTO observations(observation_id,observation_import_id,label) VALUES ('${obsId}','${importId}','New observation');`)
     await reviewer.goto(`${project}/subprojects?panes=tree,data`)
     await expect(
@@ -125,6 +134,101 @@ test('appoint a reader, choose a view, and review matching checks and unassigned
         .locator('.list-container')
         .getByRole('img', { name: '2 to validate' }),
     ).toBeVisible()
+
+    await reviewer.goto(`${subproject}/subproject?panes=tree,data`)
+    await reviewer
+      .getByRole('button', { name: 'Validation queue', exact: true })
+      .click()
+    await expect(
+      reviewer.getByRole('heading', { name: 'Validation queue (3)' }),
+    ).toBeVisible()
+    const queue = reviewer.getByRole('list', {
+      name: 'Validation queue',
+      exact: true,
+    })
+    await expect(queue.getByRole('listitem')).toHaveCount(3)
+    const desktopViewport = reviewer.viewportSize()
+    await reviewer.setViewportSize({ width: 390, height: 844 })
+    const stateControl = reviewer.getByRole('combobox', {
+      name: 'Validation state',
+    })
+    const tableControl = reviewer.getByRole('combobox', {
+      name: 'Table',
+      exact: true,
+    })
+    await expect
+      .poll(async () => {
+        const stateBox = await stateControl.boundingBox()
+        const tableBox = await tableControl.boundingBox()
+        return (
+          !!stateBox &&
+          !!tableBox &&
+          stateBox.x + stateBox.width <= 390 &&
+          stateBox.y + stateBox.height <= tableBox.y
+        )
+      })
+      .toBe(true)
+    if (desktopViewport) await reviewer.setViewportSize(desktopViewport)
+    await reviewer
+      .getByRole('combobox', { name: 'Validation state' })
+      .selectOption('returned')
+    await expect(queue.getByRole('listitem')).toHaveCount(1)
+    await expect(queue).toContainText('Please explain the count')
+    await reviewer
+      .getByRole('combobox', { name: 'Table', exact: true })
+      .selectOption('checks')
+    await reviewer
+      .getByRole('textbox', { name: 'Search label or place' })
+      .fill('Child plot')
+    await queue.getByRole('link').click()
+    await expect(reviewer).toHaveURL(
+      new RegExp(
+        `/places/${placeId}/places/${childPlace}/table-views/${viewId}/checks/${returnedCheck}`,
+      ),
+    )
+    await reviewer
+      .getByRole('button', { name: 'Validate', exact: true })
+      .click()
+    await expect
+      .poll(() =>
+        psql(
+          `SELECT validation_state FROM checks WHERE check_id='${returnedCheck}'`,
+        ),
+      )
+      .toBe('validated')
+    await expect(
+      reviewer.getByRole('button', { name: 'Next record to validate' }),
+    ).toBeDisabled()
+    await reviewer
+      .getByRole('button', { name: 'Back to validation queue' })
+      .click()
+    await expect(
+      reviewer.getByText('No open validations for this selection.'),
+    ).toBeVisible()
+    await expect(
+      reviewer.getByRole('textbox', { name: 'Search label or place' }),
+    ).toHaveValue('Child plot')
+    await reviewer
+      .getByRole('textbox', { name: 'Search label or place' })
+      .fill('')
+    await reviewer
+      .getByRole('combobox', { name: 'Table', exact: true })
+      .selectOption('')
+    await reviewer
+      .getByRole('combobox', { name: 'Validation state' })
+      .selectOption('open')
+    await expect(queue.getByRole('listitem')).toHaveCount(2)
+    await queue.locator(`a[href*="${match}"]`).click()
+    await reviewer
+      .getByRole('button', { name: 'Next record to validate' })
+      .click()
+    await expect(reviewer).toHaveURL(
+      new RegExp(`/observations-to-assess/${obsId}`),
+    )
+    await reviewer
+      .getByRole('button', { name: 'Back to validation queue' })
+      .click()
+
     await reviewer.goto(
       `${subproject}/places/${placeId}/table-views/${viewId}/checks?panes=tree,data`,
     )
@@ -172,6 +276,58 @@ test('appoint a reader, choose a view, and review matching checks and unassigned
       list.getByText('Earlier observation', { exact: true }),
     ).toHaveCount(0)
 
+    psql(`SELECT set_config('request.jwt.claims','{"user_id":"${designer}"}',false);
+      UPDATE checks SET validation_state='returned',validation_comment='Please explain the count'
+        WHERE check_id='${returnedCheck}';
+      UPDATE observations SET validation_state='to_validate' WHERE observation_id='${obsId}';`)
+    await reviewer.goto(`${subproject}/validation?panes=data`)
+    await expect(queue.getByRole('listitem')).toHaveCount(2)
+    await reviewer
+      .getByRole('textbox', { name: 'Search label or place' })
+      .fill('New observation')
+    await expect(queue.getByRole('listitem')).toHaveCount(1)
+    await context.setOffline(true)
+    reviewer.once('dialog', (dialog) => dialog.accept())
+    await reviewer
+      .getByRole('button', { name: 'Validate all shown (1)' })
+      .click()
+    await expect(
+      reviewer.getByText('No open validations for this selection.'),
+    ).toBeVisible()
+    expect(
+      psql(
+        `SELECT validation_state FROM observations WHERE observation_id='${obsId}'`,
+      ),
+    ).toBe('to_validate')
+    await context.setOffline(false)
+    await expect
+      .poll(() =>
+        psql(
+          `SELECT validation_state FROM observations WHERE observation_id='${obsId}'`,
+        ),
+      )
+      .toBe('validated')
+    expect(
+      psql(
+        `SELECT validation_state FROM checks WHERE check_id='${returnedCheck}'`,
+      ),
+    ).toBe('returned')
+    await reviewer
+      .getByRole('textbox', { name: 'Search label or place' })
+      .fill('')
+    await expect(queue.getByRole('listitem')).toHaveCount(1)
+    reviewer.once('dialog', (dialog) => dialog.accept())
+    await reviewer
+      .getByRole('button', { name: 'Validate all shown (1)' })
+      .click()
+    await expect
+      .poll(() =>
+        psql(
+          `SELECT validation_state FROM checks WHERE check_id='${returnedCheck}'`,
+        ),
+      )
+      .toBe('validated')
+
     await reviewer.goto(
       `${subproject}/observations-to-assess/${oldId}?panes=data`,
     )
@@ -192,6 +348,14 @@ test('appoint a reader, choose a view, and review matching checks and unassigned
         `SELECT validate_observations FROM projects WHERE project_id='${projectId}'`,
       ),
     ).toBe('t')
+    psql(`SELECT set_config('request.jwt.claims','{"user_id":"${designer}"}',false);
+      UPDATE checks SET validation_state='returned',validation_comment='Review again'
+        WHERE check_id='${returnedCheck}';`)
+    await reviewer.goto(`${subproject}/validation?panes=data`)
+    await expect(queue.getByRole('listitem')).toHaveCount(1)
+    await expect(
+      reviewer.getByRole('button', { name: /Validate all shown/ }),
+    ).toHaveCount(0)
   } finally {
     await context.close()
   }

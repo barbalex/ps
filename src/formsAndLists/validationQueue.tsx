@@ -1,0 +1,225 @@
+'use no memo'
+
+import { useRef } from 'react'
+import { Link, useParams } from '@tanstack/react-router'
+import { useVirtualizer } from '@tanstack/react-virtual'
+import { Field, Input, Select } from '@fluentui/react-components'
+import { useIntl } from 'react-intl'
+
+import { ListHeader } from '../components/ListHeader.tsx'
+import { Loading } from '../components/shared/Loading.tsx'
+import { ValidationMarks } from '../components/shared/ValidationMarks.tsx'
+import { ValidationRecordsBulkButton } from '../components/shared/ValidationBulkButton.tsx'
+import { useValidationQueue } from '../modules/useValidationQueue.ts'
+import { validationRecordUrl } from '../modules/validationQueue.ts'
+import type { ValidationTable } from '../modules/validationAccess.ts'
+import styles from './validationQueue.module.css'
+
+export const ValidationQueue = () => {
+  const { subprojectId } = useParams({ strict: false })
+  const { formatMessage } = useIntl()
+  const { result, filter, text, setState, setTable, setText } =
+    useValidationQueue(subprojectId)
+  const rows = result?.rows ?? []
+  const title = formatMessage({
+    id: 'validationQueueTitle',
+    defaultMessage: 'Validierungsliste',
+  })
+  const tableLabels: Record<ValidationTable, string> = {
+    places: formatMessage({
+      id: 'validationQueuePlaces',
+      defaultMessage: 'Orte',
+    }),
+    checks: formatMessage({
+      id: 'validationQueueChecks',
+      defaultMessage: 'Kontrollen',
+    }),
+    actions: formatMessage({
+      id: 'validationQueueActions',
+      defaultMessage: 'Massnahmen',
+    }),
+    observations: formatMessage({
+      id: 'validationQueueObservations',
+      defaultMessage: 'Beobachtungen',
+    }),
+  }
+  const scrollRef = useRef<HTMLDivElement>(null)
+  // eslint-disable-next-line react-hooks/incompatible-library
+  const virtualizer = useVirtualizer({
+    count: rows.length,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: () => 96,
+    overscan: 10,
+  })
+
+  return (
+    <div className="list-view">
+      <ListHeader
+        label={`${title} (${rows.length})`}
+        nameSingular={title}
+        description={formatMessage({
+          id: 'validationQueueDescription',
+          defaultMessage:
+            'Offene Validierungen im ganzen Teilprojekt. Die Liste zeigt nur Datensätze in eingeschalteten Validierungsbereichen.',
+        })}
+        menus={
+          <ValidationRecordsBulkButton
+            records={rows.filter((row) => row.can_validate)}
+          />
+        }
+      />
+      <div className={styles.filters}>
+        <Field
+          className={styles.filter}
+          label={formatMessage({
+            id: 'validationState',
+            defaultMessage: 'Validierungsstand',
+          })}
+        >
+          <Select
+            className={styles.control}
+            value={filter.state}
+            onChange={(e) => void setState(e.target.value)}
+          >
+            <option value="open">
+              {formatMessage({
+                id: 'validationQueueOpen',
+                defaultMessage: 'Zu validieren und zurückgegeben',
+              })}
+            </option>
+            <option value="to_validate">
+              {formatMessage({
+                id: 'validationToValidate',
+                defaultMessage: 'Zu validieren',
+              })}
+            </option>
+            <option value="returned">
+              {formatMessage({
+                id: 'validationReturned',
+                defaultMessage: 'Zurückgegeben',
+              })}
+            </option>
+          </Select>
+        </Field>
+        <Field
+          className={styles.filter}
+          label={formatMessage({
+            id: 'validationQueueTable',
+            defaultMessage: 'Tabelle',
+          })}
+        >
+          <Select
+            className={styles.control}
+            value={filter.table}
+            onChange={(e) => void setTable(e.target.value)}
+          >
+            <option value="">
+              {formatMessage({
+                id: 'validationQueueAllTables',
+                defaultMessage: 'Alle Tabellen',
+              })}
+            </option>
+            {Object.entries(tableLabels).map(([value, label]) => (
+              <option
+                key={value}
+                value={value}
+              >
+                {label}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field
+          className={styles.filter}
+          label={formatMessage({
+            id: 'validationQueueSearch',
+            defaultMessage: 'Bezeichnung oder Ort suchen',
+          })}
+        >
+          <Input
+            className={styles.control}
+            value={text}
+            onChange={(_e, data) => void setText(data.value)}
+          />
+        </Field>
+      </div>
+      <div
+        className={styles.list}
+        ref={scrollRef}
+      >
+        {!result ?
+          <Loading />
+        : rows.length === 0 ?
+          <p
+            className={styles.message}
+            role="status"
+          >
+            {formatMessage({
+              id: 'validationQueueEmpty',
+              defaultMessage: 'Keine offenen Validierungen für diese Auswahl.',
+            })}
+          </p>
+        : <div
+            role="list"
+            aria-label={title}
+            className={styles.items}
+            style={{ height: virtualizer.getTotalSize() }}
+          >
+            {virtualizer.getVirtualItems().map((item) => {
+              const row = rows[item.index]
+              const path = [row.parent_label, row.place_label]
+                .filter(Boolean)
+                .join(' / ')
+              const type =
+                row.view_name ??
+                (row.table_name === 'places' ? row.level_name : null) ??
+                tableLabels[row.table_name]
+              return (
+                <div
+                  role="listitem"
+                  key={`${row.table_name}/${row.row_id}`}
+                  className={styles.item}
+                  style={{ transform: `translateY(${item.start}px)` }}
+                >
+                  <Link
+                    className={styles.link}
+                    to={validationRecordUrl(row)}
+                    search={(prev) => ({
+                      ...prev,
+                      validationQueue: subprojectId,
+                    })}
+                  >
+                    <span className={styles.label}>
+                      <ValidationMarks mark={row.validation_state} />
+                      <span
+                        className={styles.text}
+                        title={row.label}
+                      >
+                        {row.label}
+                      </span>
+                    </span>
+                    <span
+                      className={`${styles.context} ${styles.text}`}
+                      title={`${type} · ${path}`}
+                    >
+                      {type}
+                      {path && ` · ${path}`}
+                    </span>
+                    {row.validation_comment && (
+                      <span
+                        className={`${styles.comment} ${styles.text}`}
+                        title={row.validation_comment}
+                      >
+                        {row.validation_comment}
+                      </span>
+                    )}
+                  </Link>
+                </div>
+              )
+            })}
+          </div>
+        }
+      </div>
+    </div>
+  )
+}

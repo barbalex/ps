@@ -3077,12 +3077,69 @@ importing subproject. Enrollment, the browser's markers and the bulk button
 use those definitions. Selecting a scope does not backfill; sync applies
 the server's marker rather than treating downloaded rows as new records.
 
+The first phase-2 increment is frontend-only: the subproject's `validation`
+route lists open records across places. `validationQueue.ts` reads the same
+scope view, resolves the place path and a matching configured view, and
+reuses the form's permission expressions. URL parameters keep the queue's
+state/table/text filters and the originating subproject while a record is
+open; next-record navigation uses a stable table/ID cursor even after the
+current row is validated. The list is virtualized. Its bulk action shares
+`ValidationRecordsBulkButton` with the existing check/action lists and
+rechecks eligibility before each write. This increment changes no schema or
+sync shape and needs no migration. The validation e2e covers level-2 view
+links, preserved filters, next-record navigation, offline filtered bulk
+validation and revocation.
+
+The second increment guards decisions against stale copies. Before the
+local UPDATE, the panel and the bulk button read what the validator saw:
+`ps_validation.record_versions` gives the `updated_at` of the record and of
+the parts its form shows (quantities, taxa, files; a place's own files), and
+`readValidationBase` (`src/modules/validationBase.ts`) keeps them as the
+database's text — a JavaScript `Date` drops the microseconds. The operation
+carries them as `validationBase`. `apply_operations` puts them into
+`ps.validation_base` outside the operation's subtransaction, and
+`apply_row_validation` refuses the decision with `PSV01` when
+`ps_validation.changed_since` finds a row someone else changed, added or
+removed. The validator's own writes do not count (`updated_by`), nor their
+own decisions: a reader's decision keeps the record's `updated_by` and sets
+`validation_at` to its `updated_at`. The status is `stale`, its detail the
+server's validation columns: `observeOperations` writes those back under
+`electric.syncing`, so the local `updated_at` keeps the version the
+validator saw — a revert would stamp the device's clock and refuse every
+later decision — and warns once per batch. Operations without a base (older
+clients, the one-by-one fallback) are taken as before. A blind spot: the
+validator's own later edit of a part sets its `updated_by` and so masks an
+earlier unseen change of that part by someone else. A designer's change of
+a label configuration rewrites labels and so refuses pending decisions once.
+No schema or shape change: apply `35_rowValidation.sql` and
+`14_applyOperations.sql` on an existing database before the frontend ships.
+
 On an **existing database**, with separate authorization for production,
 apply `35_rowValidation.sql`, `12_writePermissionTriggers.sql` and
 `31_rolePolicies.sql` in that order, in one transaction. Reload the
 PostgREST schema, then ship the auth service with the expanded shape column
 lists before shipping clients that request them. No reset or reseed is
-necessary. The schema and permission tests are in
+necessary. **Applied to production on 12 December 2026**, after a dump
+(`/root/ps-backup-20261212-2029-before-row-validation.dump`) and a rehearsal
+on a restored copy in a scratch database of the server's own cluster: the
+rehearsal's catalog matched the dev database's for every validation object,
+grants included, and production's end state matched the rehearsal's. Then
+backend, then frontend 0.1.207.
+
+`places`, `projects` and `observations` have no column list, so their new
+columns also reach clients that predate them, and pglite-sync's live insert
+names every column a message carries. A browser on an older frontend fails
+such an apply until it loads the new one, which adds the columns to its
+local database before syncing (`SqlInitializer.tsx`). A failed apply
+persists no offset, so nothing is lost. The desktop companion heals the same
+way from `companion-v0.1.7` (`setupSchema`, `companion/src/agent/database.ts`).
+0.1.6 does not: an installed one fails on such an insert, and a fresh one
+cannot finish its first sync — on the dev stack it stopped at stage 5 with
+`column "validation_at" of relation "places" does not exist` and failed the
+same way on every retry. 0.1.7 over the directory that 0.1.6 had left
+logged `schema: exists` and applied all seven stages. A place inserted and
+deleted on the server arrived and left, and the real QGIS loaded every
+layer. The schema and permission tests are in
 `tests/rowValidation.test.ts`; `e2e/row-validation.spec.ts` exercises a
 designer and an appointed reader through their separate browser sessions.
 

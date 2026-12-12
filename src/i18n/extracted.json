@@ -2349,13 +2349,13 @@
     "defaultMessage": "Geometrien mit dem eigenen GIS bearbeiten"
   },
   "homeValidationGuide": {
-    "defaultMessage": "Zur Anleitung für die Validierung"
+    "defaultMessage": "Anleitung"
   },
   "homeValidationText": {
-    "defaultMessage": "Wähle, welche Orte, Kontrollen, Massnahmen und Beobachtungen validiert werden, und setze Validatoren ein. Der Baum zeigt, was noch zu validieren ist. Die Erfassung wird dabei nie blockiert. {guide}"
+    "defaultMessage": "Wähle, welche Orte, Kontrollen, Massnahmen und Beobachtungen validiert werden. Bestimme, wer validiert. Sieh, welche Datensätze zu validieren sind. Die Erfassung wird nie blockiert. {guide}"
   },
   "homeValidationTitle": {
-    "defaultMessage": "Wissen, was geprüft ist"
+    "defaultMessage": "Datenerfassung validieren"
   },
   "homeWorkflowText": {
     "defaultMessage": "Du kannst deine Daten im hierarchischen Baum durchsuchen und bearbeiten. Oder du erledigst beides direkt auf der Karte, ohne sie zu verlassen."
@@ -4522,6 +4522,48 @@
   },
   "validationObservationsEnabled": {
     "defaultMessage": "Beobachtungen im Projekt validieren"
+  },
+  "validationQueueActions": {
+    "defaultMessage": "Massnahmen"
+  },
+  "validationQueueAllTables": {
+    "defaultMessage": "Alle Tabellen"
+  },
+  "validationQueueBack": {
+    "defaultMessage": "Zur Validierungsliste"
+  },
+  "validationQueueChecks": {
+    "defaultMessage": "Kontrollen"
+  },
+  "validationQueueDescription": {
+    "defaultMessage": "Offene Validierungen im ganzen Teilprojekt. Die Liste zeigt nur Datensätze in eingeschalteten Validierungsbereichen."
+  },
+  "validationQueueEmpty": {
+    "defaultMessage": "Keine offenen Validierungen für diese Auswahl."
+  },
+  "validationQueueNext": {
+    "defaultMessage": "Nächster Datensatz zur Validierung"
+  },
+  "validationQueueNoNext": {
+    "defaultMessage": "Keine weiteren offenen Validierungen in dieser Auswahl."
+  },
+  "validationQueueObservations": {
+    "defaultMessage": "Beobachtungen"
+  },
+  "validationQueueOpen": {
+    "defaultMessage": "Zu validieren und zurückgegeben"
+  },
+  "validationQueuePlaces": {
+    "defaultMessage": "Orte"
+  },
+  "validationQueueSearch": {
+    "defaultMessage": "Bezeichnung oder Ort suchen"
+  },
+  "validationQueueTable": {
+    "defaultMessage": "Tabelle"
+  },
+  "validationQueueTitle": {
+    "defaultMessage": "Validierungsliste"
   },
   "validationReopen": {
     "defaultMessage": "Erneut zur Validierung vorlegen"

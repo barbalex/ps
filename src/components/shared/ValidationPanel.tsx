@@ -12,12 +12,14 @@ import {
   type ValidationTable,
 } from '../../modules/validationAccess.ts'
 import { useMayResubmit } from '../../modules/useMayValidatePlace.ts'
+import { readValidationBase } from '../../modules/validationBase.ts'
 import { RadioGroupField } from './RadioGroupField.tsx'
-import { Section } from './Section.tsx'
 import { ValidationStateLabel } from './ValidationMarks.tsx'
+import { ValidationQueueNavigation } from './ValidationQueueNavigation.tsx'
 import { TextField } from './TextField.tsx'
 import type { FieldChangeHandler } from './fieldChange.ts'
 import type Checks from '../../models/public/Checks.ts'
+import styles from './ValidationPanel.module.css'
 
 const { Button, Field, Textarea } = fluentUiReactComponents
 
@@ -76,6 +78,7 @@ export const ValidationPanel = ({
     ]),
   )
   const state = validationStates.find((s) => s === row.validation_state) ?? ''
+  const rowId = row[validationKeys[table]]
 
   const saveDecision = async (
     nextState: ValidationState,
@@ -89,6 +92,8 @@ export const ValidationPanel = ({
     }
     try {
       if (typeof rowId !== 'string') throw new Error(`Missing ${idField}`)
+      // before the UPDATE, which bumps the local updated_at
+      const validationBase = await readValidationBase(db, table, rowId)
       await db.query(
         `UPDATE ${table}
          SET validation_state = $1, validation_comment = $2
@@ -103,6 +108,7 @@ export const ValidationPanel = ({
         separateEdit: true,
         draft,
         prev: { ...row },
+        validationBase,
       })
       setError('')
       setIsReturning(false)
@@ -112,179 +118,190 @@ export const ValidationPanel = ({
     }
   }
 
+  // a framed box of its own, so that it visibly ends where the form begins
   return (
-    <Section
-      title={formatMessage({
-        id: 'validationTitle',
-        defaultMessage: 'Validierung',
-      })}
-    >
-      {onFilterChange ?
-        <RadioGroupField
-          label={formatMessage({
-            id: 'validationState',
-            defaultMessage: 'Validierungsstand',
-          })}
-          name="validation_state"
-          list={[...validationStates]}
-          labelMap={stateLabelMap}
-          value={state}
-          onChange={onFilterChange}
-        />
-      : <>
-          <p>
-            {formatMessage(
-              {
-                id: 'validationCurrentState',
-                defaultMessage: 'Stand: {state}',
-              },
-              {
-                state:
-                  state ?
-                    <ValidationStateLabel state={state} />
-                  : formatMessage({
-                      id: 'validationNotIncluded',
-                      defaultMessage: 'Nicht in Validierung',
-                    }),
-              },
-            )}
-          </p>
-          {typeof row.validation_comment === 'string' &&
-            row.validation_comment.length > 0 && (
-              <TextField
-                label={formatMessage({
-                  id: 'validationComment',
-                  defaultMessage: 'Kommentar zur Validierung',
-                })}
-                value={row.validation_comment}
-                disabled
-              />
-            )}
-          {typeof row.validation_by === 'string' && (
+    <section className={styles.panel}>
+      <h2 className={styles.title}>
+        {formatMessage({
+          id: 'validationTitle',
+          defaultMessage: 'Validierung',
+        })}
+      </h2>
+      <div className={styles.body}>
+        {!readOnly && !onFilterChange && typeof rowId === 'string' && (
+          <ValidationQueueNavigation
+            current={{ table_name: table, row_id: rowId }}
+          />
+        )}
+        {onFilterChange ?
+          <RadioGroupField
+            label={formatMessage({
+              id: 'validationState',
+              defaultMessage: 'Validierungsstand',
+            })}
+            name="validation_state"
+            list={[...validationStates]}
+            labelMap={stateLabelMap}
+            value={state}
+            onChange={onFilterChange}
+          />
+        : <>
             <p>
               {formatMessage(
                 {
-                  id: 'validationLastDecision',
-                  defaultMessage: 'Letzte Entscheidung: {date} von {user}',
+                  id: 'validationCurrentState',
+                  defaultMessage: 'Stand: {state}',
                 },
                 {
-                  date:
-                    row.validation_at instanceof Date ?
-                      formatDate(row.validation_at)
-                    : String(row.validation_at ?? ''),
-                  user: row.validation_by,
+                  state:
+                    state ?
+                      <ValidationStateLabel state={state} />
+                    : formatMessage({
+                        id: 'validationNotIncluded',
+                        defaultMessage: 'Nicht in Validierung',
+                      }),
                 },
               )}
             </p>
-          )}
-          {!readOnly && mayValidate && (
-            <div>
-              {state !== 'validated' && (
-                <Button
-                  appearance="primary"
-                  onClick={() => void saveDecision('validated', null)}
-                >
-                  {formatMessage({
-                    id: 'validationValidate',
-                    defaultMessage: 'Validieren',
+            {typeof row.validation_comment === 'string' &&
+              row.validation_comment.length > 0 && (
+                <TextField
+                  label={formatMessage({
+                    id: 'validationComment',
+                    defaultMessage: 'Kommentar zur Validierung',
                   })}
-                </Button>
-              )}
-              {state !== 'returned' && !isReturning && (
-                <Button
-                  appearance="secondary"
-                  onClick={() => setIsReturning(true)}
-                >
-                  {formatMessage({
-                    id: 'validationReturn',
-                    defaultMessage: 'Zurückgeben',
-                  })}
-                </Button>
-              )}
-              {state && state !== 'to_validate' && (
-                <Button
-                  appearance="secondary"
-                  onClick={() =>
-                    void saveDecision(
-                      'to_validate',
-                      typeof row.validation_comment === 'string' ?
-                        row.validation_comment
-                      : null,
-                    )
-                  }
-                >
-                  {formatMessage({
-                    id: 'validationReopen',
-                    defaultMessage: 'Erneut zur Validierung vorlegen',
-                  })}
-                </Button>
-              )}
-            </div>
-          )}
-          {mayResubmit && (
-            <Button
-              appearance="primary"
-              onClick={() =>
-                void saveDecision(
-                  'to_validate',
-                  typeof row.validation_comment === 'string' ?
-                    row.validation_comment
-                  : null,
-                )
-              }
-            >
-              {formatMessage({
-                id: 'validationSubmitAgain',
-                defaultMessage: 'Erneut einreichen',
-              })}
-            </Button>
-          )}
-          {!readOnly && mayValidate && isReturning && (
-            <>
-              <Field
-                label={formatMessage({
-                  id: 'validationReturnComment',
-                  defaultMessage: 'Was muss geändert werden?',
-                })}
-                validationMessage={error}
-                validationState={error ? 'error' : 'none'}
-              >
-                <Textarea
-                  value={returnComment}
-                  onChange={(_event, data) => setReturnComment(data.value)}
-                  resize="vertical"
+                  value={row.validation_comment}
+                  disabled
                 />
-              </Field>
+              )}
+            {typeof row.validation_by === 'string' && (
+              <p>
+                {formatMessage(
+                  {
+                    id: 'validationLastDecision',
+                    defaultMessage: 'Letzte Entscheidung: {date} von {user}',
+                  },
+                  {
+                    date:
+                      row.validation_at instanceof Date ?
+                        formatDate(row.validation_at)
+                      : String(row.validation_at ?? ''),
+                    user: row.validation_by,
+                  },
+                )}
+              </p>
+            )}
+            {!readOnly && mayValidate && (
+              <div className={styles.actions}>
+                {state !== 'validated' && (
+                  <Button
+                    appearance="primary"
+                    onClick={() => void saveDecision('validated', null)}
+                  >
+                    {formatMessage({
+                      id: 'validationValidate',
+                      defaultMessage: 'Validieren',
+                    })}
+                  </Button>
+                )}
+                {state !== 'returned' && !isReturning && (
+                  <Button
+                    appearance="secondary"
+                    onClick={() => setIsReturning(true)}
+                  >
+                    {formatMessage({
+                      id: 'validationReturn',
+                      defaultMessage: 'Zurückgeben',
+                    })}
+                  </Button>
+                )}
+                {state && state !== 'to_validate' && (
+                  <Button
+                    appearance="secondary"
+                    onClick={() =>
+                      void saveDecision(
+                        'to_validate',
+                        typeof row.validation_comment === 'string' ?
+                          row.validation_comment
+                        : null,
+                      )
+                    }
+                  >
+                    {formatMessage({
+                      id: 'validationReopen',
+                      defaultMessage: 'Erneut zur Validierung vorlegen',
+                    })}
+                  </Button>
+                )}
+              </div>
+            )}
+            {mayResubmit && (
               <Button
                 appearance="primary"
-                disabled={!returnComment.trim()}
                 onClick={() =>
-                  void saveDecision('returned', returnComment.trim())
+                  void saveDecision(
+                    'to_validate',
+                    typeof row.validation_comment === 'string' ?
+                      row.validation_comment
+                    : null,
+                  )
                 }
               >
                 {formatMessage({
-                  id: 'validationSaveReturn',
-                  defaultMessage: 'Zurückgeben',
+                  id: 'validationSubmitAgain',
+                  defaultMessage: 'Erneut einreichen',
                 })}
               </Button>
-              <Button
-                appearance="secondary"
-                onClick={() => {
-                  setIsReturning(false)
-                  setReturnComment('')
-                  setError('')
-                }}
-              >
-                {formatMessage({
-                  id: 'validationCancel',
-                  defaultMessage: 'Abbrechen',
-                })}
-              </Button>
-            </>
-          )}
-          {error && !isReturning && <p role="alert">{error}</p>}
-        </>
-      }
-    </Section>
+            )}
+            {!readOnly && mayValidate && isReturning && (
+              <>
+                <Field
+                  label={formatMessage({
+                    id: 'validationReturnComment',
+                    defaultMessage: 'Was muss geändert werden?',
+                  })}
+                  validationMessage={error}
+                  validationState={error ? 'error' : 'none'}
+                >
+                  <Textarea
+                    value={returnComment}
+                    onChange={(_event, data) => setReturnComment(data.value)}
+                    resize="vertical"
+                  />
+                </Field>
+                <div className={styles.actions}>
+                  <Button
+                    appearance="primary"
+                    disabled={!returnComment.trim()}
+                    onClick={() =>
+                      void saveDecision('returned', returnComment.trim())
+                    }
+                  >
+                    {formatMessage({
+                      id: 'validationSaveReturn',
+                      defaultMessage: 'Zurückgeben',
+                    })}
+                  </Button>
+                  <Button
+                    appearance="secondary"
+                    onClick={() => {
+                      setIsReturning(false)
+                      setReturnComment('')
+                      setError('')
+                    }}
+                  >
+                    {formatMessage({
+                      id: 'validationCancel',
+                      defaultMessage: 'Abbrechen',
+                    })}
+                  </Button>
+                </div>
+              </>
+            )}
+            {error && !isReturning && <p role="alert">{error}</p>}
+          </>
+        }
+      </div>
+    </section>
   )
 }

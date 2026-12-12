@@ -2,11 +2,11 @@
 
 _Ultimo aggiornamento: 12 dicembre 2026_
 
-La validazione indica al gruppo quali dati sono stati verificati. È un contrassegno, non un blocco: anche un dato restituito resta visibile e può essere modificato offline e poi sincronizzato.
+La validazione può garantire che la qualità dei dati soddisfi le aspettative. È un contrassegno, non un blocco: anche un dato restituito resta visibile e può essere modificato offline e poi sincronizzato.
 
 ## Configurare la validazione
 
-1. Negli utenti del progetto, apri la scheda del membro e attiva **Validatore o validatrice**. Solo i designer e i proprietari del progetto possono delegare questo compito. La persona può verificare i dati che ha già il diritto di leggere, anche i propri. Chi può solo leggere non acquisisce il diritto di modificarne il contenuto o di vedere altri luoghi.
+1. Negli utenti del progetto, apri la scheda del membro e attiva **Validatore o validatrice**. Solo i designer e i proprietari del progetto possono delegare questo compito. La persona può verificare i dati che ha già il diritto di leggere, anche i propri. Se una persona con il diritto di lettura diventa validatrice, può solo validare, non modificare il contenuto.
 2. Scegli **Configura la validazione** nell’intestazione del progetto. Designer, proprietari e membri incaricati possono farlo anche fuori dalla modalità di progettazione. Alla prima nomina si apre la finestra se non è ancora stato configurato nulla. Chiuderla non attiva nulla. Rimuovere l’ultimo validatore non cancella le impostazioni né le verifiche in sospeso.
 3. Per ogni livello di luogo, scegli luoghi, controlli o misure, oppure singole viste già attive a quel livello. Ad esempio, seleziona solo «Rilievi» al livello 2 per verificare soltanto i controlli corrispondenti. Un dato presente in due viste richiede una sola decisione. Come l’albero, l’elenco segue la configurazione del progetto: ogni livello porta il nome configurato e compaiono solo le tabelle e le viste attive a quel livello. Se la validazione è ancora attiva per una tabella che nel frattempo è stata disattivata, resta visibile con una nota, così puoi disattivarla. **Valida le osservazioni di questo progetto** è un’impostazione separata per tutto il progetto.
 
@@ -19,7 +19,11 @@ Apri il dato. Una persona incaricata o che ha il ruolo di designer o proprietari
 - contrassegnarlo come **Validato**;
 - **restituirlo** con un commento che spiega cosa modificare.
 
-La decisione indica chi l’ha presa e quando. Una correzione di chi può scrivere ma non validare riporta un dato validato o restituito a **Da validare**. Quantità, taxa e file allegati fanno parte del dato principale. Un dato restituito può anche essere inviato di nuovo senza modifiche.
+La decisione indica chi l’ha presa e quando. Una correzione di chi può scrivere ma non validare riporta un dato validato o restituito a **Da validare**. Quantità, taxa e file allegati fanno parte del dato principale.
+
+Se qualcun altro ha modificato il dato – o le sue quantità, taxa o file – dopo che l’hai visto, il server non accetta la tua decisione. Succede soprattutto offline. L’app mostra di nuovo lo stato del server e ti chiede di verificare il dato ancora una volta. Anche la decisione di un’altra persona che valida, presa nel frattempo, conta come modifica.
+
+Chi ha il diritto di scrittura può anche inviare di nuovo un dato restituito senza modificarne il contenuto. Attualmente il commento del validatore viene conservato, ma non è ancora possibile aggiungere una risposta.
 
 ## Trovare i dati da validare
 
@@ -32,6 +36,16 @@ Su un sottoprogetto, un luogo e una cartella di controlli, misure o viste di tab
 
 Filtra per **Da validare**, **Validato** o **Restituito**. Nelle liste dei controlli e delle misure, **Valida tutti i dati mostrati** indica il numero prima della conferma; i dati esclusi dal filtro non cambiano.
 
+### Verificare più luoghi
+
+Apri la **Lista di validazione** nell’intestazione del sottoprogetto o nel suo albero di navigazione quando ci sono validazioni in sospeso. Riunisce luoghi, controlli, misure e osservazioni dei diversi livelli di luogo del sottoprogetto. Compaiono solo i dati negli ambiti di validazione attivati; le viste sovrapposte non creano duplicati.
+
+Filtra per **Da validare**, **Restituito** o entrambi, scegli una tabella e cerca un’etichetta o un luogo. Ogni voce mostra il percorso del luogo e l’eventuale commento di restituzione. **Valida tutti i dati mostrati** considera solo i dati filtrati che puoi validare; la conferma ne indica il numero. Funziona anche offline; il server verifica i diritti durante la sincronizzazione.
+
+Apri un dato nel suo modulo abituale. **Dato successivo da validare** segue la stessa lista filtrata, anche dopo la validazione del dato attuale. Il pulsante non valida nulla e il passaggio al dato successivo non è automatico. **Torna alla lista di validazione** conserva i filtri. Se non rimangono altri dati corrispondenti, il pulsante successivo è disattivato. Chi ha il diritto di scrittura può usare **Restituito** per trovare le correzioni da apportare nei diversi luoghi.
+
 **Osservazioni:** chi ha il diritto di scrittura nel sottoprogetto dell’importazione può validarne le osservazioni anche prima che siano assegnate a un luogo. La decisione non cambia l’assegnazione. Per lavorare solo con osservazioni ritenute attendibili, scegli **Validato** nella lista. Gli altri stati non sono esclusi automaticamente da mappe, esportazioni o rapporti.
 
-La validazione non è un controllo di qualità: i controlli di qualità segnalano dati potenzialmente problematici, mentre la validazione registra la decisione di una persona. Nessuno dei due blocca l’inserimento dei dati.
+## Controlli di qualità e validazione
+
+I controlli di qualità sono query progettate per trovare incoerenze nei dati. La validazione è una fase manuale del controllo di qualità dei dati appena inseriti o modificati. Nessuno dei due blocca l’inserimento dei dati.

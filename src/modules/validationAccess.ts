@@ -1,36 +1,44 @@
 // Keep the tables visible to PGlite live queries: appointing or revoking a
 // validator, or changing their ordinary scope, must update an open form.
-const member = `pu.project_user_id IN (SELECT project_user_id FROM user_project_user_ids($2))`
+const member = (userId: string) =>
+  `pu.project_user_id IN (SELECT project_user_id FROM user_project_user_ids(${userId}))`
 
 export const configureValidationSql = `
   SELECT EXISTS (
     SELECT FROM project_users pu JOIN project_roles pr USING (project_id, project_user_id)
-    WHERE pu.project_id = $1 AND (pu.is_validator OR pr.role >= 'design') AND ${member}
+    WHERE pu.project_id = $1 AND (pu.is_validator OR pr.role >= 'design') AND ${member('$2')}
   ) AS allowed`
 
-export const validatePlaceSql = `
-  SELECT EXISTS (
+export const validatePlaceAllowedSql = (placeId: string, userId: string) => `
+  EXISTS (
     SELECT FROM places p JOIN subprojects s USING (subproject_id)
     JOIN project_users pu USING (project_id)
     LEFT JOIN project_roles pr USING (project_id, project_user_id)
     LEFT JOIN subproject_roles sr USING (subproject_id, project_user_id)
     LEFT JOIN place_roles plr USING (place_id, project_user_id)
-    WHERE p.place_id = $1 AND ${member}
+    WHERE p.place_id = ${placeId} AND ${member(userId)}
       AND (pr.role >= 'design' OR sr.role >= 'design' OR plr.role >= 'design'
         OR (pu.is_validator AND pr.role IS NOT NULL AND sr.role IS NOT NULL AND plr.role IS NOT NULL))
-  ) AS allowed`
+  )`
 
-export const validateObservationSql = `
-  SELECT EXISTS (
+export const validatePlaceSql = `SELECT ${validatePlaceAllowedSql('$1', '$2')} AS allowed`
+
+export const validateObservationAllowedSql = (
+  observationId: string,
+  userId: string,
+) => `
+  EXISTS (
     SELECT FROM observations o JOIN observation_imports oi USING (observation_import_id)
     JOIN subprojects s USING (subproject_id) JOIN project_users pu USING (project_id)
     JOIN project_roles pr USING (project_id, project_user_id)
     JOIN subproject_roles sr USING (subproject_id, project_user_id)
-    WHERE o.observation_id = $1 AND ${member}
+    WHERE o.observation_id = ${observationId} AND ${member(userId)}
       AND (pu.is_validator OR sr.role >= 'write-all' OR pr.role >= 'write-all')
       AND (o.place_id IS NULL OR EXISTS (SELECT FROM place_roles plr
         WHERE plr.place_id = o.place_id AND plr.project_user_id = pu.project_user_id))
-  ) AS allowed`
+  )`
+
+export const validateObservationSql = `SELECT ${validateObservationAllowedSql('$1', '$2')} AS allowed`
 
 export const validationSettings = [
   'validate_places',

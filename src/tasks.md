@@ -41,28 +41,46 @@
 
 ---
 
+downloading all own data: files are not. their links go to uploadcare. how to deal with this?
+
+---
+
+Two tables are never synced to the browser: project_qc_assignments (which project quality control runs on which subproject) and action_report_quantities. Rows written on another device never arrive, so they are missing from the export too. This looks like a bug in its own right; I left it alone because it changes sync.
+
+---
+
+Map templates (map_preferences.*) are server-only and not in the export. Minor.
+
 ---
 
 ---
 
-validation
+---
 
-validators and users should have an overview of pending validations
+---
+
+---
+
+DOING:
+
+**Validation**: continue with phase 2
 
 ---
 
 ---
 
-We need the ability to export all data of an account. That includes:
+We need the ability to export all data of an account. done.
 
-- all projects the account owner is owner of
-- if possible: top level quality control settings (I guess when a user creates a top level quality control, the quality control needs to get this users account_id to enable this?)
-- if possible: top level exports (I guess when a user creates a top level export, the export needs to get this users account_id to enable this?)
-- did I forget something?
+---
+
+Account form (/data/users/018cf95a-d817-7000-92fa-bb3b2ad59dda/accounts/018cf958-27e2-7000-90d3-59f024d467be) vs setttings (/data/settings): I feel that 'Your data' in settings belongs in the account form. Is there a good reason to leave it in settings?
+
+---
 
 Coupled with the ability to export all data of an account is the ability to _import_ it.
 Is this only possible on an empty account or can the import add its data to the existing? I _think_ that would be good.
-Hard part: Data migrations. Not sure if that can be handled. Of course tables and columns that were added _since_ the export will receive no data. And tables and columns that were removed since as well (the import should prevent an error and instead inform the user). Does this cover most cases? I realize that this can not cover 100% of cases. The only way to cover them would be to re-install the data model that existed at the export date. Which is not possible for this project. correct?
+
+Hard part: Data migrations. Not sure if that can be handled. Of course tables and columns that were added _since_ the export will receive no data. And tables and columns that were removed since as well (the import should prevent an error and instead inform the user). Does this cover most cases? I realize that this can not cover 100% of cases. The only way to cover them would be to re-install the data model that existed at the export date. Which is not possible for this project. correct? Maybe there is a way to document migrations and run them on the data that is being imported?
 
 ---
 

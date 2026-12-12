@@ -1,0 +1,135 @@
+import {
+  validateObservationAllowedSql,
+  validatePlaceAllowedSql,
+  validationKeys,
+  type ValidationTable,
+} from './validationAccess.ts'
+
+export type ValidationQueueState = 'open' | 'to_validate' | 'returned'
+export type ValidationQueueFilter = {
+  state: ValidationQueueState
+  table: ValidationTable | ''
+  text: string
+}
+
+export type ValidationRecordRef = {
+  table_name: ValidationTable
+  row_id: string
+}
+
+export type ValidationQueueRow = ValidationRecordRef & {
+  project_id: string
+  subproject_id: string
+  place_id: string | null
+  parent_id: string | null
+  place_subproject_id: string | null
+  place_project_id: string | null
+  not_to_assign: boolean | null
+  validation_state: 'to_validate' | 'returned'
+  validation_comment: string | null
+  label: string
+  place_label: string | null
+  parent_label: string | null
+  level_name: string | null
+  view_id: string | null
+  view_name: string | null
+  can_validate: boolean
+}
+
+export const validationQueueFilter = (
+  state: string,
+  table: string,
+  text: string,
+): ValidationQueueFilter => ({
+  state: state === 'returned' || state === 'to_validate' ? state : 'open',
+  table: Object.hasOwn(validationKeys, table) ? (table as ValidationTable) : '',
+  text: text.trim(),
+})
+
+export const validationQueueAllowedSql = (alias: string, userId: string) =>
+  `CASE WHEN ${alias}.table_name = 'observations'
+    THEN ${validateObservationAllowedSql(`${alias}.row_id`, userId)}
+    ELSE ${validatePlaceAllowedSql(`${alias}.place_id`, userId)} END`
+
+// $1 subproject, $2 user, $3 language, $4 state, $5 table, $6 text.
+// The shared scope view keeps overlapping table views to one record.
+export const validationQueueSql = `
+  WITH queue AS (
+    SELECT vr.table_name, vr.row_id, vr.subproject_id, vr.place_id,
+      s.project_id, p.parent_id, p.subproject_id AS place_subproject_id,
+      ps.project_id AS place_project_id,
+      o.not_to_assign,
+      vr.validation_state,
+      CASE vr.table_name WHEN 'places' THEN p.validation_comment
+        WHEN 'checks' THEN c.validation_comment WHEN 'actions' THEN a.validation_comment
+        ELSE o.validation_comment END AS validation_comment,
+      COALESCE(CASE vr.table_name WHEN 'places' THEN p.label
+        WHEN 'checks' THEN c.label WHEN 'actions' THEN a.label ELSE o.label END, vr.row_id::text) AS label,
+      p.label AS place_label, parent.label AS parent_label,
+      COALESCE(to_jsonb(pl)->>('name_singular_' || $3::text), pl.name_singular_de) AS level_name,
+      view_scope.view_id,
+      COALESCE(to_jsonb(tv)->>('name_plural_' || $3::text), tv.name_plural_de) AS view_name,
+      ${validationQueueAllowedSql('vr', '$2')} AS can_validate
+    FROM ps_validation.records vr
+    JOIN subprojects s ON s.subproject_id = vr.subproject_id
+    LEFT JOIN places p ON p.place_id = vr.place_id
+    LEFT JOIN places parent ON parent.place_id = p.parent_id
+    LEFT JOIN subprojects ps ON ps.subproject_id = p.subproject_id
+    LEFT JOIN place_levels pl ON pl.project_id = ps.project_id AND pl.level = p.level
+    LEFT JOIN checks c ON vr.table_name = 'checks' AND c.check_id = vr.row_id
+    LEFT JOIN actions a ON vr.table_name = 'actions' AND a.action_id = vr.row_id
+    LEFT JOIN observations o ON vr.table_name = 'observations' AND o.observation_id = vr.row_id
+    LEFT JOIN LATERAL (
+      SELECT sc.view_id FROM ps_validation.scopes sc
+      WHERE sc.project_id = s.project_id AND sc.level = p.level AND sc.table_name = vr.table_name
+        AND CASE vr.table_name WHEN 'places' THEN ps_validation.matches_row(p, sc.filter)
+          WHEN 'checks' THEN ps_validation.matches_row(c, sc.filter)
+          WHEN 'actions' THEN ps_validation.matches_row(a, sc.filter) ELSE false END
+      ORDER BY sc.view_id NULLS FIRST LIMIT 1
+    ) view_scope ON true
+    LEFT JOIN table_views tv ON tv.table_view_id = view_scope.view_id
+    WHERE vr.subproject_id = $1
+      AND vr.validation_state IN ('to_validate', 'returned')
+      AND ($4 = 'open' OR vr.validation_state = $4)
+      AND ($5 = '' OR vr.table_name = $5)
+  )
+  SELECT * FROM queue
+  WHERE $6 = '' OR strpos(lower(concat_ws(' ', label, place_label, parent_label, level_name, view_name)), lower($6)) > 0
+  ORDER BY table_name, row_id`
+
+export const validationQueueUrl = (projectId: string, subprojectId: string) =>
+  `/data/projects/${projectId}/subprojects/${subprojectId}/validation`
+
+export const validationRecordUrl = (row: ValidationQueueRow) => {
+  const base = `/data/projects/${row.project_id}/subprojects/${row.subproject_id}`
+  if (row.table_name === 'observations' && !row.place_id) {
+    return `${base}/${row.not_to_assign ? 'observations-not-to-assign' : 'observations-to-assess'}/${row.row_id}`
+  }
+  const placeBase = `/data/projects/${row.place_project_id}/subprojects/${row.place_subproject_id}`
+  const place = `${placeBase}${row.parent_id ? `/places/${row.parent_id}` : ''}/places/${row.place_id}`
+  if (row.table_name === 'places') {
+    return row.view_id ?
+        `${place}/table-views/${row.view_id}`
+      : `${place}/place`
+  }
+  const view = row.view_id ? `/table-views/${row.view_id}` : ''
+  return `${place}${view}/${row.table_name}/${row.row_id}`
+}
+
+export const nextValidationRecord = (
+  rows: ValidationQueueRow[],
+  current: ValidationRecordRef,
+) => {
+  const others = rows.filter(
+    (row) =>
+      row.table_name !== current.table_name || row.row_id !== current.row_id,
+  )
+  // Keep the cursor stable even after a decision removes the current row.
+  return (
+    others.find(
+      (row) =>
+        row.table_name > current.table_name ||
+        (row.table_name === current.table_name && row.row_id > current.row_id),
+    ) ?? others[0]
+  )
+}
