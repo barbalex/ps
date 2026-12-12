@@ -237,12 +237,12 @@ export const Home = () => {
             <h3 className={styles.cardTitle}>
               <FormattedMessage
                 id="homeValidationTitle"
-                defaultMessage="Wissen, was geprüft ist"
+                defaultMessage="Datenerfassung validieren"
               />
             </h3>
             <FormattedMessage
               id="homeValidationText"
-              defaultMessage="Wähle, welche Orte, Kontrollen, Massnahmen und Beobachtungen validiert werden, und setze Validatoren ein. Der Baum zeigt, was noch zu validieren ist. Die Erfassung wird dabei nie blockiert. {guide}"
+              defaultMessage="Wähle, welche Orte, Kontrollen, Massnahmen und Beobachtungen validiert werden. Bestimme, wer validiert. Sieh, welche Datensätze zu validieren sind. Die Erfassung wird nie blockiert. {guide}"
               values={{
                 guide: (
                   <Link
@@ -252,7 +252,7 @@ export const Home = () => {
                   >
                     <FormattedMessage
                       id="homeValidationGuide"
-                      defaultMessage="Zur Anleitung für die Validierung"
+                      defaultMessage="Anleitung"
                     />
                   </Link>
                 ),
