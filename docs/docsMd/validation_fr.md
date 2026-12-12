@@ -2,11 +2,11 @@
 
 _Dernière mise à jour : 12 décembre 2026_
 
-La validation indique à l’équipe quelles fiches ont été vérifiées. C’est un repère, pas un verrou : même une fiche renvoyée reste visible et peut être modifiée hors ligne, puis synchronisée.
+La validation peut garantir que la qualité des données répond aux attentes. C’est un repère, pas un verrou : même une fiche renvoyée reste visible et peut être modifiée hors ligne, puis synchronisée.
 
 ## Configurer la validation
 
-1. Dans les utilisateurs du projet, ouvre la fiche du membre et coche **Validateur ou validatrice**. Seuls les designers et propriétaires du projet peuvent déléguer cette tâche. La personne peut vérifier les fiches qu’elle a déjà le droit de lire, y compris les siennes. Un lecteur ne peut pas pour autant modifier leur contenu ni voir d’autres lieux.
+1. Dans les utilisateurs du projet, ouvre la fiche du membre et coche **Validateur ou validatrice**. Seuls les designers et propriétaires du projet peuvent déléguer cette tâche. La personne peut vérifier les fiches qu’elle a déjà le droit de lire, y compris les siennes. Si une personne ayant un droit de lecture devient validatrice, elle peut seulement valider, pas modifier le contenu.
 2. Choisis **Configurer la validation** dans l’en-tête du projet. Les designers, propriétaires et membres désignés y ont accès hors du mode conception. À la première désignation, la fenêtre s’ouvre si rien n’est encore configuré. La fermer n’active rien. Retirer le dernier validateur n’efface ni les réglages ni les fiches à vérifier.
 3. Pour chaque niveau de lieu, choisis les lieux, contrôles ou mesures, ou certaines vues déjà activées à ce niveau. Par exemple, choisis uniquement la vue « Relevés » au niveau 2 pour ne vérifier que les contrôles correspondants. Une fiche qui apparaît dans deux vues ne demande qu’une décision. Comme l’arborescence, la liste suit la configuration du projet : chaque niveau porte le nom configuré, et seules les tables et vues activées à ce niveau apparaissent. Si la validation reste activée pour une table désactivée entre-temps, elle reste visible avec une remarque pour que tu puisses la désactiver. **Valider les observations de ce projet** est un réglage distinct pour tout le projet.
 
@@ -19,7 +19,9 @@ Ouvre la fiche. Une personne désignée, ou qui dispose des droits de conception
 - la marquer comme **Validée** ;
 - la **renvoyer** avec un commentaire expliquant ce qui doit être modifié.
 
-La décision indique qui l’a prise et quand. Lorsqu’une personne ayant le droit d’écriture, mais pas de validation, corrige une fiche validée ou renvoyée, elle repasse **À valider**. Les quantités, taxons et fichiers joints font partie de la fiche. Une fiche renvoyée peut aussi être soumise à nouveau sans modification.
+La décision indique qui l’a prise et quand. Lorsqu’une personne ayant le droit d’écriture, mais pas de validation, corrige une fiche validée ou renvoyée, elle repasse **À valider**. Les quantités, taxons et fichiers joints font partie de la fiche.
+
+Une personne ayant le droit d’écriture peut aussi soumettre à nouveau une fiche renvoyée sans en modifier le contenu. Actuellement, le commentaire du validateur est conservé, mais la personne ne peut pas encore ajouter de réponse.
 
 ## Trouver les fiches à valider
 
@@ -34,4 +36,6 @@ Filtre par état : **À valider**, **Validé** ou **Renvoyé**. Dans les listes 
 
 **Observations :** toute personne pouvant écrire dans le sous-projet de l’import peut valider ses observations, même avant leur attribution à un lieu. Cette décision ne change pas l’attribution. Pour ne travailler qu’avec les observations jugées fiables, choisis **Validé** dans la liste. Les autres états ne sont pas automatiquement exclus des cartes, exports ou rapports.
 
-La validation n’est pas un contrôle de qualité : les contrôles de qualité signalent les fiches potentiellement problématiques, tandis que la validation enregistre la décision d’une personne. Ni l’un ni l’autre ne bloque la saisie.
+## Contrôles de qualité et validation
+
+Les contrôles de qualité sont des requêtes conçues pour trouver des incohérences dans les données. La validation est une étape manuelle du contrôle de qualité appliquée aux données nouvellement saisies ou modifiées. Ni l’un ni l’autre ne bloque la saisie.

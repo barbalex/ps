@@ -59,21 +59,9 @@ Map templates (map_preferences.*) are server-only and not in the export. Minor.
 
 ---
 
-DOING:
-
-**Validation** doc (/docs/validation)
-
-1. 'Validation tells the team which records someone has reviewed' > 'Validation can ensure data quality meets expectations'
-
-2. 'A reader who becomes a validator still cannot edit the contents or see any additional places' > 'If a reader becomes a validator he can only validate, not edit contents'
-
-3. 'A writer can also resubmit a returned record without changing its contents.': This makes sense _if_ the user can comment, i.e. explain why this is correct without changing the content or: why the validator is wrong. How can we achieve this? Maybe: make the validation comment a jsonb column containing an array of comments so it can be a mini conversation? Something like in whatsapp? Yep, this is not small :-)
-
-4. 'Validation is not a quality control: quality controls identify records that may need attention, while validation records a person's review decision' > 'Quality controls are queries designed to find inconsistencies in data. Validation is a manual quality control step performed on newly edited data'
-
-5. The text of nr. 4 (Validation is not a quality control) needs a title: 'Quality controls vs Validation'
-
 ---
+
+DOING:
 
 **Validation**: continue with phase 2
 
