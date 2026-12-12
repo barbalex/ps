@@ -1,6 +1,6 @@
 # Validierung
 
-_Zuletzt aktualisiert: 12. Dezember 2026_
+_Zuletzt aktualisiert: 13. Dezember 2026_
 
 Die Validierung kann sicherstellen, dass die Datenqualität den Erwartungen entspricht. Sie ist eine Kennzeichnung, keine Sperre: Auch zurückgegebene Datensätze bleiben sichtbar und lassen sich wie bisher offline bearbeiten und synchronisieren.
 
@@ -35,6 +35,12 @@ Navigationsbaum und Listen zeigen mit Symbolen, was noch offen ist:
 Neben einem Teilprojekt, einem Ort und einem Ordner von Kontrollen, Massnahmen oder Tabellenansichten zählt eine Zahl beim Symbol die betroffenen Datensätze darin. Zeigst du mit der Maus auf ein Symbol, erscheint sein Text. Validierte Datensätze markiert die Navigation nicht; im Formular steht beim Stand **Validiert** ein **grünes Häkchen**.
 
 Filtere nach **Zu validieren**, **Validiert** oder **Zurückgegeben**. In Kontroll- und Massnahmenlisten zeigt **Alle angezeigten validieren** die Anzahl vor dem Bestätigen; ausgefilterte Einträge bleiben unverändert.
+
+### Eine Ansicht dessen, was zu validieren bleibt
+
+Wo Kontrollen oder Massnahmen einer Stufe validiert werden, bietet **Validierung konfigurieren** darunter **Ansicht «Zu validieren» im Baum zeigen** an. Ein Schalter legt eine Tabellenansicht an, die nur zu validierende Datensätze auflistet, und schaltet sie auf dieser Stufe ein: Unter jedem Ort zeigt der Baum dann neben den Kontrollen oder Massnahmen **Zu validieren** mit der Anzahl, und die Liste bietet **Alle angezeigten validieren** an. Zurückgegebene Datensätze erscheinen dort nicht – sie warten auf eine Korrektur. Ausgeschaltet verschwindet die Ansicht auf dieser Stufe; die anderen Stufen bleiben, wie sie sind. Der Schalter ändert die Konfiguration des Projekts. Darum sieht ihn nur, wer im Projekt schreiben darf, nicht ein Validator, der nur liest.
+
+Im Formular einer Tabellenansicht lassen sich Kontrollen und Massnahmen auch nach **Validierungsstand** filtern. Eine solche Ansicht wird nicht als Validierungsbereich angeboten: Ein neuer Datensatz hat noch keinen Stand, wenn sein Bereich bestimmt wird.
 
 ### Ortsübergreifend prüfen
 

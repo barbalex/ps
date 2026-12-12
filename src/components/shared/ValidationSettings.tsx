@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useIntl } from 'react-intl'
 import { useLiveQuery, usePGlite } from '@electric-sql/pglite-react'
-import { useAtom, useSetAtom } from 'jotai'
+import { useAtom, useAtomValue, useSetAtom } from 'jotai'
 import {
   Button,
   Dialog,
@@ -12,9 +12,15 @@ import {
   DialogActions,
 } from '@fluentui/react-components'
 
-import { addOperationAtom, languageAtom } from '../../store.ts'
+import { addOperationAtom, languageAtom, userIdAtom } from '../../store.ts'
 import type { ValidationSetting } from '../../modules/validationAccess.ts'
 import { getPlaceFallbackNames } from '../../modules/placeNameFallback.ts'
+import {
+  filterReadsValidation,
+  isToValidateFilter,
+  setToValidateViewShown,
+  type ToValidateViewTable,
+} from '../../modules/toValidateView.ts'
 import { SwitchField } from './SwitchField.tsx'
 import { Loading } from './Loading.tsx'
 
@@ -36,7 +42,9 @@ type Kind = 'places' | 'checks' | 'actions'
 // Lists what the project uses, as the tree does (usePlaceNavData): the
 // level's own name, checks and actions only where the level has them, the
 // views enabled on the level. A scope that is on stays listed, so it can be
-// switched off after its table was.
+// switched off after its table was. The "to validate" view is project
+// configuration: offered to those who may write it (write-all and up, as the
+// server's enforce_project_write), not to a validator who only reads.
 export const ValidationSettings = ({
   projectId,
   levelId,
@@ -48,6 +56,7 @@ export const ValidationSettings = ({
   const db = usePGlite()
   const addOperation = useSetAtom(addOperationAtom)
   const [language] = useAtom(languageAtom)
+  const userId = useAtomValue(userIdAtom)
   const [error, setError] = useState('')
   const levels = useLiveQuery<Level>(
     `SELECT pl.*, to_jsonb(pl)->>('name_plural_' || $2) AS name
@@ -58,10 +67,11 @@ export const ValidationSettings = ({
     id: string
     name: string | null
     table_name: Kind
+    filter: unknown
   }>(
     `SELECT table_view_id AS id, CASE WHEN table_name = 'places'
        THEN coalesce(to_jsonb(tv)->>('name_singular_' || $2), name_singular_de, label)
-       ELSE coalesce(to_jsonb(tv)->>('name_plural_' || $2), name_plural_de) END AS name, table_name
+       ELSE coalesce(to_jsonb(tv)->>('name_plural_' || $2), name_plural_de) END AS name, table_name, filter
      FROM table_views tv WHERE project_id = $1 AND table_name IN ('places','checks','actions') ORDER BY sort, label`,
     [projectId, language],
   )
@@ -74,6 +84,11 @@ export const ValidationSettings = ({
     'SELECT project_id, type, occurrences, validate_observations FROM projects WHERE project_id = $1',
     [projectId],
   )?.rows[0]
+  const canConfigureViews = !!useLiveQuery(
+    `SELECT 1 FROM project_roles WHERE project_id = $1 AND role >= 'write-all'
+     AND project_user_id IN (SELECT project_user_id FROM user_project_user_ids($2)) LIMIT 1`,
+    [projectId, userId],
+  )?.rows.length
   if (!levels || !views || !project) return <Loading />
 
   const save = async (
@@ -97,6 +112,25 @@ export const ValidationSettings = ({
         separateEdit: true,
         draft: { [column]: value },
         prev: level ?? project,
+      })
+      setError('')
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause))
+    }
+  }
+  const showToValidateView = async (
+    level: Level,
+    tableName: ToValidateViewTable,
+    show: boolean,
+  ) => {
+    try {
+      await setToValidateViewShown({
+        db,
+        addOperation,
+        projectId,
+        level,
+        tableName,
+        show,
       })
       setError('')
     } catch (cause) {
@@ -166,6 +200,17 @@ export const ValidationSettings = ({
             </legend>
             {tables.map(({ kind, name, active }) => {
               const wholeTable = level[`validate_${kind}`]
+              const kindViews = views.rows.filter(
+                (view) => view.table_name === kind,
+              )
+              const toValidateShown = kindViews.some(
+                (view) =>
+                  isToValidateFilter(view.filter) &&
+                  level.table_views?.[view.id] === true,
+              )
+              const validated =
+                wholeTable ||
+                kindViews.some((view) => level.validate_table_views[view.id])
               return (
                 <div key={kind}>
                   {(active || wholeTable) && (
@@ -182,11 +227,12 @@ export const ValidationSettings = ({
                       }
                     />
                   )}
-                  {views.rows
+                  {kindViews
                     .filter(
                       (view) =>
-                        view.table_name === kind &&
-                        level.table_views?.[view.id] === true,
+                        level.table_views?.[view.id] === true &&
+                        (!filterReadsValidation(view.filter) ||
+                          level.validate_table_views[view.id]),
                     )
                     .map((view) => (
                       <SwitchField
@@ -210,6 +256,38 @@ export const ValidationSettings = ({
                         }
                       />
                     ))}
+                  {kind !== 'places' &&
+                    canConfigureViews &&
+                    ((active && validated) || toValidateShown) && (
+                      <SwitchField
+                        label={formatMessage(
+                          {
+                            id: 'validationShowToValidateView',
+                            defaultMessage:
+                              'Ansicht «{view}» im Baum zeigen',
+                          },
+                          {
+                            view: formatMessage({
+                              id: 'validationToValidate',
+                              defaultMessage: 'Zu validieren',
+                            }),
+                          },
+                        )}
+                        value={toValidateShown}
+                        hint={formatMessage({
+                          id: 'validationShowToValidateViewHint',
+                          defaultMessage:
+                            'Listet unter jedem Ort, was zu validieren ist.',
+                        })}
+                        onChange={(_, data) =>
+                          void showToValidateView(
+                            level,
+                            kind,
+                            data?.checked === true,
+                          )
+                        }
+                      />
+                    )}
                 </div>
               )
             })}

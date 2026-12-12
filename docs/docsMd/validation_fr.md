@@ -1,6 +1,6 @@
 # Validation
 
-_Dernière mise à jour : 12 décembre 2026_
+_Dernière mise à jour : 13 décembre 2026_
 
 La validation peut garantir que la qualité des données répond aux attentes. C’est un repère, pas un verrou : même une fiche renvoyée reste visible et peut être modifiée hors ligne, puis synchronisée.
 
@@ -35,6 +35,12 @@ L’arbre de navigation et les listes signalent par des icônes ce qui reste ouv
 Sur un sous-projet, un lieu et un dossier de contrôles, de mesures ou de vues de tableau, un nombre à côté de l’icône compte les fiches qu’il contient. Survole une icône avec la souris pour voir son texte. La navigation ne signale pas les fiches validées ; dans le formulaire, l’état **Validé** porte une **coche verte**.
 
 Filtre par état : **À valider**, **Validé** ou **Renvoyé**. Dans les listes de contrôles et de mesures, **Valider les fiches affichées** indique combien de fiches seront validées avant confirmation ; les autres restent inchangées.
+
+### Une vue de ce qui reste à valider
+
+Là où les contrôles ou les mesures d’un niveau sont validés, **Configurer la validation** propose en dessous **Afficher la vue «À valider» dans l’arbre**. Un seul interrupteur crée une vue de tableau qui ne liste que les fiches à valider et l’active à ce niveau : sous chaque lieu, l’arbre affiche alors **À valider** avec son nombre à côté des contrôles ou des mesures, et la liste propose **Valider les fiches affichées**. Les fiches renvoyées n’y figurent pas : elles attendent une correction. Désactivé, l’interrupteur masque la vue à ce niveau sans toucher aux autres niveaux. Il modifie la configuration du projet : seuls ceux qui peuvent écrire dans le projet le voient, pas un validateur qui ne fait que lire.
+
+Dans le formulaire d’une vue de tableau, les contrôles et les mesures peuvent aussi être filtrés par **État de validation**. Une telle vue n’est pas proposée comme périmètre de validation : une nouvelle fiche n’a pas encore d’état quand son périmètre est déterminé.
 
 ### Vérifier plusieurs lieux
 

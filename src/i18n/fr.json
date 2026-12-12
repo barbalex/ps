@@ -1957,6 +1957,8 @@
   "validationObservationsEnabled": "Valider les observations de ce projet",
   "validationLevel": "Niveau {level}: {name}",
   "validationView": "Vue: {name}",
+  "validationShowToValidateView": "Afficher la vue «{view}» dans l’arbre",
+  "validationShowToValidateViewHint": "Liste sous chaque lieu ce qui est à valider.",
   "validationClose": "Fermer",
   "validationAllStates": "Tous les états de validation",
   "validationQueueTitle": "Liste de validation",

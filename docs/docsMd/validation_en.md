@@ -1,6 +1,6 @@
 # Validation
 
-_Last updated: 12 December 2026_
+_Last updated: 13 December 2026_
 
 Validation can ensure data quality meets expectations. It is a marker, not a gate: even a **Returned** record remains visible and can be edited and synced offline as usual.
 
@@ -35,6 +35,12 @@ The navigation tree and the lists show what is still open with icons:
 On a subproject, a place and a folder of checks, actions or table views, a number next to the icon counts the records inside. Hover over an icon to see its text. Navigation does not mark validated records; in the form, the state **Validated** has a **green check mark**.
 
 Filter by **To validate**, **Validated** or **Returned**. In a check or action list, **Validate all shown** confirms how many pending or returned records you are about to validate; filtered-out records are left alone.
+
+### A view of what is left to validate
+
+Where checks or actions of a level are validated, **Configure validation** offers **Show the view «To validate» in the tree** below them. One switch creates a table view that lists only the records to validate and enables it on that level: under each place, the tree then shows **To validate** with its count beside the checks or actions, and the list offers **Validate all shown**. Returned records are not listed there – they wait for a correction. Switching it off hides the view on that level and leaves the other levels alone. The switch changes the project's configuration, so only those who may write the project see it, not a validator who only reads.
+
+In the form of a table view, checks and actions can also be filtered by **Validation state**. Such a view is not offered as a validation scope: a new record has no state yet when its scope is decided.
 
 ### Review across places
 

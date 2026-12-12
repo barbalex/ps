@@ -1,6 +1,6 @@
 # Validazione
 
-_Ultimo aggiornamento: 12 dicembre 2026_
+_Ultimo aggiornamento: 13 dicembre 2026_
 
 La validazione può garantire che la qualità dei dati soddisfi le aspettative. È un contrassegno, non un blocco: anche un dato restituito resta visibile e può essere modificato offline e poi sincronizzato.
 
@@ -35,6 +35,12 @@ L’albero di navigazione e le liste indicano con delle icone ciò che è ancora
 Su un sottoprogetto, un luogo e una cartella di controlli, misure o viste di tabella, un numero accanto all’icona conta i dati che contiene. Passa con il mouse su un’icona per vederne il testo. La navigazione non segnala i dati validati; nel modulo, lo stato **Validato** ha un **segno di spunta verde**.
 
 Filtra per **Da validare**, **Validato** o **Restituito**. Nelle liste dei controlli e delle misure, **Valida tutti i dati mostrati** indica il numero prima della conferma; i dati esclusi dal filtro non cambiano.
+
+### Una vista di ciò che resta da validare
+
+Dove i controlli o le misure di un livello vengono validati, **Configura la validazione** propone sotto di essi **Mostra la vista «Da validare» nell’albero**. Un solo interruttore crea una vista di tabella che elenca solo i dati da validare e la attiva a quel livello: sotto ogni luogo, l’albero mostra allora **Da validare** con il loro numero accanto ai controlli o alle misure, e la lista propone **Valida tutti i dati mostrati**. I dati restituiti non vi compaiono: attendono una correzione. Disattivato, l’interruttore nasconde la vista a quel livello senza toccare gli altri livelli. Modifica la configurazione del progetto: lo vede solo chi può scrivere nel progetto, non un validatore che può solo leggere.
+
+Nel modulo di una vista di tabella, i controlli e le misure si possono anche filtrare per **Stato di validazione**. Una vista del genere non viene proposta come ambito di validazione: un nuovo dato non ha ancora uno stato quando si decide il suo ambito.
 
 ### Verificare più luoghi
 
