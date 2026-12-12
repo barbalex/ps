@@ -245,10 +245,10 @@ describe('healing: filtered_views -> table_views', () => {
   it('renames an old database and preserves data', async () => {
     const { db, ids } = fixture
 
-    // simulate a database from before the rename; form_designs and the
-    // layers' link to their view (vector_layers.table_view_id), which
-    // reference table_views, belong to the newer schema and go too
+    // Simulate the old database before form designs, layer links and
+    // validation scopes depended on table_views.
     await db.exec(`
+      DROP VIEW ps_validation.records, ps_validation.scopes;
       DROP TABLE IF EXISTS form_designs;
       ALTER TABLE vector_layers DROP COLUMN IF EXISTS table_view_id;
       DROP TABLE table_views;
@@ -346,5 +346,23 @@ describe('healing: filtered_views -> table_views', () => {
         WHERE table_name = 'vector_layers' AND column_name = 'table_view_id'`,
     )
     expect(link.rows).toEqual([{ column_name: 'table_view_id' }])
+
+    await db.exec(
+      readFileSync(
+        new URL('../src/sql/rowValidation.sql', import.meta.url),
+        'utf8',
+      ),
+    )
+    await db.query(
+      'UPDATE place_levels SET validate_table_views = table_views WHERE project_id = $1',
+      [ids.project],
+    )
+    const scopes = await db.query(
+      'SELECT view_id, filter FROM ps_validation.scopes WHERE project_id = $1',
+      [ids.project],
+    )
+    expect(scopes.rows).toEqual([
+      { view_id: views.rows[0].table_view_id, filter: views.rows[0].filter },
+    ])
   })
 })

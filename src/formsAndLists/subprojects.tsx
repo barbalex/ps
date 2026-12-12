@@ -9,6 +9,7 @@ import { FilterButton } from '../components/shared/FilterButton.tsx'
 import { ListRecordImport } from '../components/shared/ListRecordImport.tsx'
 import { Loading } from '../components/shared/Loading.tsx'
 import { useSubprojectsNavData } from '../modules/useSubprojectsNavData.ts'
+import type { ValidationCounts } from '../modules/validationAccess.ts'
 import { userIdAtom } from '../store.ts'
 import '../form.css'
 
@@ -20,7 +21,11 @@ export const Subprojects = () => {
 
   const { loading, navData, isFiltered } = useSubprojectsNavData({projectId: projectId!, list: true })
   const { navs: navsIn, label, nameSingular } = navData
-  const navs = navsIn as { id: string; label: string | null }[]
+  const navs = navsIn as {
+    id: string
+    label: string | null
+    validation_counts?: ValidationCounts
+  }[]
 
   // only designers and owners may create subprojects — the backend's
   // enforce_subprojects_write enforces the same rule server-side
@@ -62,10 +67,11 @@ export const Subprojects = () => {
       <div className="list-container">
         {loading ?
           <Loading />
-        : navs.map(({ id, label }) => (
+        : navs.map(({ id, label, validation_counts }) => (
             <Row
               key={id}
               label={label ?? id}
+              validationCounts={validation_counts}
               to={`/data/projects/${projectId}/subprojects/${id}`}
             />
           ))

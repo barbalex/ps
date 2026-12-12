@@ -28,6 +28,7 @@ const SQL_FILES = [
   'projectAreaLayer.sql',
   'mapProviders.sql',
   'writeAccessHelpers.sql',
+  'rowValidation.sql',
   'triggersUpdatedAt.sql',
   'searchText.sql',
 ] as const

@@ -93,6 +93,7 @@ const frontendMappings = [
   ['08_mapProviders.sql', 'mapProviders.sql'],
   ['08_labelRecipes.sql', 'labelRecipes.sql'],
   ['08_rowOrder.sql', 'rowOrder.sql'],
+  ['35_rowValidation.sql', 'rowValidation.sql'],
   ['11e_writeAccessHelpers.sql', 'writeAccessHelpers.sql'],
   [
     '08_syncIgnoreDuplicateInsertTriggers.sql',
@@ -103,10 +104,7 @@ const frontendMappings = [
 const backendDbMappings = [
   ['generate_apflora_seed_sql.mjs', 'generate_apflora_seed_sql.mjs'],
   ['extract_apflora_example.mjs', 'extract_apflora_example.mjs'],
-  [
-    'generate_apflora_example_sql.mjs',
-    'generate_apflora_example_sql.mjs',
-  ],
+  ['generate_apflora_example_sql.mjs', 'generate_apflora_example_sql.mjs'],
   ['generate_qcs_sql.mjs', 'generate_qcs_sql.mjs'],
   ['generate_exports_sql.mjs', 'generate_exports_sql.mjs'],
   ['test_history_tables.sql', 'test_history_tables.sql'],

@@ -1,0 +1,45 @@
+.marks {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  margin-left: 0.4em;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.1em;
+  line-height: 1;
+}
+
+.mark svg {
+  width: 1.15em;
+  height: 1.15em;
+  flex-shrink: 0;
+}
+
+.stateLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  vertical-align: bottom;
+}
+
+.count {
+  font-size: 0.85em;
+  font-weight: 600;
+}
+
+.toValidate {
+  color: var(--colorNeutralForeground3);
+}
+
+.validated {
+  color: var(--colorStatusSuccessForeground1);
+}
+
+.returned {
+  color: var(--colorPaletteDarkOrangeForeground3);
+}

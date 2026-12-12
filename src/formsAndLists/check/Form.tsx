@@ -1,10 +1,16 @@
+import { useParams, useLocation } from '@tanstack/react-router'
 import { DateField } from '../../components/shared/DateField.tsx'
 import { SwitchField } from '../../components/shared/SwitchField.tsx'
+import { ValidationPanel } from '../../components/shared/ValidationPanel.tsx'
 import { JsonbOrFormDesign } from '../../components/shared/FormDesign/index.tsx'
 import { WithFormDesign } from '../../components/shared/FormDesign/WithFormDesign.tsx'
 import { FormColumn } from '../../components/shared/FormDesign/FormColumn.tsx'
 import type { FormColumns } from '../../components/shared/FormDesign/FormDesignRuntimeContext.tsx'
 import { jsonbDataFromRow } from '../../modules/jsonbDataFromRow.ts'
+import {
+  useMayValidatePlace,
+  useValidationEnabled,
+} from '../../modules/useMayValidatePlace.ts'
 import { useIntl } from 'react-intl'
 import type Checks from '../../models/public/Checks.ts'
 
@@ -39,6 +45,22 @@ export const CheckForm = ({
   // instead of it being inside of the data field
   const jsonbData = jsonbDataFromRow(row as unknown as Record<string, unknown>)
   const { formatMessage } = useIntl()
+  const { projectId, placeId, placeId2, tableViewId } = useParams({
+    strict: false,
+  })
+  const { pathname } = useLocation()
+  const isFilter = pathname.endsWith('filter')
+  const currentPlaceId = placeId2 ?? placeId ?? row.place_id
+  const validationEnabled = useValidationEnabled(
+    'checks',
+    isFilter ? null : row.check_id,
+    projectId,
+    placeId2 ? 2 : 1,
+    tableViewId,
+  )
+  const mayValidate = useMayValidatePlace(
+    typeof currentPlaceId === 'string' ? currentPlaceId : null,
+  )
 
   // the table's real columns: placeable in a form design like the jsonb
   // keys, and drawn at their fixed position until a design places them
@@ -75,28 +97,39 @@ export const CheckForm = ({
   }
 
   return (
-    <WithFormDesign
-      table="checks"
-      idField="check_id"
-      id={row.check_id}
-      data={jsonbData}
-      from={from}
-      columns={columns}
-      onChange={onChange}
-    >
-      <FormColumn column="date" />
-      <FormColumn column="relevant_for_reports" />
-      <JsonbOrFormDesign
+    <>
+      <ValidationPanel
+        key={row.check_id}
+        row={row}
+        table="checks"
+        enabled={validationEnabled}
+        readOnly={pathname.includes('/histories')}
+        mayValidate={mayValidate}
+        onFilterChange={isFilter ? onChange : undefined}
+      />
+      <WithFormDesign
         table="checks"
         idField="check_id"
         id={row.check_id}
         data={jsonbData}
-        orIndex={orIndex}
-        from={from ?? ''}
-        autoFocus
-        ref={autoFocusRef as unknown as React.Ref<HTMLDivElement>}
-        fieldIds={fieldIds}
-      />
-    </WithFormDesign>
+        from={from}
+        columns={columns}
+        onChange={onChange}
+      >
+        <FormColumn column="date" />
+        <FormColumn column="relevant_for_reports" />
+        <JsonbOrFormDesign
+          table="checks"
+          idField="check_id"
+          id={row.check_id}
+          data={jsonbData}
+          orIndex={orIndex}
+          from={from ?? ''}
+          autoFocus
+          ref={autoFocusRef as unknown as React.Ref<HTMLDivElement>}
+          fieldIds={fieldIds}
+        />
+      </WithFormDesign>
+    </>
   )
 }

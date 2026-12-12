@@ -1,6 +1,6 @@
 # Ruoli utente
 
-*Ultimo aggiornamento: 22 agosto 2026*
+_Ultimo aggiornamento: 22 agosto 2026_
 
 ---
 
@@ -28,6 +28,8 @@ I ruoli sono elencati dal più alto al più basso:
 4. **Redattore (specifico)**: può modificare i dati per i quali gli è stato assegnato questo ruolo
 5. **Lettore**: può sincronizzare e leggere tutti i dati
 6. **Lettore (specifico)**: può sincronizzare e leggere i dati per i quali gli è stato assegnato questo ruolo
+
+La **validazione** è un incarico nel progetto, non un ruolo di accesso. I designer e i proprietari del progetto possono affidarlo anche a chi può solo leggere. La persona incaricata può configurare la [validazione](/docs/validation) e validare o restituire i dati che può già leggere, anche i propri. I designer e i proprietari possono verificare i dati di loro competenza senza nomina. Chi può scrivere nel sottoprogetto di un’importazione può anche verificarne le osservazioni visibili, prima o dopo l’assegnazione.
 
 Un ruolo include sempre tutti i ruoli inferiori. Non vengono impostati separatamente — è sufficiente impostare un solo ruolo per livello.
 

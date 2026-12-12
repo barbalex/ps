@@ -90,21 +90,29 @@ export const MenuBar = ({
 }: Props) => {
   const isTopHeaderVariant = !showBorder && !grow
 
+  // Keys follow each child's place in the nested fragments, which
+  // Children.toArray keeps for empty slots too: a child appearing or
+  // disappearing does not shift its siblings' keys, so they are not
+  // remounted (and do not reload their data)
   const flattenChildren = useCallback((nodes: React.ReactNode) => {
     const flattened: MenuChild[] = []
 
-    const walk = (input: React.ReactNode) => {
+    const walk = (input: React.ReactNode, path: string) => {
       for (const child of Children.toArray(input)) {
-        if (!child) continue
-        if (isValidElement(child) && child.type === Fragment) {
-          walk((child.props as { children?: React.ReactNode }).children)
+        if (!isValidElement(child)) continue
+        const key = `${path}${child.key ?? ''}`
+        if (child.type === Fragment) {
+          walk(
+            (child.props as { children?: React.ReactNode }).children,
+            `${key}/`,
+          )
           continue
         }
-        flattened.push(child as MenuChild)
+        flattened.push(cloneElement(child as MenuChild, { key }))
       }
     }
 
-    walk(nodes)
+    walk(nodes, '')
     return flattened
   }, [])
 
@@ -141,18 +149,16 @@ export const MenuBar = ({
   const setLayout = useCallback(
     (nextButtons: MenuChild[], nextMenus: MenuChild[]) => {
       // We clone children into two different render contexts (inline buttons and overflow menu).
-      // Prefixing keys keeps identities stable across moves and avoids duplicate-key warnings.
+      // Prefixing the structural keys keeps identities stable and avoids duplicate-key warnings.
       setButtons(
-        nextButtons.map((child, index) =>
-          cloneElement(child, {
-            key: `button-${index}-${child.key ?? 'nokey'}`,
-          }),
+        nextButtons.map((child) =>
+          cloneElement(child, { key: `button-${child.key ?? 'nokey'}` }),
         ),
       )
       setMenus(
-        nextMenus.map((child, index) =>
+        nextMenus.map((child) =>
           cloneElement(child, {
-            key: `menu-${index}-${child.key ?? 'nokey'}`,
+            key: `menu-${child.key ?? 'nokey'}`,
             inmenu: 'true',
           }),
         ),

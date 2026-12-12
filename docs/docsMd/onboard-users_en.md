@@ -2,6 +2,8 @@
 
 As a project owner or designer, you can prepare what a new member sees and decide which records they may read or edit. These are two separate decisions: **the map template sets the starting view; roles grant access.** Ask which email address the person will use to sign in and agree on their first task. For example: “Record checks for the North survey, but not for our other surveys.”
 
+If this member will review records, first give them access to the data they need, then turn on **Validator** in their project membership. This does not grant editing rights or switch on [validation](/docs/validation). When appointing the first validator, you can choose the tables or views to review, enable observations, or leave setup for later.
+
 ## 1. Prepare the map before adding the person
 
 Open the project, turn on design mode with the pencil, and open the map. Choose the background, visible layers and their order. Set the subproject and project-area filters if needed, then pan and zoom to the area where work should start. Under **Layers → Map template → Save current map as project template**, save the view while online.

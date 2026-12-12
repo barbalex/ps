@@ -25,6 +25,14 @@ export default interface TemplatePublicActionsHistory {
   updated_at: Date;
 
   updated_by: string | null;
+
+  validation_state: string | null;
+
+  validation_comment: string | null;
+
+  validation_by: string | null;
+
+  validation_at: Date | null;
 }
 
 /** Represents the initializer for the table partman.template_public_actions_history */
@@ -54,6 +62,14 @@ export interface TemplatePublicActionsHistoryInitializer {
   updated_at: Date;
 
   updated_by?: string | null;
+
+  validation_state?: string | null;
+
+  validation_comment?: string | null;
+
+  validation_by?: string | null;
+
+  validation_at?: Date | null;
 }
 
 /** Represents the mutator for the table partman.template_public_actions_history */
@@ -83,4 +99,12 @@ export interface TemplatePublicActionsHistoryMutator {
   updated_at?: Date;
 
   updated_by?: string | null;
+
+  validation_state?: string | null;
+
+  validation_comment?: string | null;
+
+  validation_by?: string | null;
+
+  validation_at?: Date | null;
 }

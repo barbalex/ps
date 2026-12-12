@@ -54,7 +54,8 @@ Une vue présente des fiches existantes ; elle ne crée pas une copie séparée 
 - Choix d’unités par défaut dans des listes définies soi-même
 - Sélection de graphiques prédéfinis, possibilité d'en créer soi-même
 - Possibilité de créer des rapports personnalisés au niveau projet et sous-projet, avec intégration des graphiques
-- Sélection de [contrôles de qualité](/docs/quality-controls) et d’[exports](/docs/exports) prédéfinis, possibilité d’en créer soi-même. Écrire ses propres requêtes nécessite des connaissances SQL. Les contrôles signalent les fiches suspectes ; ils ne constituent pas un processus d’approbation bloquant la saisie.
+- Sélection de [contrôles de qualité](/docs/quality-controls) et d’[exports](/docs/exports) prédéfinis, possibilité d’en créer soi-même. Écrire ses propres requêtes nécessite des connaissances SQL. Les contrôles signalent les fiches suspectes ; la [validation](/docs/validation) facultative enregistre une décision de vérification. Ni l’un ni l’autre ne bloque la saisie.
+- Dans l’en-tête du projet, **Configurer la validation** permet aux designers, propriétaires et membres désignés de choisir des tables ou vues par niveau de lieu et, séparément, les observations du projet. Rien n’est activé par défaut.
 - Disponible en 4 langues: allemand, français, italien, anglais
 
 ### Cartes et échanges de données
@@ -78,7 +79,7 @@ La configuration a ses limites. Des besoins comme les suivants peuvent nécessit
 
 - Un outil de saisie spécialisé, un relevé de terrain en plusieurs étapes ou un formulaire impossible à réaliser avec les composants de mise en page existants
 - Une méthode d’évaluation propre à une organisation ou des calculs portant sur plusieurs fiches
-- Un processus de soumission et d’approbation avec des étapes de contrôle obligatoires ou des notifications
+- Un processus obligatoire de soumission et d’approbation, avec notifications ou étapes qui bloquent la poursuite du travail
 - Des échanges automatiques avec le système d’une autre organisation
 
 L’approche proposée consiste à examiner d’abord la configuration existante, puis à enrichir l’application commune avec des fonctionnalités réutilisables si elles peuvent aussi servir à d’autres projets. Un comportement réellement spécifique à un projet pourrait être réalisé par une petite extension de code, en conservant le modèle de données, les permissions et la synchronisation communs.

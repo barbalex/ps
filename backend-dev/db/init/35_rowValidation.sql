@@ -1,0 +1,517 @@
+-- Validation for field records. New rows are enrolled by the
+-- server according to the project and place-level configuration; clients cannot choose
+-- the initial state or forge who made a validation decision.
+
+ALTER TABLE project_users ADD COLUMN IF NOT EXISTS is_validator boolean NOT NULL DEFAULT false;
+ALTER TABLE IF EXISTS project_users_history ADD COLUMN IF NOT EXISTS is_validator boolean NOT NULL DEFAULT false;
+ALTER TABLE projects ADD COLUMN IF NOT EXISTS validate_observations boolean NOT NULL DEFAULT false;
+ALTER TABLE IF EXISTS projects_history ADD COLUMN IF NOT EXISTS validate_observations boolean NOT NULL DEFAULT false;
+
+ALTER TABLE place_levels
+  ADD COLUMN IF NOT EXISTS validate_table_views jsonb NOT NULL DEFAULT '{}',
+  ADD COLUMN IF NOT EXISTS validate_places boolean NOT NULL DEFAULT FALSE,
+  ADD COLUMN IF NOT EXISTS validate_checks boolean NOT NULL DEFAULT FALSE,
+  ADD COLUMN IF NOT EXISTS validate_actions boolean NOT NULL DEFAULT FALSE;
+
+ALTER TABLE places
+  ADD COLUMN IF NOT EXISTS validation_state text DEFAULT NULL,
+  ADD COLUMN IF NOT EXISTS validation_comment text DEFAULT NULL,
+  ADD COLUMN IF NOT EXISTS validation_by text DEFAULT NULL,
+  ADD COLUMN IF NOT EXISTS validation_at timestamptz DEFAULT NULL;
+
+ALTER TABLE checks
+  ADD COLUMN IF NOT EXISTS validation_state text DEFAULT NULL,
+  ADD COLUMN IF NOT EXISTS validation_comment text DEFAULT NULL,
+  ADD COLUMN IF NOT EXISTS validation_by text DEFAULT NULL,
+  ADD COLUMN IF NOT EXISTS validation_at timestamptz DEFAULT NULL;
+
+ALTER TABLE actions
+  ADD COLUMN IF NOT EXISTS validation_state text DEFAULT NULL,
+  ADD COLUMN IF NOT EXISTS validation_comment text DEFAULT NULL,
+  ADD COLUMN IF NOT EXISTS validation_by text DEFAULT NULL,
+  ADD COLUMN IF NOT EXISTS validation_at timestamptz DEFAULT NULL;
+
+ALTER TABLE IF EXISTS place_levels_history
+  ADD COLUMN IF NOT EXISTS validate_table_views jsonb NOT NULL DEFAULT '{}',
+  ADD COLUMN IF NOT EXISTS validate_places boolean NOT NULL DEFAULT FALSE,
+  ADD COLUMN IF NOT EXISTS validate_checks boolean NOT NULL DEFAULT FALSE,
+  ADD COLUMN IF NOT EXISTS validate_actions boolean NOT NULL DEFAULT FALSE;
+ALTER TABLE IF EXISTS places_history
+  ADD COLUMN IF NOT EXISTS validation_state text DEFAULT NULL,
+  ADD COLUMN IF NOT EXISTS validation_comment text DEFAULT NULL,
+  ADD COLUMN IF NOT EXISTS validation_by text DEFAULT NULL,
+  ADD COLUMN IF NOT EXISTS validation_at timestamptz DEFAULT NULL;
+ALTER TABLE IF EXISTS checks_history
+  ADD COLUMN IF NOT EXISTS validation_state text DEFAULT NULL,
+  ADD COLUMN IF NOT EXISTS validation_comment text DEFAULT NULL,
+  ADD COLUMN IF NOT EXISTS validation_by text DEFAULT NULL,
+  ADD COLUMN IF NOT EXISTS validation_at timestamptz DEFAULT NULL;
+ALTER TABLE IF EXISTS actions_history
+  ADD COLUMN IF NOT EXISTS validation_state text DEFAULT NULL,
+  ADD COLUMN IF NOT EXISTS validation_comment text DEFAULT NULL,
+  ADD COLUMN IF NOT EXISTS validation_by text DEFAULT NULL,
+  ADD COLUMN IF NOT EXISTS validation_at timestamptz DEFAULT NULL;
+
+ALTER TABLE observations
+  ADD COLUMN IF NOT EXISTS validation_state text,
+  ADD COLUMN IF NOT EXISTS validation_comment text,
+  ADD COLUMN IF NOT EXISTS validation_by text,
+  ADD COLUMN IF NOT EXISTS validation_at timestamptz;
+ALTER TABLE IF EXISTS observations_history
+  ADD COLUMN IF NOT EXISTS validation_state text,
+  ADD COLUMN IF NOT EXISTS validation_comment text,
+  ADD COLUMN IF NOT EXISTS validation_by text,
+  ADD COLUMN IF NOT EXISTS validation_at timestamptz;
+
+DO $$
+DECLARE
+  v_table text;
+  v_columns text;
+BEGIN
+  IF to_regnamespace('partman') IS NULL THEN
+    RETURN;
+  END IF;
+
+  FOR v_table, v_columns IN
+    SELECT * FROM (VALUES
+      ('template_public_project_users_history', 'is_validator boolean NOT NULL DEFAULT false'),
+      ('template_public_projects_history', 'validate_observations boolean NOT NULL DEFAULT false'),
+      ('template_public_place_levels_history', 'validate_places boolean NOT NULL DEFAULT FALSE, ADD COLUMN IF NOT EXISTS validate_checks boolean NOT NULL DEFAULT FALSE, ADD COLUMN IF NOT EXISTS validate_actions boolean NOT NULL DEFAULT FALSE, ADD COLUMN IF NOT EXISTS validate_table_views jsonb NOT NULL DEFAULT ''{}'''),
+      ('template_public_observations_history', 'validation_state text, ADD COLUMN IF NOT EXISTS validation_comment text, ADD COLUMN IF NOT EXISTS validation_by text, ADD COLUMN IF NOT EXISTS validation_at timestamptz'),
+      ('template_public_places_history', 'validation_state text DEFAULT NULL, ADD COLUMN IF NOT EXISTS validation_comment text DEFAULT NULL, ADD COLUMN IF NOT EXISTS validation_by text DEFAULT NULL, ADD COLUMN IF NOT EXISTS validation_at timestamptz DEFAULT NULL'),
+      ('template_public_checks_history', 'validation_state text DEFAULT NULL, ADD COLUMN IF NOT EXISTS validation_comment text DEFAULT NULL, ADD COLUMN IF NOT EXISTS validation_by text DEFAULT NULL, ADD COLUMN IF NOT EXISTS validation_at timestamptz DEFAULT NULL'),
+      ('template_public_actions_history', 'validation_state text DEFAULT NULL, ADD COLUMN IF NOT EXISTS validation_comment text DEFAULT NULL, ADD COLUMN IF NOT EXISTS validation_by text DEFAULT NULL, ADD COLUMN IF NOT EXISTS validation_at timestamptz DEFAULT NULL')
+    ) AS templates(table_name, columns_sql)
+  LOOP
+    IF to_regclass(format('partman.%I', v_table)) IS NOT NULL THEN
+      EXECUTE format('ALTER TABLE partman.%I ADD COLUMN IF NOT EXISTS %s', v_table, v_columns);
+    END IF;
+  END LOOP;
+END
+$$;
+
+DO $$
+DECLARE
+  v_table text;
+BEGIN
+  FOREACH v_table IN ARRAY ARRAY['places', 'checks', 'actions', 'observations']
+  LOOP
+    IF NOT EXISTS (
+      SELECT 1
+      FROM pg_constraint
+      WHERE conrelid = format('public.%I', v_table)::regclass
+        AND conname = format('%s_validation_state_check', v_table)
+    ) THEN
+      EXECUTE format(
+        'ALTER TABLE public.%I ADD CONSTRAINT %I CHECK (validation_state IS NULL OR validation_state IN (''to_validate'', ''validated'', ''returned''))',
+        v_table,
+        format('%s_validation_state_check', v_table)
+      );
+    END IF;
+  END LOOP;
+END
+$$;
+
+CREATE INDEX IF NOT EXISTS places_to_validate_subproject_idx
+  ON places (subproject_id) WHERE validation_state = 'to_validate';
+CREATE INDEX IF NOT EXISTS checks_to_validate_place_idx
+  ON checks (place_id) WHERE validation_state = 'to_validate';
+CREATE INDEX IF NOT EXISTS actions_to_validate_place_idx
+  ON actions (place_id) WHERE validation_state = 'to_validate';
+CREATE INDEX IF NOT EXISTS observations_to_validate_import_idx
+  ON observations (observation_import_id) WHERE validation_state = 'to_validate';
+
+COMMENT ON COLUMN places.validation_state IS 'NULL when validation is off; otherwise to_validate, validated or returned.';
+COMMENT ON COLUMN places.validation_comment IS 'Comment from the most recent validation decision.';
+COMMENT ON COLUMN places.validation_by IS 'Email of the user who made the most recent validation decision.';
+COMMENT ON COLUMN places.validation_at IS 'Time of the most recent validation decision.';
+COMMENT ON COLUMN checks.validation_state IS 'NULL when validation is off; otherwise to_validate, validated or returned.';
+COMMENT ON COLUMN checks.validation_comment IS 'Comment from the most recent validation decision.';
+COMMENT ON COLUMN checks.validation_by IS 'Email of the user who made the most recent validation decision.';
+COMMENT ON COLUMN checks.validation_at IS 'Time of the most recent validation decision.';
+COMMENT ON COLUMN actions.validation_state IS 'NULL when validation is off; otherwise to_validate, validated or returned.';
+COMMENT ON COLUMN actions.validation_comment IS 'Comment from the most recent validation decision.';
+COMMENT ON COLUMN actions.validation_by IS 'Email of the user who made the most recent validation decision.';
+COMMENT ON COLUMN actions.validation_at IS 'Time of the most recent validation decision.';
+
+-- A table and a selected view can overlap: membership is EXISTS, never a
+-- second marker. The internal view is also read by the offline forms/tree.
+CREATE SCHEMA IF NOT EXISTS ps_validation;
+CREATE OR REPLACE VIEW ps_validation.scopes WITH (security_invoker = true) AS
+  SELECT pl.project_id, pl.level, k.table_name, NULL::uuid AS view_id, NULL::jsonb AS filter
+  FROM place_levels pl CROSS JOIN LATERAL (VALUES
+    ('places', pl.validate_places), ('checks', pl.validate_checks), ('actions', pl.validate_actions)
+  ) k(table_name, enabled) WHERE k.enabled
+  UNION ALL
+  SELECT pl.project_id, pl.level, tv.table_name, tv.table_view_id, tv.filter
+  FROM place_levels pl JOIN table_views tv USING (project_id)
+  WHERE pl.table_views -> tv.table_view_id::text = 'true'::jsonb
+    AND pl.validate_table_views -> tv.table_view_id::text = 'true'::jsonb
+    AND tv.table_name IN ('places', 'checks', 'actions');
+
+-- Interpret the existing table-view filter as data, never as executable SQL.
+-- tests/rowValidation.test.ts checks parity with rowFilterSql.mjs.
+CREATE OR REPLACE FUNCTION ps_validation.matches_row(p_row anyelement, p_filter jsonb)
+RETURNS boolean LANGUAGE plpgsql STABLE AS $$
+DECLARE
+  r record := p_row;
+  doc jsonb;
+  grp jsonb;
+  k text;
+  cond jsonb;
+  val jsonb;
+  txt text;
+  matches boolean;
+BEGIN
+  IF p_filter IS NULL OR p_filter = '[]'::jsonb THEN RETURN true; END IF;
+  r.geometry := NULL; -- never serialize a nested GeometryCollection
+  doc := to_jsonb(r);
+  FOR grp IN SELECT value FROM jsonb_array_elements(p_filter) LOOP
+    matches := true;
+    FOR k, cond IN SELECT key, value FROM jsonb_each(grp) LOOP
+      val := CASE WHEN starts_with(k, 'data.') THEN doc->'data'->substr(k, 6) ELSE doc->k END;
+      txt := val #>> '{}';
+      matches := CASE
+        WHEN cond ? '$eq' THEN txt = (cond->>'$eq')
+        WHEN cond ? '$ne' THEN txt IS DISTINCT FROM (cond->>'$ne')
+        WHEN cond ? '$all' THEN val @> (cond->'$all')
+        WHEN cond ? '$any' THEN EXISTS (SELECT FROM jsonb_array_elements(cond->'$any') c WHERE val @> jsonb_build_array(c.value))
+        WHEN cond = 'null'::jsonb THEN txt IS NULL
+        WHEN jsonb_typeof(cond) = 'boolean' THEN CASE WHEN pg_input_is_valid(txt, 'boolean') THEN txt::boolean = cond::boolean ELSE false END
+        WHEN jsonb_typeof(cond) = 'number' THEN CASE WHEN pg_input_is_valid(txt, 'numeric') THEN txt::numeric = cond::numeric ELSE false END
+        WHEN jsonb_typeof(cond) = 'string' THEN
+          CASE WHEN (cond #>> '{}') ~* '^([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$'
+            THEN CASE WHEN pg_input_is_valid(txt, 'uuid') THEN txt::uuid = (cond #>> '{}')::uuid ELSE false END
+            ELSE txt ILIKE '%' || (cond #>> '{}') || '%' END
+        ELSE false END;
+      EXIT WHEN matches IS NOT TRUE;
+    END LOOP;
+    IF matches THEN RETURN true; END IF;
+  END LOOP;
+  RETURN false;
+END
+$$;
+
+CREATE OR REPLACE VIEW ps_validation.records WITH (security_invoker = true) AS
+  SELECT 'places' AS table_name, p.place_id AS row_id, p.place_id, p.subproject_id, p.validation_state
+  FROM places p JOIN subprojects s USING (subproject_id)
+  WHERE EXISTS (SELECT FROM ps_validation.scopes sc WHERE sc.project_id = s.project_id
+    AND sc.level = p.level AND sc.table_name = 'places' AND ps_validation.matches_row(p, sc.filter))
+  UNION ALL
+  SELECT 'checks', c.check_id, p.place_id, p.subproject_id, c.validation_state
+  FROM checks c JOIN places p USING (place_id) JOIN subprojects s USING (subproject_id)
+  WHERE EXISTS (SELECT FROM ps_validation.scopes sc WHERE sc.project_id = s.project_id
+    AND sc.level = p.level AND sc.table_name = 'checks' AND ps_validation.matches_row(c, sc.filter))
+  UNION ALL
+  SELECT 'actions', a.action_id, p.place_id, p.subproject_id, a.validation_state
+  FROM actions a JOIN places p USING (place_id) JOIN subprojects s USING (subproject_id)
+  WHERE EXISTS (SELECT FROM ps_validation.scopes sc WHERE sc.project_id = s.project_id
+    AND sc.level = p.level AND sc.table_name = 'actions' AND ps_validation.matches_row(a, sc.filter))
+  UNION ALL
+  SELECT 'observations', o.observation_id, o.place_id, oi.subproject_id, o.validation_state
+  FROM observations o JOIN observation_imports oi USING (observation_import_id)
+  JOIN subprojects s USING (subproject_id) JOIN projects pr USING (project_id)
+  WHERE pr.validate_observations;
+
+CREATE OR REPLACE FUNCTION apply_row_validation()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = public, pg_temp AS $$
+DECLARE
+  v_row jsonb;
+  v_old jsonb;
+  v_new_without_geometry record;
+  v_old_without_geometry record;
+  v_place_id uuid;
+  v_project_id uuid;
+  v_level integer;
+  v_enabled boolean := false;
+  v_user_id uuid;
+  v_can_validate boolean := false;
+  v_validation_changed boolean := false;
+  v_content_changed boolean := false;
+  v_is_resubmission boolean := false;
+  v_email text;
+BEGIN
+  IF COALESCE(NULLIF(current_setting('electric.syncing', true), ''), 'false')::boolean THEN
+    RETURN NEW;
+  END IF;
+
+  IF TG_TABLE_NAME = 'observations' THEN
+    SELECT pr.validate_observations INTO v_enabled FROM observation_imports oi
+    JOIN subprojects s USING (subproject_id) JOIN projects pr USING (project_id)
+    WHERE oi.observation_import_id = NEW.observation_import_id;
+  ELSIF TG_TABLE_NAME = 'places' THEN
+    v_place_id := NEW.place_id;
+    SELECT s.project_id, NEW.level
+    INTO v_project_id, v_level
+    FROM subprojects s
+    WHERE s.subproject_id = NEW.subproject_id;
+  ELSE
+    v_place_id := NEW.place_id;
+    SELECT s.project_id, p.level
+    INTO v_project_id, v_level
+    FROM places p
+    JOIN subprojects s ON s.subproject_id = p.subproject_id
+    WHERE p.place_id = v_place_id;
+  END IF;
+
+  IF v_project_id IS NOT NULL THEN
+    SELECT EXISTS (SELECT FROM ps_validation.scopes sc
+      WHERE sc.project_id = v_project_id AND sc.level = v_level AND sc.table_name = TG_TABLE_NAME
+        AND ps_validation.matches_row(NEW, sc.filter)) INTO v_enabled;
+  END IF;
+
+  IF TG_OP = 'INSERT' THEN
+    NEW.validation_state := CASE WHEN COALESCE(v_enabled, false) THEN 'to_validate' ELSE NULL END;
+    NEW.validation_comment := NULL;
+    NEW.validation_by := NULL;
+    NEW.validation_at := NULL;
+    RETURN NEW;
+  END IF;
+
+  IF to_regprocedure('public.get_jwt_user_id()') IS NOT NULL THEN
+    EXECUTE 'SELECT get_jwt_user_id()' INTO v_user_id;
+  END IF;
+  IF v_user_id IS NOT NULL THEN
+    IF TG_TABLE_NAME = 'observations' THEN
+      v_can_validate := user_can_validate_observation(NEW.observation_import_id);
+    ELSE
+      v_can_validate := user_can_validate_place(v_place_id);
+    END IF;
+  END IF;
+
+  v_new_without_geometry := NEW;
+  v_old_without_geometry := OLD;
+  v_new_without_geometry.geometry := NULL;
+  v_old_without_geometry.geometry := NULL;
+  v_row := to_jsonb(v_new_without_geometry);
+  v_old := to_jsonb(v_old_without_geometry);
+
+  v_validation_changed :=
+    NEW.validation_state IS DISTINCT FROM OLD.validation_state
+    OR NEW.validation_comment IS DISTINCT FROM OLD.validation_comment
+    OR NEW.validation_by IS DISTINCT FROM OLD.validation_by
+    OR NEW.validation_at IS DISTINCT FROM OLD.validation_at;
+
+  v_content_changed :=
+    (v_row - ARRAY[
+      'validation_state', 'validation_comment', 'validation_by', 'validation_at',
+      'created_at', 'updated_at', 'updated_by', 'sys_period', 'label', 'bbox',
+      'search_text'
+    ]) IS DISTINCT FROM
+    (v_old - ARRAY[
+      'validation_state', 'validation_comment', 'validation_by', 'validation_at',
+      'created_at', 'updated_at', 'updated_by', 'sys_period', 'label', 'bbox',
+      'search_text'
+    ])
+    OR NEW.geometry IS DISTINCT FROM OLD.geometry;
+
+  v_is_resubmission :=
+    v_user_id IS NOT NULL
+    AND NOT v_can_validate
+    AND OLD.validation_state = 'returned'
+    AND NEW.validation_state = 'to_validate'
+    AND NEW.validation_comment IS NOT DISTINCT FROM OLD.validation_comment
+    AND NEW.validation_by IS NOT DISTINCT FROM OLD.validation_by
+    AND NEW.validation_at IS NOT DISTINCT FROM OLD.validation_at
+    AND NOT v_content_changed;
+
+  IF v_validation_changed AND v_user_id IS NOT NULL
+    AND NOT v_can_validate AND NOT v_is_resubmission THEN
+    RAISE EXCEPTION 'Insufficient permissions: validator, designer or owner required to validate this row'
+      USING ERRCODE = '42501',
+            HINT = 'Ask a project designer to appoint a validator';
+  END IF;
+
+  IF v_validation_changed AND v_user_id IS NOT NULL AND NOT coalesce(v_enabled, false) THEN
+    RAISE EXCEPTION 'Validation is disabled for this record type and place level'
+      USING ERRCODE = '42501';
+  END IF;
+  IF v_validation_changed AND v_can_validate THEN
+    IF NEW.validation_state IS NULL THEN
+      RAISE EXCEPTION 'Choose a validation state' USING ERRCODE = '23514';
+    END IF;
+    IF NEW.validation_state = 'returned'
+      AND NULLIF(btrim(NEW.validation_comment), '') IS NULL THEN
+      RAISE EXCEPTION 'A comment is required when returning a row'
+        USING ERRCODE = '23514',
+              HINT = 'Add a comment explaining what needs to change';
+    END IF;
+    SELECT email INTO v_email FROM users WHERE user_id = v_user_id;
+    NEW.validation_by := v_email;
+    NEW.validation_at := now();
+  ELSIF v_is_resubmission THEN
+    NULL;
+  ELSIF v_content_changed AND v_enabled AND OLD.validation_state IS NULL AND v_project_id IS NOT NULL THEN
+    -- Entering a selected view by editing a row is different from merely
+    -- enabling validation for a view its existing rows already match.
+    IF NOT EXISTS (SELECT FROM ps_validation.records vr WHERE vr.table_name = TG_TABLE_NAME
+        AND vr.row_id = (v_old->>(CASE TG_TABLE_NAME WHEN 'checks' THEN 'check_id'
+          WHEN 'actions' THEN 'action_id' ELSE 'place_id' END))::uuid) THEN
+      NEW.validation_state := 'to_validate';
+    END IF;
+  ELSIF v_content_changed
+    AND NEW.validation_state IN ('validated', 'returned')
+    AND NOT v_can_validate THEN
+    NEW.validation_state := 'to_validate';
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION reset_validation_record(p_table text, p_id uuid)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = public, pg_temp AS $$
+DECLARE
+  v_place_id uuid;
+BEGIN
+  IF to_regprocedure('public.get_jwt_user_id()') IS NOT NULL THEN
+    v_place_id := CASE p_table WHEN 'places' THEN p_id
+      WHEN 'checks' THEN (SELECT place_id FROM checks WHERE check_id = p_id)
+      WHEN 'actions' THEN (SELECT place_id FROM actions WHERE action_id = p_id) END;
+    IF user_can_validate_place(v_place_id) THEN RETURN; END IF;
+  END IF;
+  CASE p_table
+    WHEN 'checks' THEN
+      UPDATE checks SET validation_state = 'to_validate'
+      WHERE check_id = p_id AND validation_state IN ('validated', 'returned');
+    WHEN 'actions' THEN
+      UPDATE actions SET validation_state = 'to_validate'
+      WHERE action_id = p_id AND validation_state IN ('validated', 'returned');
+    WHEN 'places' THEN
+      UPDATE places SET validation_state = 'to_validate'
+      WHERE place_id = p_id AND validation_state IN ('validated', 'returned');
+    ELSE
+      RAISE EXCEPTION 'Unsupported validation parent table: %', p_table;
+  END CASE;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION reset_parent_validation_after_child_change()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = public, pg_temp AS $$
+DECLARE
+  v_new jsonb;
+  v_old jsonb;
+  v_parent_table text;
+  v_parent_key text;
+  v_parent_id uuid;
+BEGIN
+  IF COALESCE(NULLIF(current_setting('electric.syncing', true), ''), 'false')::boolean THEN
+    RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+  END IF;
+
+  IF TG_OP <> 'INSERT' THEN
+    v_old := to_jsonb(OLD);
+  END IF;
+  IF TG_OP <> 'DELETE' THEN
+    v_new := to_jsonb(NEW);
+  END IF;
+
+  IF TG_OP = 'UPDATE' AND
+    (v_new - ARRAY['created_at', 'updated_at', 'updated_by', 'sys_period', 'label']) IS NOT DISTINCT FROM
+    (v_old - ARRAY['created_at', 'updated_at', 'updated_by', 'sys_period', 'label']) THEN
+    RETURN NEW;
+  END IF;
+
+  IF TG_TABLE_NAME = 'files' THEN
+    FOREACH v_parent_key IN ARRAY ARRAY['check_id', 'action_id', 'place_id']
+    LOOP
+      v_parent_table := CASE v_parent_key
+        WHEN 'check_id' THEN 'checks'
+        WHEN 'action_id' THEN 'actions'
+        ELSE 'places'
+      END;
+      IF TG_OP <> 'INSERT' AND v_old->>v_parent_key IS NOT NULL THEN
+        PERFORM reset_validation_record(v_parent_table, (v_old->>v_parent_key)::uuid);
+      END IF;
+      IF TG_OP <> 'DELETE' AND v_new->>v_parent_key IS NOT NULL
+        AND (TG_OP <> 'UPDATE' OR v_new->>v_parent_key IS DISTINCT FROM v_old->>v_parent_key) THEN
+        PERFORM reset_validation_record(v_parent_table, (v_new->>v_parent_key)::uuid);
+      END IF;
+    END LOOP;
+    RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+  END IF;
+
+  IF TG_TABLE_NAME = 'check_quantities' OR TG_TABLE_NAME = 'check_taxa' THEN
+    v_parent_table := 'checks';
+    v_parent_key := 'check_id';
+  ELSIF TG_TABLE_NAME = 'action_quantities' OR TG_TABLE_NAME = 'action_taxa' THEN
+    v_parent_table := 'actions';
+    v_parent_key := 'action_id';
+  ELSE
+    RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+  END IF;
+
+  IF TG_OP <> 'INSERT' THEN
+    v_parent_id := (v_old->>v_parent_key)::uuid;
+    IF v_parent_id IS NOT NULL THEN
+      PERFORM reset_validation_record(v_parent_table, v_parent_id);
+    END IF;
+  END IF;
+  IF TG_OP <> 'DELETE' THEN
+    v_parent_id := (v_new->>v_parent_key)::uuid;
+    IF v_parent_id IS NOT NULL AND
+      (TG_OP <> 'UPDATE' OR v_parent_id IS DISTINCT FROM (v_old->>v_parent_key)::uuid) THEN
+      PERFORM reset_validation_record(v_parent_table, v_parent_id);
+    END IF;
+  END IF;
+
+  RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+END;
+$$;
+
+CREATE OR REPLACE TRIGGER apply_row_validation_trigger
+BEFORE INSERT OR UPDATE ON places
+FOR EACH ROW WHEN (pg_trigger_depth() < 1)
+EXECUTE FUNCTION apply_row_validation();
+
+CREATE OR REPLACE TRIGGER apply_row_validation_trigger
+BEFORE INSERT OR UPDATE ON checks
+FOR EACH ROW WHEN (pg_trigger_depth() < 1)
+EXECUTE FUNCTION apply_row_validation();
+
+CREATE OR REPLACE TRIGGER apply_row_validation_trigger
+BEFORE INSERT OR UPDATE ON actions
+FOR EACH ROW WHEN (pg_trigger_depth() < 1)
+EXECUTE FUNCTION apply_row_validation();
+
+CREATE OR REPLACE TRIGGER apply_row_validation_trigger
+BEFORE INSERT OR UPDATE ON observations
+FOR EACH ROW WHEN (pg_trigger_depth() < 1)
+EXECUTE FUNCTION apply_row_validation();
+
+CREATE OR REPLACE TRIGGER reset_check_validation_after_child_trigger
+AFTER INSERT OR UPDATE OR DELETE ON check_quantities
+FOR EACH ROW WHEN (pg_trigger_depth() < 1)
+EXECUTE FUNCTION reset_parent_validation_after_child_change();
+
+CREATE OR REPLACE TRIGGER reset_check_validation_after_child_trigger
+AFTER INSERT OR UPDATE OR DELETE ON check_taxa
+FOR EACH ROW WHEN (pg_trigger_depth() < 1)
+EXECUTE FUNCTION reset_parent_validation_after_child_change();
+
+CREATE OR REPLACE TRIGGER reset_action_validation_after_child_trigger
+AFTER INSERT OR UPDATE OR DELETE ON action_quantities
+FOR EACH ROW WHEN (pg_trigger_depth() < 1)
+EXECUTE FUNCTION reset_parent_validation_after_child_change();
+
+CREATE OR REPLACE TRIGGER reset_action_validation_after_child_trigger
+AFTER INSERT OR UPDATE OR DELETE ON action_taxa
+FOR EACH ROW WHEN (pg_trigger_depth() < 1)
+EXECUTE FUNCTION reset_parent_validation_after_child_change();
+
+CREATE OR REPLACE TRIGGER reset_validation_after_file_change_trigger
+AFTER INSERT OR UPDATE OR DELETE ON files
+FOR EACH ROW WHEN (pg_trigger_depth() < 1)
+EXECUTE FUNCTION reset_parent_validation_after_child_change();
+
+-- The browser and companion run this file too; they have no API roles.
+REVOKE EXECUTE ON FUNCTION apply_row_validation() FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION reset_validation_record(text, uuid) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION reset_parent_validation_after_child_change() FROM PUBLIC;
+
+ALTER FUNCTION apply_row_validation() SET search_path = public, pg_temp;
+ALTER FUNCTION reset_validation_record(text, uuid) SET search_path = public, pg_temp;
+ALTER FUNCTION reset_parent_validation_after_child_change() SET search_path = public, pg_temp;

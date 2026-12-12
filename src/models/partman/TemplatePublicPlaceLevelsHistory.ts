@@ -91,6 +91,14 @@ export default interface TemplatePublicPlaceLevelsHistory {
   label_recipe: unknown | null;
 
   order_by: string | null;
+
+  validate_places: boolean;
+
+  validate_checks: boolean;
+
+  validate_actions: boolean;
+
+  validate_table_views: unknown;
 }
 
 /** Represents the initializer for the table partman.template_public_place_levels_history */
@@ -186,6 +194,18 @@ export interface TemplatePublicPlaceLevelsHistoryInitializer {
   label_recipe?: unknown | null;
 
   order_by?: string | null;
+
+  /** Default value: false */
+  validate_places?: boolean;
+
+  /** Default value: false */
+  validate_checks?: boolean;
+
+  /** Default value: false */
+  validate_actions?: boolean;
+
+  /** Default value: '{}'::jsonb */
+  validate_table_views?: unknown;
 }
 
 /** Represents the mutator for the table partman.template_public_place_levels_history */
@@ -281,4 +301,12 @@ export interface TemplatePublicPlaceLevelsHistoryMutator {
   label_recipe?: unknown | null;
 
   order_by?: string | null;
+
+  validate_places?: boolean;
+
+  validate_checks?: boolean;
+
+  validate_actions?: boolean;
+
+  validate_table_views?: unknown;
 }

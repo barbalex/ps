@@ -2,6 +2,7 @@ import { useUrlFilter } from './useUrlFilter.ts'
 import { useProjectAreaFilter } from './useProjectAreaFilter.ts'
 import { andFilters } from './projectAreaFilter.ts'
 import { spatialListQuery } from './spatialListQuery.ts'
+import { type ValidationMark, validationMarkSql } from './validationAccess.ts'
 import { useLiveQuery } from '@electric-sql/pglite-react'
 import { useAtom } from 'jotai'
 import { useLocation } from '@tanstack/react-router'
@@ -10,6 +11,7 @@ import { useIntl } from 'react-intl'
 
 import { filterStringFromFilter } from './filterStringFromFilter.ts'
 import { buildNavLabel } from './buildNavLabel.ts'
+import { usePlaceValidationCounts } from './usePlaceValidationCounts.ts'
 import { treeOpenNodesSetAtom } from '../store.ts'
 
 type Props = {
@@ -22,6 +24,7 @@ type Props = {
 type NavData = {
   id: string
   label: string
+  validation_mark?: ValidationMark
   count_unfiltered?: number
   count_filtered?: number
 }[]
@@ -54,16 +57,26 @@ export const useChecksNavData = ({
 
   const [filter] = useUrlFilter(placeId2 ? 'checks2' : 'checks1')
   const area = useProjectAreaFilter(projectId)
-  const filterString = andFilters(filterStringFromFilter(filter), area.matches('checks'))
+  const filterString = andFilters(
+    filterStringFromFilter(filter),
+    area.matches('checks'),
+  )
   const isFiltered = !!filterString
 
   const sql = spatialListQuery({
-    open: isOpen, select: 'check_id AS id, label', from: 'checks',
-    where: `place_id = '${placeId2 ?? placeId}'`, filter: filterString,
+    open: isOpen,
+    select: `check_id AS id, label, ${validationMarkSql('checks')} AS validation_mark`,
+    from: 'checks',
+    where: `place_id = '${placeId2 ?? placeId}'`,
+    filter: filterString,
   })
   const res = useLiveQuery<NavData[number]>(sql)
 
   const loading = res === undefined
+  const validationCounts = usePlaceValidationCounts(
+    'checks',
+    placeId2 ?? placeId,
+  )
 
   const navs: NavData = res?.rows.filter((row) => row.id) ?? []
   const countUnfiltered = res?.rows[0]?.count_unfiltered ?? 0
@@ -88,6 +101,7 @@ export const useChecksNavData = ({
       countUnfiltered,
       namePlural: formatMessage({ id: 'oPMDm+', defaultMessage: 'Kontrollen' }),
     }),
+    validationCounts,
     nameSingular: formatMessage({ id: 'ZCwpER', defaultMessage: 'Kontrolle' }),
     navs,
   }

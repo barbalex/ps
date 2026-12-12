@@ -2348,6 +2348,15 @@
   "homeOwnGisTitle": {
     "defaultMessage": "Geometrien mit dem eigenen GIS bearbeiten"
   },
+  "homeValidationGuide": {
+    "defaultMessage": "Zur Anleitung für die Validierung"
+  },
+  "homeValidationText": {
+    "defaultMessage": "Wähle, welche Orte, Kontrollen, Massnahmen und Beobachtungen validiert werden, und setze Validatoren ein. Der Baum zeigt, was noch zu validieren ist. Die Erfassung wird dabei nie blockiert. {guide}"
+  },
+  "homeValidationTitle": {
+    "defaultMessage": "Wissen, was geprüft ist"
+  },
   "homeWorkflowText": {
     "defaultMessage": "Du kannst deine Daten im hierarchischen Baum durchsuchen und bearbeiten. Oder du erledigst beides direkt auf der Karte, ohne sie zu verlassen."
   },
@@ -3560,6 +3569,12 @@
   "projectQcsRun.allOk": {
     "defaultMessage": "Alles i.O."
   },
+  "projectValidator": {
+    "defaultMessage": "Validator/in"
+  },
+  "projectValidatorHelp": {
+    "defaultMessage": "Darf die Validierung konfigurieren und bereits sichtbare Einträge prüfen. Ändert keine Lese-, Schreib- oder Designrechte."
+  },
   "pvImpLb": {
     "defaultMessage": "Vorheriger Import"
   },
@@ -4456,6 +4471,105 @@
   },
   "vX4YzA": {
     "defaultMessage": "WFS-Dienste und Vektor-Ebenen"
+  },
+  "validationAllStates": {
+    "defaultMessage": "Alle Validierungsstände"
+  },
+  "validationBulkButton": {
+    "defaultMessage": "Alle angezeigten validieren ({count})"
+  },
+  "validationBulkConfirm": {
+    "defaultMessage": "{count} angezeigte Datensätze validieren? ({toValidate} zu validieren, {returned} zurückgegeben)"
+  },
+  "validationBulkErrorBody": {
+    "defaultMessage": "{completed} von {total} Datensätzen validiert. {message}"
+  },
+  "validationBulkErrorTitle": {
+    "defaultMessage": "Validierung unterbrochen"
+  },
+  "validationBulkSuccessBody": {
+    "defaultMessage": "{count} Datensätze validiert."
+  },
+  "validationBulkSuccessTitle": {
+    "defaultMessage": "Validierung abgeschlossen"
+  },
+  "validationCancel": {
+    "defaultMessage": "Abbrechen"
+  },
+  "validationClose": {
+    "defaultMessage": "Schliessen"
+  },
+  "validationComment": {
+    "defaultMessage": "Kommentar zur Validierung"
+  },
+  "validationConfigureTitle": {
+    "defaultMessage": "Validierung"
+  },
+  "validationCurrentState": {
+    "defaultMessage": "Stand: {state}"
+  },
+  "validationInactiveHint": {
+    "defaultMessage": "Im Projekt ausgeschaltet. Neue Einträge werden trotzdem vorgemerkt, bis du das hier ausschaltest."
+  },
+  "validationLastDecision": {
+    "defaultMessage": "Letzte Entscheidung: {date} von {user}"
+  },
+  "validationLevel": {
+    "defaultMessage": "Stufe {level}: {name}"
+  },
+  "validationNotIncluded": {
+    "defaultMessage": "Nicht in Validierung"
+  },
+  "validationObservationsEnabled": {
+    "defaultMessage": "Beobachtungen im Projekt validieren"
+  },
+  "validationReopen": {
+    "defaultMessage": "Erneut zur Validierung vorlegen"
+  },
+  "validationReturn": {
+    "defaultMessage": "Zurückgeben"
+  },
+  "validationReturnComment": {
+    "defaultMessage": "Was muss geändert werden?"
+  },
+  "validationReturned": {
+    "defaultMessage": "Zurückgegeben"
+  },
+  "validationReturnedCount": {
+    "defaultMessage": "{count} zurückgegeben"
+  },
+  "validationSaveReturn": {
+    "defaultMessage": "Zurückgeben"
+  },
+  "validationScopeHelp": {
+    "defaultMessage": "Wähle ganze Tabellen oder einzelne Ansichten, so wie das Projekt sie verwendet. Nur neue oder neu passende Einträge werden zur Validierung vorgemerkt."
+  },
+  "validationSettings": {
+    "defaultMessage": "Validierung konfigurieren"
+  },
+  "validationState": {
+    "defaultMessage": "Validierungsstand"
+  },
+  "validationSubmitAgain": {
+    "defaultMessage": "Erneut einreichen"
+  },
+  "validationTitle": {
+    "defaultMessage": "Validierung"
+  },
+  "validationToValidate": {
+    "defaultMessage": "Zu validieren"
+  },
+  "validationToValidateCount": {
+    "defaultMessage": "{count} zu validieren"
+  },
+  "validationValidate": {
+    "defaultMessage": "Validieren"
+  },
+  "validationValidated": {
+    "defaultMessage": "Validiert"
+  },
+  "validationView": {
+    "defaultMessage": "Ansicht: {name}"
   },
   "vdqfwK": {
     "defaultMessage": "Widget für Feld"

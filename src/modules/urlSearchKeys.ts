@@ -18,6 +18,7 @@ const retainedKeys = new Set([
   'layers',
   'mapOverview',
   'designing',
+  'observationValidation',
   'qcsRunLabel',
   'qcsRunOnlyWithResults',
   'rootQcsRunLabel',

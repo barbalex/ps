@@ -88,7 +88,74 @@ SET search_path = public, pg_temp AS $$
   )
 $$;
 
--- ─── Shared helper: is this an ElectricSQL sync write? ───────────────────────
+-- These probes also serve the UPDATE policies. They only answer for the
+-- signed-in user. An appointment never supplies a missing read role.
+CREATE OR REPLACE FUNCTION user_can_configure_validation(p_project_id uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = public, pg_temp AS $$
+  SELECT EXISTS (
+    SELECT FROM project_users pu JOIN project_roles pr USING (project_id, project_user_id)
+    WHERE pu.project_id = p_project_id AND (pu.is_validator OR pr.role >= 'design')
+      AND pu.project_user_id IN (SELECT project_user_id FROM user_project_user_ids(get_jwt_user_id()))
+  )
+$$;
+
+CREATE OR REPLACE FUNCTION user_can_validate_place(p_place_id uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = public, pg_temp AS $$
+  SELECT user_can_manage_place_roles(p_place_id, get_jwt_user_id()) OR EXISTS (
+    SELECT FROM places p JOIN subprojects s USING (subproject_id)
+    JOIN project_users pu USING (project_id)
+    JOIN project_roles pr USING (project_id, project_user_id)
+    JOIN subproject_roles sr USING (subproject_id, project_user_id)
+    JOIN place_roles plr USING (place_id, project_user_id)
+    WHERE p.place_id = p_place_id AND pu.is_validator
+      AND pu.project_user_id IN (SELECT project_user_id FROM user_project_user_ids(get_jwt_user_id()))
+  )
+$$;
+
+CREATE OR REPLACE FUNCTION user_can_validate_observation(p_import_id uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = public, pg_temp AS $$
+  SELECT EXISTS (
+    SELECT FROM observation_imports oi JOIN subprojects s USING (subproject_id)
+    JOIN project_users pu USING (project_id)
+    JOIN project_roles pr USING (project_id, project_user_id)
+    JOIN subproject_roles sr USING (subproject_id, project_user_id)
+    WHERE oi.observation_import_id = p_import_id
+      AND (pu.is_validator OR sr.role >= 'write-all' OR pr.role >= 'write-all')
+      AND pu.project_user_id IN (SELECT project_user_id FROM user_project_user_ids(get_jwt_user_id()))
+  )
+$$;
+
+-- Compare typed records, not JSON: a nested PostGIS geometry need not be
+-- serialized. A new column is protected without having to list it here.
+CREATE OR REPLACE FUNCTION validation_only_update(p_old anyelement, p_new anyelement, p_table text)
+RETURNS boolean LANGUAGE plpgsql AS $$
+DECLARE
+  expected record := p_old;
+BEGIN
+  IF p_table = 'projects' THEN
+    expected.validate_observations := p_new.validate_observations;
+  ELSIF p_table = 'place_levels' THEN
+    expected.validate_places := p_new.validate_places;
+    expected.validate_checks := p_new.validate_checks;
+    expected.validate_actions := p_new.validate_actions;
+    expected.validate_table_views := p_new.validate_table_views;
+  ELSE
+    expected.validation_state := p_new.validation_state;
+    expected.validation_comment := p_new.validation_comment;
+    expected.validation_by := p_new.validation_by;
+    expected.validation_at := p_new.validation_at;
+  END IF;
+  -- The generated label is not available yet in a BEFORE trigger. On
+  -- places the label is not generated and must be compared like other data.
+  IF p_table IN ('place_levels', 'checks', 'actions') THEN expected.label := p_new.label; END IF;
+  expected.updated_at := p_new.updated_at;
+  expected.updated_by := p_new.updated_by;
+  RETURN expected IS NOT DISTINCT FROM p_new;
+END
+$$;
 
 CREATE OR REPLACE FUNCTION is_electric_sync()
 RETURNS boolean LANGUAGE sql STABLE AS $$
@@ -134,6 +201,13 @@ BEGIN
   END IF;
 
   IF NOT user_can_write_project(OLD.project_id, v_user_id) THEN
+    IF TG_OP = 'UPDATE' THEN
+      IF user_can_configure_validation(OLD.project_id) AND validation_only_update(OLD, NEW, TG_TABLE_NAME) THEN
+        NEW.updated_by := OLD.updated_by;
+        NEW.updated_at := OLD.updated_at;
+        RETURN NEW;
+      END IF;
+    END IF;
     RAISE EXCEPTION 'Insufficient permissions: writer or higher role required on this project'
       USING ERRCODE = '42501',
             DETAIL  = format('table=projects operation=%s project_id=%s', TG_OP, OLD.project_id),
@@ -144,6 +218,10 @@ BEGIN
     AND NOT user_can_design_project(OLD.project_id, v_user_id) THEN
     RAISE EXCEPTION 'Insufficient permissions: designer or owner role required to change the project area'
       USING ERRCODE = '42501';
+  END IF;
+  IF TG_OP = 'UPDATE' AND NEW.validate_observations IS DISTINCT FROM OLD.validate_observations
+     AND NOT user_can_configure_validation(OLD.project_id) THEN
+    RAISE EXCEPTION 'Insufficient permissions to configure observation validation' USING ERRCODE = '42501';
   END IF;
 
   RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
@@ -224,10 +302,27 @@ BEGIN
   END IF;
 
   IF v_project_id IS NOT NULL AND NOT user_can_write_project(v_project_id, v_user_id) THEN
+    IF TG_TABLE_NAME = 'place_levels' AND TG_OP = 'UPDATE' THEN
+      IF user_can_configure_validation(OLD.project_id) AND validation_only_update(OLD, NEW, TG_TABLE_NAME) THEN
+        NEW.updated_by := OLD.updated_by;
+        NEW.updated_at := OLD.updated_at;
+        RETURN NEW;
+      END IF;
+    END IF;
     RAISE EXCEPTION 'Insufficient permissions: writer or higher role required on this project'
       USING ERRCODE = '42501',
             DETAIL  = format('table=%s operation=%s project_id=%s', TG_TABLE_NAME, TG_OP, v_project_id),
             HINT    = 'Contact the project owner to gain write access';
+  END IF;
+
+  IF TG_TABLE_NAME = 'place_levels' THEN
+    IF ((TG_OP = 'INSERT' AND (NEW.validate_places OR NEW.validate_checks OR NEW.validate_actions OR NEW.validate_table_views <> '{}'))
+        OR (TG_OP = 'UPDATE' AND (NEW.validate_places, NEW.validate_checks, NEW.validate_actions, NEW.validate_table_views)
+            IS DISTINCT FROM (OLD.validate_places, OLD.validate_checks, OLD.validate_actions, OLD.validate_table_views)))
+       AND NOT user_can_configure_validation(v_project_id) THEN
+      RAISE EXCEPTION 'Insufficient permissions: validator, designer or owner required to configure validation'
+        USING ERRCODE = '42501';
+    END IF;
   END IF;
 
   RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
@@ -287,7 +382,40 @@ BEGIN
 
   v_place_id := CASE WHEN TG_OP = 'DELETE' THEN OLD.place_id ELSE NEW.place_id END;
 
+  IF TG_TABLE_NAME = 'observations' THEN
+    -- Unassigned observations have no place. Their import always supplies
+    -- the subproject; a review-only update cannot reassign the observation.
+    IF TG_OP <> 'INSERT' THEN
+      IF NOT user_can_write_subproject((SELECT subproject_id FROM observation_imports
+           WHERE observation_import_id = OLD.observation_import_id), v_user_id)
+         OR (OLD.place_id IS NOT NULL AND NOT user_can_write_place(OLD.place_id, v_user_id)) THEN
+        IF TG_OP = 'UPDATE' AND user_can_validate_observation(OLD.observation_import_id) THEN
+          IF validation_only_update(OLD, NEW, TG_TABLE_NAME) THEN
+            NEW.updated_by := OLD.updated_by;
+            NEW.updated_at := OLD.updated_at;
+            RETURN NEW;
+          END IF;
+        END IF;
+        RAISE EXCEPTION 'Insufficient permissions to edit this observation' USING ERRCODE = '42501';
+      END IF;
+    END IF;
+    IF TG_OP <> 'DELETE' AND NOT user_can_write_subproject((SELECT subproject_id FROM observation_imports
+         WHERE observation_import_id = NEW.observation_import_id), v_user_id) THEN
+      RAISE EXCEPTION 'Insufficient permissions on the observation import' USING ERRCODE = '42501';
+    END IF;
+  END IF;
+  IF TG_OP = 'UPDATE' AND TG_TABLE_NAME IN ('actions', 'checks')
+     AND NEW.place_id IS DISTINCT FROM OLD.place_id AND NOT user_can_write_place(OLD.place_id, v_user_id) THEN
+    RAISE EXCEPTION 'Insufficient permissions on source place' USING ERRCODE = '42501';
+  END IF;
   IF v_place_id IS NOT NULL AND NOT user_can_write_place(v_place_id, v_user_id) THEN
+    IF TG_OP = 'UPDATE' AND TG_TABLE_NAME IN ('actions', 'checks') THEN
+      IF user_can_validate_place(OLD.place_id) AND validation_only_update(OLD, NEW, TG_TABLE_NAME) THEN
+        NEW.updated_by := OLD.updated_by;
+        NEW.updated_at := OLD.updated_at;
+        RETURN NEW;
+      END IF;
+    END IF;
     RAISE EXCEPTION 'Insufficient permissions: writer or higher role required on this place'
       USING ERRCODE = '42501',
             DETAIL  = format('table=%s operation=%s place_id=%s', TG_TABLE_NAME, TG_OP, v_place_id),
@@ -327,7 +455,18 @@ BEGIN
     WHERE p.place_id = CASE WHEN TG_OP = 'DELETE' THEN OLD.parent_id ELSE NEW.parent_id END;
   END IF;
 
+  IF TG_OP = 'UPDATE' AND NEW.subproject_id IS DISTINCT FROM OLD.subproject_id
+     AND NOT user_can_write_subproject(OLD.subproject_id, v_user_id) THEN
+    RAISE EXCEPTION 'Insufficient permissions on source subproject' USING ERRCODE = '42501';
+  END IF;
   IF v_subproject_id IS NOT NULL AND NOT user_can_write_subproject(v_subproject_id, v_user_id) THEN
+    IF TG_OP = 'UPDATE' THEN
+      IF user_can_validate_place(OLD.place_id) AND validation_only_update(OLD, NEW, TG_TABLE_NAME) THEN
+        NEW.updated_by := OLD.updated_by;
+        NEW.updated_at := OLD.updated_at;
+        RETURN NEW;
+      END IF;
+    END IF;
     RAISE EXCEPTION 'Insufficient permissions: writer or higher role required on this subproject'
       USING ERRCODE = '42501',
             DETAIL  = format('table=places operation=%s subproject_id=%s', TG_OP, v_subproject_id),
@@ -359,6 +498,10 @@ BEGIN
 
   v_project_id := CASE WHEN TG_OP = 'DELETE' THEN OLD.project_id ELSE NEW.project_id END;
 
+  IF TG_OP = 'UPDATE' AND NEW.project_id IS DISTINCT FROM OLD.project_id
+     AND NOT user_can_manage_project_roles(OLD.project_id, v_user_id) THEN
+    RAISE EXCEPTION 'Insufficient permissions on source project' USING ERRCODE = '42501';
+  END IF;
   IF v_project_id IS NOT NULL AND NOT user_can_manage_project_roles(v_project_id, v_user_id) THEN
     RAISE EXCEPTION 'Insufficient permissions: designer or owner role required to manage project members'
       USING ERRCODE = '42501',

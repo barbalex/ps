@@ -1,6 +1,10 @@
 import { useLayoutEffect, useRef } from 'react'
 
 import { Label } from './Label.tsx'
+import type {
+  ValidationCounts,
+  ValidationMark,
+} from '../../../../modules/validationAccess.ts'
 
 import './style.css'
 
@@ -16,6 +20,8 @@ type NavData = {
   id?: string
   // can be an element (e.g. observations' Absenz badge next to the label)
   label?: React.ReactNode
+  validationMark?: ValidationMark
+  validationCounts?: ValidationCounts
   labelShort?: string
   ownUrl?: string
 }

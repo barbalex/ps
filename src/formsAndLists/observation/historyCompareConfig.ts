@@ -8,6 +8,10 @@ export const excludedDisplayFields = new Set([
 ])
 
 export const excludedRestoreFields = new Set([
+  'validation_state',
+  'validation_comment',
+  'validation_by',
+  'validation_at',
   'observation_id',
   'observation_import_id',
   'id_in_source',

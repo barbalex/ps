@@ -5,10 +5,12 @@ import { isEqual } from 'es-toolkit'
 import { useIntl } from 'react-intl'
 
 import { useUrlFilter } from './useUrlFilter.ts'
+import { type ValidationMark } from './validationAccess.ts'
 import { filterStringFromFilter } from './filterStringFromFilter.ts'
 import { useProjectAreaFilter } from './useProjectAreaFilter.ts'
 import { andFilters } from './projectAreaFilter.ts'
 import { buildNavLabel } from './buildNavLabel.ts'
+import { usePlaceValidationCounts } from './usePlaceValidationCounts.ts'
 import { viewListQuery } from './tableViewRowOrder.ts'
 import { treeOpenNodesSetAtom, languageAtom } from '../store.ts'
 import type { TableRowFilter } from '../store.ts'
@@ -41,6 +43,7 @@ type ViewData = {
 type NavData = {
   id: string
   label: string
+  validation_mark?: ValidationMark
   count_unfiltered?: number
   count_filtered?: number
 }[]
@@ -92,10 +95,22 @@ export const useTableChecksNavData = ({
   )
   const isFiltered = !!filterString
 
-  const { sql, params } = viewListQuery('checks', view, placeId2 ?? placeId, isOpen, viewFilterString, filterString)
+  const { sql, params } = viewListQuery(
+    'checks',
+    view,
+    placeId2 ?? placeId,
+    isOpen,
+    viewFilterString,
+    filterString,
+  )
   const res = useLiveQuery<NavData[number]>(sql, params)
 
   const loading = res === undefined
+  const validationCounts = usePlaceValidationCounts(
+    'checks',
+    placeId2 ?? placeId,
+    viewFilterString,
+  )
 
   const navs: NavData = res?.rows.filter((row) => row.id) ?? []
   const countUnfiltered = res?.rows[0]?.count_unfiltered ?? 0
@@ -129,6 +144,7 @@ export const useTableChecksNavData = ({
       countUnfiltered,
       namePlural,
     }),
+    validationCounts,
     namePlural,
     nameSingular,
     navs,

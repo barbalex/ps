@@ -42,10 +42,13 @@ export type SubprojectCountKey =
   | 'subproject_roles'
   | 'charts_own'
   | 'files'
+  | 'validations_to_validate'
+  | 'validations_returned'
 
 export type NavProjectRow = {
   project_id: string
   has_project_area: boolean
+  validate_observations: boolean
   label: string | null
   type: string | null
   places_order_by: unknown

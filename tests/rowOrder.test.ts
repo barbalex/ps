@@ -18,8 +18,10 @@ const field = "number%'$1\\"
 
 beforeAll(async () => {
   await db.exec(`CREATE TABLE places (place_id int, label text, name text, data jsonb);
-    CREATE TABLE checks (check_id int, place_id text, date date, label text, data jsonb);
-    CREATE TABLE actions (action_id int, place_id text, date date, label text, data jsonb);
+    CREATE SCHEMA ps_validation;
+    CREATE TABLE ps_validation.records (row_id int, table_name text, validation_state text);
+    CREATE TABLE checks (check_id int, place_id text, date date, label text, data jsonb, validation_state text DEFAULT NULL);
+    CREATE TABLE actions (action_id int, place_id text, date date, label text, data jsonb, validation_state text DEFAULT NULL);
     CREATE FUNCTION ps_label_from_recipe(jsonb, jsonb) RETURNS text LANGUAGE sql IMMUTABLE AS
       'SELECT $2->''data''->>($1->>0)'`)
   for (const [id, label, name, nr] of [

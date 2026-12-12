@@ -2,6 +2,8 @@
 
 Als Eigentümer oder Designer eines Projekts legst du fest, wo neue Mitglieder auf der Karte starten und welche Daten sie lesen oder bearbeiten dürfen. Das sind zwei verschiedene Dinge: **Die Kartenvorlage bestimmt die Startansicht, die Rollen bestimmen den Zugriff.** Kläre zuerst die E-Mail-Adresse für die Anmeldung und die erste Aufgabe. Zum Beispiel: «Kontrollen im Teilprojekt Nord erfassen, aber nicht in unseren anderen Teilprojekten.»
 
+Soll das Mitglied Datensätze prüfen, gib ihm zuerst Zugriff auf die benötigten Daten und schalte dann **Validator/in** beim Projektmitglied ein. Das erteilt keine Schreibrechte und schaltet die [Validierung](/docs/validation) nicht ein. Beim ersten Validator kannst du die zu prüfenden Tabellen oder Ansichten wählen, Beobachtungen einschliessen oder die Einrichtung auf später verschieben.
+
 ## 1. Die Karte vorbereiten, bevor du jemanden hinzufügst
 
 Öffne das Projekt, schalte mit dem Stift den Entwurfsmodus ein und öffne die Karte. Wähle die Hintergrundkarte, die sichtbaren Ebenen und ihre Reihenfolge. Setze bei Bedarf die Filter für Teilprojekte und Projektgebiet. Verschiebe und zoome die Karte auf das erste Arbeitsgebiet. Speichere die Ansicht online unter **Ebenen → Kartenvorlage → Aktuelle Karte als Projektvorlage speichern**.
