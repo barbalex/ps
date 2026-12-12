@@ -6,6 +6,12 @@ import { FormHeader } from '../../components/FormHeader/index.tsx'
 import { JsonbOrFormDesign } from '../../components/shared/FormDesign/index.tsx'
 import { WithFormDesign } from '../../components/shared/FormDesign/WithFormDesign.tsx'
 import { Loading } from '../../components/shared/Loading.tsx'
+import { ValidationPanel } from '../../components/shared/ValidationPanel.tsx'
+import {
+  useMayValidatePlace,
+  useValidationEnabled,
+} from '../../modules/useMayValidatePlace.ts'
+import type Places from '../../models/public/Places.ts'
 import { NotFound } from '../../components/NotFound.tsx'
 import { languageAtom } from '../../store.ts'
 
@@ -18,7 +24,7 @@ import '../../form.css'
  * row itself.
  */
 export const PlaceTableView = () => {
-  const { placeId, placeId2, tableViewId } = useParams({
+  const { projectId, placeId, placeId2, tableViewId } = useParams({
     strict: false,
   })
   const [language] = useAtom(languageAtom)
@@ -41,8 +47,27 @@ export const PlaceTableView = () => {
   const view = resView?.rows?.[0]
   const fieldIds = view?.sorted_field_ids ?? undefined
 
-  const res = useLiveQuery<{ data: Record<string, unknown> | null }>(
-    `SELECT data FROM places WHERE place_id = $1`,
+  const id = placeId2 ?? placeId
+  const enabled = useValidationEnabled(
+    'places',
+    id ?? null,
+    projectId,
+    placeId2 ? 2 : 1,
+    tableViewId,
+  )
+  const mayValidate = useMayValidatePlace(id)
+  const res = useLiveQuery<
+    Pick<
+      Places,
+      | 'place_id'
+      | 'subproject_id'
+      | 'validation_state'
+      | 'validation_by'
+      | 'validation_at'
+      | 'validation_comment'
+    > & { data: Record<string, unknown> | null }
+  >(
+    `SELECT place_id, subproject_id, validation_state, validation_by, validation_at, validation_comment, data FROM places WHERE place_id = $1`,
     [placeId2 ?? placeId],
   )
   const row = res?.rows?.[0]
@@ -76,20 +101,29 @@ export const PlaceTableView = () => {
             table="Ort"
             id={placeId2 ?? placeId}
           />
-        : <WithFormDesign
-            table="places"
-            idField="place_id"
-            id={(placeId2 ?? placeId)!}
-            data={row.data ?? {}}
-          >
-            <JsonbOrFormDesign
+        : <>
+            <ValidationPanel
+              key={id}
+              row={row}
+              table="places"
+              enabled={enabled}
+              mayValidate={mayValidate}
+            />
+            <WithFormDesign
               table="places"
               idField="place_id"
               id={(placeId2 ?? placeId)!}
               data={row.data ?? {}}
-              fieldIds={fieldIds}
-            />
-          </WithFormDesign>
+            >
+              <JsonbOrFormDesign
+                table="places"
+                idField="place_id"
+                id={(placeId2 ?? placeId)!}
+                data={row.data ?? {}}
+                fieldIds={fieldIds}
+              />
+            </WithFormDesign>
+          </>
         }
       </div>
     </div>

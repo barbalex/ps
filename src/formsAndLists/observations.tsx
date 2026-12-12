@@ -4,6 +4,8 @@
 
 import { useRef } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
+import { Select } from '@fluentui/react-components'
+import { useIntl } from 'react-intl'
 
 import { ListHeader } from '../components/ListHeader.tsx'
 import { Row } from '../components/shared/Row.tsx'
@@ -35,7 +37,15 @@ export const Observations = ({
   isToAssess = false,
   isNotToAssign = false,
 }: Props) => {
-  const { loading, navData, isFiltered } = useObservationsNavData({
+  const { formatMessage } = useIntl()
+  const {
+    loading,
+    navData,
+    isFiltered,
+    validationEnabled,
+    validationFilter,
+    setValidationFilter,
+  } = useObservationsNavData({
     projectId,
     subprojectId,
     placeId,
@@ -67,16 +77,55 @@ export const Observations = ({
         label={label}
         nameSingular={nameSingular}
         menus={
-          isToAssess || isNotToAssign ? (
-            <FilterButton isFiltered={isFiltered} />
-          ) : undefined
+          <>
+            {validationEnabled && (
+              <Select
+                aria-label={formatMessage({
+                  id: 'validationState',
+                  defaultMessage: 'Validierungsstand',
+                })}
+                value={validationFilter ?? ''}
+                onChange={(e) => void setValidationFilter(e.target.value)}
+              >
+                <option value="">
+                  {formatMessage({
+                    id: 'validationAllStates',
+                    defaultMessage: 'Alle Validierungsstände',
+                  })}
+                </option>
+                <option value="to_validate">
+                  {formatMessage({
+                    id: 'validationToValidate',
+                    defaultMessage: 'Zu validieren',
+                  })}
+                </option>
+                <option value="validated">
+                  {formatMessage({
+                    id: 'validationValidated',
+                    defaultMessage: 'Validiert',
+                  })}
+                </option>
+                <option value="returned">
+                  {formatMessage({
+                    id: 'validationReturned',
+                    defaultMessage: 'Zurückgegeben',
+                  })}
+                </option>
+              </Select>
+            )}
+            {(isToAssess || isNotToAssign) && (
+              <FilterButton isFiltered={isFiltered} />
+            )}
+          </>
         }
       />
-      <div className="list-container" ref={scrollRef}>
-        {loading ? (
+      <div
+        className="list-container"
+        ref={scrollRef}
+      >
+        {loading ?
           <Loading />
-        ) : (
-          <div
+        : <div
             style={{
               height: virtualizer.getTotalSize(),
               position: 'relative',
@@ -84,7 +133,12 @@ export const Observations = ({
             }}
           >
             {virtualRows.map((virtualRow) => {
-              const { id, label: rowLabel, is_absenz } = navs[virtualRow.index]
+              const {
+                id,
+                label: rowLabel,
+                is_absenz,
+                validation_mark,
+              } = navs[virtualRow.index]
               return (
                 <div
                   key={id}
@@ -105,13 +159,14 @@ export const Observations = ({
                         </span>
                       : (rowLabel ?? id)
                     }
+                    validationMark={validation_mark}
                     to={id}
                   />
                 </div>
               )
             })}
           </div>
-        )}
+        }
       </div>
     </div>
   )

@@ -47,7 +47,8 @@
 <li>Choice of default units from self-defined lists</li>
 <li>Selection of ready-made charts, ability to build custom ones</li>
 <li>Ability to build custom reports at project and sub-project level, incorporating charts</li>
-<li>Selection of ready-made <a href="/docs/quality-controls" target="_blank">quality controls</a> and <a href="/docs/exports" target="_blank">exports</a>, ability to build custom ones. Writing your own queries requires SQL knowledge. Quality controls flag suspicious records; they are not an approval workflow that blocks data entry.</li>
+<li>Selection of ready-made <a href="/docs/quality-controls" target="_blank">quality controls</a> and <a href="/docs/exports" target="_blank">exports</a>, ability to build custom ones. Writing your own queries requires SQL knowledge. Quality controls flag suspicious records; optional <a href="/docs/validation" target="_blank">validation</a> records a review decision. Neither blocks data entry.</li>
+<li>In the project header, <strong>Configure validation</strong> lets designers, owners and appointed validators choose whole tables or selected views per place level, plus observations for the project. Nothing is enabled by default.</li>
 <li>Available in 4 languages: German, French, Italian, English</li>
 </ul>
 <h3>Maps and data exchange</h3>
@@ -73,7 +74,7 @@
 <ul>
 <li>A specialised input tool, a multi-step field survey or a form that the existing layout components cannot express</li>
 <li>A client-specific scoring method or calculations involving several records</li>
-<li>A submission and approval workflow with mandatory review steps or notifications</li>
+<li>A mandatory submission and approval workflow with notifications or steps that block further work</li>
 <li>Automated exchange with another organisation&#39;s system</li>
 </ul>
 <p>The proposed approach is to check the existing configuration first, then add reusable functionality to the common application where it would help other projects too. Genuinely project-specific behaviour could be implemented as a small code extension, keeping the common data model, permissions and synchronisation.</p>

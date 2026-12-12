@@ -8,7 +8,12 @@ import { useIntl } from 'react-intl'
 
 import { MapInfoNavigation } from '../../modules/mapInfoFormContext.ts'
 import { isDesktopViewAtom } from '../../store.ts'
+import type {
+  ValidationCounts,
+  ValidationMark,
+} from '../../modules/validationAccess.ts'
 import { TooltipButton } from './TooltipButton.tsx'
+import { ValidationMarks } from './ValidationMarks.tsx'
 import styles from './Row.module.css'
 
 // Desktop-only controls, each in its own column of the row (a desktop has no
@@ -67,6 +72,8 @@ type Props = {
   onSelect?: (shiftKey: boolean) => void
   isSelectionDeleting?: boolean
   isActive?: boolean
+  validationMark?: ValidationMark
+  validationCounts?: ValidationCounts
 }
 
 export const Row = ({
@@ -81,6 +88,8 @@ export const Row = ({
   onSelect,
   isSelectionDeleting = false,
   isActive = false,
+  validationMark,
+  validationCounts,
 }: Props) => {
   const navigate = useNavigate()
   const mapForm = useContext(MapInfoNavigation)
@@ -222,6 +231,10 @@ export const Row = ({
           } : undefined}
         >
           {label}
+          <ValidationMarks
+            mark={validationMark}
+            counts={validationCounts}
+          />
         </div>
         {onDelete && <Bin onDelete={triggerDelete} />}
       </div>

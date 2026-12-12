@@ -42,6 +42,8 @@ export const Registrar = ({ type, params, nav, level }: Props) => {
         to: navData.ownUrl,
         childrenCount: navData.navs?.length ?? 0,
         siblingType: navData.siblingType,
+        validationMark: navData.validationMark,
+        validationCounts: navData.validationCounts,
         children: config.children?.({ params, nav, navData, level }),
         // kept on the registered row so the tree can keep this registrar
         // mounted while the row is open: the first registration happens

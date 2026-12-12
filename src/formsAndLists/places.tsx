@@ -11,6 +11,7 @@ import { ListRecordImport } from '../components/shared/ListRecordImport.tsx'
 import { Loading } from '../components/shared/Loading.tsx'
 import { usePlacesNavData } from '../modules/usePlacesNavData.ts'
 import { useRowSelection } from '../modules/useRowSelection.ts'
+import type { ValidationMark } from '../modules/validationAccess.ts'
 
 import '../form.css'
 
@@ -24,6 +25,7 @@ type Props = {
 type NavDataOpen = {
   id: string
   label: string | null
+  validation_mark?: ValidationMark
 }[]
 
 export const Places = ({ from }: Props) => {
@@ -87,11 +89,12 @@ export const Places = ({ from }: Props) => {
       <div className="list-container">
         {loading ?
           <Loading />
-        : (navs as NavDataOpen).map(({ id, label }) => (
+        : (navs as NavDataOpen).map(({ id, label, validation_mark }) => (
             <Row
               key={id}
               to={id}
               label={label ?? id}
+              validationMark={validation_mark}
               onDelete={() =>
                 requestDelete({ table: 'places', rowIdName: 'place_id', rowId: id })
               }

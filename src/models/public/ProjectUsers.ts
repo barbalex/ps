@@ -29,6 +29,8 @@ export default interface ProjectUsers {
   updated_at: Date;
 
   updated_by: string | null;
+
+  is_validator: boolean;
 }
 
 /**
@@ -57,6 +59,9 @@ export interface ProjectUsersInitializer {
   updated_at?: Date;
 
   updated_by?: string | null;
+
+  /** Default value: false */
+  is_validator?: boolean;
 }
 
 /**
@@ -82,4 +87,6 @@ export interface ProjectUsersMutator {
   updated_at?: Date;
 
   updated_by?: string | null;
+
+  is_validator?: boolean;
 }

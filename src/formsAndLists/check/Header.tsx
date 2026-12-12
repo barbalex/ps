@@ -22,7 +22,7 @@ export const Header = ({
   autoFocusRef?: React.RefObject<HTMLInputElement | null>
   from: string
   allInline?: boolean
-}) =>  {
+}) => {
   // works for plain checks and for checks of a filtered view
   const isForm = from.endsWith('/checks/$checkId_/check')
   const { formatMessage, locale } = useIntl()
@@ -33,15 +33,14 @@ export const Header = ({
 
   // names of the filtered view this check belongs to (if any)
   const resTableView = useLiveQuery(
-    tableViewId
-      ? `SELECT name_singular_de, name_singular_en, name_singular_fr, name_singular_it, filter, label_recipe, label_by, order_by FROM table_views WHERE table_view_id = $1`
-      : `SELECT 1 WHERE false`,
+    tableViewId ?
+      `SELECT name_singular_de, name_singular_en, name_singular_fr, name_singular_it, filter, label_recipe, label_by, order_by FROM table_views WHERE table_view_id = $1`
+    : `SELECT 1 WHERE false`,
     tableViewId ? [tableViewId] : [],
   )
   const lang = locale.split('-')[0]
   const tableView = resTableView?.rows?.[0] as
-    | Record<string, unknown>
-    | undefined
+    Record<string, unknown> | undefined
   const checkTitle =
     (tableViewId &&
       ((tableView?.[`name_singular_${lang}`] as string | null) ??
@@ -61,12 +60,18 @@ export const Header = ({
   }, [checkId])
 
   // the view's static filter narrows counts and sibling navigation
-  const viewFilterString = tableViewId
-    ? filterStringFromFilter((tableView?.filter ?? []) as TableRowFilter[])
+  const viewFilterString =
+    tableViewId ?
+      filterStringFromFilter((tableView?.filter ?? []) as TableRowFilter[])
     : ''
   const hasViewFilter = !!viewFilterString
   const siblings = () => {
-    const { sql, params } = viewSiblingQuery('checks', tableView, viewFilterString, (placeId2 ?? placeId)!)
+    const { sql, params } = viewSiblingQuery(
+      'checks',
+      tableView,
+      viewFilterString,
+      (placeId2 ?? placeId)!,
+    )
     return db.query<{ check_id: string }>(sql, params)
   }
 
@@ -85,7 +90,9 @@ export const Header = ({
       tableViewId,
     })
     if (!id) return
-    navigate({ to: siblingRecordPath(basePath, id, allInline ? undefined : 'check') })
+    navigate({
+      to: siblingRecordPath(basePath, id, allInline ? undefined : 'check'),
+    })
     autoFocusRef?.current?.focus()
   }
 
@@ -104,7 +111,13 @@ export const Header = ({
       const index = checks.findIndex((p) => p.check_id === checkIdRef.current)
       if (index < 0) return
       const sibling = checks[(index + len + direction) % len]
-      navigate({ to: siblingRecordPath(basePath, sibling.check_id, isForm && !allInline ? 'check' : undefined) })
+      navigate({
+        to: siblingRecordPath(
+          basePath,
+          sibling.check_id,
+          isForm && !allInline ? 'check' : undefined,
+        ),
+      })
     } catch (error) {
       console.error('Error navigating to sibling check:', error)
     }

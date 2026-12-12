@@ -2,6 +2,8 @@
 
 En tant que propriétaire ou designer, tu peux préparer la première vue de la carte et décider quelles données la personne pourra lire ou modifier. Ce sont deux choix distincts : **le modèle de carte fixe la vue de départ ; les rôles accordent les accès.** Demande à la personne avec quelle adresse e-mail elle se connectera et convenez d’une première tâche. Par exemple : « Saisir des contrôles dans le sous-projet Nord, mais pas dans nos autres sous-projets. »
 
+Si ce membre doit vérifier des fiches, donne-lui d’abord accès aux données nécessaires, puis désigne-le comme **validateur ou validatrice** dans sa fiche de membre du projet. Cela n’accorde aucun droit d’écriture et n’active pas la [validation](/docs/validation). À la première désignation, tu peux choisir les tables ou vues à vérifier, inclure les observations ou remettre la configuration à plus tard.
+
 ## 1. Prépare la carte avant d’ajouter la personne
 
 Ouvre le projet, active le mode conception avec le crayon et ouvre la carte. Choisis le fond, les couches visibles et leur ordre. Règle si nécessaire les filtres de sous-projets et de périmètre, puis cadre la carte sur la première zone de travail. En ligne, choisis **Couches → Modèle de carte → Enregistrer la carte actuelle comme modèle du projet**.

@@ -133,6 +133,14 @@ export default interface PlaceLevels {
   label_recipe: unknown | null;
 
   order_by: string | null;
+
+  validate_table_views: unknown;
+
+  validate_places: boolean;
+
+  validate_checks: boolean;
+
+  validate_actions: boolean;
 }
 
 /**
@@ -342,6 +350,18 @@ export interface PlaceLevelsInitializer {
   label_recipe?: unknown | null;
 
   order_by?: string | null;
+
+  /** Default value: '{}'::jsonb */
+  validate_table_views?: unknown;
+
+  /** Default value: false */
+  validate_places?: boolean;
+
+  /** Default value: false */
+  validate_checks?: boolean;
+
+  /** Default value: false */
+  validate_actions?: boolean;
 }
 
 /**
@@ -472,4 +492,12 @@ export interface PlaceLevelsMutator {
   label_recipe?: unknown | null;
 
   order_by?: string | null;
+
+  validate_table_views?: unknown;
+
+  validate_places?: boolean;
+
+  validate_checks?: boolean;
+
+  validate_actions?: boolean;
 }

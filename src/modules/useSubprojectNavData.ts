@@ -101,6 +101,13 @@ export const useSubprojectNavData = ({ projectId, subprojectId }: Props) => {
     'subproject_roles',
   )
   const files = rollups.subprojectCount(subprojectId, 'files')
+  const validationCounts = {
+    toValidate:
+      rollups.subprojectCount(subprojectId, 'validations_to_validate')?.count ??
+      0,
+    returned:
+      rollups.subprojectCount(subprojectId, 'validations_returned')?.count ?? 0,
+  }
   // own charts plus the project's chart templates for all subprojects
   const chartsCount =
     (rollups.subprojectCount(subprojectId, 'charts_own')?.count ?? 0) +
@@ -149,6 +156,7 @@ export const useSubprojectNavData = ({ projectId, subprojectId }: Props) => {
     urlPath,
     ownUrl,
     label,
+    validationCounts,
     notFound,
     navs: [
       { id: 'subproject', label: subprojectNameSingular },

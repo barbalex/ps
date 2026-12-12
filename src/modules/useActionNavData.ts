@@ -1,4 +1,5 @@
 import { useLiveQuery } from '@electric-sql/pglite-react'
+import { type ValidationMark, validationMarkSql } from './validationAccess.ts'
 import { useAtom, useAtomValue } from 'jotai'
 import { isEqual } from 'es-toolkit'
 import { useIntl } from 'react-intl'
@@ -18,6 +19,7 @@ type Props = {
 type NavData = {
   id: string
   label: string
+  validation_mark: ValidationMark
   action_quantities_count: number
   action_taxa_count: number
   files_count: number
@@ -43,6 +45,7 @@ export const useActionNavData = ({
       SELECT
         action_id AS id,
         label,
+        ${validationMarkSql('actions')} AS validation_mark,
         action_quantities_count.count AS action_quantities_count,
         action_taxa_count.count AS action_taxa_count,
         files_count.count AS files_count
@@ -106,6 +109,7 @@ export const useActionNavData = ({
     urlPath,
     ownUrl,
     label,
+    validationMark: nav?.validation_mark ?? null,
     notFound,
     navs: [
       ...(!allInline ?

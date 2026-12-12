@@ -57,6 +57,14 @@ export const docsMeta: DocMeta[] = [
     isTechnical: false,
   },
   {
+    id: 'validation',
+    label_de: 'Validierung',
+    label_en: 'Validation',
+    label_fr: 'Validation',
+    label_it: 'Validazione',
+    isTechnical: false,
+  },
+  {
     id: 'exports',
     label_de: 'Exporte',
     label_en: 'Exports',

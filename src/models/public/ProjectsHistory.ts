@@ -125,6 +125,8 @@ export default interface ProjectsHistory {
   geometry: unknown | null;
 
   places_label_recipe: unknown | null;
+
+  validate_observations: boolean;
 }
 
 /**
@@ -280,6 +282,9 @@ export interface ProjectsHistoryInitializer {
   geometry?: unknown | null;
 
   places_label_recipe?: unknown | null;
+
+  /** Default value: false */
+  validate_observations?: boolean;
 }
 
 /**
@@ -407,4 +412,6 @@ export interface ProjectsHistoryMutator {
   geometry?: unknown | null;
 
   places_label_recipe?: unknown | null;
+
+  validate_observations?: boolean;
 }

@@ -729,6 +729,10 @@ export const addOperationAtom = atom(
         opDraft.table,
         row,
         opDraft.operation,
+        opDraft.operation === 'update' ? {
+          ...(opDraft.column ? { [opDraft.column]: opDraft.newValue } : {}),
+          ...opDraft.draft,
+        } : undefined,
       )
       if (!allowed) {
         await revertOperationInPlace(db, operation)

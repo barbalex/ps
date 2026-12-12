@@ -10,6 +10,7 @@ import { isEqual } from 'es-toolkit'
 
 import { Node } from './Node.tsx'
 import { AbsenzBadge } from '../shared/AbsenzBadge.tsx'
+import { ValidationMarks } from '../shared/ValidationMarks.tsx'
 import { Editing } from './Project/Editing.tsx'
 import { ProjectAreaFilter } from '../shared/ProjectAreaFilter.tsx'
 import { Registrar } from './virtual/Registrar.tsx'
@@ -234,18 +235,26 @@ export const Tree = () => {
               style={{ transform: `translateY(${virtualRow.start}px)` }}
             >
               <Node
-                // absences get their badge at render time — nav labels stay
-                // plain strings (elements would defeat Registrar's
-                // deep-equal registration guard)
+                // absences and validation states get their badges at render
+                // time — nav labels stay plain strings (elements would
+                // defeat Registrar's deep-equal registration guard)
                 label={
-                  (registered.descriptor?.nav as { is_absenz?: boolean })
-                    ?.is_absenz ?
+                  (
+                    (registered.descriptor?.nav as { is_absenz?: boolean })
+                      ?.is_absenz ||
+                    registered.validationMark ||
+                    registered.validationCounts
+                  ) ?
                     createElement(
                       'span',
                       null,
                       registered.label,
-                      ' ',
-                      createElement(AbsenzBadge),
+                      (registered.descriptor?.nav as { is_absenz?: boolean })
+                        ?.is_absenz && [' ', createElement(AbsenzBadge)],
+                      createElement(ValidationMarks, {
+                        mark: registered.validationMark,
+                        counts: registered.validationCounts,
+                      }),
                     )
                   : registered.label
                 }

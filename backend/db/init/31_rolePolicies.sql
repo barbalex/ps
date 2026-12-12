@@ -342,6 +342,9 @@ $$;
 
 -- the probes the policies call
 REVOKE EXECUTE ON FUNCTION
+  user_can_configure_validation(uuid),
+  user_can_validate_place(uuid),
+  user_can_validate_observation(uuid),
   is_app_admin(),
   jwt_project_user_ids(),
   user_reads_project(uuid),
@@ -369,6 +372,9 @@ REVOKE EXECUTE ON FUNCTION
   user_can_manage_place_roles(uuid, uuid)
 FROM PUBLIC, web_anon;
 GRANT EXECUTE ON FUNCTION
+  user_can_configure_validation(uuid),
+  user_can_validate_place(uuid),
+  user_can_validate_observation(uuid),
   is_app_admin(),
   jwt_project_user_ids(),
   user_reads_project(uuid),
@@ -573,7 +579,14 @@ BEGIN
       EXECUTE format(
         'CREATE POLICY update_in_scope ON public.%I FOR UPDATE TO app_user
            USING (%s) WITH CHECK (%s)',
-        s.table_name, s.read_expr, s.write_expr);
+        s.table_name, s.read_expr, s.write_expr ||
+          -- The write triggers allow only the review fields to change through
+          -- this exception. No additional SELECT, INSERT or DELETE scope.
+          CASE WHEN s.table_name IN ('places', 'checks', 'actions')
+               THEN ' OR (user_reads_place(place_id) AND user_can_validate_place(place_id))'
+               WHEN s.table_name IN ('projects', 'place_levels') THEN ' OR user_can_configure_validation(project_id)'
+               WHEN s.table_name = 'observations' THEN format(' OR (%s AND user_can_validate_observation(observation_import_id))', s.read_expr)
+               ELSE '' END);
       -- without a WHERE the SELECT policy is not applied (verified): the
       -- read scope has to stand here too
       EXECUTE format(

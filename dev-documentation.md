@@ -812,7 +812,7 @@ All guarded with `WHEN (pg_trigger_depth() < 1)` and skipped when `electric.sync
 3. Role cascade (replaces items 7/9): setting a general role copies it into the lower `*_roles` tables; setting a `-specific` role removes lower rows; inserting a subproject/place copies roles from the parent scope. Symmetric because all role tables share the same shape.
 4. Label triggers: denormalize `email (role)` labels onto the `*_roles` rows from the directory, so list views don't join. Editing a person's email in the directory refreshes labels everywhere (replaces `users_*_label_trigger`).
 
-`07b_placeRoleInheritance.sql` handles the two place levels. A general population role grants the same role on its subpopulations; a newly created subpopulation inherits from its population, not directly from the subproject. Changing the population role to specific or removing it clears that member's child assignments. For an existing server, apply this file in one transaction before updating the frontend. It installs the triggers without changing existing grants. Review any missing historical assignments with the project owner before repairing them; do not replay all population grants, since doing so would overwrite deliberate child roles.
+`07b_placeRoleInheritance.sql` handles the two place levels. A general population role grants the same role on its subpopulations; a newly created subpopulation inherits from its population, not directly from the subproject. Changing the population role to specific or removing it clears that member's child assignments. For an existing server, apply this file in one transaction before updating the frontend. It installs the triggers without changing existing grants. Review any missing historical assignments with the project owner before repairing them; do not replay all population grants, since doing so would overwrite deliberate child roles. **Applied to production on 11 December 2026**, after a dump (`/root/ps-backup-20261211-2125-before-place-inheritance-and-map-templates.dump`) and a rehearsal on a restored copy in a scratch database of the server's own cluster (the data never left the server): a catalog snapshot of the triggers, functions and columns before and after showed exactly the intended changes, and production's end state was identical to the rehearsal's. No historical grants were repaired.
 
 ### Access resolution (login -> roles)
 
@@ -2178,7 +2178,7 @@ writing them.
 
 ## Project map templates
 
-Apply `backend/db/init/34_projectMapTemplates.sql` once on an existing backend before releasing the frontend (in one transaction; the script notifies PostgREST). There is no backfill. The insert of a `project_users` directory row snapshots the current template, including for an unclaimed invitation. Private tables in `map_preferences` are neither synced nor exposed by PostgREST. The authenticated RPCs check the caller’s project role; only designers/owners save. A member can acknowledge only their own starting view. An explicit load fetches the latest template instead. The applied view uses ordinary map URL state and a user/project-specific device fallback cleared at logout. It references presentation IDs, not copied styles, downloads or credentials. Shared links take priority over automatic initialization.
+Apply `backend/db/init/34_projectMapTemplates.sql` once on an existing backend before releasing the frontend (in one transaction; the script notifies PostgREST). There is no backfill. The insert of a `project_users` directory row snapshots the current template, including for an unclaimed invitation. Private tables in `map_preferences` are neither synced nor exposed by PostgREST. The authenticated RPCs check the caller’s project role; only designers/owners save. A member can acknowledge only their own starting view. An explicit load fetches the latest template instead. The applied view uses ordinary map URL state and a user/project-specific device fallback cleared at logout. It references presentation IDs, not copied styles, downloads or credentials. Shared links take priority over automatic initialization. Applied to production on 11 December 2026, together with `07b_placeRoleInheritance.sql` (same dump and rehearsal), before frontend 0.1.206.
 
 ## Conventions for adding a param
 
@@ -3060,6 +3060,31 @@ docker exec -i ps_db psql -X -v ON_ERROR_STOP=1 -1 -U postgres -d ps \
 
 `deploy-backend.sh` refuses to deploy a database without the policies and
 the event trigger. Undo is documented at the top of the file.
+
+### Optional row validation
+
+An appointment (`project_users.is_validator`) is not a role. Keep the read
+policies and shape predicates unchanged. A reader who is a validator gets an
+UPDATE exception for a decision on a readable record, or for the project's
+validation settings, **not** ordinary writes. `12_writePermissionTriggers.sql`
+checks the changed columns; `31_rolePolicies.sql` allows that update through
+the write policy. Queue decisions separately from field edits so they are
+authorized independently, including on replay after revocation.
+
+`35_rowValidation.sql` defines the scopes (whole tables and selected views
+per place level) and eligible records, including observations in their
+importing subproject. Enrollment, the browser's markers and the bulk button
+use those definitions. Selecting a scope does not backfill; sync applies
+the server's marker rather than treating downloaded rows as new records.
+
+On an **existing database**, with separate authorization for production,
+apply `35_rowValidation.sql`, `12_writePermissionTriggers.sql` and
+`31_rolePolicies.sql` in that order, in one transaction. Reload the
+PostgREST schema, then ship the auth service with the expanded shape column
+lists before shipping clients that request them. No reset or reseed is
+necessary. The schema and permission tests are in
+`tests/rowValidation.test.ts`; `e2e/row-validation.spec.ts` exercises a
+designer and an appointed reader through their separate browser sessions.
 
 ## Tests
 

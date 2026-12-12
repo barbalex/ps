@@ -5,6 +5,7 @@ import { useIntl } from 'react-intl'
 
 import { treeOpenNodesSetAtom, isDesigningAtom } from '../store.ts'
 import { useNavRollups } from './navRollupsContext.ts'
+import { type ValidationMark, validationMarkSql } from './validationAccess.ts'
 import { buildNavLabel } from './buildNavLabel.ts'
 
 type Props = {
@@ -19,6 +20,7 @@ type Props = {
 type NavData = {
   id: string
   label: string
+  validation_mark: ValidationMark
   check_quantities_count: number
   check_taxa_count: number
   files_count: number
@@ -44,6 +46,7 @@ export const useCheckNavData = ({
       SELECT
         check_id AS id,
         label,
+        ${validationMarkSql('checks')} AS validation_mark,
         check_quantities_count.count AS check_quantities_count,
         check_taxa_count.count AS check_taxa_count,
         files_count.count AS files_count
@@ -114,6 +117,7 @@ export const useCheckNavData = ({
     urlPath,
     ownUrl,
     label,
+    validationMark: nav?.validation_mark ?? null,
     notFound,
     navs: [
       ...(!allInline ?

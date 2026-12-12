@@ -29,6 +29,7 @@ export const firstRunSql: readonly string[] = [
   'placeRoleInheritance.sql',
   'labelRecipes.sql',
   'rowOrder.sql',
+  'rowValidation.sql',
   'projectAreaLayer.sql',
   'mapProviders.sql',
   'writeAccessHelpers.sql',
@@ -82,6 +83,7 @@ export const setupSchema = async (
   if (await hasSchema(db)) {
     await db.exec(readFileSync(join(sharedDir, 'sql', 'placeRoleInheritance.sql'), 'utf8'))
     await db.exec(readFileSync(join(sharedDir, 'sql', 'rowOrder.sql'), 'utf8'))
+    await db.exec(readFileSync(join(sharedDir, 'sql', 'rowValidation.sql'), 'utf8'))
     return 'exists'
   }
   for (const entry of firstRunSql) {

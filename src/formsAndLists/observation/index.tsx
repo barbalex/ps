@@ -1,10 +1,18 @@
 import { useRef, useState } from 'react'
-import { useParams, useNavigate, type RouteIds, type RegisteredRouter } from '@tanstack/react-router'
+import {
+  useParams,
+  useNavigate,
+  type RouteIds,
+  type RegisteredRouter,
+} from '@tanstack/react-router'
 import { usePGlite, useLiveQuery } from '@electric-sql/pglite-react'
 import { useSetAtom } from 'jotai'
 import { useIntl } from 'react-intl'
 
 import { SwitchField } from '../../components/shared/SwitchField.tsx'
+import { ValidationPanel } from '../../components/shared/ValidationPanel.tsx'
+import { useMayValidateObservation } from '../../modules/useMayValidatePlace.ts'
+import { useNavRollups } from '../../modules/navRollupsContext.ts'
 import { TextArea } from '../../components/shared/TextArea.tsx'
 import { getValueFromChange } from '../../modules/getValueFromChange.ts'
 import { observationFormRoute } from '../../modules/navigateToOwnForm.ts'
@@ -24,7 +32,10 @@ type Validation = {
   message: string
 }
 
-type ObservationRoute = Extract<RouteIds<RegisteredRouter['routeTree']>, `${string}/$observationId/`>
+type ObservationRoute = Extract<
+  RouteIds<RegisteredRouter['routeTree']>,
+  `${string}/$observationId/`
+>
 
 export const Observation = ({ from }: { from: ObservationRoute }) => {
   const { projectId, subprojectId, observationId } = useParams({ from })
@@ -37,11 +48,14 @@ export const Observation = ({ from }: { from: ObservationRoute }) => {
 
   const db = usePGlite()
 
-  const res = useLiveQuery(
+  const res = useLiveQuery<Observations>(
     `SELECT * FROM observations WHERE observation_id = $1`,
     [observationId],
   )
-  const row = res?.rows?.[0] as Observations | undefined
+  const row = res?.rows[0]
+  const mayValidate = useMayValidateObservation(observationId)
+  const validationEnabled =
+    useNavRollups().projectRow(projectId)?.validate_observations === true
 
   // console.log('Observation, row:', row)
 
@@ -59,7 +73,11 @@ export const Observation = ({ from }: { from: ObservationRoute }) => {
 
     // Issue: for not_to_assign, the value needs to be null instead of false
     // because querying for null or false with electric-sql does not work
-    const valueToUse = name === 'not_to_assign' ? (value ? true : null) : value
+    const valueToUse =
+      name === 'not_to_assign' ?
+        value ? true
+        : null
+      : value
     const data = { [name]: valueToUse }
     // ensure that the combinations of not-to-assign and place_id make sense
     if (name === 'not_to_assign' && value) {
@@ -99,12 +117,26 @@ export const Observation = ({ from }: { from: ObservationRoute }) => {
       prev: { ...row },
     })
     if (name === 'not_to_assign' || name === 'place_id') {
-      const placeId = name === 'place_id' && typeof value === 'string' && value ? value : null
-      const parentId = placeId ? (await db.query<{ parent_id: string | null }>(
-        `SELECT parent_id FROM places WHERE place_id = $1`, [placeId],
-      )).rows[0]?.parent_id : null
+      const placeId =
+        name === 'place_id' && typeof value === 'string' && value ? value : null
+      const parentId =
+        placeId ?
+          (
+            await db.query<{ parent_id: string | null }>(
+              `SELECT parent_id FROM places WHERE place_id = $1`,
+              [placeId],
+            )
+          ).rows[0]?.parent_id
+        : null
       await navigate({
-        ...observationFormRoute(projectId, subprojectId, observationId, placeId, parentId ?? null, name === 'not_to_assign' && !!value),
+        ...observationFormRoute(
+          projectId,
+          subprojectId,
+          observationId,
+          placeId,
+          parentId ?? null,
+          name === 'not_to_assign' && !!value,
+        ),
         search: true,
       })
     }
@@ -113,15 +145,30 @@ export const Observation = ({ from }: { from: ObservationRoute }) => {
   if (!res) return <Loading />
 
   if (!row) {
-    return <NotFound table="Observation" id={observationId} />
+    return (
+      <NotFound
+        table="Observation"
+        id={observationId}
+      />
+    )
   }
 
   // TODO:
   // - add place assigner
   return (
     <div className="form-outer-container">
-      <Header autoFocusRef={autoFocusRef} from={from} />
+      <Header
+        autoFocusRef={autoFocusRef}
+        from={from}
+      />
       <div className="form-container">
+        <ValidationPanel
+          key={observationId}
+          row={row}
+          table="observations"
+          enabled={validationEnabled}
+          mayValidate={mayValidate}
+        />
         <SwitchField
           label={formatMessage({
             id: 'obs0Nta',

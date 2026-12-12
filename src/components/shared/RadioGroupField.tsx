@@ -18,7 +18,7 @@ type Props = {
   autoFocus?: boolean
   disabled?: boolean
   replaceUnderscoreInLabel?: boolean
-  labelMap?: Record<string, string>
+  labelMap?: Record<string, string | React.ReactElement>
   layout?: 'vertical' | 'horizontal'
   ref?: React.Ref<HTMLInputElement>
 }
