@@ -3090,6 +3090,30 @@ sync shape and needs no migration. The validation e2e covers level-2 view
 links, preserved filters, next-record navigation, offline filtered bulk
 validation and revocation.
 
+The second increment guards decisions against stale copies. Before the
+local UPDATE, the panel and the bulk button read what the validator saw:
+`ps_validation.record_versions` gives the `updated_at` of the record and of
+the parts its form shows (quantities, taxa, files; a place's own files), and
+`readValidationBase` (`src/modules/validationBase.ts`) keeps them as the
+database's text — a JavaScript `Date` drops the microseconds. The operation
+carries them as `validationBase`. `apply_operations` puts them into
+`ps.validation_base` outside the operation's subtransaction, and
+`apply_row_validation` refuses the decision with `PSV01` when
+`ps_validation.changed_since` finds a row someone else changed, added or
+removed. The validator's own writes do not count (`updated_by`), nor their
+own decisions: a reader's decision keeps the record's `updated_by` and sets
+`validation_at` to its `updated_at`. The status is `stale`, its detail the
+server's validation columns: `observeOperations` writes those back under
+`electric.syncing`, so the local `updated_at` keeps the version the
+validator saw — a revert would stamp the device's clock and refuse every
+later decision — and warns once per batch. Operations without a base (older
+clients, the one-by-one fallback) are taken as before. A blind spot: the
+validator's own later edit of a part sets its `updated_by` and so masks an
+earlier unseen change of that part by someone else. A designer's change of
+a label configuration rewrites labels and so refuses pending decisions once.
+No schema or shape change: apply `35_rowValidation.sql` and
+`14_applyOperations.sql` on an existing database before the frontend ships.
+
 On an **existing database**, with separate authorization for production,
 apply `35_rowValidation.sql`, `12_writePermissionTriggers.sql` and
 `31_rolePolicies.sql` in that order, in one transaction. Reload the

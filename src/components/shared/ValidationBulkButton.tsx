@@ -11,6 +11,7 @@ import {
   userIdAtom,
 } from '../../store.ts'
 import { validationKeys } from '../../modules/validationAccess.ts'
+import { readValidationBase } from '../../modules/validationBase.ts'
 import {
   validationQueueAllowedSql,
   type ValidationRecordRef,
@@ -112,6 +113,7 @@ export const ValidationRecordsBulkButton = ({
         )
         const row = rows[0]
         if (!row) continue
+        const validationBase = await readValidationBase(db, table, rowId)
         const updated = await db.query(
           `UPDATE ${table} SET validation_state = 'validated', validation_comment = NULL WHERE ${rowIdName} = $1 AND validation_state IN ('to_validate', 'returned') RETURNING ${rowIdName}`,
           [rowId],
@@ -130,6 +132,7 @@ export const ValidationRecordsBulkButton = ({
           },
           prev: row,
           separateEdit: true,
+          validationBase,
         })
         completed++
       }

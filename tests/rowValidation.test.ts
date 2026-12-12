@@ -23,6 +23,10 @@ import {
   validationQueueFilter,
   type ValidationQueueRow,
 } from '../src/modules/validationQueue.ts'
+import {
+  readValidationBase,
+  restoreServerValidation,
+} from '../src/modules/validationBase.ts'
 
 const setUser = async (
   db: Awaited<ReturnType<typeof createTestDb>>['db'],
@@ -510,6 +514,241 @@ describe('row validation', () => {
       (await db.query(configureValidationSql, [own.project, ids.reader]))
         .rows[0].allowed,
     ).toBe(false)
+  })
+
+  it('refuses a decision on a record someone else changed after the validator saw it', async () => {
+    const { db, ids, own } = await getPolicyFixture()
+    await asSuperuser(db)
+    await db.exec(
+      readFileSync(
+        new URL('../backend/db/init/14_applyOperations.sql', import.meta.url),
+        'utf8',
+      ),
+    )
+    await asAppUser(db, ids.designer)
+    await db.query(
+      `UPDATE project_users SET is_validator = true WHERE project_id = $1 AND email = 'reader@example.com'`,
+      [own.project],
+    )
+    await db.query(
+      'UPDATE place_levels SET validate_checks = true WHERE project_id = $1 AND level = 1',
+      [own.project],
+    )
+    const checkId = randomUUID()
+    await asAppUser(db, ids.writer)
+    await db.query('INSERT INTO checks (check_id, place_id) VALUES ($1, $2)', [
+      checkId,
+      own.place,
+    ])
+    // the browser reads it from its own copy; here the server's is that copy
+    const seen = async () => {
+      await asSuperuser(db)
+      return readValidationBase(db, 'checks', checkId)
+    }
+    const decision = (
+      validation_state: string,
+      validationBase?: Record<string, string>,
+    ) => ({
+      table: 'checks',
+      operation: 'update',
+      rowIdName: 'check_id',
+      rowId: checkId,
+      draft: {
+        validation_state,
+        validation_comment: validation_state === 'returned' ? 'Why?' : null,
+      },
+      ...(validationBase ? { validationBase } : {}),
+    })
+    const decide = async (user: string, ...ops: unknown[]) => {
+      await asAppUser(db, user)
+      const { rows } = await db.query<{ status: string; detail: string }>(
+        'SELECT status, detail FROM apply_operations($1) ORDER BY op_index',
+        [JSON.stringify(ops)],
+      )
+      return rows
+    }
+    const stateOf = async () => {
+      await asSuperuser(db)
+      return (
+        await db.query<{ validation_state: string; validation_by: string }>(
+          'SELECT validation_state, validation_by FROM checks WHERE check_id = $1',
+          [checkId],
+        )
+      ).rows[0]
+    }
+    const asWriter = async (sql: string, params: unknown[]) => {
+      await asAppUser(db, ids.writer)
+      await db.query(sql, params)
+    }
+
+    // another user's edit of the record; the server's state comes back
+    let base = await seen()
+    expect(Object.keys(base)).toEqual([checkId])
+    await asWriter('UPDATE checks SET data = $1 WHERE check_id = $2', [
+      JSON.stringify({ changed: 1 }),
+      checkId,
+    ])
+    const [refused] = await decide(ids.reader, decision('validated', base))
+    expect(refused.status).toBe('stale')
+    expect(JSON.parse(refused.detail)).toEqual({
+      validation_state: 'to_validate',
+      validation_comment: null,
+      validation_by: null,
+      validation_at: null,
+    })
+    expect(await stateOf()).toEqual({
+      validation_state: 'to_validate',
+      validation_by: null,
+    })
+    // what the validator saw now, in a batch beside a refused one
+    const stale = base
+    base = await seen()
+    expect(
+      (
+        await decide(
+          ids.reader,
+          decision('validated', stale),
+          decision('validated', base),
+        )
+      ).map(({ status }) => status),
+    ).toEqual(['stale', 'applied'])
+    // the validator's own decisions do not count, in one batch or later
+    expect(
+      (
+        await decide(
+          ids.reader,
+          decision('returned', base),
+          decision('validated', base),
+        )
+      ).map(({ status }) => status),
+    ).toEqual(['applied', 'applied'])
+    expect(
+      (await decide(ids.reader, decision('returned', base)))[0].status,
+    ).toBe('applied')
+
+    // a part added, changed or removed
+    const quantityId = randomUUID()
+    base = await seen()
+    await asWriter(
+      'INSERT INTO check_quantities (check_quantity_id, check_id) VALUES ($1, $2)',
+      [quantityId, checkId],
+    )
+    expect((await decide(ids.reader, decision('validated', base)))[0].status).toBe(
+      'stale',
+    )
+    base = await seen()
+    expect(Object.keys(base)).toContain(quantityId)
+    await asWriter(
+      'UPDATE check_quantities SET quantity_integer = 3 WHERE check_quantity_id = $1',
+      [quantityId],
+    )
+    expect((await decide(ids.reader, decision('validated', base)))[0].status).toBe(
+      'stale',
+    )
+    base = await seen()
+    await asWriter('DELETE FROM check_quantities WHERE check_quantity_id = $1', [
+      quantityId,
+    ])
+    expect((await decide(ids.reader, decision('validated', base)))[0].status).toBe(
+      'stale',
+    )
+    base = await seen()
+    await asWriter(
+      'INSERT INTO files (file_id, project_id, subproject_id, place_id, check_id, name) VALUES ($1, $2, $3, $4, $5, $6)',
+      [randomUUID(), own.project, own.subproject, own.place, checkId, 'a.jpg'],
+    )
+    expect((await decide(ids.reader, decision('validated', base)))[0].status).toBe(
+      'stale',
+    )
+
+    // another validator decided meanwhile
+    base = await seen()
+    expect(
+      (await decide(ids.designer, decision('validated', base)))[0].status,
+    ).toBe('applied')
+    expect((await decide(ids.reader, decision('returned', base)))[0].status).toBe(
+      'stale',
+    )
+    expect(await stateOf()).toEqual({
+      validation_state: 'validated',
+      validation_by: 'designer@example.com',
+    })
+    // the validator's own edit does not count
+    base = await seen()
+    await asAppUser(db, ids.designer)
+    await db.query('UPDATE checks SET data = $1 WHERE check_id = $2', [
+      JSON.stringify({ changed: 2 }),
+      checkId,
+    ])
+    expect(
+      (await decide(ids.designer, decision('returned', base)))[0].status,
+    ).toBe('applied')
+    // unreadable: refused, not an error
+    await asWriter('UPDATE checks SET data = $1 WHERE check_id = $2', [
+      JSON.stringify({ changed: 3 }),
+      checkId,
+    ])
+    expect(
+      (
+        await decide(
+          ids.reader,
+          decision('returned', { [checkId]: 'yesterday' }),
+        )
+      )[0].status,
+    ).toBe('stale')
+    // without a base — older clients — the decision is taken as before
+    expect((await decide(ids.reader, decision('returned')))[0].status).toBe(
+      'applied',
+    )
+
+    // the browser puts the server's state back and keeps the version it saw
+    await asSuperuser(db)
+    await db.transaction(async (tx) => {
+      await tx.exec('SET LOCAL electric.syncing = true')
+      await tx.query(
+        `UPDATE checks SET validation_state = 'validated', validation_comment = NULL WHERE check_id = $1`,
+        [checkId],
+      )
+    })
+    const server = {
+      validation_state: 'returned',
+      validation_comment: 'Why?',
+      validation_by: 'reader@example.com',
+      validation_at: '2026-01-02T03:04:05.123456+00:00',
+    }
+    expect(
+      await restoreServerValidation(
+        db,
+        'checks',
+        checkId,
+        JSON.stringify(server),
+      ),
+    ).toBe(true)
+    const { rows } = await db.query<Record<string, unknown>>(
+      `SELECT validation_state, validation_comment, validation_by,
+        validation_at = $2::timestamptz AS same_time
+       FROM checks WHERE check_id = $1`,
+      [checkId, server.validation_at],
+    )
+    expect(rows[0]).toEqual({
+      validation_state: 'returned',
+      validation_comment: 'Why?',
+      validation_by: 'reader@example.com',
+      same_time: true,
+    })
+    expect(await restoreServerValidation(db, 'checks', checkId, 'x')).toBe(
+      false,
+    )
+    expect(
+      await restoreServerValidation(db, 'users', checkId, JSON.stringify(server)),
+    ).toBe(false)
+    // the fixture is shared: leave the reader as the next test expects
+    await asAppUser(db, ids.designer)
+    await db.query(
+      `UPDATE project_users SET is_validator = false WHERE project_id = $1 AND email = 'reader@example.com'`,
+      [own.project],
+    )
+    await asSuperuser(db)
   })
 
   it('uses the importing subproject for observation review, independently of assignment and authorship', async () => {

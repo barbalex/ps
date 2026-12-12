@@ -203,7 +203,16 @@ BEGIN
     LIMIT 1;
 
     -- one BEGIN...EXCEPTION block per operation: PL/pgSQL turns it into a
-    -- subtransaction, so a failing operation is rolled back alone
+    -- subtransaction, so a failing operation is rolled back alone.
+    -- What a validator saw travels outside it — a setting made inside would
+    -- be rolled back with a refused decision — and apply_row_validation
+    -- compares it with the record (35_rowValidation.sql)
+    PERFORM set_config('ps.validation_base',
+      CASE WHEN jsonb_typeof(op->'validationBase') = 'object'
+        THEN jsonb_build_object('table', v_table, 'id', v_row_id,
+          'rows', op->'validationBase')::text
+        ELSE '' END,
+      true);
     BEGIN
       IF v_kind IN ('insert', 'insertMany', 'upsert', 'upsertMany') THEN
         IF v_kind IN ('insertMany', 'upsertMany') THEN
@@ -321,6 +330,12 @@ BEGIN
         RETURN NEXT;
       END IF;
     EXCEPTION
+      WHEN SQLSTATE 'PSV01' THEN
+        -- a validation decision on a record that changed since the
+        -- validator saw it; the detail is the server's validation state
+        GET STACKED DIAGNOSTICS v_message = PG_EXCEPTION_DETAIL;
+        op_index := i; status := 'stale'; detail := v_message;
+        RETURN NEXT;
       WHEN unique_violation THEN
         op_index := i; status := 'duplicate'; detail := SQLERRM;
         RETURN NEXT;
@@ -336,6 +351,7 @@ BEGIN
         RETURN NEXT;
     END;
   END LOOP;
+  PERFORM set_config('ps.validation_base', '', true);
 
   RETURN;
 END;

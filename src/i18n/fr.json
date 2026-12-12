@@ -1981,6 +1981,8 @@
   "validationBulkSuccessBody": "{count} fiches validées.",
   "validationBulkErrorTitle": "Validation groupée interrompue",
   "validationBulkErrorBody": "{completed} fiches validées sur {total}. {message}",
+  "validationStaleTitle": "Validation non enregistrée",
+  "validationStaleBody": "{count, plural, one {Une fiche a été modifiée} other {# fiches ont été modifiées}} après que tu {count, plural, one {l’as consultée} other {les as consultées}}. Vérifie-{count, plural, one {la} other {les}} à nouveau.",
   "validationValidated": "Validé",
   "validationReturned": "Renvoyé",
   "validationReturnedCount": "{count, plural, one {# renvoyé} other {# renvoyés}}",

@@ -30,7 +30,13 @@ export const APPLY_OPERATIONS_BATCH_SIZE = 50
 export type AppliedOperation = {
   op_index: number
   status:
-    'applied' | 'duplicate' | 'no-row' | 'permission' | 'rejected' | 'error'
+    | 'applied'
+    | 'duplicate'
+    | 'no-row'
+    | 'permission'
+    | 'rejected'
+    | 'stale'
+    | 'error'
   detail: string | null
 }
 
@@ -45,6 +51,7 @@ const toPayload = (o: QueuedOperation) => ({
   // and never a column the server does not have
   draft: o.draft ? withoutClientOnlyColumns(o.draft) : null,
   time: o.time,
+  validationBase: o.validationBase ?? null,
 })
 
 /**

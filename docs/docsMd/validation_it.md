@@ -21,6 +21,8 @@ Apri il dato. Una persona incaricata o che ha il ruolo di designer o proprietari
 
 La decisione indica chi l’ha presa e quando. Una correzione di chi può scrivere ma non validare riporta un dato validato o restituito a **Da validare**. Quantità, taxa e file allegati fanno parte del dato principale.
 
+Se qualcun altro ha modificato il dato – o le sue quantità, taxa o file – dopo che l’hai visto, il server non accetta la tua decisione. Succede soprattutto offline. L’app mostra di nuovo lo stato del server e ti chiede di verificare il dato ancora una volta. Anche la decisione di un’altra persona che valida, presa nel frattempo, conta come modifica.
+
 Chi ha il diritto di scrittura può anche inviare di nuovo un dato restituito senza modificarne il contenuto. Attualmente il commento del validatore viene conservato, ma non è ancora possibile aggiungere una risposta.
 
 ## Trovare i dati da validare

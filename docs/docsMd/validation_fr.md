@@ -21,6 +21,8 @@ Ouvre la fiche. Une personne désignée, ou qui dispose des droits de conception
 
 La décision indique qui l’a prise et quand. Lorsqu’une personne ayant le droit d’écriture, mais pas de validation, corrige une fiche validée ou renvoyée, elle repasse **À valider**. Les quantités, taxons et fichiers joints font partie de la fiche.
 
+Si quelqu’un d’autre a modifié la fiche – ou ses quantités, taxons ou fichiers – après que tu l’as consultée, le serveur n’accepte pas ta décision. Cela arrive surtout hors ligne. L’app affiche alors de nouveau l’état du serveur et te demande de vérifier la fiche à nouveau. Une décision prise entre-temps par une autre personne compte aussi comme une modification.
+
 Une personne ayant le droit d’écriture peut aussi soumettre à nouveau une fiche renvoyée sans en modifier le contenu. Actuellement, le commentaire du validateur est conservé, mais la personne ne peut pas encore ajouter de réponse.
 
 ## Trouver les fiches à valider
