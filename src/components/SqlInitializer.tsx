@@ -672,6 +672,7 @@ export const SqlInitializer = () => {
           placeRoleInheritanceSql,
           labelRecipesSql,
           rowOrderSql,
+          rowValidationSql,
           writeAccessHelpersSql,
           repairNestedGeometriesRaw,
         ] = await Promise.all([
@@ -701,6 +702,7 @@ export const SqlInitializer = () => {
           import(`../sql/placeRoleInheritance.sql?raw`).then((m) => m.default),
           import(`../sql/labelRecipes.sql?raw`).then((m) => m.default),
           import(`../sql/rowOrder.sql?raw`).then((m) => m.default),
+          import(`../sql/rowValidation.sql?raw`).then((m) => m.default),
           import(`../sql/writeAccessHelpers.sql?raw`).then((m) => m.default),
           // the geometry repair is part of the initialization too: changes
           // to it must re-run the routine
@@ -732,6 +734,7 @@ export const SqlInitializer = () => {
             placeRoleInheritanceSql,
             labelRecipesSql,
             rowOrderSql,
+            rowValidationSql,
             writeAccessHelpersSql,
             repairNestedGeometriesRaw,
           ].join('\n;\n'),
@@ -844,6 +847,7 @@ export const SqlInitializer = () => {
           await exec(labelRecipesSql, 'labelRecipes.sql')
           await exec(placeRoleInheritanceSql, 'placeRoleInheritance.sql')
           await exec(rowOrderSql, 'rowOrder.sql')
+          await exec(rowValidationSql, 'rowValidation.sql')
           await exec(writeAccessHelpersSql, 'writeAccessHelpers.sql')
           await exec(
             syncIgnoreDuplicateInsertTriggersSql,
@@ -905,6 +909,7 @@ export const SqlInitializer = () => {
         await exec(placeRoleInheritanceSql, 'placeRoleInheritance.sql')
         await exec(labelRecipesSql, 'labelRecipes.sql')
         await exec(rowOrderSql, 'rowOrder.sql')
+        await exec(rowValidationSql, 'rowValidation.sql')
         await exec(projectAreaLayerSql, 'projectAreaLayer.sql')
         await exec(mapProvidersSql, 'mapProviders.sql')
         await exec(writeAccessHelpersSql, 'writeAccessHelpers.sql')

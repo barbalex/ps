@@ -29,6 +29,8 @@ Rollen sind von hoch nach tief:
 5. **Leser**: kann alle Daten synchronisieren und lesen
 6. **Leser (spezifisch)**: kann Daten synchronisieren und lesen, für die er die entsprechende Rolle zugewiesen bekommt
 
+**Validator/in** ist eine Aufgabe im Projekt, keine Zugriffsrolle. Designer und Eigentümer des Projekts können auch Leseberechtigte einsetzen. Diese dürfen die [Validierung](/docs/validation) konfigurieren und bereits sichtbare Datensätze validieren oder zurückgeben, auch eigene. Designer und Eigentümer dürfen Datensätze in ihrem Bereich ohne Ernennung prüfen. Wer im Teilprojekt eines Imports schreiben darf, kann dessen sichtbare Beobachtungen auch vor der Zuordnung prüfen.
+
 Eine Rolle schliesst immer alle niedrigeren Rollen ein - es wird pro Ebene nur eine einzige Rolle gesetzt.
 
 Es gibt _spezifische_ Rollen. Die übrigen gelten _generell_. Mehr dazu weiter unten.

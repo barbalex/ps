@@ -9,12 +9,17 @@ import { designingAtom, languageAtom } from '../../store.ts'
 import { RadioGroupField } from '../../components/shared/RadioGroupField.tsx'
 import { TextField } from '../../components/shared/TextField.tsx'
 import { SwitchField } from '../../components/shared/SwitchField.tsx'
+import { ValidationPanel } from '../../components/shared/ValidationPanel.tsx'
 import { JsonbOrFormDesign } from '../../components/shared/FormDesign/index.tsx'
 import { WithFormDesign } from '../../components/shared/FormDesign/WithFormDesign.tsx'
 import { FormColumn } from '../../components/shared/FormDesign/FormColumn.tsx'
 import type { FormColumns } from '../../components/shared/FormDesign/FormDesignRuntimeContext.tsx'
 import { DropdownField } from '../../components/shared/DropdownField.tsx'
 import { jsonbDataFromRow } from '../../modules/jsonbDataFromRow.ts'
+import {
+  useMayValidatePlace,
+  useValidationEnabled,
+} from '../../modules/useMayValidatePlace.ts'
 
 import '../../form.css'
 import type { FieldChangeHandler } from '../../components/shared/fieldChange.ts'
@@ -42,7 +47,11 @@ export const PlaceForm = ({
   withContainer?: boolean
 }) => {
   const { formatMessage } = useIntl()
-  const { subprojectId, projectId, placeId2 } = useParams({ strict: false })
+  const { subprojectId, projectId, placeId, placeId2, tableViewId } = useParams(
+    {
+      strict: false,
+    },
+  )
   const { pathname } = useLocation()
   const isFilter = pathname.endsWith('filter')
   const [designingMap] = useAtom(designingAtom)
@@ -50,6 +59,16 @@ export const PlaceForm = ({
   const [language] = useAtom(languageAtom)
 
   const level = placeId2 || from.includes('/$placeId_/places') ? 2 : 1
+  const validationEnabled = useValidationEnabled(
+    'places',
+    isFilter ? null : row.place_id,
+    projectId,
+    level,
+    tableViewId,
+  )
+  const currentPlaceId =
+    typeof row.place_id === 'string' ? row.place_id : (placeId2 ?? placeId)
+  const mayValidate = useMayValidatePlace(currentPlaceId)
   const { placeLevel } = useNavRollups()
   const nameSingular =
     placeLevel(projectId!, level)?.[`name_singular_${language}`] ?? 'Population'
@@ -186,30 +205,41 @@ export const PlaceForm = ({
   }
 
   const content = (
-    <WithFormDesign
-      table="places"
-      idField="place_id"
-      id={row.place_id as string}
-      data={jsonbData}
-      from={from}
-      columns={columns}
-      onChange={onChange}
-    >
-      <FormColumn column="level" />
-      <FormColumn column="name" />
-      <FormColumn column="since" />
-      <FormColumn column="until" />
-      <FormColumn column="parent_id" />
-      <JsonbOrFormDesign
+    <>
+      <ValidationPanel
+        key={row.place_id}
+        row={row}
+        table="places"
+        enabled={validationEnabled}
+        readOnly={pathname.includes('/histories')}
+        mayValidate={mayValidate}
+        onFilterChange={isFilter ? onChange : undefined}
+      />
+      <WithFormDesign
         table="places"
         idField="place_id"
         id={row.place_id as string}
         data={jsonbData}
-        orIndex={orIndex}
         from={from}
-      />
-      <FormColumn column="relevant_for_reports" />
-    </WithFormDesign>
+        columns={columns}
+        onChange={onChange}
+      >
+        <FormColumn column="level" />
+        <FormColumn column="name" />
+        <FormColumn column="since" />
+        <FormColumn column="until" />
+        <FormColumn column="parent_id" />
+        <JsonbOrFormDesign
+          table="places"
+          idField="place_id"
+          id={row.place_id as string}
+          data={jsonbData}
+          orIndex={orIndex}
+          from={from}
+        />
+        <FormColumn column="relevant_for_reports" />
+      </WithFormDesign>
+    </>
   )
 
   if (!withContainer) return content

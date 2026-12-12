@@ -1,6 +1,6 @@
 # User Roles
 
-*Last updated: 22 August 2026*
+_Last updated: 22 August 2026_
 
 ---
 
@@ -28,6 +28,8 @@ Roles are listed from high to low:
 4. **Writer (specific)**: can edit data for which they have been assigned this role
 5. **Reader**: can sync and read all data
 6. **Reader (specific)**: can sync and read data for which they have been assigned this role
+
+**Validator** is a project responsibility, not an access role. Project designers and owners can appoint a member, even a reader. That member can configure [validation](/docs/validation) and validate or return records they can already read, including their own. Designers and owners can review records in their scope without an appointment. Anyone who can write in the importing subproject can also review its visible observations, even before assignment.
 
 A role always includes all lower roles. They are not set separately — only a single role needs to be set per level.
 

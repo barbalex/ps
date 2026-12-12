@@ -1,6 +1,6 @@
 # Rôles utilisateurs
 
-*Dernière mise à jour: 22 août 2026*
+_Dernière mise à jour: 22 août 2026_
 
 ---
 
@@ -28,6 +28,8 @@ Les rôles sont listés du plus élevé au plus bas:
 4. **Rédacteur (spécifique)**: peut modifier les données pour lesquelles ce rôle lui a été attribué
 5. **Lecteur**: peut synchroniser et lire toutes les données
 6. **Lecteur (spécifique)**: peut synchroniser et lire les données pour lesquelles ce rôle lui a été attribué
+
+La **validation** est une responsabilité du projet, pas un rôle d’accès. Les designers et propriétaires du projet peuvent la confier même à un lecteur. Cette personne peut configurer la [validation](/docs/validation) et valider ou renvoyer les fiches qu’elle peut déjà lire, y compris les siennes. Les designers et propriétaires peuvent vérifier les fiches de leur périmètre sans désignation. Quiconque peut écrire dans le sous-projet d’un import peut aussi vérifier ses observations visibles, même avant leur attribution.
 
 Un rôle inclut toujours tous les rôles inférieurs. Ils ne sont pas définis séparément — un seul rôle doit être défini par niveau.
 

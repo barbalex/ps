@@ -271,6 +271,7 @@ CREATE TABLE IF NOT EXISTS projects(
   files_active_projects boolean DEFAULT TRUE,
   project_files_in_project boolean DEFAULT TRUE,
   project_users_in_project boolean DEFAULT TRUE,
+  validate_observations boolean NOT NULL DEFAULT false,
   project_reports_in_project boolean DEFAULT TRUE,
   units_in_project boolean DEFAULT TRUE,
   fields_in_project boolean DEFAULT TRUE,
@@ -383,17 +384,21 @@ CREATE TABLE IF NOT EXISTS place_levels(
   check_taxa boolean DEFAULT TRUE,
   check_taxa_in_check boolean DEFAULT TRUE,
   table_views jsonb DEFAULT NULL,
+  validate_table_views jsonb NOT NULL DEFAULT '{}',
   observations boolean DEFAULT TRUE,
   place_roles_in_place boolean DEFAULT TRUE,
   place_files boolean DEFAULT TRUE,
   place_files_in_place boolean DEFAULT TRUE,
   place_files_offline boolean DEFAULT FALSE,
+  validate_places boolean NOT NULL DEFAULT FALSE,
   action_files boolean DEFAULT TRUE,
   action_files_in_action boolean DEFAULT TRUE,
   action_files_offline boolean DEFAULT FALSE,
+  validate_actions boolean NOT NULL DEFAULT FALSE,
   check_files boolean DEFAULT TRUE,
   check_files_in_check boolean DEFAULT TRUE,
   check_files_offline boolean DEFAULT FALSE,
+  validate_checks boolean NOT NULL DEFAULT FALSE,
   -- label depends on language, thus generated in app code
   label text GENERATED ALWAYS AS (
     CASE
@@ -481,6 +486,9 @@ COMMENT ON COLUMN place_levels.check_files_in_check IS 'Render files inside the 
 COMMENT ON COLUMN place_levels.place_files_offline IS 'Mark all files of places on this level available offline (requires projects.files_offline). Set by designers. Preset: false.';
 COMMENT ON COLUMN place_levels.action_files_offline IS 'Mark all files of actions on this level available offline (requires projects.files_offline). Set by designers. Preset: false.';
 COMMENT ON COLUMN place_levels.check_files_offline IS 'Mark all files of checks on this level available offline (requires projects.files_offline). Set by designers. Preset: false.';
+COMMENT ON COLUMN place_levels.validate_places IS 'Whether new places on this level require validation. Preset: false.';
+COMMENT ON COLUMN place_levels.validate_actions IS 'Whether new actions on this level require validation. Preset: false.';
+COMMENT ON COLUMN place_levels.validate_checks IS 'Whether new checks on this level require validation. Preset: false.';
 COMMENT ON TABLE place_levels IS 'Goal: manage place levels. Enable working with one or two levels. Organize what features are used on which level.';
 
 --------------------------------------------------------------
@@ -523,6 +531,7 @@ CREATE TABLE IF NOT EXISTS project_users(
   email text NOT NULL,
   -- stamped when a logged-in user's auth email matches (claim); NULL until then
   auth_user_id uuid DEFAULT NULL REFERENCES users(user_id) ON DELETE SET NULL ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
+  is_validator boolean NOT NULL DEFAULT false,
   label text GENERATED ALWAYS AS (coalesce(nullif(email, ''), project_user_id::text)) STORED,
   sys_period tstzrange DEFAULT NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
@@ -540,6 +549,7 @@ ADD CONSTRAINT project_users_project_id_email_unique UNIQUE (project_id, email);
 
 COMMENT ON COLUMN project_users.email IS 'Trimmed and lowercased by trigger. Unique within the project; may overlap across projects';
 COMMENT ON COLUMN project_users.auth_user_id IS 'Set when a logged-in user claims this directory row by matching email';
+COMMENT ON COLUMN project_users.is_validator IS 'May configure validation in this project and review records already in read scope. Grants no other access.';
 COMMENT ON TABLE project_users IS 'Per-project directory of collaborators. Emails replace the former global user references. Roles live in project_roles/subproject_roles/place_roles';
 
 CREATE TABLE IF NOT EXISTS project_roles(
@@ -802,6 +812,10 @@ CREATE TABLE IF NOT EXISTS places(
   gps_accuracy_m double precision CHECK (gps_accuracy_m >= 0 AND gps_accuracy_m < 'Infinity'::double precision),
   bbox jsonb DEFAULT NULL,
   relevant_for_reports boolean DEFAULT TRUE,
+  validation_state text DEFAULT NULL CHECK (validation_state IN ('to_validate', 'validated', 'returned')),
+  validation_comment text DEFAULT NULL,
+  validation_by text DEFAULT NULL,
+  validation_at timestamptz DEFAULT NULL,
   label text DEFAULT NULL,
   sys_period tstzrange DEFAULT NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
@@ -842,6 +856,10 @@ CREATE TABLE IF NOT EXISTS actions(
   gps_accuracy_m double precision CHECK (gps_accuracy_m >= 0 AND gps_accuracy_m < 'Infinity'::double precision),
   bbox jsonb DEFAULT NULL,
   relevant_for_reports boolean DEFAULT TRUE,
+  validation_state text DEFAULT NULL CHECK (validation_state IN ('to_validate', 'validated', 'returned')),
+  validation_comment text DEFAULT NULL,
+  validation_by text DEFAULT NULL,
+  validation_at timestamptz DEFAULT NULL,
   label text GENERATED ALWAYS AS (coalesce(immutabledate(date), action_id::text)) STORED,
   sys_period tstzrange DEFAULT NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
@@ -929,6 +947,10 @@ CREATE TABLE IF NOT EXISTS checks(
   gps_accuracy_m double precision CHECK (gps_accuracy_m >= 0 AND gps_accuracy_m < 'Infinity'::double precision),
   bbox jsonb DEFAULT NULL,
   relevant_for_reports boolean DEFAULT TRUE,
+  validation_state text DEFAULT NULL CHECK (validation_state IN ('to_validate', 'validated', 'returned')),
+  validation_comment text DEFAULT NULL,
+  validation_by text DEFAULT NULL,
+  validation_at timestamptz DEFAULT NULL,
   label text GENERATED ALWAYS AS (coalesce(immutabledate(date), check_id::text)) STORED,
   sys_period tstzrange DEFAULT NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
@@ -1745,6 +1767,10 @@ CREATE TABLE IF NOT EXISTS observations(
   place_id uuid DEFAULT NULL REFERENCES places(place_id) ON DELETE SET NULL ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
   not_to_assign boolean DEFAULT FALSE, -- TODO: index?,
   absence boolean DEFAULT FALSE, -- derived on import using observation_imports.absence_method and it's field/expression
+  validation_state text DEFAULT NULL CHECK (validation_state IN ('to_validate', 'validated', 'returned')),
+  validation_comment text,
+  validation_by text,
+  validation_at timestamptz,
   comment text DEFAULT NULL,
   data jsonb DEFAULT NULL,
   id_in_source text DEFAULT NULL, -- extracted from data using observation_import_id.id_field

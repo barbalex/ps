@@ -2,6 +2,7 @@ import { useUrlFilter } from './useUrlFilter.ts'
 import { useProjectAreaFilter } from './useProjectAreaFilter.ts'
 import { andFilters } from './projectAreaFilter.ts'
 import { spatialListQuery } from './spatialListQuery.ts'
+import { pendingLabels, pendingReviewSql } from './validationAccess.ts'
 import { useLiveQuery } from '@electric-sql/pglite-react'
 import { useAtom } from 'jotai'
 import { useLocation } from '@tanstack/react-router'
@@ -54,19 +55,31 @@ export const useActionsNavData = ({
 
   const [filter] = useUrlFilter(placeId2 ? 'actions2' : 'actions1')
   const area = useProjectAreaFilter(projectId)
-  const filterString = andFilters(filterStringFromFilter(filter), area.matches('actions'))
+  const filterString = andFilters(
+    filterStringFromFilter(filter),
+    area.matches('actions'),
+  )
   const isFiltered = !!filterString
 
   const sql = spatialListQuery({
-    open: isOpen, select: 'action_id AS id, label', from: 'actions',
-    where: `place_id = '${placeId2 ?? placeId}'`, filter: filterString,
+    open: isOpen,
+    select: `action_id AS id, label, ${pendingReviewSql('actions')} AS to_validate`,
+    from: 'actions',
+    where: `place_id = '${placeId2 ?? placeId}'`,
+    filter: filterString,
   })
 
   const res = useLiveQuery<NavData[number]>(sql)
 
   const loading = res === undefined
 
-  const navs: NavData = res?.rows.filter((row) => row.id) ?? []
+  const navs = pendingLabels(
+    res?.rows,
+    formatMessage({
+      id: 'validationToValidate',
+      defaultMessage: 'Zu validieren',
+    }),
+  )
   const countUnfiltered = res?.rows[0]?.count_unfiltered ?? 0
   const countFiltered = res?.rows[0]?.count_filtered ?? 0
 

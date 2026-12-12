@@ -2,6 +2,8 @@
 
 Come proprietario o designer puoi preparare la prima vista della mappa e decidere quali dati potrà leggere o modificare la persona. Sono due scelte distinte: **il modello di mappa imposta la vista iniziale; i ruoli danno accesso ai dati.** Chiedi quale indirizzo e-mail userà per accedere e concordate il primo compito. Per esempio: «Registrare controlli nel sottoprogetto Nord, ma non negli altri sottoprogetti.»
 
+Se il membro deve verificare dei dati, dagli prima accesso ai dati necessari, poi designalo come **validatore o validatrice** nella sua scheda di membro del progetto. Questo non concede diritti di scrittura né attiva la [validazione](/docs/validation). Alla prima nomina puoi scegliere le tabelle o viste da verificare, includere le osservazioni o rimandare la configurazione.
+
 ## 1. Prepara la mappa prima di aggiungere la persona
 
 Apri il progetto, attiva la modalità progettazione con la matita e apri la mappa. Scegli lo sfondo, i livelli visibili e il loro ordine. Imposta, se servono, i filtri per sottoprogetto e per area di progetto, poi inquadra la prima zona di lavoro. Mentre sei online scegli **Livelli → Modello di mappa → Salva la mappa attuale come modello del progetto**.

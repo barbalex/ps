@@ -8,6 +8,8 @@ import { Section } from '../../components/shared/Section.tsx'
 import { SectionLevel2 } from '../../components/shared/SectionLevel2.tsx'
 import { SectionDescription } from '../../components/shared/SectionDescription.tsx'
 import { RowPresentationEditor } from '../../components/shared/RowPresentationEditor.tsx'
+import { useMayConfigureValidation } from '../../modules/useMayValidatePlace.ts'
+import { ValidationSettings } from '../../components/shared/ValidationSettings.tsx'
 import type { LabelElement } from '../../components/shared/LabelCreator/index.tsx'
 import type PlaceLevels from '../../models/public/PlaceLevels.ts'
 
@@ -43,20 +45,28 @@ export const PlaceLevelForm = ({
   autoFocusRef,
 }: Props) => {
   const { formatMessage, locale } = useIntl()
+  const mayConfigureValidation = useMayConfigureValidation(row.project_id)
   const lang = locale.split('-')[0]
-  const projectResult = useLiveQuery<{ places_label_by: string | null; places_label_recipe: unknown; places_order_by: string | null }>(
+  const projectResult = useLiveQuery<{
+    places_label_by: string | null
+    places_label_recipe: unknown
+    places_order_by: string | null
+  }>(
     'SELECT places_label_by, places_label_recipe, places_order_by FROM projects WHERE project_id = $1',
     [row.project_id],
   )
   const project = projectResult?.rows[0]
   const legacyField = project?.places_label_by
-  const legacyRecipe = [{
-    type: 'field' as const,
-    value: legacyField === 'name' ? 'column:name'
-      : legacyField === 'level' ? 'column:level'
-      : !legacyField || legacyField === 'id' ? 'column:place_id'
-      : `data:${legacyField}`,
-  }]
+  const legacyRecipe = [
+    {
+      type: 'field' as const,
+      value:
+        legacyField === 'name' ? 'column:name'
+        : legacyField === 'level' ? 'column:level'
+        : !legacyField || legacyField === 'id' ? 'column:place_id'
+        : `data:${legacyField}`,
+    },
+  ]
 
   const resTableViews = useLiveQuery(
     `SELECT table_view_id, table_name, name_singular_de, name_singular_en, name_singular_fr, name_singular_it, name_plural_de, name_plural_en, name_plural_fr, name_plural_it
@@ -119,7 +129,9 @@ export const PlaceLevelForm = ({
           table="places"
           level={row.level}
           name="label_recipe"
-          recipe={row.label_recipe ?? project.places_label_recipe ?? legacyRecipe}
+          recipe={
+            row.label_recipe ?? project.places_label_recipe ?? legacyRecipe
+          }
           onChange={(_event, data) => onChangeLabelRecipe(data?.value ?? [])}
           validation={validations?.label_recipe}
           orderBy={row.order_by}
@@ -321,23 +333,21 @@ export const PlaceLevelForm = ({
             validationMessage={validations?.checks?.message}
           />
           {tableViews
-            .filter((view) =>
-              view.table_name === 'checks' ||
-              view.table_name === 'actions' ||
-              view.table_name === 'places',
+            .filter(
+              (view) =>
+                view.table_name === 'checks' ||
+                view.table_name === 'actions' ||
+                view.table_name === 'places',
             )
             .map((view) => {
               const viewLabel =
-                (view.table_name === 'places'
-                  ? ((view as Record<string, string | null>)[
-                      `name_singular_${lang}`
-                    ] ??
-                    view?.name_singular_de)
-                  : ((view as Record<string, string | null>)[
-                      `name_plural_${lang}`
-                    ] ??
-                    view?.name_plural_de)) ??
-                view.table_view_id
+                (view.table_name === 'places' ?
+                  ((view as Record<string, string | null>)[
+                    `name_singular_${lang}`
+                  ] ?? view?.name_singular_de)
+                : ((view as Record<string, string | null>)[
+                    `name_plural_${lang}`
+                  ] ?? view?.name_plural_de)) ?? view.table_view_id
               return (
                 <SwitchField
                   key={view.table_view_id}
@@ -581,9 +591,7 @@ export const PlaceLevelForm = ({
                   value={Boolean(row.action_files_offline ?? false)}
                   onChange={onChange}
                   validationState={validations?.action_files_offline?.state}
-                  validationMessage={
-                    validations?.action_files_offline?.message
-                  }
+                  validationMessage={validations?.action_files_offline?.message}
                 />
               )}
               {row.action_files && (
@@ -655,6 +663,16 @@ export const PlaceLevelForm = ({
             </>
           )}
         </SectionLevel2>
+        {mayConfigureValidation && row.project_id && (
+          <SectionLevel2
+            title={formatMessage({
+              id: 'validationConfigureTitle',
+              defaultMessage: 'Validierung',
+            })}
+          >
+            <ValidationSettings projectId={row.project_id} levelId={row.place_level_id} />
+          </SectionLevel2>
+        )}
       </Section>
     </>
   )

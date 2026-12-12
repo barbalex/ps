@@ -43,6 +43,14 @@ export default interface Observations {
   updated_at: Date;
 
   updated_by: string | null;
+
+  validation_state: string | null;
+
+  validation_comment: string | null;
+
+  validation_by: string | null;
+
+  validation_at: Date | null;
 }
 
 /**
@@ -94,6 +102,14 @@ export interface ObservationsInitializer {
   updated_at?: Date;
 
   updated_by?: string | null;
+
+  validation_state?: string | null;
+
+  validation_comment?: string | null;
+
+  validation_by?: string | null;
+
+  validation_at?: Date | null;
 }
 
 /**
@@ -135,4 +151,12 @@ export interface ObservationsMutator {
   updated_at?: Date;
 
   updated_by?: string | null;
+
+  validation_state?: string | null;
+
+  validation_comment?: string | null;
+
+  validation_by?: string | null;
+
+  validation_at?: Date | null;
 }

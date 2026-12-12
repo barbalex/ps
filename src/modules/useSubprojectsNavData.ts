@@ -7,6 +7,8 @@ import { useIntl } from 'react-intl'
 
 import { filterStringFromFilter } from './filterStringFromFilter.ts'
 import { buildNavLabel } from './buildNavLabel.ts'
+import { useNavRollups } from './navRollupsContext.ts'
+import { pendingCountSuffix } from './validationAccess.ts'
 import { treeOpenNodesSetAtom, languageAtom } from '../store.ts'
 import {
   subprojectNameSingularExpr,
@@ -38,6 +40,7 @@ export const useSubprojectsNavData = ({ projectId, list }: Props) => {
   const [openNodesSet] = useAtom(treeOpenNodesSetAtom)
   const location = useLocation()
   const { formatMessage } = useIntl()
+  const { subprojectCount } = useNavRollups()
 
   const parentArray = ['data', 'projects', projectId]
   const ownArray = [...parentArray, 'subprojects']
@@ -96,7 +99,18 @@ export const useSubprojectsNavData = ({ projectId, list }: Props) => {
     id?: string | null
     label?: string
   })[]
-  const navs = rows.filter((row): row is NavDataOpen => !!row.id)
+  const navs = rows
+    .filter((row): row is NavDataOpen => !!row.id)
+    .map((row) => {
+      const count =
+        subprojectCount(row.id, 'validations_to_validate')?.count ?? 0
+      return count ?
+          {
+            ...row,
+            label: `${row.label ?? row.id}${pendingCountSuffix(count, formatMessage)}`,
+          }
+        : row
+    })
   const countUnfiltered = rows[0]?.count_unfiltered ?? 0
   const countFiltered = rows[0]?.count_filtered ?? 0
 

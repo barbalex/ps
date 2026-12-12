@@ -5,6 +5,7 @@ import { isEqual } from 'es-toolkit'
 import { useIntl } from 'react-intl'
 
 import { useUrlFilter } from './useUrlFilter.ts'
+import { pendingLabels } from './validationAccess.ts'
 import { filterStringFromFilter } from './filterStringFromFilter.ts'
 import { useProjectAreaFilter } from './useProjectAreaFilter.ts'
 import { andFilters } from './projectAreaFilter.ts'
@@ -41,6 +42,7 @@ type ViewData = {
 type NavData = {
   id: string
   label: string
+  to_validate?: boolean
   count_unfiltered?: number
   count_filtered?: number
 }[]
@@ -92,12 +94,25 @@ export const useTableChecksNavData = ({
   )
   const isFiltered = !!filterString
 
-  const { sql, params } = viewListQuery('checks', view, placeId2 ?? placeId, isOpen, viewFilterString, filterString)
+  const { sql, params } = viewListQuery(
+    'checks',
+    view,
+    placeId2 ?? placeId,
+    isOpen,
+    viewFilterString,
+    filterString,
+  )
   const res = useLiveQuery<NavData[number]>(sql, params)
 
   const loading = res === undefined
 
-  const navs: NavData = res?.rows.filter((row) => row.id) ?? []
+  const navs = pendingLabels(
+    res?.rows,
+    formatMessage({
+      id: 'validationToValidate',
+      defaultMessage: 'Zu validieren',
+    }),
+  )
   const countUnfiltered = res?.rows[0]?.count_unfiltered ?? 0
   const countFiltered = res?.rows[0]?.count_filtered ?? 0
 

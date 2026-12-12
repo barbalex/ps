@@ -6,6 +6,7 @@ import { ListHeader } from '../components/ListHeader.tsx'
 import { Row } from '../components/shared/Row.tsx'
 import { LayerMenu } from '../components/shared/LayerMenu.tsx'
 import { FilterButton } from '../components/shared/FilterButton.tsx'
+import { ValidationBulkButton } from '../components/shared/ValidationBulkButton.tsx'
 import { Loading } from '../components/shared/Loading.tsx'
 
 import '../form.css'
@@ -46,6 +47,11 @@ export const TableChecks = ({ from }: { from: string }) => {
         addRow={add}
         menus={
           <>
+            <ValidationBulkButton
+              table="checks"
+              placeId={(placeId2 ?? placeId)!}
+              shown={navs.map((row) => row.id)}
+            />
             <LayerMenu
               table="checks"
               level={placeId2 ? 2 : 1}

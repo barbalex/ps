@@ -171,6 +171,8 @@ export default interface Projects {
   geometry: unknown | null;
 
   places_label_recipe: unknown | null;
+
+  validate_observations: boolean;
 }
 
 /**
@@ -417,6 +419,9 @@ export interface ProjectsInitializer {
   geometry?: unknown | null;
 
   places_label_recipe?: unknown | null;
+
+  /** Default value: false */
+  validate_observations?: boolean;
 }
 
 /**
@@ -585,4 +590,6 @@ export interface ProjectsMutator {
   geometry?: unknown | null;
 
   places_label_recipe?: unknown | null;
+
+  validate_observations?: boolean;
 }

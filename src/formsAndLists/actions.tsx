@@ -8,16 +8,22 @@ import { ListHeader } from '../components/ListHeader.tsx'
 import { Row } from '../components/shared/Row.tsx'
 import { LayerMenu } from '../components/shared/LayerMenu.tsx'
 import { FilterButton } from '../components/shared/FilterButton.tsx'
+import { ValidationBulkButton } from '../components/shared/ValidationBulkButton.tsx'
 import { Loading } from '../components/shared/Loading.tsx'
 
 import '../form.css'
 
 export const Actions = ({ from }: { from: string }) => {
-  const { projectId, subprojectId, placeId, placeId2 } = useParams({ strict: false })
+  const { projectId, subprojectId, placeId, placeId2 } = useParams({
+    strict: false,
+  })
   const navigate = useNavigate()
 
   const { loading, navData, isFiltered } = useActionsNavData({
-    projectId: projectId!,    subprojectId: subprojectId!,    placeId: placeId!,    placeId2,
+    projectId: projectId!,
+    subprojectId: subprojectId!,
+    placeId: placeId!,
+    placeId2,
   })
   const { navs, label, nameSingular } = navData
 
@@ -30,7 +36,9 @@ export const Actions = ({ from }: { from: string }) => {
 
   const add = async () => {
     const id = await createAction({
-      projectId: projectId!,      placeId: (placeId2 ?? placeId)!,    })
+      projectId: projectId!,
+      placeId: (placeId2 ?? placeId)!,
+    })
     if (!id) return
     navigate({
       to: id,
@@ -47,29 +55,41 @@ export const Actions = ({ from }: { from: string }) => {
         selection={selection}
         menus={
           <>
-            <LayerMenu table="actions" level={placeId2 ? 2 : 1} from={from} />
+            <ValidationBulkButton
+              table="actions"
+              placeId={(placeId2 ?? placeId)!}
+              shown={navs.map((row) => row.id)}
+            />
+            <LayerMenu
+              table="actions"
+              level={placeId2 ? 2 : 1}
+              from={from}
+            />
             <FilterButton isFiltered={isFiltered} />
           </>
         }
       />
       <div className="list-container">
-        {loading ? (
+        {loading ?
           <Loading />
-        ) : (
-          navs.map(({ id, label }) => (
+        : navs.map(({ id, label }) => (
             <Row
               key={id}
               label={label ?? id}
               to={id}
               onDelete={() =>
-                requestDelete({ table: 'actions', rowIdName: 'action_id', rowId: id })
+                requestDelete({
+                  table: 'actions',
+                  rowIdName: 'action_id',
+                  rowId: id,
+                })
               }
               isSelected={selection.selected.has(id)}
               onSelect={(shiftKey) => selection.toggle(id, shiftKey)}
               isSelectionDeleting={selection.isDeleting}
             />
           ))
-        )}
+        }
       </div>
     </div>
   )

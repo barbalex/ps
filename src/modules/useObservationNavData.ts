@@ -5,6 +5,7 @@ import { isEqual } from 'es-toolkit'
 import { useIntl } from 'react-intl'
 
 import { treeOpenNodesSetAtom } from '../store.ts'
+import { pendingReviewSql } from './validationAccess.ts'
 
 type Props = {
   projectId: string
@@ -19,6 +20,7 @@ type Props = {
 type NavData = {
   id: string
   label: string | null
+  to_validate: boolean
 }
 
 export const useObservationNavData = ({
@@ -38,7 +40,7 @@ export const useObservationNavData = ({
     `
     SELECT
       observation_id AS id,
-      label
+      label, ${pendingReviewSql('observations')} AS to_validate
     FROM observations
     WHERE observation_id = $1`,
     [observationId],
@@ -97,7 +99,10 @@ export const useObservationNavData = ({
     ownArray,
     urlPath,
     ownUrl,
-    label,
+    label:
+      nav?.to_validate ?
+        `${label} · ${formatMessage({ id: 'validationToValidate', defaultMessage: 'Zu validieren' })}`
+      : label,
     notFound,
     nameSingular,
   }

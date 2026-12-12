@@ -17,6 +17,8 @@ export default interface TemplatePublicProjectUsersHistory {
   updated_at: Date;
 
   updated_by: string | null;
+
+  is_validator: boolean;
 }
 
 /** Represents the initializer for the table partman.template_public_project_users_history */
@@ -38,6 +40,9 @@ export interface TemplatePublicProjectUsersHistoryInitializer {
   updated_at: Date;
 
   updated_by?: string | null;
+
+  /** Default value: false */
+  is_validator?: boolean;
 }
 
 /** Represents the mutator for the table partman.template_public_project_users_history */
@@ -59,4 +64,6 @@ export interface TemplatePublicProjectUsersHistoryMutator {
   updated_at?: Date;
 
   updated_by?: string | null;
+
+  is_validator?: boolean;
 }

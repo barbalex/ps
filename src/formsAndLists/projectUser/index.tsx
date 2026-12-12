@@ -6,6 +6,10 @@ import { useIntl } from 'react-intl'
 import * as fluentUiReactComponents from '@fluentui/react-components'
 
 import { RadioGroupField } from '../../components/shared/RadioGroupField.tsx'
+import { SwitchField } from '../../components/shared/SwitchField.tsx'
+import { ValidationSettingsDialog } from '../../components/shared/ValidationSettings.tsx'
+import { useMayDesignProject } from '../../modules/useMayDesignProject.ts'
+import { offerValidationSetupSql } from '../../modules/validationAccess.ts'
 import { getValueFromChange } from '../../modules/getValueFromChange.ts'
 import { Header } from './Header.tsx'
 import { Loading } from '../../components/shared/Loading.tsx'
@@ -36,6 +40,7 @@ type Row = {
   email: string | null
   role: string | null
   project_role_id: string | null
+  is_validator: boolean
   [key: string]: unknown
 }
 
@@ -60,6 +65,8 @@ export const ProjectUser = () => {
     [projectUserId],
   )
   const row = res?.rows?.[0] as Row | undefined
+  const mayDesign = useMayDesignProject(row?.project_id)
+  const [setupOpen, setSetupOpen] = useState(false)
 
   // the owner row is created by trigger and must not be edited
   const isOwner = row?.role === 'own'
@@ -91,6 +98,22 @@ export const ProjectUser = () => {
         `UPDATE ${table} SET ${name} = $1 WHERE ${rowIdName} = $2`,
         [value, rowId],
       )
+      await addOperation({
+        table,
+        rowIdName,
+        rowId,
+        operation: 'update',
+        draft: { [name]: value },
+        prev: { ...row },
+        separateEdit: name === 'is_validator',
+      })
+      if (name === 'is_validator' && value === true) {
+        const { rows } = await db.query<{ offer: boolean }>(
+          offerValidationSetupSql,
+          [row!.project_id],
+        )
+        setSetupOpen(rows[0].offer)
+      }
     } catch (error) {
       setValidations((prev) => ({
         ...prev,
@@ -104,14 +127,6 @@ export const ProjectUser = () => {
     setValidations((prev) => {
       const { [name]: _, ...rest } = prev
       return rest
-    })
-    addOperation({
-      table,
-      rowIdName,
-      rowId,
-      operation: 'update',
-      draft: { [name]: value },
-      prev: { ...row },
     })
   }
 
@@ -166,8 +181,9 @@ export const ProjectUser = () => {
     row.role === 'read-specific' || row.role === 'write-specific'
 
   const pendingRoleOption = userRoleOptions.find((o) => o.value === pendingRole)
-  const pendingRoleLabel = pendingRoleOption
-    ? formatMessage({
+  const pendingRoleLabel =
+    pendingRoleOption ?
+      formatMessage({
         id: pendingRoleOption.labelId,
         defaultMessage: pendingRoleOption.defaultMessage,
       })
@@ -223,7 +239,10 @@ export const ProjectUser = () => {
                 )}
               </DialogContent>
               <DialogActions>
-                <Button appearance="primary" onClick={onConfirmRole}>
+                <Button
+                  appearance="primary"
+                  onClick={onConfirmRole}
+                >
                   {formatMessage({
                     id: 'specificRoleConfirmBtn',
                     defaultMessage: 'Rolle setzen',
@@ -279,6 +298,29 @@ export const ProjectUser = () => {
           validationMessage={validations?.role?.message}
           ref={roleRef}
         />
+        <SwitchField
+          name="is_validator"
+          label={formatMessage({
+            id: 'projectValidator',
+            defaultMessage: 'Validator/in',
+          })}
+          hint={formatMessage({
+            id: 'projectValidatorHelp',
+            defaultMessage:
+              'Darf die Validierung konfigurieren und bereits sichtbare Einträge prüfen. Ändert keine Lese-, Schreib- oder Designrechte.',
+          })}
+          value={row.is_validator}
+          disabled={!mayDesign}
+          onChange={onChange}
+          validationMessage={validations.is_validator?.message}
+          validationState={validations.is_validator?.state}
+        />
+        {setupOpen && mayDesign && row.project_id && (
+          <ValidationSettingsDialog
+            projectId={row.project_id}
+            onClose={() => setSetupOpen(false)}
+          />
+        )}
       </div>
     </div>
   )

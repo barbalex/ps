@@ -14,6 +14,7 @@ import { useNavRollups } from './navRollupsContext.ts'
 import { buildNavLabel } from './buildNavLabel.ts'
 import { filterStringFromFilter } from './filterStringFromFilter.ts'
 import { getPlaceFallbackNames } from './placeNameFallback.ts'
+import { pendingCountSuffix } from './validationAccess.ts'
 
 type Props = {
   projectId: string
@@ -101,6 +102,8 @@ export const useSubprojectNavData = ({ projectId, subprojectId }: Props) => {
     'subproject_roles',
   )
   const files = rollups.subprojectCount(subprojectId, 'files')
+  const validationsToValidate =
+    rollups.subprojectCount(subprojectId, 'validations_to_validate')?.count ?? 0
   // own charts plus the project's chart templates for all subprojects
   const chartsCount =
     (rollups.subprojectCount(subprojectId, 'charts_own')?.count ?? 0) +
@@ -135,9 +138,10 @@ export const useSubprojectNavData = ({ projectId, subprojectId }: Props) => {
 
   const notFound = !loading && !nav
   const label =
-    notFound ?
-      formatMessage({ id: 'p+ORxp', defaultMessage: 'Nicht gefunden' })
-    : (nav?.label ?? nav?.id)
+    notFound ? formatMessage({ id: 'p+ORxp', defaultMessage: 'Nicht gefunden' })
+    : nav ?
+      `${nav.label ?? nav.id}${pendingCountSuffix(validationsToValidate, formatMessage)}`
+    : undefined
 
   const navData = {
     isInActiveNodeArray,

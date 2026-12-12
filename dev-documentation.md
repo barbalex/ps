@@ -3061,6 +3061,31 @@ docker exec -i ps_db psql -X -v ON_ERROR_STOP=1 -1 -U postgres -d ps \
 `deploy-backend.sh` refuses to deploy a database without the policies and
 the event trigger. Undo is documented at the top of the file.
 
+### Optional row validation
+
+An appointment (`project_users.is_validator`) is not a role. Keep the read
+policies and shape predicates unchanged. A reader who is a validator gets an
+UPDATE exception for a decision on a readable record, or for the project's
+validation settings, **not** ordinary writes. `12_writePermissionTriggers.sql`
+checks the changed columns; `31_rolePolicies.sql` allows that update through
+the write policy. Queue decisions separately from field edits so they are
+authorized independently, including on replay after revocation.
+
+`35_rowValidation.sql` defines the scopes (whole tables and selected views
+per place level) and eligible records, including observations in their
+importing subproject. Enrollment, the browser's markers and the bulk button
+use those definitions. Selecting a scope does not backfill; sync applies
+the server's marker rather than treating downloaded rows as new records.
+
+On an **existing database**, with separate authorization for production,
+apply `35_rowValidation.sql`, `12_writePermissionTriggers.sql` and
+`31_rolePolicies.sql` in that order, in one transaction. Reload the
+PostgREST schema, then ship the auth service with the expanded shape column
+lists before shipping clients that request them. No reset or reseed is
+necessary. The schema and permission tests are in
+`tests/rowValidation.test.ts`; `e2e/row-validation.spec.ts` exercises a
+designer and an appointed reader through their separate browser sessions.
+
 ## Tests
 
 - `tests/rolePoliciesParity.test.ts`: for six users, every scoped table, live

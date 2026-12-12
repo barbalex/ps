@@ -45,11 +45,21 @@ export const useVisibleTreeRows = () => {
         const childKey = JSON.stringify(childOwnArray)
         const registered = registeredRows.get(childKey)
         if (registered) {
-          // The view query owns the row label, including once its details
-          // have been opened and registered separately.
-          const viewLabel = child.params.tableViewId && (child.type === 'check' || child.type === 'action')
-            ? nav.label : null
-          visit(typeof viewLabel === 'string' ? { ...registered, label: viewLabel } : registered)
+          // The list keeps view labels and subproject review counts live
+          // even after a previously opened child has been collapsed.
+          const listLabel =
+            (
+              child.type === 'subproject' ||
+              (child.params.tableViewId &&
+                (child.type === 'check' || child.type === 'action'))
+            ) ?
+              nav.label
+            : null
+          visit(
+            typeof listLabel === 'string' ?
+              { ...registered, label: listLabel }
+            : registered,
+          )
           continue
         }
         // not registered (yet): render the row straight from the parent's

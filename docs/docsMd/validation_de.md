@@ -1,0 +1,30 @@
+# Validierung
+
+_Zuletzt aktualisiert: 12. Dezember 2026_
+
+Die Validierung zeigt dem Team, welche Datensätze jemand geprüft hat. Sie ist eine Kennzeichnung, keine Sperre: Auch zurückgegebene Datensätze bleiben sichtbar und lassen sich wie bisher offline bearbeiten und synchronisieren.
+
+## Validierung konfigurieren
+
+1. Öffne im Projekt unter **Benutzer** das Mitglied und schalte **Validator/in** ein. Nur Designer und Eigentümer des Projekts können diese Aufgabe vergeben. Die Person darf eigene und fremde Datensätze prüfen, die sie bereits lesen darf. Wer bisher nur lesen durfte, darf dadurch weder Inhalte bearbeiten noch weitere Orte sehen.
+2. Öffne **Validierung konfigurieren** im Projektkopf. Designer, Eigentümer und eingesetzte Validatoren können das auch ausserhalb des Designmodus. Beim ersten Validator öffnet sich die Auswahl, wenn noch nichts konfiguriert ist. Schliessen schaltet nichts ein. Das Entfernen des letzten Validators löscht weder Einstellungen noch ausstehende Prüfungen.
+3. Wähle je Ort-Stufe Orte, Kontrollen oder Massnahmen als Ganzes oder einzelne dort eingeschaltete Tabellenansichten. Wählst du auf Stufe 2 etwa nur die Ansicht «Erhebungen», sind nur dazu passende Kontrollen zu prüfen. Passt ein Datensatz zu zwei Ansichten, genügt eine Entscheidung. **Beobachtungen im Projekt validieren** gilt gesondert für das ganze Projekt.
+
+Das Einschalten markiert keine bestehenden Datensätze zur Prüfung. Neue passende Datensätze starten mit **Zu validieren**; auch ein Eintrag, der durch Bearbeiten neu in eine gewählte Ansicht fällt, kann so markiert werden. Ausschalten blendet die Kennzeichnung und den Filter aus; frühere Entscheidungen bleiben erhalten.
+
+## Einen Datensatz prüfen
+
+Öffne den Datensatz. Wer als Validator eingesetzt ist oder für den Datensatz Design- oder Eigentumsrechte hat, kann:
+
+- den Datensatz als **Validiert** markieren;
+- ihn mit einem Kommentar zurückgeben, der die nötige Änderung erklärt.
+
+Die Entscheidung zeigt, wer sie wann getroffen hat. Korrigiert eine schreibberechtigte Person ohne Validierungsrecht einen validierten oder zurückgegebenen Datensatz, steht er wieder auf **Zu validieren**. Mengen, Taxa und angehängte Dateien zählen zum übergeordneten Datensatz. Ein zurückgegebener Datensatz lässt sich auch ohne Änderung erneut einreichen.
+
+## Datensätze zur Validierung finden
+
+Der Navigationsbaum markiert ausstehende Datensätze und zeigt die Anzahl je Teilprojekt. Filtere nach **Zu validieren**, **Validiert** oder **Zurückgegeben**. In Kontroll- und Massnahmenlisten zeigt **Alle angezeigten validieren** die Anzahl vor dem Bestätigen; ausgefilterte Einträge bleiben unverändert.
+
+**Beobachtungen:** Wer im Teilprojekt des Imports schreiben darf, kann dessen Beobachtungen auch vor der Zuordnung zu einem Ort validieren. Die Entscheidung ändert die Zuordnung nicht. Willst du nur mit vertrauenswürdigen Beobachtungen arbeiten, wähle **Validiert** in der Beobachtungsliste. Andere Zustände werden nicht automatisch aus Karten, Exporten oder Berichten ausgeschlossen.
+
+Eine Validierung ist keine Qualitätskontrolle: Qualitätskontrollen weisen auf möglicherweise problematische Datensätze hin, während die Validierung die Prüfung durch eine Person festhält. Beides blockiert die Dateneingabe nicht.

@@ -1,0 +1,21 @@
+<h1>Validation</h1>
+<p><em>Last updated: 12 December 2026</em></p>
+<p>Validation tells the team which records someone has reviewed. It is a marker, not a gate: even a <strong>Returned</strong> record remains visible and can be edited and synced offline as usual.</p>
+<h2>Configure validation</h2>
+<ol>
+<li>To delegate reviews, open <strong>Users</strong> in the project, open the member and turn on <strong>Validator</strong>. Only a project designer or owner can appoint validators. A validator may review records they can already read, including their own. A reader who becomes a validator still cannot edit the contents or see any additional places.</li>
+<li>Open <strong>Configure validation</strong> in the project header. Designers, owners and appointed validators can do this without entering design mode. Appointing the first validator offers this dialog if nothing is configured; closing it leaves validation off. Removing the last validator does not erase the settings or pending work.</li>
+<li>Choose places, checks or actions at each place level, or select individual table views already enabled at that level. For example, select <strong>Surveys</strong> under level 2 to review only checks matching that view, not every check. A record matching two selected views is reviewed once. <strong>Validate observations in this project</strong> is a separate, project-wide switch.</li>
+</ol>
+<p>Switching validation on does not send existing records for review. New matching records start <strong>To validate</strong>; an edit that brings a record into a selected view can also mark it. Switching validation off hides the marker and filter without erasing past decisions.</p>
+<h2>Review a record</h2>
+<p>Open the record. A validator, or a designer or owner responsible for it, can:</p>
+<ul>
+<li>mark it <strong>Validated</strong> when it is ready;</li>
+<li><strong>Return</strong> it with a comment explaining what needs to change.</li>
+</ul>
+<p>The decision shows who made it and when. If someone who can edit but not validate the record corrects it, a returned or validated record goes back to <strong>To validate</strong>. Quantities, taxa and attached files count as part of their parent record. A writer can also resubmit a returned record without changing its contents.</p>
+<h2>Find records awaiting validation</h2>
+<p>The navigation tree marks pending records and shows a total by subproject. Filter by <strong>To validate</strong>, <strong>Validated</strong> or <strong>Returned</strong>. In a check or action list, <strong>Validate all shown</strong> confirms how many pending or returned records you are about to validate; filtered-out records are left alone.</p>
+<p><strong>Observations:</strong> anyone with write access to the importing subproject may review its observations, even before they are assigned to a place. A decision does not assign an observation or mark it “not to assign”. To work only with observations the team trusts, choose <strong>Validated</strong> in the observation list. Other states are not automatically excluded from maps, exports or reports.</p>
+<p>Validation is not a quality control: quality controls identify records that may need attention, while validation records a person&#39;s review decision. Neither one blocks data entry.</p>

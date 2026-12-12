@@ -54,7 +54,8 @@ A view presents existing records; it does not create a separate copy of the data
 - Choice of default units from self-defined lists
 - Selection of ready-made charts, ability to build custom ones
 - Ability to build custom reports at project and sub-project level, incorporating charts
-- Selection of ready-made [quality controls](/docs/quality-controls) and [exports](/docs/exports), ability to build custom ones. Writing your own queries requires SQL knowledge. Quality controls flag suspicious records; they are not an approval workflow that blocks data entry.
+- Selection of ready-made [quality controls](/docs/quality-controls) and [exports](/docs/exports), ability to build custom ones. Writing your own queries requires SQL knowledge. Quality controls flag suspicious records; optional [validation](/docs/validation) records a review decision. Neither blocks data entry.
+- In the project header, **Configure validation** lets designers, owners and appointed validators choose whole tables or selected views per place level, plus observations for the project. Nothing is enabled by default.
 - Available in 4 languages: German, French, Italian, English
 
 ### Maps and data exchange
@@ -78,7 +79,7 @@ Configuration has limits. Requirements such as the following may need developmen
 
 - A specialised input tool, a multi-step field survey or a form that the existing layout components cannot express
 - A client-specific scoring method or calculations involving several records
-- A submission and approval workflow with mandatory review steps or notifications
+- A mandatory submission and approval workflow with notifications or steps that block further work
 - Automated exchange with another organisation's system
 
 The proposed approach is to check the existing configuration first, then add reusable functionality to the common application where it would help other projects too. Genuinely project-specific behaviour could be implemented as a small code extension, keeping the common data model, permissions and synchronisation.

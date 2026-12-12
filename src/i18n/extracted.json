@@ -3560,6 +3560,12 @@
   "projectQcsRun.allOk": {
     "defaultMessage": "Alles i.O."
   },
+  "projectValidator": {
+    "defaultMessage": "Validator/in"
+  },
+  "projectValidatorHelp": {
+    "defaultMessage": "Darf die Validierung konfigurieren und bereits sichtbare Einträge prüfen. Ändert keine Lese-, Schreib- oder Designrechte."
+  },
   "pvImpLb": {
     "defaultMessage": "Vorheriger Import"
   },
@@ -4456,6 +4462,105 @@
   },
   "vX4YzA": {
     "defaultMessage": "WFS-Dienste und Vektor-Ebenen"
+  },
+  "validationActionsEnabled": {
+    "defaultMessage": "Massnahmen validieren"
+  },
+  "validationAllStates": {
+    "defaultMessage": "Alle Validierungsstände"
+  },
+  "validationBulkButton": {
+    "defaultMessage": "Alle angezeigten validieren ({count})"
+  },
+  "validationBulkConfirm": {
+    "defaultMessage": "{count} angezeigte Datensätze validieren? ({toValidate} zu validieren, {returned} zurückgegeben)"
+  },
+  "validationBulkErrorBody": {
+    "defaultMessage": "{completed} von {total} Datensätzen validiert. {message}"
+  },
+  "validationBulkErrorTitle": {
+    "defaultMessage": "Validierung unterbrochen"
+  },
+  "validationBulkSuccessBody": {
+    "defaultMessage": "{count} Datensätze validiert."
+  },
+  "validationBulkSuccessTitle": {
+    "defaultMessage": "Validierung abgeschlossen"
+  },
+  "validationCancel": {
+    "defaultMessage": "Abbrechen"
+  },
+  "validationChecksEnabled": {
+    "defaultMessage": "Kontrollen validieren"
+  },
+  "validationClose": {
+    "defaultMessage": "Schliessen"
+  },
+  "validationComment": {
+    "defaultMessage": "Kommentar zur Validierung"
+  },
+  "validationConfigureTitle": {
+    "defaultMessage": "Validierung"
+  },
+  "validationCurrentState": {
+    "defaultMessage": "Stand: {state}"
+  },
+  "validationLastDecision": {
+    "defaultMessage": "Letzte Entscheidung: {date} von {user}"
+  },
+  "validationLevel": {
+    "defaultMessage": "Stufe {level}: {name}"
+  },
+  "validationNotIncluded": {
+    "defaultMessage": "Nicht in Validierung"
+  },
+  "validationObservationsEnabled": {
+    "defaultMessage": "Beobachtungen im Projekt validieren"
+  },
+  "validationPlacesEnabled": {
+    "defaultMessage": "Orte validieren"
+  },
+  "validationReopen": {
+    "defaultMessage": "Erneut zur Validierung vorlegen"
+  },
+  "validationReturn": {
+    "defaultMessage": "Zurückgeben"
+  },
+  "validationReturnComment": {
+    "defaultMessage": "Was muss geändert werden?"
+  },
+  "validationReturned": {
+    "defaultMessage": "Zurückgegeben"
+  },
+  "validationSaveReturn": {
+    "defaultMessage": "Zurückgeben"
+  },
+  "validationScopeHelp": {
+    "defaultMessage": "Wähle ganze Tabellen oder einzelne Ansichten. Nur neue oder neu passende Einträge werden zur Validierung vorgemerkt."
+  },
+  "validationSettings": {
+    "defaultMessage": "Validierung konfigurieren"
+  },
+  "validationState": {
+    "defaultMessage": "Validierungsstand"
+  },
+  "validationSubmitAgain": {
+    "defaultMessage": "Erneut einreichen"
+  },
+  "validationTitle": {
+    "defaultMessage": "Validierung"
+  },
+  "validationToValidate": {
+    "defaultMessage": "Zu validieren"
+  },
+  "validationValidate": {
+    "defaultMessage": "Validieren"
+  },
+  "validationValidated": {
+    "defaultMessage": "Validiert"
+  },
+  "validationView": {
+    "defaultMessage": "Ansicht: {name}"
   },
   "vdqfwK": {
     "defaultMessage": "Widget für Feld"

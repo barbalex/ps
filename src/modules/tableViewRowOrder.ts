@@ -1,5 +1,6 @@
 import { compileRowOrder } from './rowOrder.ts'
 import { spatialListQuery } from './spatialListQuery.ts'
+import { pendingReviewSql } from './validationAccess.ts'
 import { tableViewLabel } from './tableViewLabel.ts'
 
 type View = { label_recipe?: unknown; label_by?: unknown; order_by?: unknown }
@@ -32,13 +33,14 @@ export const viewListQuery = (
     select: [
       `${id} AS id`,
       `${order.label} AS label`,
+      `${pendingReviewSql(table)} AS to_validate`,
       ...order.sourceColumns,
     ].join(', '),
     from: table,
     where: `place_id = $${params.length + 1}${viewFilter ? ` AND (${viewFilter})` : ''}`,
     filter,
     orderBy: order.orderBy,
-    labelsOnly: true,
+    listFieldsOnly: true,
   })
   return { sql, params: [...params, placeId] }
 }

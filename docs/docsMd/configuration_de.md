@@ -54,7 +54,8 @@ Eine Ansicht zeigt bestehende Datensätze und legt keine separate Kopie der Date
 - Wahl von Standard-Einheiten (aus selber definierten Listen)
 - Wahl vorbereiteter Diagramme, Möglichkeit eigene zu bauen
 - Möglichkeit, eigene Berichte zu bauen, auf Stufe Projekt und Teil-Projekt, mit Einbezug der Diagramme
-- Wahl vorbereiteter [Qualitätskontrollen](/docs/quality-controls) und [Exporte](/docs/exports), Möglichkeit eigene zu bauen. Eigene Abfragen erfordern SQL-Kenntnisse. Qualitätskontrollen weisen auf verdächtige Datensätze hin; sie sind kein Freigabeverfahren, das die Dateneingabe blockiert.
+- Wahl vorbereiteter [Qualitätskontrollen](/docs/quality-controls) und [Exporte](/docs/exports), Möglichkeit eigene zu bauen. Eigene Abfragen erfordern SQL-Kenntnisse. Qualitätskontrollen weisen auf verdächtige Datensätze hin; die optionale [Validierung](/docs/validation) hält eine Prüfentscheidung fest. Beides blockiert die Dateneingabe nicht.
+- Unter **Validierung konfigurieren** im Projektkopf wählen Designer, Eigentümer oder eingesetzte Validatoren ganze Tabellen oder einzelne Ansichten je Ort-Stufe und, separat, Beobachtungen für das Projekt. Standardmässig ist nichts eingeschaltet.
 - 4 Sprachig: Deutsch, Französisch, Italienisch, Englisch
 
 ### Karten und Datenaustausch
@@ -78,7 +79,7 @@ Konfiguration hat Grenzen. Wünsche wie die folgenden können Entwicklung statt 
 
 - Ein spezielles Eingabewerkzeug, eine schrittweise Felderhebung oder ein Formular, das sich mit den vorhandenen Layout-Bausteinen nicht gestalten lässt
 - Eine kundenspezifische Bewertungsmethode oder Berechnungen über mehrere Datensätze
-- Ein Einreichungs- und Freigabeverfahren mit verbindlichen Prüfschritten oder Benachrichtigungen
+- Ein verbindliches Einreichungs- und Freigabeverfahren mit Benachrichtigungen oder Schritten, die die weitere Arbeit blockieren
 - Automatischer Datenaustausch mit dem System einer anderen Organisation
 
 Der vorgeschlagene Weg ist, zuerst die vorhandene Konfiguration zu prüfen. Hilft eine fehlende Funktion auch anderen Projekten, soll sie die gemeinsame Anwendung erweitern. Wirklich projektspezifisches Verhalten könnte als kleine Code-Erweiterung umgesetzt werden, die das gemeinsame Datenmodell, die Zugriffsrechte und die Synchronisation weiterverwendet.

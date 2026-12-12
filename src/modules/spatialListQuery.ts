@@ -7,7 +7,7 @@ export const spatialListQuery = ({
   where,
   filter,
   orderBy = 'label',
-  labelsOnly = false,
+  listFieldsOnly = false,
 }: {
   open: boolean
   select: string
@@ -15,12 +15,12 @@ export const spatialListQuery = ({
   where: string
   filter: string
   orderBy?: string
-  labelsOnly?: boolean
+  listFieldsOnly?: boolean
 }) => {
   const counts = `count(*)::int AS count_unfiltered, count(*) FILTER (WHERE included)::int AS count_filtered`
   const scoped = `SELECT ${open ? `${select},` : ''} (${filter || 'TRUE'}) AS included FROM ${from} WHERE ${where}`
   return open ?
       `WITH scoped AS (${scoped}), counts AS (SELECT ${counts} FROM scoped)
-     SELECT ${labelsOnly ? 'scoped.id, scoped.label' : 'scoped.*'}, counts.* FROM counts LEFT JOIN scoped ON included ORDER BY ${orderBy}`
+     SELECT ${listFieldsOnly ? 'scoped.id, scoped.label, scoped.to_validate' : 'scoped.*'}, counts.* FROM counts LEFT JOIN scoped ON included ORDER BY ${orderBy}`
     : `SELECT ${counts} FROM (${scoped}) scoped`
 }

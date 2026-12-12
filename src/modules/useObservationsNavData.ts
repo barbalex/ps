@@ -1,4 +1,7 @@
 import { useUrlFilter } from './useUrlFilter.ts'
+import { useStringSearchParam } from './useUrlSearchParam.ts'
+import { useNavRollups } from './navRollupsContext.ts'
+import { pendingLabels, validationStates } from './validationAccess.ts'
 import { useProjectAreaFilter } from './useProjectAreaFilter.ts'
 import { andFilters } from './projectAreaFilter.ts'
 import { spatialListQuery } from './spatialListQuery.ts'
@@ -28,6 +31,7 @@ type NavData = {
   id: string
   label: string | null
   is_absenz?: boolean | null
+  to_validate?: boolean
   count_unfiltered?: number
   count_filtered?: number
 }[]
@@ -45,13 +49,26 @@ export const useObservationsNavData = ({
   const [filterNotToAssign] = useUrlFilter('observationsNotToAssign')
   const location = useLocation()
   const { formatMessage } = useIntl()
+  const validationEnabled =
+    useNavRollups().projectRow(projectId)?.validate_observations === true
+  const [rawState, setValidationFilter] = useStringSearchParam(
+    'observationValidation',
+  )
+  const validationFilter =
+    validationEnabled ?
+      validationStates.find((state) => state === rawState)
+    : undefined
 
   const filter =
     isToAssess ? filterToAssess
     : isNotToAssign ? filterNotToAssign
     : []
   const area = useProjectAreaFilter(projectId)
-  const filterString = andFilters(filterStringFromFilter(filter, 'o'), area.matches('o'))
+  const filterString = andFilters(
+    filterStringFromFilter(filter, 'o'),
+    area.matches('o'),
+    validationFilter ? `o.validation_state = '${validationFilter}'` : '',
+  )
   const isFiltered = !!filterString
 
   let baseFilter = `oi.subproject_id = '${subprojectId}'`
@@ -85,15 +102,23 @@ export const useObservationsNavData = ({
 
   const res = useLiveQuery<NavData[number]>(
     spatialListQuery({
-      open: isOpen, select: 'o.observation_id AS id, o.label, o.absence AS is_absenz',
+      open: isOpen,
+      select: `o.observation_id AS id, o.label, o.absence AS is_absenz, ${validationEnabled ? "o.validation_state = 'to_validate'" : 'false'} AS to_validate`,
       from: 'observations o JOIN observation_imports oi USING (observation_import_id)',
-      where: baseFilter, filter: filterString,
+      where: baseFilter,
+      filter: filterString,
     }),
   )
 
   const loading = res === undefined
 
-  const navs: NavData = res?.rows.filter((row) => row.id) ?? []
+  const navs = pendingLabels(
+    res?.rows,
+    formatMessage({
+      id: 'validationToValidate',
+      defaultMessage: 'Zu validieren',
+    }),
+  )
   const countUnfiltered = res?.rows[0]?.count_unfiltered ?? 0
   const countFiltered = res?.rows[0]?.count_filtered ?? 0
   const urlPath = location.pathname.split('/').filter((p) => p !== '')
@@ -149,5 +174,12 @@ export const useObservationsNavData = ({
     navs,
   }
 
-  return { loading, navData, isFiltered }
+  return {
+    loading,
+    navData,
+    isFiltered,
+    validationEnabled,
+    validationFilter,
+    setValidationFilter,
+  }
 }

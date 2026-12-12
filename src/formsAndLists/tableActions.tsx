@@ -5,13 +5,15 @@ import { useTableActionsNavData } from '../modules/useTableActionsNavData.ts'
 import { ListHeader } from '../components/ListHeader.tsx'
 import { Row } from '../components/shared/Row.tsx'
 import { FilterButton } from '../components/shared/FilterButton.tsx'
+import { ValidationBulkButton } from '../components/shared/ValidationBulkButton.tsx'
 import { Loading } from '../components/shared/Loading.tsx'
 
 import '../form.css'
 
 export const TableActions = (_props: { from: string }) => {
-  const { projectId, subprojectId, placeId, placeId2, tableViewId } =
-    useParams({ strict: false })
+  const { projectId, subprojectId, placeId, placeId2, tableViewId } = useParams(
+    { strict: false },
+  )
   const navigate = useNavigate()
 
   const { loading, navData, isFiltered } = useTableActionsNavData({
@@ -42,16 +44,28 @@ export const TableActions = (_props: { from: string }) => {
         label={label}
         nameSingular={nameSingular}
         addRow={add}
-        menus={<FilterButton isFiltered={isFiltered} />}
+        menus={
+          <>
+            <ValidationBulkButton
+              table="actions"
+              placeId={(placeId2 ?? placeId)!}
+              shown={navs.map((row) => row.id)}
+            />
+            <FilterButton isFiltered={isFiltered} />
+          </>
+        }
       />
       <div className="list-container">
-        {loading ? (
+        {loading ?
           <Loading />
-        ) : (
-          navs.map(({ id, label }) => (
-            <Row key={id} label={label ?? id} to={id} />
+        : navs.map(({ id, label }) => (
+            <Row
+              key={id}
+              label={label ?? id}
+              to={id}
+            />
           ))
-        )}
+        }
       </div>
     </div>
   )

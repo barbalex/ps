@@ -21,6 +21,8 @@ export default interface ProjectUsersHistory {
   updated_at: Date;
 
   updated_by: string | null;
+
+  is_validator: boolean;
 }
 
 /**
@@ -49,6 +51,9 @@ export interface ProjectUsersHistoryInitializer {
   updated_at?: Date;
 
   updated_by?: string | null;
+
+  /** Default value: false */
+  is_validator?: boolean;
 }
 
 /**
@@ -74,4 +79,6 @@ export interface ProjectUsersHistoryMutator {
   updated_at?: Date;
 
   updated_by?: string | null;
+
+  is_validator?: boolean;
 }

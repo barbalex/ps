@@ -54,7 +54,8 @@ Una vista mostra record esistenti; non crea una copia separata dei dati. Le vist
 - Scelta di unità predefinite da liste definite autonomamente
 - Selezione di grafici predefiniti, possibilità di creare i propri
 - Possibilità di creare rapporti personalizzati a livello di progetto e sottoprogetto, con integrazione dei grafici
-- Selezione di [controlli di qualità](/docs/quality-controls) ed [esportazioni](/docs/exports) predefiniti, possibilità di crearne di propri. Scrivere query personalizzate richiede conoscenze SQL. I controlli segnalano record sospetti; non sono un processo di approvazione che blocca l’inserimento dei dati.
+- Selezione di [controlli di qualità](/docs/quality-controls) ed [esportazioni](/docs/exports) predefiniti, possibilità di crearne di propri. Scrivere query personalizzate richiede conoscenze SQL. I controlli segnalano dati sospetti; la [validazione](/docs/validation) facoltativa registra una decisione di verifica. Nessuna delle due blocca l’inserimento dei dati.
+- Nell’intestazione del progetto, **Configura la validazione** permette a designer, proprietari e membri incaricati di scegliere tabelle o viste per livello di luogo e, separatamente, le osservazioni del progetto. Inizialmente non è attivo nulla.
 - Disponibile in 4 lingue: tedesco, francese, italiano, inglese
 
 ### Mappe e scambio di dati
@@ -78,7 +79,7 @@ La configurazione ha dei limiti. Esigenze come le seguenti possono richiedere sv
 
 - Uno strumento di inserimento specializzato, un rilievo sul campo in più passaggi o un modulo non realizzabile con i componenti di layout esistenti
 - Un metodo di valutazione specifico di un’organizzazione o calcoli che coinvolgono più record
-- Un processo di invio e approvazione con passaggi di revisione obbligatori o notifiche
+- Un processo obbligatorio di invio e approvazione, con notifiche o passaggi che bloccano il lavoro successivo
 - Scambio automatico di dati con il sistema di un’altra organizzazione
 
 L’approccio proposto è verificare prima la configurazione esistente, poi aggiungere funzionalità riutilizzabili all’applicazione comune se possono servire anche ad altri progetti. Un comportamento davvero specifico di un progetto potrebbe essere realizzato con una piccola estensione di codice, mantenendo il modello dei dati, i permessi e la sincronizzazione comuni.

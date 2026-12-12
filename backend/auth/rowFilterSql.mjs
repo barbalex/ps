@@ -86,6 +86,11 @@ export const orFilterToSql = (orFilter, tablePrefix) => {
     if (tablePrefix) {
       columnDescriptor = `${tablePrefix}.${columnDescriptor}`
     }
+    // Cast the extracted value, not the JSON key. An older row may contain
+    // free text where the field now expects a number, boolean or UUID.
+    const typed = (type) => isData ?
+      `(CASE WHEN pg_input_is_valid((${columnDescriptor}), '${type}') THEN (${columnDescriptor})::${type} END)`
+    : `${columnDescriptor}::${type}`
     // exact match from radio / enum fields
     if (value !== null && typeof value === 'object' && '$eq' in value) {
       const eqVal = /** @type {{ $eq: unknown }} */ (value).$eq
@@ -101,7 +106,7 @@ export const orFilterToSql = (orFilter, tablePrefix) => {
       }
     }
     if (typeof value === 'string' && UUID_PATTERN.test(value)) {
-      return `${columnDescriptor}::uuid = '${value}'`
+      return `${typed('uuid')} = '${value}'`
     }
     // cast text and filter with ilike
     if (typeof value === 'string') {
@@ -114,12 +119,12 @@ export const orFilterToSql = (orFilter, tablePrefix) => {
     }
     // correctly cast booleans
     if (typeof value === 'boolean') {
-      return `${columnDescriptor}::boolean IS ${value}`
+      return `${typed('boolean')} IS ${value}`
     }
     // correctly cast numbers
     // isNaN coerces its argument, matching the runtime behavior for unknown values
     if (typeof value === 'number' && Number.isFinite(value)) {
-      return `${columnDescriptor}::numeric = ${value}`
+      return `${typed('numeric')} = ${value}`
     }
     // catch all others
     throw new TypeError(`Invalid filter value for ${column}`)

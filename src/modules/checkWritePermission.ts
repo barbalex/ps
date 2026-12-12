@@ -1,4 +1,10 @@
 import type { QueryableDb } from './geoQueries.ts'
+import {
+  configureValidationSql,
+  validatePlaceSql,
+  validateObservationSql,
+  validationSettings,
+} from './validationAccess.ts'
 
 type RowData = Record<string, unknown>
 type Permission = 'write-specific' | 'write-all' | 'design'
@@ -236,8 +242,44 @@ export async function checkWritePermission(
   table: string,
   row: RowData,
   operation?: string,
+  draft?: RowData,
 ): Promise<{ allowed: boolean; userRole?: string }> {
   if (SKIP_TABLES.has(table)) return { allowed: true }
+
+  if (operation === 'update' && draft) {
+    const keys = Object.keys(draft)
+    const settingsKeys: readonly string[] =
+      table === 'place_levels' ? validationSettings
+      : table === 'projects' ? ['validate_observations']
+      : []
+    if (settingsKeys.some((key) => key in draft)) {
+      const { rows } = await db.query<{ allowed: boolean }>(
+        configureValidationSql,
+        [row.project_id, userId],
+      )
+      if (!rows[0].allowed || keys.every((key) => settingsKeys.includes(key))) {
+        return { allowed: rows[0].allowed }
+      }
+    }
+    if (
+      ['places', 'checks', 'actions', 'observations'].includes(table) &&
+      'validation_state' in draft &&
+      keys.every((k) => k === 'validation_state' || k === 'validation_comment')
+    ) {
+      const { rows } = await db.query<{ allowed: boolean }>(
+        table === 'observations' ? validateObservationSql : validatePlaceSql,
+        [table === 'observations' ? row.observation_id : row.place_id, userId],
+      )
+      // Writers can also resubmit a returned row under their ordinary role.
+      if (
+        rows[0].allowed ||
+        table === 'observations' ||
+        draft.validation_state !== 'to_validate'
+      ) {
+        return { allowed: rows[0].allowed }
+      }
+    }
+  }
 
   // The backend (enforce_projects_write) lets only the owner of the account
   // create a project in it; projects_insert_owner_trigger adds them to the
@@ -276,7 +318,6 @@ export async function checkWritePermission(
     )
     return { allowed: res.rows[0].allowed }
   }
-
   const config = TABLE_CONFIG[table]
   if (!config) {
     // Unknown table — allow by default so we don't disrupt unknown flows
@@ -403,7 +444,12 @@ async function checkLayerPresentation(
   let wmsLayerId = row.wms_layer_id as string | undefined
   let vectorLayerId = row.vector_layer_id as string | undefined
   let tileLayerId = row.tile_layer_id as string | undefined
-  if (!wmsLayerId && !vectorLayerId && !tileLayerId && row.layer_presentation_id) {
+  if (
+    !wmsLayerId &&
+    !vectorLayerId &&
+    !tileLayerId &&
+    row.layer_presentation_id
+  ) {
     const res = await db.query<{
       wms_layer_id: string | null
       vector_layer_id: string | null

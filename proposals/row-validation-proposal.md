@@ -1,6 +1,6 @@
 # Proposal: validate recorded rows
 
-**Status: proposal only, 11 December 2026.** A project chooses which kinds of recorded rows go through validation. A new row says **to validate**; a validator **validates** it or **returns** it with a comment; whoever edits a validated row sends it back to *to validate*. Validation is a **marker, not a gate**: it never blocks saving, offline included. It is **off by default and invisible wherever it is off**.
+**Status: core design agreed.** Projects opt in to reviewing recorded data. New matching rows start **to validate**; a reviewer **validates** them or **returns** them with a comment. Validation is a **marker, not a gate**: it changes neither access nor the ability to save, including offline. See the [user guide](../docs/docsMd/validation_en.md) for what is available now.
 
 ## What this could feel like
 
@@ -16,11 +16,11 @@ The project's goals have validation switched off. Their forms and filters never 
 
 | Requirement | How this proposal meets it |
 |---|---|
-| Owners and designers choose **if** rows are validated and **what** rows | One switch per kind of row, and per place level where a kind exists on two levels. **Off by default.** Only designers and owners can change it, **enforced by the database**, not only hidden in the interface |
+| Owners, designers and appointed validators choose **if** and **what** to validate | Whole tables or existing table views per place level; a separate project switch for observations. **Off by default.** The database enforces who can change the settings |
 | Rows awaiting validation are **easily visible** | A chip in the form, a **count** in the navigation tree, a **filter**; phase 2 adds one list across places |
 | Users **filter** by validation state | The state is a column, so the normal filter, table views, exports and charts can use it |
 | Switched off: **hidden** from forms and filters | Where the switch is off, no validation column is drawn anywhere |
-| New rows start as **to validate** | The server sets it at creation, and it is the authority: imports, the GIS companion and the API reach the database too. The create functions set it as well, so the chip shows at once |
+| New matching rows start as **to validate** | The same enrollment trigger runs in PostgreSQL and in the local database. Applying a sync snapshot preserves the state from the server |
 | Validators work efficiently: **single rows, all rows, a filtered set** | *Validate* in the form; *Validate all shown* in lists, with a count to confirm; phase 2 adds one list across places |
 
 ## Words
@@ -46,7 +46,7 @@ Validation belongs to **recorded data**: what people enter in the field and in t
 | Check reports, action reports | yes, phase 2 | `validate_check_reports`, `validate_action_reports` on the place level |
 | Goals, goal reports, subproject reports | yes, phase 2 | `validate_goals`, `validate_goal_reports`, `validate_subproject_reports` on the project |
 | Quantities, taxa and files of a row above | **part of that row** | follows the row |
-| Observations | no | they already have their own assess-and-assign path |
+| Observations | yes | `validate_observations` on the project; review is independent of assessing and assigning an observation |
 | The subproject itself | no | only designers create it |
 | Projects, lists and their values, taxonomies, units, fields, layers, quality controls, exports, table views, form designs, users, roles, map templates | never | configuration: a mistake there is a design decision, not a datum to accept |
 
@@ -72,7 +72,7 @@ The server sets `validation_by` and `validation_at` itself and ignores what a cl
 
 ## Who may do what
 
-A **validator** is, in the first version, anyone with the `design` or `own` role covering the row: the same people the database already lets manage the members of that subproject or place (`user_can_manage_subproject_roles`, `user_can_manage_place_roles`). The interface mirrors this with a small hook like [`useMayDesignProject`](../src/modules/useMayDesignProject.ts); the server decides.
+A project designer or owner may appoint **any project member**, including a reader, by setting `project_users.is_validator`. This is a responsibility on the directory entry, not a new level in the role hierarchy. A validator may configure validation and review rows they already have the roles to read. Designers and owners can also review in their existing scope. For observations, a writer in the **importing subproject** can review visible records even before assignment. Reviewers may validate their own work. Neither appointment nor a decision grants access to other rows or lets a reader edit their contents.
 
 | Event | Who | Result |
 |---|---|---|
@@ -83,29 +83,17 @@ A **validator** is, in the first version, anyone with the `design` or `own` role
 | *Reopen*, taking a decision back | a validator | `to_validate` |
 | Edit of a `validated` or `returned` row, or of one of its parts | a writer who is not a validator | `to_validate`; the comment stays |
 | *Submit again* | a writer | `returned` → `to_validate`, without an edit |
-| Edit of a `to_validate` row, or of a row with no state | anyone who may write | unchanged: a row with no state stays outside validation |
+| Edit of a `to_validate` row, or of a row with no state | anyone who may write | unchanged, except when the edit brings a previously nonmatching row into a selected view: then it becomes `to_validate` |
 | Edit of a `validated` or `returned` row | a validator | unchanged: the validator answers for it |
 | Setting a state, comment, who or when directly | a writer who is not a validator | refused with `42501` and a hint |
 
 A `returned` row goes back to *to validate* **on its own** when its recorder edits it. Otherwise a corrected row sits in *returned* until someone remembers a button, and an offline recorder has one more step. *Submit again* covers the recorder who disagrees and changes nothing.
 
-| Who validates | For | Against |
-|---|---|---|
-| **A. `design` or `own` covering the row** (proposed for the first version) | No new role. The species lead who designs their subproject validates it. Reuses the existing probes; role policies, shapes and member screens stay as they are | A validator can also manage members, wanted or not |
-| B. A separate "may validate" flag on role rows | A writer can validate without any design right | The flag must cascade like roles do, between general and specific roles. New column on three role tables, the member screens, new probes, docs |
-| C. A new level between `write-all` and `design` | Clear in the docs | Touches every policy, shape, trigger and the role docs: the heaviest |
+## Where to switch it on
 
-Start with A. Move to B if a project wants validators who are not designers.
+The **Configure validation** dialog in the project header is available outside design mode. Appointing the first validator offers this dialog if no scope is configured; it does not switch on a table or mark rows. Removing the last validator does not change settings or decisions.
 
-## Where a designer switches it on
-
-**Proposed:** boolean switches next to the existing ones, in the **place-level form** (`place_levels`, where `checks`, `check_reports` and `actions` already are) and the **project form** (where `goals` and `subproject_reports` are). All default **off**. A *Validation* group appears in both forms, only while designing, like the other switches. The pattern exists, there is no new table, and so no new shape, row-level policy or history.
-
-*Server enforcement.* Today a [`place_levels` write](../backend/db/init/12_writePermissionTriggers.sql) passes for anyone who may write the project, and design mode hides the switches in the interface only. That is not enough here: a writer could switch validation off through the API, or on for everybody. A trigger on `place_levels`, and a rule in `enforce_projects_write` like the one that already makes the project area designer-only, refuse a changed `validate_*` column unless the user designs the project.
-
-*Alternatives.* A jsonb column `validation`: flexible, but with no defaults or types, and every consumer must know its keys. A configuration table: room for "which rows, by filter" later, but a new shape, policy row, history and docs. One switch per kind of row for the whole project, without levels: simplest, but a project cannot validate checks on level 2 only.
-
-*What rows.* The proposal answers it by kind of row and place level. Choosing rows by filter is a possible later step; see the questions below.
+At each place level, choose all places, checks or actions, or individual **existing table views** enabled there. A selected view uses its existing filter; there is no separate validation filter to maintain. A row matching overlapping scopes has one state, not one decision per view. Observations have one project-wide switch. Turning on a scope never queues existing rows.
 
 ## What the switch does, and does not
 
@@ -160,22 +148,10 @@ What *accepting recorded data into the dataset* means for **outputs** is a separ
 
 1. **Core, on places, checks and actions.** Switches with server enforcement; columns, migration and shapes; the triggers (default, transitions, edit and part resets); the form block and filter; the tree count; *Validate all shown*; documents, translations, tests.
 2. **Working efficiently.** The list across places, *next to validate*, chips in lists, the *To validate* view, *put the existing rows into validation*, the stale-decision guard; then the report tables, goals and goal reports.
-3. **Downstream.** *Validated only* for exports, OGC, charts and reports; a validator flag (option B); optionally a lock and four-eyes.
+3. **Downstream ideas, not part of this implementation.** Explicit *validated only* output options for exports, OGC, charts and reports. No automatic exclusion or four-eyes requirement.
 
 Not proposed: **notifications** (the count and the filter are the signal) and **locking** (writers can still edit and delete a validated row; an edit sends it back and a deletion shows in the history. A lock would block offline edits for little gain).
 
 A pilot first: one project, checks only, one place level, one validator, a few weeks of real recording. Count how many rows come back and why, and how long a validator needs per row. If it works for checks, switch on actions and places.
 
-## Decisions for the owner
-
-1. **Who validates:** `design` or `own` (proposed), or a separate flag from the start?
-2. **What *to validate* means for readers:** a marker (proposed); also excluded from outputs (phase 3); or hidden from readers (the heaviest)?
-3. **Existing rows at switch-on:** left outside validation (proposed), with the explicit action later?
-4. **Returned rows:** back to *to validate* on the recorder's edit, plus *Submit again* (proposed)?
-5. **A validator's own rows:** validated by themselves (proposed: a one-person project must work), or never by the author?
-6. **What rows:** by kind and place level (proposed), or also by filter, for example only checks of one type?
-7. **Observations:** outside (proposed, they have their own flow), or inside?
-8. **Names:** *validation*, *to validate*, *validated*, *returned*, *validator*, and the columns `validation_*`.
-9. **First pilot project and species.**
-
-After the answers: phase 1 on a branch `feat/row-validation`, backend first.
+The choice of a first pilot project remains separate from building the feature.

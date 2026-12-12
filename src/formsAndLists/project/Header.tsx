@@ -2,7 +2,8 @@ import { useParams, useNavigate } from '@tanstack/react-router'
 import { useAtomValue, useSetAtom } from 'jotai'
 import { useLiveQuery, usePGlite } from '@electric-sql/pglite-react'
 import type { PGlite } from '@electric-sql/pglite'
-import { useRef, useEffect } from 'react'
+import { useRef, useEffect, useState } from 'react'
+import { Button } from '@fluentui/react-components'
 import { useIntl } from 'react-intl'
 
 import { FormHeader } from '../../components/FormHeader/index.tsx'
@@ -11,9 +12,15 @@ import { DesigningButton } from './DesigningButton.tsx'
 import { Geometry } from '../../components/FormMenu/Geometry.tsx'
 import { ChildGeometryMenu } from '../../components/shared/ChildGeometryMenu.tsx'
 import { useMayDesignProject } from '../../modules/useMayDesignProject.ts'
+import { useMayConfigureValidation } from '../../modules/useMayValidatePlace.ts'
+import { ValidationSettingsDialog } from '../../components/shared/ValidationSettings.tsx'
 import { ProjectAreaFilterMenu } from '../../components/shared/ProjectAreaFilter.tsx'
 import { ExportDumpButton } from '../projectDump/ExportDumpButton.tsx'
-import { addOperationAtom, addNotificationAtom, userIdAtom } from '../../store.ts'
+import {
+  addOperationAtom,
+  addNotificationAtom,
+  userIdAtom,
+} from '../../store.ts'
 import { useAddProject } from '../../modules/useAddProject.ts'
 import { checkWritePermission } from '../../modules/checkWritePermission.ts'
 
@@ -37,6 +44,8 @@ export const Header = ({ autoFocusRef, from, label }: Props) => {
   const addNotification = useSetAtom(addNotificationAtom)
   const userId = useAtomValue(userIdAtom)
   const mayDesign = useMayDesignProject(projectId)
+  const mayConfigure = useMayConfigureValidation(projectId)
+  const [validationOpen, setValidationOpen] = useState(false)
 
   const countRes = useLiveQuery(`SELECT COUNT(*) as count FROM projects`)
   const rowCount = (countRes?.rows?.[0]?.count as number | undefined) ?? 2
@@ -115,9 +124,8 @@ export const Header = ({ autoFocusRef, from, label }: Props) => {
       const index = rows.findIndex((p) => p.project_id === projectIdRef.current)
       const next = rows[(index + 1) % len]
       navigate({
-        to: isForm
-          ? `../../${next.project_id}/project`
-          : `../${next.project_id}`,
+        to:
+          isForm ? `../../${next.project_id}/project` : `../${next.project_id}`,
         params: { projectId: next.project_id },
       })
     } catch (error) {
@@ -135,8 +143,9 @@ export const Header = ({ autoFocusRef, from, label }: Props) => {
       const index = rows.findIndex((p) => p.project_id === projectIdRef.current)
       const previous = rows[(index + len - 1) % len]
       navigate({
-        to: isForm
-          ? `../../${previous.project_id}/project`
+        to:
+          isForm ?
+            `../../${previous.project_id}/project`
           : `../${previous.project_id}`,
         params: { projectId: previous.project_id },
       })
@@ -161,9 +170,33 @@ export const Header = ({ autoFocusRef, from, label }: Props) => {
         <>
           {projectId && <ProjectAreaFilterMenu projectId={projectId} />}
           {mayDesign && <DesigningButton />}
-          <Geometry table="projects" rowId={projectId} editable={mayDesign} />
+          {mayConfigure && projectId && (
+            <>
+              <Button onClick={() => setValidationOpen(true)}>
+                {formatMessage({
+                  id: 'validationSettings',
+                  defaultMessage: 'Validierung konfigurieren',
+                })}
+              </Button>
+              {validationOpen && (
+                <ValidationSettingsDialog
+                  projectId={projectId}
+                  onClose={() => setValidationOpen(false)}
+                />
+              )}
+            </>
+          )}
+          <Geometry
+            table="projects"
+            rowId={projectId}
+            editable={mayDesign}
+          />
           {projectId && (
-            <ChildGeometryMenu key={projectId} owner="project" id={projectId} />
+            <ChildGeometryMenu
+              key={projectId}
+              owner="project"
+              id={projectId}
+            />
           )}
           {projectId && <ExportDumpButton projectId={projectId} />}
           <HistoryToggleButton

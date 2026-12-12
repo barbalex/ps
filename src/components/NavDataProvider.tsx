@@ -107,7 +107,7 @@ export const NavDataProvider = ({ children }: { children: ReactNode }) => {
   const goalsFilterString = filterStringFromFilter(goalsFilter, '')
 
   const resProjects = useLiveQuery<NavProjectRow>(`
-    SELECT project_id, label, type, places_order_by,
+    SELECT project_id, label, type, places_order_by, validate_observations,
       geometry IS NOT NULL AND NOT ST_IsEmpty(geometry) AS has_project_area,
       wms_layers, vector_layers, project_reports, subproject_reports, goals,
       occurrences, taxa, charts, files_active_projects,
@@ -127,7 +127,8 @@ export const NavDataProvider = ({ children }: { children: ReactNode }) => {
       const mode = areaModes[row.project_id]
       if (!row.has_project_area || !mode || mode === 'all') return []
       const area = projectAreaFilter(row.project_id, mode)
-      const filter = table === 'places' ? area.navigationPlaces(true) : area.matches('o')
+      const filter =
+        table === 'places' ? area.navigationPlaces(true) : area.matches('o')
       return [`WHEN '${row.project_id}'::uuid THEN ${filter}`]
     })
     if (!arms.length) return ''
@@ -217,6 +218,10 @@ export const NavDataProvider = ({ children }: { children: ReactNode }) => {
       subprojectArm('subproject_roles', 'subproject_roles'),
       // own charts; the project's chart templates are added on top in JS
       subprojectArm('charts_own', 'charts'),
+      subprojectArm(
+        'validations_to_validate',
+        `(SELECT subproject_id FROM ps_validation.records WHERE validation_state = 'to_validate') AS pending_validation`,
+      ),
     ].join(' UNION ALL'),
   )
 

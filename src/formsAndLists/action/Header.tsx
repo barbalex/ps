@@ -26,38 +26,46 @@ export const Header = ({
   const isForm = from.endsWith('/actions/$actionId_/action')
   const requestDelete = useRequestRowDelete()
 
-  const { projectId, subprojectId, placeId, placeId2, tableViewId, actionId } = useParams({ strict: false })
+  const { projectId, subprojectId, placeId, placeId2, tableViewId, actionId } =
+    useParams({ strict: false })
 
   // names of the table view this action belongs to (if any)
   const resTableView = useLiveQuery(
-    tableViewId
-      ? `SELECT name_singular_de, name_singular_en, name_singular_fr, name_singular_it, filter, label_recipe, label_by, order_by FROM table_views WHERE table_view_id = $1`
-      : `SELECT 1 WHERE false`,
+    tableViewId ?
+      `SELECT name_singular_de, name_singular_en, name_singular_fr, name_singular_it, filter, label_recipe, label_by, order_by FROM table_views WHERE table_view_id = $1`
+    : `SELECT 1 WHERE false`,
     tableViewId ? [tableViewId] : [],
   )
   const tableView = resTableView?.rows?.[0] as
-    | Record<string, unknown>
-    | undefined
+    Record<string, unknown> | undefined
   const actionTitle =
     (tableViewId &&
-      ((tableView?.[`name_singular_${locale.split('-')[0]}`] as string | null) ??
+      ((tableView?.[`name_singular_${locale.split('-')[0]}`] as
+        string | null) ??
         (tableView?.name_singular_de as string | null))) ||
     undefined
 
   // the view's static filter narrows counts and sibling navigation
-  const viewFilterString = tableViewId
-    ? filterStringFromFilter((tableView?.filter ?? []) as TableRowFilter[])
+  const viewFilterString =
+    tableViewId ?
+      filterStringFromFilter((tableView?.filter ?? []) as TableRowFilter[])
     : ''
   const hasViewFilter = !!viewFilterString
 
-  const basePath = placeId2
-    ? `/data/projects/${projectId}/subprojects/${subprojectId}/places/${placeId}/places/${placeId2}${tableViewId ? `/table-views/${tableViewId}` : ''}/actions/${actionId}`
+  const basePath =
+    placeId2 ?
+      `/data/projects/${projectId}/subprojects/${subprojectId}/places/${placeId}/places/${placeId2}${tableViewId ? `/table-views/${tableViewId}` : ''}/actions/${actionId}`
     : `/data/projects/${projectId}/subprojects/${subprojectId}/places/${placeId}${tableViewId ? `/table-views/${tableViewId}` : ''}/actions/${actionId}`
   const navigate = useNavigate()
 
   const db = usePGlite()
   const siblings = () => {
-    const { sql, params } = viewSiblingQuery('actions', tableView, viewFilterString, (placeId2 ?? placeId)!)
+    const { sql, params } = viewSiblingQuery(
+      'actions',
+      tableView,
+      viewFilterString,
+      (placeId2 ?? placeId)!,
+    )
     return db.query<{ action_id: string }>(sql, params)
   }
 
@@ -81,7 +89,9 @@ export const Header = ({
       tableViewId,
     })
     if (!id) return
-    navigate({ to: siblingRecordPath(basePath, id, allInline ? undefined : 'action') })
+    navigate({
+      to: siblingRecordPath(basePath, id, allInline ? undefined : 'action'),
+    })
     autoFocusRef?.current?.focus()
   }
 
@@ -102,7 +112,13 @@ export const Header = ({
       )
       if (index < 0) return
       const sibling = actions[(index + len + direction) % len]
-      navigate({ to: siblingRecordPath(basePath, sibling.action_id, isForm && !allInline ? 'action' : undefined) })
+      navigate({
+        to: siblingRecordPath(
+          basePath,
+          sibling.action_id,
+          isForm && !allInline ? 'action' : undefined,
+        ),
+      })
     } catch (error) {
       console.error('Error navigating to sibling action:', error)
     }
