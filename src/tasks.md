@@ -53,27 +53,34 @@ Map templates (map_preferences.*) are server-only and not in the export. Minor.
 
 ---
 
-validators and users should have an overview of pending validations
+---
+
+DOING:
+**Validation** in a form: Validation has its own area with a gree title. but: its not clear where this area ends and the form begins. We need to make this clear.
 
 ---
 
-Need to work on validation card and docs
-
----
-
-validation card:
+**validation** card:
 Title: 'Know what has been reviewed' > 'Validate data entry'
 Text: 'Choose which places, checks, actions and observations are validated. Appoint validators. See what rows need validating. Data entry is never blocked. Guide' (Guide is a link to the guide)
 
 ---
 
-Validation doc
+**Validation** doc
 
 1. 'Validation tells the team which records someone has reviewed' > 'Validation can ensure data quality meets expectations'
 
 2. 'A reader who becomes a validator still cannot edit the contents or see any additional places' > 'If a reader becomes a validator he can only validate, not edit contents'
 
 3. 'A writer can also resubmit a returned record without changing its contents.': This makes sense _if_ the user can comment, i.e. explain why this is correct without changing the content or: why the validator is wrong. How can we achieve this? Maybe: make the validation comment a jsonb column containing an array of comments so it can be a mini conversation?
+4. 'Validation is not a quality control: quality controls identify records that may need attention, while validation records a person's review decision' > 'Quality controls are queries designed to find inconsistencies in data. Validation is a manual quality control step performed on newly edited data'
+5. The text of nr. 4 needs a title: 'Quality controls vs Validation'
+
+---
+
+continue with phase 2 of validation
+
+---
 
 ---
 
