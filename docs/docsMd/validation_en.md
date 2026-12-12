@@ -23,7 +23,7 @@ The decision shows who made it and when. If someone who can edit but not validat
 
 ## Find records awaiting validation
 
-The navigation tree marks pending records and shows a total by subproject. Filter by **To validate**, **Validated** or **Returned**. In a check or action list, **Validate all shown** confirms how many pending or returned records you are about to validate; filtered-out records are left alone.
+The navigation tree marks records as **To validate** or **Returned** and shows both counts on each subproject, place and folder of checks, actions or table views. Filter by **To validate**, **Validated** or **Returned**. In a check or action list, **Validate all shown** confirms how many pending or returned records you are about to validate; filtered-out records are left alone.
 
 **Observations:** anyone with write access to the importing subproject may review its observations, even before they are assigned to a place. A decision does not assign an observation or mark it “not to assign”. To work only with observations the team trusts, choose **Validated** in the observation list. Other states are not automatically excluded from maps, exports or reports.
 

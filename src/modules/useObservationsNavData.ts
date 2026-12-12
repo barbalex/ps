@@ -1,7 +1,11 @@
 import { useUrlFilter } from './useUrlFilter.ts'
 import { useStringSearchParam } from './useUrlSearchParam.ts'
 import { useNavRollups } from './navRollupsContext.ts'
-import { pendingLabels, validationStates } from './validationAccess.ts'
+import {
+  markedLabels,
+  type ValidationMark,
+  validationStates,
+} from './validationAccess.ts'
 import { useProjectAreaFilter } from './useProjectAreaFilter.ts'
 import { andFilters } from './projectAreaFilter.ts'
 import { spatialListQuery } from './spatialListQuery.ts'
@@ -31,7 +35,7 @@ type NavData = {
   id: string
   label: string | null
   is_absenz?: boolean | null
-  to_validate?: boolean
+  validation_mark?: ValidationMark
   count_unfiltered?: number
   count_filtered?: number
 }[]
@@ -103,7 +107,7 @@ export const useObservationsNavData = ({
   const res = useLiveQuery<NavData[number]>(
     spatialListQuery({
       open: isOpen,
-      select: `o.observation_id AS id, o.label, o.absence AS is_absenz, ${validationEnabled ? "o.validation_state = 'to_validate'" : 'false'} AS to_validate`,
+      select: `o.observation_id AS id, o.label, o.absence AS is_absenz, ${validationEnabled ? `CASE WHEN o.validation_state IN ('to_validate', 'returned') THEN o.validation_state END` : 'NULL'} AS validation_mark`,
       from: 'observations o JOIN observation_imports oi USING (observation_import_id)',
       where: baseFilter,
       filter: filterString,
@@ -112,13 +116,7 @@ export const useObservationsNavData = ({
 
   const loading = res === undefined
 
-  const navs = pendingLabels(
-    res?.rows,
-    formatMessage({
-      id: 'validationToValidate',
-      defaultMessage: 'Zu validieren',
-    }),
-  )
+  const navs = markedLabels(res?.rows, formatMessage)
   const countUnfiltered = res?.rows[0]?.count_unfiltered ?? 0
   const countFiltered = res?.rows[0]?.count_filtered ?? 0
   const urlPath = location.pathname.split('/').filter((p) => p !== '')

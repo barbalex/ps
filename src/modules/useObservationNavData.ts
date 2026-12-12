@@ -5,7 +5,11 @@ import { isEqual } from 'es-toolkit'
 import { useIntl } from 'react-intl'
 
 import { treeOpenNodesSetAtom } from '../store.ts'
-import { pendingReviewSql } from './validationAccess.ts'
+import {
+  type ValidationMark,
+  validationMarker,
+  validationMarkSql,
+} from './validationAccess.ts'
 
 type Props = {
   projectId: string
@@ -20,7 +24,7 @@ type Props = {
 type NavData = {
   id: string
   label: string | null
-  to_validate: boolean
+  validation_mark: ValidationMark
 }
 
 export const useObservationNavData = ({
@@ -40,7 +44,7 @@ export const useObservationNavData = ({
     `
     SELECT
       observation_id AS id,
-      label, ${pendingReviewSql('observations')} AS to_validate
+      label, ${validationMarkSql('observations')} AS validation_mark
     FROM observations
     WHERE observation_id = $1`,
     [observationId],
@@ -90,6 +94,7 @@ export const useObservationNavData = ({
     notFound ?
       formatMessage({ id: 'p+ORxp', defaultMessage: 'Nicht gefunden' })
     : (nav?.label ?? nav?.id)
+  const validationLabel = validationMarker(nav?.validation_mark, formatMessage)
 
   const navData = {
     isInActiveNodeArray,
@@ -99,10 +104,7 @@ export const useObservationNavData = ({
     ownArray,
     urlPath,
     ownUrl,
-    label:
-      nav?.to_validate ?
-        `${label} · ${formatMessage({ id: 'validationToValidate', defaultMessage: 'Zu validieren' })}`
-      : label,
+    label: validationLabel ? `${label}${validationLabel}` : label,
     notFound,
     nameSingular,
   }

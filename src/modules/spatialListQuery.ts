@@ -21,6 +21,6 @@ export const spatialListQuery = ({
   const scoped = `SELECT ${open ? `${select},` : ''} (${filter || 'TRUE'}) AS included FROM ${from} WHERE ${where}`
   return open ?
       `WITH scoped AS (${scoped}), counts AS (SELECT ${counts} FROM scoped)
-     SELECT ${listFieldsOnly ? 'scoped.id, scoped.label, scoped.to_validate' : 'scoped.*'}, counts.* FROM counts LEFT JOIN scoped ON included ORDER BY ${orderBy}`
+     SELECT ${listFieldsOnly ? 'scoped.id, scoped.label, scoped.validation_mark' : 'scoped.*'}, counts.* FROM counts LEFT JOIN scoped ON included ORDER BY ${orderBy}`
     : `SELECT ${counts} FROM (${scoped}) scoped`
 }

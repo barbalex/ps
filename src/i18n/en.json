@@ -1963,6 +1963,7 @@
   "validationToValidateCount": "{count} to validate",
   "validationValidated": "Validated",
   "validationReturned": "Returned",
+  "validationReturnedCount": "{count} returned",
   "validationState": "Validation state",
   "validationComment": "Validation comment",
   "validationLastDecision": "Last decision: {date} by {user}",

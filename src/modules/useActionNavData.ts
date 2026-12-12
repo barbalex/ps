@@ -1,5 +1,9 @@
 import { useLiveQuery } from '@electric-sql/pglite-react'
-import { pendingReviewSql } from './validationAccess.ts'
+import {
+  type ValidationMark,
+  validationMarker,
+  validationMarkSql,
+} from './validationAccess.ts'
 import { useAtom, useAtomValue } from 'jotai'
 import { isEqual } from 'es-toolkit'
 import { useIntl } from 'react-intl'
@@ -19,7 +23,7 @@ type Props = {
 type NavData = {
   id: string
   label: string
-  to_validate: boolean
+  validation_mark: ValidationMark
   action_quantities_count: number
   action_taxa_count: number
   files_count: number
@@ -45,7 +49,7 @@ export const useActionNavData = ({
       SELECT
         action_id AS id,
         label,
-        ${pendingReviewSql('actions')} AS to_validate,
+        ${validationMarkSql('actions')} AS validation_mark,
         action_quantities_count.count AS action_quantities_count,
         action_taxa_count.count AS action_taxa_count,
         files_count.count AS files_count
@@ -98,13 +102,7 @@ export const useActionNavData = ({
     notFound ?
       formatMessage({ id: 'p+ORxp', defaultMessage: 'Nicht gefunden' })
     : (nav?.label ?? nav?.id)
-  const validationLabel =
-    nav?.to_validate ?
-      ` · ${formatMessage({
-        id: 'validationToValidate',
-        defaultMessage: 'Zu validieren',
-      })}`
-    : ''
+  const validationLabel = validationMarker(nav?.validation_mark, formatMessage)
 
   const navData = {
     isInActiveNodeArray,

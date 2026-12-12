@@ -2,7 +2,12 @@ import { useUrlFilter } from './useUrlFilter.ts'
 import { useProjectAreaFilter } from './useProjectAreaFilter.ts'
 import { andFilters } from './projectAreaFilter.ts'
 import { spatialListQuery } from './spatialListQuery.ts'
-import { pendingLabels, pendingReviewSql } from './validationAccess.ts'
+import {
+  markedLabels,
+  validationCountSuffix,
+  type ValidationMark,
+  validationMarkSql,
+} from './validationAccess.ts'
 import { useLiveQuery } from '@electric-sql/pglite-react'
 import { useAtom } from 'jotai'
 import { useLocation } from '@tanstack/react-router'
@@ -11,6 +16,7 @@ import { useIntl } from 'react-intl'
 
 import { filterStringFromFilter } from './filterStringFromFilter.ts'
 import { buildNavLabel } from './buildNavLabel.ts'
+import { usePlaceValidationCounts } from './usePlaceValidationCounts.ts'
 import { treeOpenNodesSetAtom } from '../store.ts'
 
 type Props = {
@@ -23,6 +29,7 @@ type Props = {
 type NavData = {
   id: string
   label: string
+  validation_mark?: ValidationMark
   count_unfiltered?: number
   count_filtered?: number
 }[]
@@ -63,7 +70,7 @@ export const useActionsNavData = ({
 
   const sql = spatialListQuery({
     open: isOpen,
-    select: `action_id AS id, label, ${pendingReviewSql('actions')} AS to_validate`,
+    select: `action_id AS id, label, ${validationMarkSql('actions')} AS validation_mark`,
     from: 'actions',
     where: `place_id = '${placeId2 ?? placeId}'`,
     filter: filterString,
@@ -72,14 +79,12 @@ export const useActionsNavData = ({
   const res = useLiveQuery<NavData[number]>(sql)
 
   const loading = res === undefined
-
-  const navs = pendingLabels(
-    res?.rows,
-    formatMessage({
-      id: 'validationToValidate',
-      defaultMessage: 'Zu validieren',
-    }),
+  const validationCounts = usePlaceValidationCounts(
+    'actions',
+    placeId2 ?? placeId,
   )
+
+  const navs = markedLabels(res?.rows, formatMessage)
   const countUnfiltered = res?.rows[0]?.count_unfiltered ?? 0
   const countFiltered = res?.rows[0]?.count_filtered ?? 0
 
@@ -95,13 +100,13 @@ export const useActionsNavData = ({
     ownArray,
     urlPath,
     ownUrl,
-    label: buildNavLabel({
+    label: `${buildNavLabel({
       loading,
       isFiltered,
       countFiltered,
       countUnfiltered,
       namePlural: formatMessage({ id: 'eJfllL', defaultMessage: 'Massnahmen' }),
-    }),
+    })}${validationCountSuffix(validationCounts, formatMessage)}`,
     nameSingular: formatMessage({ id: 'upa2nh', defaultMessage: 'Massnahme' }),
     navs,
   }

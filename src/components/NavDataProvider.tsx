@@ -218,10 +218,13 @@ export const NavDataProvider = ({ children }: { children: ReactNode }) => {
       subprojectArm('subproject_roles', 'subproject_roles'),
       // own charts; the project's chart templates are added on top in JS
       subprojectArm('charts_own', 'charts'),
-      subprojectArm(
-        'validations_to_validate',
-        `(SELECT subproject_id FROM ps_validation.records WHERE validation_state = 'to_validate') AS pending_validation`,
-      ),
+      // both open validation states from one read of the records view
+      `
+    SELECT CASE validation_state WHEN 'to_validate' THEN 'validations_to_validate' ELSE 'validations_returned' END AS key,
+      subproject_id, count(*)::int AS cnt, count(*)::int AS cnt_filtered
+    FROM ps_validation.records
+    WHERE validation_state IN ('to_validate', 'returned')
+    GROUP BY 1, subproject_id`,
     ].join(' UNION ALL'),
   )
 

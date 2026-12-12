@@ -5,7 +5,11 @@ import { useIntl } from 'react-intl'
 
 import { treeOpenNodesSetAtom, isDesigningAtom } from '../store.ts'
 import { useNavRollups } from './navRollupsContext.ts'
-import { pendingReviewSql } from './validationAccess.ts'
+import {
+  type ValidationMark,
+  validationMarker,
+  validationMarkSql,
+} from './validationAccess.ts'
 import { buildNavLabel } from './buildNavLabel.ts'
 
 type Props = {
@@ -20,7 +24,7 @@ type Props = {
 type NavData = {
   id: string
   label: string
-  to_validate: boolean
+  validation_mark: ValidationMark
   check_quantities_count: number
   check_taxa_count: number
   files_count: number
@@ -46,7 +50,7 @@ export const useCheckNavData = ({
       SELECT
         check_id AS id,
         label,
-        ${pendingReviewSql('checks')} AS to_validate,
+        ${validationMarkSql('checks')} AS validation_mark,
         check_quantities_count.count AS check_quantities_count,
         check_taxa_count.count AS check_taxa_count,
         files_count.count AS files_count
@@ -95,13 +99,7 @@ export const useCheckNavData = ({
     notFound ?
       formatMessage({ id: 'p+ORxp', defaultMessage: 'Nicht gefunden' })
     : (nav?.label ?? nav?.id)
-  const validationLabel =
-    nav?.to_validate ?
-      ` · ${formatMessage({
-        id: 'validationToValidate',
-        defaultMessage: 'Zu validieren',
-      })}`
-    : ''
+  const validationLabel = validationMarker(nav?.validation_mark, formatMessage)
 
   const showQuantitiesNav =
     !quantitiesInCheck &&

@@ -5,11 +5,16 @@ import { isEqual } from 'es-toolkit'
 import { useIntl } from 'react-intl'
 
 import { useUrlFilter } from './useUrlFilter.ts'
-import { pendingLabels } from './validationAccess.ts'
+import {
+  markedLabels,
+  validationCountSuffix,
+  type ValidationMark,
+} from './validationAccess.ts'
 import { filterStringFromFilter } from './filterStringFromFilter.ts'
 import { useProjectAreaFilter } from './useProjectAreaFilter.ts'
 import { andFilters } from './projectAreaFilter.ts'
 import { buildNavLabel } from './buildNavLabel.ts'
+import { usePlaceValidationCounts } from './usePlaceValidationCounts.ts'
 import { viewListQuery } from './tableViewRowOrder.ts'
 import { treeOpenNodesSetAtom, languageAtom } from '../store.ts'
 import type { TableRowFilter } from '../store.ts'
@@ -42,7 +47,7 @@ type ViewData = {
 type NavData = {
   id: string
   label: string
-  to_validate?: boolean
+  validation_mark?: ValidationMark
   count_unfiltered?: number
   count_filtered?: number
 }[]
@@ -105,14 +110,13 @@ export const useTableActionsNavData = ({
   const res = useLiveQuery<NavData[number]>(sql, params)
 
   const loading = res === undefined
-
-  const navs = pendingLabels(
-    res?.rows,
-    formatMessage({
-      id: 'validationToValidate',
-      defaultMessage: 'Zu validieren',
-    }),
+  const validationCounts = usePlaceValidationCounts(
+    'actions',
+    placeId2 ?? placeId,
+    viewFilterString,
   )
+
+  const navs = markedLabels(res?.rows, formatMessage)
   const countUnfiltered = res?.rows[0]?.count_unfiltered ?? 0
   const countFiltered = res?.rows[0]?.count_filtered ?? 0
 
@@ -137,13 +141,13 @@ export const useTableActionsNavData = ({
     ownArray,
     urlPath,
     ownUrl,
-    label: buildNavLabel({
+    label: `${buildNavLabel({
       loading,
       isFiltered,
       countFiltered,
       countUnfiltered,
       namePlural,
-    }),
+    })}${validationCountSuffix(validationCounts, formatMessage)}`,
     nameSingular,
     navs,
   }

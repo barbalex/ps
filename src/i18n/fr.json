@@ -1969,6 +1969,7 @@
   "validationBulkErrorBody": "{completed} fiches validées sur {total}. {message}",
   "validationValidated": "Validé",
   "validationReturned": "Renvoyé",
+  "validationReturnedCount": "{count} renvoyés",
   "validationState": "État de validation",
   "validationComment": "Commentaire de validation",
   "validationLastDecision": "Dernière décision: {date} par {user}",

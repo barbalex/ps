@@ -1973,6 +1973,7 @@
   "validationBulkErrorBody": "Validati {completed} dati su {total}. {message}",
   "validationValidated": "Validato",
   "validationReturned": "Restituito",
+  "validationReturnedCount": "{count} restituiti",
   "validationState": "Stato di validazione",
   "validationComment": "Commento di validazione",
   "validationLastDecision": "Ultima decisione: {date} da {user}",

@@ -61,31 +61,78 @@ export const validationStates = [
   'returned',
 ] as const
 export type ValidationState = (typeof validationStates)[number]
-export const pendingReviewSql = (
+
+// The states the navigation tree marks: work waiting for the validator, and
+// work handed back to its editors. Validated rows are not marked.
+export type ValidationMark = 'to_validate' | 'returned' | null
+
+// Yields the row's state when it is open and the row is (still) in scope.
+export const validationMarkSql = (
   table: ValidationTable,
   alias: string = table,
 ) =>
-  `${alias}.validation_state = 'to_validate' AND EXISTS (SELECT FROM ps_validation.records vr WHERE vr.table_name = '${table}'
-     AND vr.row_id = ${alias}.${validationKeys[table]} AND vr.validation_state = 'to_validate')`
+  `CASE WHEN ${alias}.validation_state IN ('to_validate', 'returned') AND EXISTS (SELECT FROM ps_validation.records vr
+     WHERE vr.table_name = '${table}' AND vr.row_id = ${alias}.${validationKeys[table]})
+   THEN ${alias}.validation_state END`
 
-export const pendingLabels = <
-  T extends { id: string; label: string | null; to_validate?: boolean },
+export const validationMarker = (
+  mark: ValidationMark | undefined,
+  formatMessage: IntlShape['formatMessage'],
+) =>
+  mark === 'to_validate' ?
+    ` · ${formatMessage({ id: 'validationToValidate', defaultMessage: 'Zu validieren' })}`
+  : mark === 'returned' ?
+    ` · ${formatMessage({ id: 'validationReturned', defaultMessage: 'Zurückgegeben' })}`
+  : ''
+
+export const markedLabels = <
+  T extends {
+    id: string
+    label: string | null
+    validation_mark?: ValidationMark
+  },
 >(
   rows: T[] | undefined,
-  marker: string,
+  formatMessage: IntlShape['formatMessage'],
 ) =>
   (rows ?? [])
     .filter((row) => row.id)
     .map((row) =>
-      row.to_validate ?
-        { ...row, label: `${row.label ?? row.id} · ${marker}` }
+      row.validation_mark ?
+        {
+          ...row,
+          label: `${row.label ?? row.id}${validationMarker(row.validation_mark, formatMessage)}`,
+        }
       : row,
     )
 
-export const pendingCountSuffix = (
-  count: number,
+// A place's checks or actions awaiting validation or returned, optionally
+// only those of a view. Like a folder's other counts they ignore user filters.
+export const placeValidationCountsSql = (
+  table: 'checks' | 'actions',
+  placeId: string | undefined,
+  viewFilter = '',
+) =>
+  `SELECT count(*) FILTER (WHERE vr.validation_state = 'to_validate')::int AS to_validate,
+     count(*) FILTER (WHERE vr.validation_state = 'returned')::int AS returned
+   FROM ps_validation.records vr
+   WHERE vr.table_name = '${table}' AND vr.place_id = '${placeId}'
+     AND vr.validation_state IN ('to_validate', 'returned')${
+       viewFilter ?
+         ` AND vr.row_id IN (SELECT ${validationKeys[table]} FROM ${table} WHERE place_id = '${placeId}' AND (${viewFilter}))`
+       : ''
+     }`
+
+export const validationCountSuffix = (
+  { toValidate, returned }: { toValidate: number; returned: number },
   formatMessage: IntlShape['formatMessage'],
 ) =>
-  count > 0 ?
-    ` · ${formatMessage({ id: 'validationToValidateCount', defaultMessage: '{count} zu validieren' }, { count })}`
-  : ''
+  `${
+    toValidate > 0 ?
+      ` · ${formatMessage({ id: 'validationToValidateCount', defaultMessage: '{count} zu validieren' }, { count: toValidate })}`
+    : ''
+  }${
+    returned > 0 ?
+      ` · ${formatMessage({ id: 'validationReturnedCount', defaultMessage: '{count} zurückgegeben' }, { count: returned })}`
+    : ''
+  }`

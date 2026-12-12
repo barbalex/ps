@@ -12,7 +12,13 @@ import { buildNavLabel } from './buildNavLabel.ts'
 import { filterStringFromFilter } from './filterStringFromFilter.ts'
 import { getPlaceFallbackNames } from './placeNameFallback.ts'
 import { filesScopeWhere } from './filesScopeWhere.ts'
-import { pendingCountSuffix, pendingReviewSql } from './validationAccess.ts'
+import {
+  type ValidationMark,
+  placeValidationCountsSql,
+  validationCountSuffix,
+  validationMarker,
+  validationMarkSql,
+} from './validationAccess.ts'
 
 type Props = {
   projectId: string
@@ -37,8 +43,10 @@ type NavData = {
   action_reports_count_unfiltered: number
   action_reports_count_filtered: number
   checks_to_validate_count: number
+  checks_returned_count: number
   actions_to_validate_count: number
-  to_validate: boolean
+  actions_returned_count: number
+  validation_mark: ValidationMark
   observations_count: number
   place_roles_count: number
   files_count_unfiltered: number
@@ -107,8 +115,8 @@ export const usePlaceNavData = ({
         checks_count_filtered AS (SELECT count(*) FROM checks WHERE place_id = '${placeId2 ?? placeId}' ${checksIsFiltered ? ` AND ${checksFilterString}` : ''}),
         actions_count_unfiltered AS (SELECT count(*) FROM actions WHERE place_id = '${placeId2 ?? placeId}'),
         actions_count_filtered AS (SELECT count(*) FROM actions WHERE place_id = '${placeId2 ?? placeId}' ${actionsIsFiltered ? ` AND ${actionsFilterString}` : ''}),
-        checks_to_validate_count AS (SELECT count(*) FROM ps_validation.records WHERE table_name = 'checks' AND place_id = '${placeId2 ?? placeId}' AND validation_state = 'to_validate'),
-        actions_to_validate_count AS (SELECT count(*) FROM ps_validation.records WHERE table_name = 'actions' AND place_id = '${placeId2 ?? placeId}' AND validation_state = 'to_validate'),
+        checks_validation_counts AS (${placeValidationCountsSql('checks', placeId2 ?? placeId)}),
+        actions_validation_counts AS (${placeValidationCountsSql('actions', placeId2 ?? placeId)}),
         check_reports_count_unfiltered AS (SELECT count(*) FROM check_reports WHERE place_id = '${placeId2 ?? placeId}'),
         check_reports_count_filtered AS (SELECT count(*) FROM check_reports WHERE place_id = '${placeId2 ?? placeId}' ${checkReportsIsFiltered ? ` AND ${checkReportsFilterString}` : ''}),
         action_reports_count_unfiltered AS (SELECT count(*) FROM action_reports WHERE place_id = '${placeId2 ?? placeId}'),
@@ -128,15 +136,17 @@ export const usePlaceNavData = ({
         checks_count_filtered.count AS checks_count_filtered,
         actions_count_unfiltered.count AS actions_count_unfiltered,
         actions_count_filtered.count AS actions_count_filtered,
-        checks_to_validate_count.count AS checks_to_validate_count,
-        actions_to_validate_count.count AS actions_to_validate_count,
+        checks_validation_counts.to_validate AS checks_to_validate_count,
+        checks_validation_counts.returned AS checks_returned_count,
+        actions_validation_counts.to_validate AS actions_to_validate_count,
+        actions_validation_counts.returned AS actions_returned_count,
         check_reports_count_unfiltered.count AS check_reports_count_unfiltered,
         check_reports_count_filtered.count AS check_reports_count_filtered,
         action_reports_count_unfiltered.count AS action_reports_count_unfiltered,
         action_reports_count_filtered.count AS action_reports_count_filtered,
         observations_count.count AS observations_count,
         place_roles_count.count AS place_roles_count,
-        ${pendingReviewSql('places')} AS to_validate,
+        ${validationMarkSql('places')} AS validation_mark,
         files_count_unfiltered.count AS files_count_unfiltered,
         files_count_filtered.count AS files_count_filtered
       FROM 
@@ -149,8 +159,8 @@ export const usePlaceNavData = ({
         checks_count_filtered,
         actions_count_unfiltered,
         actions_count_filtered,
-        checks_to_validate_count,
-        actions_to_validate_count,
+        checks_validation_counts,
+        actions_validation_counts,
         check_reports_count_unfiltered,
         check_reports_count_filtered,
         action_reports_count_unfiltered,
@@ -216,10 +226,13 @@ export const usePlaceNavData = ({
     (view) => view.table_name === 'checks' || view.table_name === 'actions',
   )
 
-  // one count per enabled row-list view (checks/actions)
+  // one count per enabled row-list view (checks/actions), with its open
+  // validations: like a table folder's, they ignore the user's filters
   const viewCountsRes = useLiveQuery<{
     table_view_id: string
     count: number
+    to_validate: number
+    returned: number
   }>(
     enabledTableViewsWithCounts.length > 0 ?
       enabledTableViewsWithCounts
@@ -231,14 +244,30 @@ export const usePlaceNavData = ({
             viewFilterString,
             area.matches(view.table_name!),
           )
-          return `SELECT '${view.table_view_id}' AS table_view_id, (SELECT count(*) FROM ${view.table_name} WHERE place_id = '${placeId2 ?? placeId}'${conditions ? ` AND ${conditions}` : ''}) AS count`
+          return `SELECT '${view.table_view_id}' AS table_view_id, (SELECT count(*) FROM ${view.table_name} WHERE place_id = '${placeId2 ?? placeId}'${conditions ? ` AND ${conditions}` : ''}) AS count, v.to_validate, v.returned
+            FROM (${placeValidationCountsSql(view.table_name as 'checks' | 'actions', placeId2 ?? placeId, viewFilterString)}) v`
         })
         .join(' UNION ALL ')
-    : `SELECT 1 AS table_view_id, 0 AS count WHERE false`,
+    : `SELECT 1 AS table_view_id, 0 AS count, 0 AS to_validate, 0 AS returned WHERE false`,
   )
   const viewCounts = new Map(
-    (viewCountsRes?.rows ?? []).map((r) => [r.table_view_id, Number(r.count)]),
+    (viewCountsRes?.rows ?? []).map((r) => [
+      r.table_view_id,
+      {
+        count: Number(r.count),
+        toValidate: Number(r.to_validate),
+        returned: Number(r.returned),
+      },
+    ]),
   )
+  const viewLabel = (viewId: string, namePlural: string) => {
+    const counts = viewCounts.get(viewId)
+    return `${buildNavLabel({
+      loading,
+      countFiltered: counts?.count ?? 0,
+      namePlural,
+    })}${counts ? validationCountSuffix(counts, formatMessage) : ''}`
+  }
   const fallbackCurrent = getPlaceFallbackNames(
     projectType,
     currentLevel,
@@ -272,13 +301,8 @@ export const usePlaceNavData = ({
     notFound ?
       formatMessage({ id: 'p+ORxp', defaultMessage: 'Nicht gefunden' })
     : (nav?.label ?? nav?.id)
-  const placeLabel =
-    nav?.to_validate ?
-      `${label} · ${formatMessage({
-        id: 'validationToValidate',
-        defaultMessage: 'Zu validieren',
-      })}`
-    : label
+  const validationLabel = validationMarker(nav?.validation_mark, formatMessage)
+  const placeLabel = validationLabel ? `${label}${validationLabel}` : label
 
   const navData = {
     isInActiveNodeArray,
@@ -321,7 +345,7 @@ export const usePlaceNavData = ({
                 id: 'oPMDm+',
                 defaultMessage: 'Kontrollen',
               }),
-            })}${pendingCountSuffix(nav?.checks_to_validate_count ?? 0, formatMessage)}`,
+            })}${validationCountSuffix({ toValidate: nav?.checks_to_validate_count ?? 0, returned: nav?.checks_returned_count ?? 0 }, formatMessage)}`,
           },
         ]
       : []),
@@ -329,17 +353,15 @@ export const usePlaceNavData = ({
         .filter((view) => view.table_name === 'checks')
         .map((view) => ({
           id: `table-views/${view.table_view_id}/checks`,
-          label: buildNavLabel({
-            loading,
-            countFiltered: viewCounts.get(view.table_view_id) ?? 0,
-            namePlural:
-              view?.[`name_plural_${language}`] ??
+          label: viewLabel(
+            view.table_view_id,
+            view?.[`name_plural_${language}`] ??
               view?.name_plural_de ??
               formatMessage({
                 id: 'oPMDm+',
                 defaultMessage: 'Kontrollen',
               }),
-          }),
+          ),
         })),
       ...(placeLevel?.actions ?
         [
@@ -354,7 +376,7 @@ export const usePlaceNavData = ({
                 id: 'eJfllL',
                 defaultMessage: 'Massnahmen',
               }),
-            })}${pendingCountSuffix(nav?.actions_to_validate_count ?? 0, formatMessage)}`,
+            })}${validationCountSuffix({ toValidate: nav?.actions_to_validate_count ?? 0, returned: nav?.actions_returned_count ?? 0 }, formatMessage)}`,
           },
         ]
       : []),
@@ -362,17 +384,15 @@ export const usePlaceNavData = ({
         .filter((view) => view.table_name === 'actions')
         .map((view) => ({
           id: `table-views/${view.table_view_id}/actions`,
-          label: buildNavLabel({
-            loading,
-            countFiltered: viewCounts.get(view.table_view_id) ?? 0,
-            namePlural:
-              view?.[`name_plural_${language}`] ??
+          label: viewLabel(
+            view.table_view_id,
+            view?.[`name_plural_${language}`] ??
               view?.name_plural_de ??
               formatMessage({
                 id: 'eJfllL',
                 defaultMessage: 'Massnahmen',
               }),
-          }),
+          ),
         })),
       ...enabledTableViews
         .filter((view) => view.table_name === 'places')

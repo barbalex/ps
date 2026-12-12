@@ -13,7 +13,11 @@ import { filterStringFromFilter } from './filterStringFromFilter.ts'
 import { buildNavLabel } from './buildNavLabel.ts'
 import { getPlaceLevelNames } from './placeNameFallback.ts'
 import { useNavRollups } from './navRollupsContext.ts'
-import { pendingLabels, pendingReviewSql } from './validationAccess.ts'
+import {
+  markedLabels,
+  type ValidationMark,
+  validationMarkSql,
+} from './validationAccess.ts'
 import { treeOpenNodesSetAtom, languageAtom } from '../store.ts'
 
 type Props = {
@@ -26,7 +30,7 @@ type Props = {
 type NavDataOpen = {
   id: string
   label: string | null
-  to_validate: boolean
+  validation_mark: ValidationMark
   count_unfiltered: number
   count_filtered: number
 }
@@ -81,7 +85,7 @@ export const usePlacesNavData = ({
     select: [
       'place_id AS id',
       'label',
-      `${pendingReviewSql('places')} AS to_validate`,
+      `${validationMarkSql('places')} AS validation_mark`,
       ...order.sourceColumns,
     ].join(', '),
     from: 'places',
@@ -107,12 +111,9 @@ export const usePlacesNavData = ({
 
   const loading = res === undefined
 
-  const navs = pendingLabels(
+  const navs = markedLabels(
     res?.rows as NavDataOpen[] | undefined,
-    formatMessage({
-      id: 'validationToValidate',
-      defaultMessage: 'Zu validieren',
-    }),
+    formatMessage,
   )
   const counts = res?.rows[0] as NavDataClosed | undefined
   const countUnfiltered = counts?.count_unfiltered ?? 0

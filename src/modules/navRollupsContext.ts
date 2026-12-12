@@ -43,6 +43,7 @@ export type SubprojectCountKey =
   | 'charts_own'
   | 'files'
   | 'validations_to_validate'
+  | 'validations_returned'
 
 export type NavProjectRow = {
   project_id: string
