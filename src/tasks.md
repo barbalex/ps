@@ -41,13 +41,25 @@
 
 ---
 
----
+downloading all own data: files are not. their links go to uploadcare. how to deal with this?
 
 ---
 
-validation
+Two tables are never synced to the browser: project_qc_assignments (which project quality control runs on which subproject) and action_report_quantities. Rows written on another device never arrive, so they are missing from the export too. This looks like a bug in its own right; I left it alone because it changes sync.
+
+---
+
+Map templates (map_preferences.*) are server-only and not in the export. Minor.
+
+---
 
 validators and users should have an overview of pending validations
+
+---
+
+Need to work on validation card and docs
+
+---
 
 ---
 
@@ -59,6 +71,12 @@ We need the ability to export all data of an account. That includes:
 - if possible: top level quality control settings (I guess when a user creates a top level quality control, the quality control needs to get this users account_id to enable this?)
 - if possible: top level exports (I guess when a user creates a top level export, the export needs to get this users account_id to enable this?)
 - did I forget something?
+
+---
+
+Account form (/data/users/018cf95a-d817-7000-92fa-bb3b2ad59dda/accounts/018cf958-27e2-7000-90d3-59f024d467be) vs setttings (/data/settings): I feel that 'Your data' in settings belongs in the account form. Is there a good reason to leave it in settings?
+
+---
 
 Coupled with the ability to export all data of an account is the ability to _import_ it.
 Is this only possible on an empty account or can the import add its data to the existing? I _think_ that would be good.
