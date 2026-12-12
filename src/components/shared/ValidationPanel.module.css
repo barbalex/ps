@@ -1,0 +1,43 @@
+.panel {
+  border: 1px solid rgb(178, 214, 174);
+  border-radius: 6px;
+  background-color: rgb(248, 253, 247);
+  margin-bottom: 10px;
+}
+
+.title {
+  margin: 0;
+  padding: 5px 10px;
+  background-color: rgb(225, 247, 224);
+  border-bottom: 1px solid rgb(178, 214, 174);
+  border-radius: 5px 5px 0 0;
+  font-size: 1em;
+  user-select: none;
+}
+
+.body {
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  row-gap: 15px;
+
+  p {
+    margin: 0;
+  }
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+:global(html[data-theme='dark']) .panel {
+  border-color: rgba(255, 255, 255, 0.25);
+  background-color: #1d261b;
+}
+
+:global(html[data-theme='dark']) .title {
+  background-color: #233021;
+  border-bottom-color: rgba(255, 255, 255, 0.25);
+}
