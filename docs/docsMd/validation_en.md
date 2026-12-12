@@ -34,6 +34,14 @@ On a subproject, a place and a folder of checks, actions or table views, a numbe
 
 Filter by **To validate**, **Validated** or **Returned**. In a check or action list, **Validate all shown** confirms how many pending or returned records you are about to validate; filtered-out records are left alone.
 
+### Review across places
+
+Open **Validation queue** in the subproject header, or in its navigation tree while reviews are open. It brings together places, checks, actions and observations across the subproject's place levels. Only records in enabled validation scopes appear; overlapping table views do not duplicate a record.
+
+Filter by **To validate**, **Returned**, or both, choose a table, and search by label or place. Each entry shows its place path and any return comment. **Validate all shown** acts only on the filtered records you may validate; its confirmation gives the count. It also works offline, with the server checking permissions when the decisions sync.
+
+Open a record to review it in its usual form. **Next record to validate** follows the same filtered queue, including after you validate the current record. It does not validate or skip over a record automatically. **Back to validation queue** returns with your filters intact. Once no other matching records remain, the next button is disabled. Writers can use the **Returned** filter to find corrections across places.
+
 **Observations:** anyone with write access to the importing subproject may review its observations, even before they are assigned to a place. A decision does not assign an observation or mark it “not to assign”. To work only with observations the team trusts, choose **Validated** in the observation list. Other states are not automatically excluded from maps, exports or reports.
 
 ## Quality controls vs Validation

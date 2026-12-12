@@ -16,6 +16,13 @@ import {
   validateObservationSql,
   offerValidationSetupSql,
 } from '../src/modules/validationAccess.ts'
+import {
+  validationQueueSql,
+  validationRecordUrl,
+  nextValidationRecord,
+  validationQueueFilter,
+  type ValidationQueueRow,
+} from '../src/modules/validationQueue.ts'
 
 const setUser = async (
   db: Awaited<ReturnType<typeof createTestDb>>['db'],
@@ -27,6 +34,207 @@ const setUser = async (
 }
 
 describe('row validation', () => {
+  it('lists scoped work across places once, with live permissions and stable next navigation', async () => {
+    const { db, ids } = await createTestDb()
+    try {
+      const view = randomUUID()
+      const secondView = randomUUID()
+      const child = randomUUID()
+      const check = randomUUID()
+      const action = randomUUID()
+      const observation = randomUUID()
+      const observationImport = randomUUID()
+      await db.query(
+        `INSERT INTO table_views (table_view_id, project_id, table_name, name_plural_en, filter)
+         VALUES ($1, $3, 'checks', 'Surveys', '[{"data.kind":{"$eq":"survey"}}]'),
+           ($2, $3, 'checks', 'Other surveys', '[{"data.kind":{"$eq":"survey"}}]')`,
+        [view, secondView, ids.project],
+      )
+      await db.query(
+        `INSERT INTO place_levels (project_id, level, table_views, validate_table_views, name_singular_en)
+         VALUES ($1, 1, $2, $2, 'Population');
+        `,
+        [ids.project, JSON.stringify({ [view]: true, [secondView]: true })],
+      )
+      await db.query(
+        `INSERT INTO place_levels (project_id, level, validate_places, validate_actions, name_singular_en)
+         VALUES ($1, 2, true, true, 'Plot')`,
+        [ids.project],
+      )
+      await db.query(
+        `INSERT INTO places (place_id, subproject_id, parent_id, level)
+         VALUES ($1, $2, $3, 2)`,
+        [child, ids.subproject, ids.place],
+      )
+      await db.query(
+        `UPDATE places SET label = 'North meadow' WHERE place_id = $1`,
+        [ids.place],
+      )
+      await db.query(
+        `INSERT INTO checks (check_id, place_id, data) VALUES ($1, $2, '{"kind":"survey"}'),
+          ($3, $2, '{"kind":"other"}')`,
+        [check, ids.place, randomUUID()],
+      )
+      await db.query(
+        `UPDATE checks SET validation_state = 'returned', validation_comment = 'Please explain'
+         WHERE check_id = $1`,
+        [check],
+      )
+      await db.query(
+        `INSERT INTO actions (action_id, place_id) VALUES ($1, $2)`,
+        [action, child],
+      )
+      await db.query(
+        `UPDATE projects SET validate_observations = true WHERE project_id = $1`,
+        [ids.project],
+      )
+      await db.query(
+        `INSERT INTO observation_imports (observation_import_id, subproject_id) VALUES ($1, $2)`,
+        [observationImport, ids.subproject],
+      )
+      await db.query(
+        `INSERT INTO observations (observation_id, observation_import_id) VALUES ($1, $2)`,
+        [observation, observationImport],
+      )
+
+      const query = (
+        user = ids.reader,
+        state = 'open',
+        table = '',
+        text = '',
+      ) =>
+        db.query<ValidationQueueRow>(validationQueueSql, [
+          ids.subproject,
+          user,
+          'en',
+          state,
+          table,
+          text,
+        ])
+      const readerRows = (await query()).rows
+      expect(readerRows).toHaveLength(4)
+      expect(readerRows.every((row) => !row.can_validate)).toBe(true)
+      expect(
+        (await query(ids.writer)).rows
+          .filter((row) => row.can_validate)
+          .map((row) => row.row_id),
+      ).toEqual([observation])
+      await db.query(
+        `UPDATE project_users SET is_validator = true WHERE project_id = $1 AND email = 'reader@example.com'`,
+        [ids.project],
+      )
+      const rows = (await query()).rows
+      expect(rows.every((row) => row.can_validate)).toBe(true)
+      const returned = (await query(ids.reader, 'returned', 'checks', 'North'))
+        .rows
+      expect(returned).toHaveLength(1)
+      expect(returned[0].row_id).toBe(check)
+      expect(returned[0].validation_comment).toBe('Please explain')
+      expect(returned[0].view_id).toBe([view, secondView].sort()[0])
+      expect(
+        (await query(ids.reader, 'to_validate', 'checks')).rows,
+      ).toHaveLength(0)
+      expect((await query(ids.reader, 'open', '', '%')).rows).toHaveLength(0)
+
+      const base = `/data/projects/${ids.project}/subprojects/${ids.subproject}`
+      const paths = Object.fromEntries(
+        rows.map((row) => [row.row_id, validationRecordUrl(row)]),
+      )
+      expect(paths[check]).toBe(
+        `${base}/places/${ids.place}/table-views/${returned[0].view_id}/checks/${check}`,
+      )
+      expect(paths[child]).toBe(
+        `${base}/places/${ids.place}/places/${child}/place`,
+      )
+      expect(paths[action]).toBe(
+        `${base}/places/${ids.place}/places/${child}/actions/${action}`,
+      )
+      expect(paths[observation]).toBe(
+        `${base}/observations-to-assess/${observation}`,
+      )
+      expect(nextValidationRecord(rows, rows[0])?.row_id).toBe(rows[1].row_id)
+      expect(nextValidationRecord(rows.slice(1), rows[0])?.row_id).toBe(
+        rows[1].row_id,
+      )
+      expect(nextValidationRecord(rows, rows.at(-1)!)?.row_id).toBe(
+        rows[0].row_id,
+      )
+      expect(nextValidationRecord([rows[0]], rows[0])).toBeUndefined()
+
+      await db.query(
+        `UPDATE observations SET not_to_assign = true WHERE observation_id = $1`,
+        [observation],
+      )
+      expect(
+        validationRecordUrl(
+          (await query(ids.reader, 'open', 'observations')).rows[0],
+        ),
+      ).toBe(`${base}/observations-not-to-assign/${observation}`)
+      await db.query(
+        `UPDATE observations SET place_id = $1 WHERE observation_id = $2`,
+        [child, observation],
+      )
+      expect(
+        validationRecordUrl(
+          (await query(ids.reader, 'open', 'observations')).rows[0],
+        ),
+      ).toBe(
+        `${base}/places/${ids.place}/places/${child}/observations/${observation}`,
+      )
+
+      await db.query(
+        `UPDATE checks SET validation_state = 'validated' WHERE check_id = $1`,
+        [check],
+      )
+      expect((await query(ids.reader, 'open', 'checks')).rows).toHaveLength(0)
+      await db.query(
+        `UPDATE place_levels SET validate_places = false, validate_actions = false WHERE project_id = $1`,
+        [ids.project],
+      )
+      expect((await query()).rows.map((row) => row.row_id)).toEqual([
+        observation,
+      ])
+      await db.query(
+        `UPDATE project_users SET is_validator = false WHERE project_id = $1`,
+        [ids.project],
+      )
+      expect((await query()).rows[0].can_validate).toBe(false)
+      expect(
+        (
+          await db.query(validationQueueSql, [
+            randomUUID(),
+            ids.reader,
+            'en',
+            'open',
+            '',
+            '',
+          ])
+        ).rows,
+      ).toHaveLength(0)
+    } finally {
+      await db.close()
+    }
+  })
+
+  it('coerces invalid queue filters without treating URL text as SQL', () => {
+    expect(
+      validationQueueFilter(
+        'invalid',
+        'checks; DROP TABLE checks',
+        "  O'Brien  ",
+      ),
+    ).toEqual({
+      state: 'open',
+      table: '',
+      text: "O'Brien",
+    })
+    expect(validationQueueFilter('returned', 'checks', '')).toEqual({
+      state: 'returned',
+      table: 'checks',
+      text: '',
+    })
+  })
+
   it('enrols rows, protects decisions and reopens edited parents', async () => {
     const { db, ids } = await createTestDb(['12_writePermissionTriggers.sql'])
 

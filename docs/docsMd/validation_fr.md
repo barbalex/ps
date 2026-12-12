@@ -34,6 +34,14 @@ Sur un sous-projet, un lieu et un dossier de contrôles, de mesures ou de vues d
 
 Filtre par état : **À valider**, **Validé** ou **Renvoyé**. Dans les listes de contrôles et de mesures, **Valider les fiches affichées** indique combien de fiches seront validées avant confirmation ; les autres restent inchangées.
 
+### Vérifier plusieurs lieux
+
+Ouvre la **Liste de validation** dans l’en-tête du sous-projet ou dans son arbre de navigation tant que des validations sont en attente. Elle réunit lieux, contrôles, mesures et observations des différents niveaux de lieu du sous-projet. Seules les fiches des périmètres de validation activés apparaissent ; des vues qui se recoupent ne créent pas de doublons.
+
+Filtre par **À valider**, **Renvoyé** ou les deux, choisis une table et recherche un libellé ou un lieu. Chaque entrée montre son chemin de lieu et l’éventuel commentaire de renvoi. **Valider les fiches affichées** ne traite que les fiches filtrées que tu as le droit de valider ; la confirmation en indique le nombre. Cela fonctionne aussi hors ligne ; le serveur vérifie les droits lors de la synchronisation.
+
+Ouvre une fiche dans son formulaire habituel. **Fiche suivante à valider** suit la même liste filtrée, même après la validation de la fiche actuelle. Ce bouton ne valide rien et le passage à la fiche suivante n’est pas automatique. **Retour à la liste de validation** conserve tes filtres. S’il ne reste aucune autre fiche correspondante, le bouton suivant est désactivé. Les personnes ayant le droit d’écriture peuvent utiliser **Renvoyé** pour trouver les corrections à apporter dans les différents lieux.
+
 **Observations :** toute personne pouvant écrire dans le sous-projet de l’import peut valider ses observations, même avant leur attribution à un lieu. Cette décision ne change pas l’attribution. Pour ne travailler qu’avec les observations jugées fiables, choisis **Validé** dans la liste. Les autres états ne sont pas automatiquement exclus des cartes, exports ou rapports.
 
 ## Contrôles de qualité et validation

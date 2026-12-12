@@ -1,12 +1,20 @@
 import { usePGlite, useLiveQuery } from '@electric-sql/pglite-react'
-import { useSetAtom } from 'jotai'
+import { useAtomValue, useSetAtom } from 'jotai'
+import { useState } from 'react'
 import { Button } from '@fluentui/react-components'
 import { FaCheckDouble } from 'react-icons/fa'
 import { useIntl } from 'react-intl'
 
-import { addNotificationAtom, addOperationAtom } from '../../store.ts'
-import { useMayValidatePlace } from '../../modules/useMayValidatePlace.ts'
+import {
+  addNotificationAtom,
+  addOperationAtom,
+  userIdAtom,
+} from '../../store.ts'
 import { validationKeys } from '../../modules/validationAccess.ts'
+import {
+  validationQueueAllowedSql,
+  type ValidationRecordRef,
+} from '../../modules/validationQueue.ts'
 
 type Props = {
   table: 'checks' | 'actions'
@@ -15,32 +23,58 @@ type Props = {
 }
 
 export const ValidationBulkButton = ({ table, placeId, shown }: Props) => {
+  const res = useLiveQuery<{ row_id: string }>(
+    `SELECT ${validationKeys[table]} AS row_id FROM ${table}
+     WHERE place_id = $1 AND ${validationKeys[table]} = ANY($2::uuid[])`,
+    [placeId, shown],
+  )
+  return (
+    <ValidationRecordsBulkButton
+      records={(res?.rows ?? []).map(({ row_id }) => ({
+        table_name: table,
+        row_id,
+      }))}
+    />
+  )
+}
+
+export const ValidationRecordsBulkButton = ({
+  records,
+}: {
+  records: ValidationRecordRef[]
+}) => {
   const { formatMessage } = useIntl()
   const db = usePGlite()
   const addOperation = useSetAtom(addOperationAtom)
   const setNotification = useSetAtom(addNotificationAtom)
-  const canValidate = useMayValidatePlace(placeId)
-  const rowIdName = validationKeys[table]
-  const where = `place_id = $1 AND ${rowIdName} = ANY($2::uuid[]) AND ${rowIdName} IN (
-    SELECT row_id FROM ps_validation.records WHERE table_name = '${table}'
-      AND place_id = $1 AND validation_state IN ('to_validate','returned'))`
-  const rowsRes = useLiveQuery<{ count: number }>(
-    canValidate && shown.length ?
-      `SELECT count(*)::int AS count FROM ${table} WHERE ${where}`
-    : 'SELECT 0 AS count',
-    canValidate && shown.length ? [placeId, shown] : [],
+  const userId = useAtomValue(userIdAtom)
+  const [busy, setBusy] = useState(false)
+  const eligibleSql = `SELECT vr.table_name, vr.row_id, vr.validation_state
+    FROM ps_validation.records vr
+    JOIN jsonb_to_recordset($1::jsonb) AS shown(table_name text, row_id uuid)
+      USING (table_name, row_id)
+    WHERE vr.validation_state IN ('to_validate', 'returned')
+      AND (${validationQueueAllowedSql('vr', '$2')})`
+  const params = [
+    JSON.stringify(
+      records.map(({ table_name, row_id }) => ({ table_name, row_id })),
+    ),
+    userId,
+  ]
+  type Pending = ValidationRecordRef & { validation_state: string }
+  const rowsRes = useLiveQuery<Pending>(
+    userId && records.length ? eligibleSql : 'SELECT NULL WHERE false',
+    userId && records.length ? params : [],
   )
-  const count = rowsRes?.rows[0]?.count ?? 0
-  if (!canValidate || !count) return null
+  const count = rowsRes?.rows.length ?? 0
+  if (!count && !busy) return null
 
   const validateShown = async () => {
+    setBusy(true)
     let completed = 0
     let total = 0
     try {
-      const { rows: pending } = await db.query<Record<string, unknown>>(
-        `SELECT * FROM ${table} WHERE ${where}`,
-        [placeId, shown],
-      )
+      const { rows: pending } = await db.query<Pending>(eligibleSql, params)
       total = pending.length
       if (!pending.length) return
 
@@ -64,11 +98,20 @@ export const ValidationBulkButton = ({ table, placeId, shown }: Props) => {
       )
       if (!confirm) return
 
-      for (const row of pending) {
-        const rowId = row[rowIdName]
-        if (typeof rowId !== 'string') {
-          throw new Error(`Missing ${rowIdName} in validation result`)
-        }
+      for (const { table_name: table, row_id: rowId } of pending) {
+        const rowIdName = validationKeys[table]
+        const { rows } = await db.query<Record<string, unknown>>(
+          `SELECT * FROM ${table} WHERE ${rowIdName} = $3
+           AND EXISTS (SELECT FROM (${eligibleSql}) eligible
+             WHERE eligible.table_name = '${table}' AND eligible.row_id = $3)`,
+          [
+            JSON.stringify([{ table_name: table, row_id: rowId }]),
+            userId,
+            rowId,
+          ],
+        )
+        const row = rows[0]
+        if (!row) continue
         const updated = await db.query(
           `UPDATE ${table} SET validation_state = 'validated', validation_comment = NULL WHERE ${rowIdName} = $1 AND validation_state IN ('to_validate', 'returned') RETURNING ${rowIdName}`,
           [rowId],
@@ -124,6 +167,8 @@ export const ValidationBulkButton = ({ table, placeId, shown }: Props) => {
         intent: 'error',
         duration: 10000,
       })
+    } finally {
+      setBusy(false)
     }
   }
 
@@ -132,6 +177,7 @@ export const ValidationBulkButton = ({ table, placeId, shown }: Props) => {
       size="medium"
       icon={<FaCheckDouble />}
       onClick={validateShown}
+      disabled={busy}
       aria-label={formatMessage(
         {
           id: 'validationBulkButton',

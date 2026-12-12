@@ -14,6 +14,7 @@ import {
 import { useMayResubmit } from '../../modules/useMayValidatePlace.ts'
 import { RadioGroupField } from './RadioGroupField.tsx'
 import { ValidationStateLabel } from './ValidationMarks.tsx'
+import { ValidationQueueNavigation } from './ValidationQueueNavigation.tsx'
 import { TextField } from './TextField.tsx'
 import type { FieldChangeHandler } from './fieldChange.ts'
 import type Checks from '../../models/public/Checks.ts'
@@ -76,6 +77,7 @@ export const ValidationPanel = ({
     ]),
   )
   const state = validationStates.find((s) => s === row.validation_state) ?? ''
+  const rowId = row[validationKeys[table]]
 
   const saveDecision = async (
     nextState: ValidationState,
@@ -122,6 +124,11 @@ export const ValidationPanel = ({
         })}
       </h2>
       <div className={styles.body}>
+        {!readOnly && !onFilterChange && typeof rowId === 'string' && (
+          <ValidationQueueNavigation
+            current={{ table_name: table, row_id: rowId }}
+          />
+        )}
         {onFilterChange ?
           <RadioGroupField
             label={formatMessage({
