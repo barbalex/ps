@@ -393,6 +393,62 @@ test('appoint a reader, choose a view, and review matching checks and unassigned
         )
         .first(),
     ).toContainText('To validate (1)', { timeout: 60_000 })
+
+    await page.goto(
+      `${project}/table-views/checks/${toValidateId}?panes=data`,
+    )
+    await expect(
+      page.getByRole('combobox', { name: 'Field', exact: true }),
+    ).toHaveText('Validation state')
+    const filterValue = page.getByRole('combobox', {
+      name: 'Value',
+      exact: true,
+    })
+    await expect(filterValue).toHaveText('To validate')
+    for (const [label, state] of [
+      ['Returned', 'returned'],
+      ['To validate', 'to_validate'],
+    ]) {
+      await filterValue.click()
+      await page.getByRole('option', { name: label, exact: true }).click()
+      await expect
+        .poll(() =>
+          JSON.parse(
+            psql(
+              `SELECT filter FROM table_views WHERE table_view_id='${toValidateId}'`,
+            ),
+          ),
+        )
+        .toEqual([{ validation_state: { $eq: state } }])
+    }
+
+    await page.goto(`${project}/project?panes=data`)
+    await page.getByRole('button', { name: 'Configure validation' }).click()
+    await expect(
+      configure.getByRole('switch', { name: 'View: To validate', exact: true }),
+    ).toHaveCount(0)
+    const levelSwitches = configure.getByRole('switch', {
+      name: toValidateSwitch,
+    })
+    await expect(levelSwitches).toHaveCount(2)
+    await levelSwitches.nth(1).click()
+    await expect(levelSwitches.nth(1)).toBeChecked()
+    await levelSwitches.nth(0).click()
+    await expect(levelSwitches.nth(0)).not.toBeChecked()
+    await expect
+      .poll(() =>
+        psql(`SELECT string_agg(table_views->>'${toValidateId}', ',' ORDER BY level)
+          FROM place_levels WHERE project_id='${projectId}'`),
+      )
+      .toBe('false,true')
+    expect(
+      psql(`SELECT count(*) FROM table_views WHERE project_id='${projectId}'
+        AND table_name='checks' AND filter='[{"validation_state":{"$eq":"to_validate"}}]'::jsonb`),
+    ).toBe('1')
+    expect(
+      psql(`SELECT bool_and(table_views->>'${viewId}'='true') FROM place_levels
+        WHERE project_id='${projectId}'`),
+    ).toBe('t')
   } finally {
     await context.close()
   }
