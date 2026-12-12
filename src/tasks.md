@@ -45,21 +45,31 @@
 
 ---
 
-preliminary examination
+validation
 
-Sometimes project leads wish to be able to do a preliminary examination before accepting recorded data into the dataset.
-
-status field in rows?
-
-validation: to validate, validated, returned (with comment)
-
-Validators should be able to work efficiently: validate single rows or all rows or a filtered set
+validators and users should have an overview of pending validations
 
 ---
 
 ---
 
+We need the ability to export all data of an account. That includes:
+
+- all projects the account owner is owner of
+- if possible: top level quality control settings (I guess when a user creates a top level quality control, the quality control needs to get this users account_id to enable this?)
+- if possible: top level exports (I guess when a user creates a top level export, the export needs to get this users account_id to enable this?)
+- did I forget something?
+
+Coupled with the ability to export all data of an account is the ability to _import_ it.
+Is this only possible on an empty account or can the import add its data to the existing? I _think_ that would be good.
+Hard part: Data migrations. Not sure if that can be handled. Of course tables and columns that were added _since_ the export will receive no data. And tables and columns that were removed since as well (the import should prevent an error and instead inform the user). Does this cover most cases? I realize that this can not cover 100% of cases. The only way to cover them would be to re-install the data model that existed at the export date. Which is not possible for this project. correct?
+
 ---
+
+We need the ability to:
+
+- remove all data from the server while deleting the account. In this case lokal data should remain and the app still work for all functions not needing the server. Minimum requirement: Exporting ones data. Not sure if this is even possible. Maybe we need a specific account type to enable this.
+- remove all data from the server without deleting the account?
 
 ---
 
