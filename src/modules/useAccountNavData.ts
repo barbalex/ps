@@ -91,8 +91,8 @@ export const useAccountNavData = ({ accountId, userId }: Props) => {
               loading: fieldsCountRes === undefined,
               countFiltered: fieldsCount,
               namePlural: formatMessage({
-                id: 'I+dTZE',
-                defaultMessage: 'Felder',
+                id: 'field.projectFieldsPlural',
+                defaultMessage: 'Projekt-Felder',
               }),
             }),
           },

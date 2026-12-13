@@ -446,7 +446,7 @@ export const usePlaceNavData = ({
               countFiltered: nav?.check_reports_count_filtered ?? 0,
               countUnfiltered: nav?.check_reports_count_unfiltered ?? 0,
               namePlural: formatMessage({
-                id: 'CiJ0SG',
+                id: 'bCSxTz',
                 defaultMessage: 'Kontroll-Berichte',
               }),
             }),

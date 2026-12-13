@@ -533,7 +533,7 @@ test('reviews both report types and syncs quantity edits before reviewing again'
     {
       table: 'check_reports',
       key: 'place_check_report_id',
-      title: 'Check Reports',
+      title: 'Check reports',
       route: 'check-reports',
     },
     {
@@ -611,7 +611,25 @@ test('reviews both report types and syncs quantity edits before reviewing again'
       INSERT INTO ${quantityTable} (${quantityKey},${key},quantity_integer) VALUES ('${quantity}','${pending}',3);
       SELECT set_config('request.jwt.claims','{"user_id":"${users.design}"}',false);
       UPDATE ${table} SET validation_state='returned',validation_comment='Explain this report' WHERE ${key}='${existing}';`)
-    await page.goto(`${place}/${route}?panes=tree,data`)
+    await page.goto(`${place}/place?panes=tree,data`)
+    const reportLink = page.locator(
+      `a[class*="contentLink"][href^="${place}/${route}?"]`,
+    )
+    const reportRow = page.locator(
+      `a[class*="contentLink"][href^="${place}/${route}/${existing}"]`,
+    )
+    await expect(reportLink).toContainText(`${title} (2)`)
+    await expect(reportRow).toHaveCount(0)
+    await reportLink
+      .locator('../..')
+      .getByRole('button', { name: 'toggle' })
+      .click()
+    await expect(reportRow).toBeVisible()
+    await expect(reportLink).toContainText(`${title} (2)`)
+    await reportLink.click()
+    await expect(
+      page.locator('span[class*="contentLabel"]').filter({ hasText: `${title} (2)` }),
+    ).toBeVisible()
     const list = page.locator('.list-container')
     await expect(
       list.getByRole('img', { name: 'To validate', exact: true }),
