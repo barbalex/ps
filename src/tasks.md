@@ -65,10 +65,13 @@ DOING:
 
 **Validation**: continue with phase 2
 
+Generally awesome stuff. Some issues:
+
 - it seems table view got no 'to validate' tree node?
 - it seems places get no 'to validate' tree node?
 - 'to validate' nodes list no returned rows. They should.
 - 'To validate' nodes should prepend their object's name. Example: 'Checks to validate'. Same in bookmarks and list view header
+- 'Configure validation' popup: Levels are nicely delimited. tables/views need to be better distinguishable as well. Currently it is hard to see at a glance where one ends and the next begins
 
 ---
 
