@@ -70,15 +70,9 @@ Places where this is relevant:
 
 ---
 
-DOING:
-
-**Validation**: continue with phase 2
-
 ---
 
 ---
-
-'xxx to validate':
 
 ---
 
