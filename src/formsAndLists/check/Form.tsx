@@ -97,16 +97,15 @@ export const CheckForm = ({
   }
 
   return (
-    <>
-      <ValidationPanel
-        key={row.check_id}
-        row={row}
-        table="checks"
-        enabled={validationEnabled}
-        readOnly={pathname.includes('/histories')}
-        mayValidate={mayValidate}
-        onFilterChange={isFilter ? onChange : undefined}
-      />
+    <ValidationPanel
+      key={row.check_id}
+      row={row}
+      table="checks"
+      enabled={validationEnabled}
+      readOnly={pathname.includes('/histories')}
+      mayValidate={mayValidate}
+      onFilterChange={isFilter ? onChange : undefined}
+    >
       <WithFormDesign
         table="checks"
         idField="check_id"
@@ -130,6 +129,6 @@ export const CheckForm = ({
           fieldIds={fieldIds}
         />
       </WithFormDesign>
-    </>
+    </ValidationPanel>
   )
 }

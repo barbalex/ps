@@ -168,47 +168,51 @@ export const Observation = ({ from }: { from: ObservationRoute }) => {
           table="observations"
           enabled={validationEnabled}
           mayValidate={mayValidate}
-        />
-        <SwitchField
-          label={formatMessage({
-            id: 'obs0Nta',
-            defaultMessage: 'Nicht zuzuordnen',
-          })}
-          name="not_to_assign"
-          value={row.not_to_assign as never}
-          onChange={onChange}
-          validationState={validations?.not_to_assign?.state}
-          validationMessage={validations?.not_to_assign?.message}
-        />
-        <SwitchField
-          label={formatMessage({
-            id: 'obs0Abs',
-            defaultMessage: 'Absenz',
-          })}
-          name="absence"
-          value={row.absence as never}
-          onChange={onChange}
-          validationState={validations?.absence?.state}
-          validationMessage={validations?.absence?.message}
-        />
-        <PlaceComboboxWithDistance
-          observationId={observationId}
-          value={row.place_id ?? ''}
-          onChange={onChange}
-          autoFocus
-          ref={autoFocusRef}
-          validationState={validations?.place_id?.state}
-          validationMessage={validations?.place_id?.message}
-        />
-        <TextArea
-          label={formatMessage({ id: 'obs0Cmt', defaultMessage: 'Kommentar' })}
-          name="comment"
-          value={row.comment ?? ''}
-          onChange={onChange}
-          validationState={validations?.comment?.state}
-          validationMessage={validations?.comment?.message}
-        />
-        <OccurenceData from={from} />
+        >
+          <SwitchField
+            label={formatMessage({
+              id: 'obs0Nta',
+              defaultMessage: 'Nicht zuzuordnen',
+            })}
+            name="not_to_assign"
+            value={row.not_to_assign as never}
+            onChange={onChange}
+            validationState={validations?.not_to_assign?.state}
+            validationMessage={validations?.not_to_assign?.message}
+          />
+          <SwitchField
+            label={formatMessage({
+              id: 'obs0Abs',
+              defaultMessage: 'Absenz',
+            })}
+            name="absence"
+            value={row.absence as never}
+            onChange={onChange}
+            validationState={validations?.absence?.state}
+            validationMessage={validations?.absence?.message}
+          />
+          <PlaceComboboxWithDistance
+            observationId={observationId}
+            value={row.place_id ?? ''}
+            onChange={onChange}
+            autoFocus
+            ref={autoFocusRef}
+            validationState={validations?.place_id?.state}
+            validationMessage={validations?.place_id?.message}
+          />
+          <TextArea
+            label={formatMessage({
+              id: 'obs0Cmt',
+              defaultMessage: 'Kommentar',
+            })}
+            name="comment"
+            value={row.comment ?? ''}
+            onChange={onChange}
+            validationState={validations?.comment?.state}
+            validationMessage={validations?.comment?.message}
+          />
+          <OccurenceData from={from} />
+        </ValidationPanel>
       </div>
     </div>
   )

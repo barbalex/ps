@@ -61,13 +61,12 @@ export const SubprojectReportForm = ({
   )?.subproject_report_design_id
 
   return (
-    <>
-      <SubprojectValidationPanel
-        table="subproject_reports"
-        row={row}
-        readOnly={from.includes('/histories/')}
-        onFilterChange={orIndex !== undefined ? onChange : undefined}
-      />
+    <SubprojectValidationPanel
+      table="subproject_reports"
+      row={row}
+      readOnly={from.includes('/histories/')}
+      onFilterChange={orIndex !== undefined ? onChange : undefined}
+    >
       {designOptions.length > 1 && (
         <DropdownFieldOptions
           label={formatMessage({
@@ -108,6 +107,6 @@ export const SubprojectReportForm = ({
         autoFocus
         ref={autoFocusRef as unknown as React.Ref<HTMLDivElement>}
       />
-    </>
+    </SubprojectValidationPanel>
   )
 }
