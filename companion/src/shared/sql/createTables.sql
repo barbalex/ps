@@ -2127,6 +2127,7 @@ CREATE TABLE IF NOT EXISTS vector_layer_publications(
   description text DEFAULT NULL,
   filter jsonb DEFAULT NULL, -- TableRowFilter[] in the format of the list view filters (see table_views.filter). Null or empty = all rows of the project
   properties jsonb DEFAULT NULL, -- array of the names of the published properties, in order. A property that appears later is published once it is added here
+  validated_only boolean NOT NULL DEFAULT FALSE, -- leave out rows to validate and returned rows (35_rowValidation.sql)
   label text GENERATED ALWAYS AS (coalesce(nullif(label_de, ''), vector_layer_publication_id::text)) STORED,
   sys_period tstzrange DEFAULT NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
@@ -2141,6 +2142,7 @@ CREATE INDEX IF NOT EXISTS vector_layer_publications_label_idx ON vector_layer_p
 
 COMMENT ON TABLE vector_layer_publications IS 'One row per collection served by the OGC API – Features service. Its id is the collection id, so consumers can address it from the moment the row exists';
 COMMENT ON COLUMN vector_layer_publications.filter IS 'Which rows the collection serves: a table row filter in the format of the list views (see table_views.filter), as it was when the designer published. Null or empty = all rows of the project';
+COMMENT ON COLUMN vector_layer_publications.validated_only IS 'Serve only rows that are not waiting for a validation decision: rows to validate and returned rows are left out, rows outside validation are served';
 COMMENT ON COLUMN vector_layer_publications.properties IS 'The names of the published properties, in the order consumers get them. A property the layer gains later is published once it is added here; one that no longer exists is served as null';
 
 --------------------------------------------------------------
@@ -2246,6 +2248,7 @@ CREATE TABLE IF NOT EXISTS charts(
   subjects_single boolean DEFAULT FALSE,
   percent boolean DEFAULT FALSE,
   for_subprojects boolean NOT NULL DEFAULT FALSE,
+  validated_only boolean NOT NULL DEFAULT FALSE,
   label text GENERATED ALWAYS AS (COALESCE(NULLIF(name, ''), chart_id::text)) STORED,
   sys_period tstzrange DEFAULT NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
@@ -2264,6 +2267,7 @@ CREATE INDEX IF NOT EXISTS charts_label_idx ON charts USING btree(label);
 COMMENT ON TABLE charts IS 'Charts for projects, subprojects or places.';
 COMMENT ON COLUMN charts.percent IS 'If has value: multiple subjects are shown as percentage instead of absolute values';
 COMMENT ON COLUMN charts.for_subprojects IS 'Project-level charts with this flag are templates: they are offered in every subproject of the project (and its subproject reports), always computed against the subproject they are viewed in';
+COMMENT ON COLUMN charts.validated_only IS 'Count only records that are not waiting for a validation decision: records to validate and returned records are left out, records outside validation count. Quantities and taxa follow their check, action or report';
 COMMENT ON COLUMN charts.years_current IS 'If has value: the chart shows only data of the current year';
 COMMENT ON COLUMN charts.years_previous IS 'If has value: the chart shows data of the previous year';
 COMMENT ON COLUMN charts.years_specific IS 'If has value: the chart shows data of the specific year';

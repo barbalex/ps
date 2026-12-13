@@ -2019,5 +2019,12 @@
   "validationBulkErrorTitle": "Bulk validation stopped",
   "validationBulkErrorBody": "Validated {completed} of {total} records. {message}",
   "validationStaleTitle": "Validation not saved",
-  "validationStaleBody": "{count, plural, one {A record was} other {# records were}} changed after you looked at {count, plural, one {it} other {them}}. Please review {count, plural, one {it} other {them}} again."
+  "validationStaleBody": "{count, plural, one {A record was} other {# records were}} changed after you looked at {count, plural, one {it} other {them}}. Please review {count, plural, one {it} other {them}} again.",
+  "exportsRun.validatedOnly": "Validated records only",
+  "chart.validatedOnly": "Validated records only?",
+  "chart.validatedOnlyHint": "If enabled, the chart does not count records that are still to be validated or were returned. Each record counts by its own state, quantities and taxa by that of their check or action. Reports showing the chart follow this setting, or that of their design if it is enabled there.",
+  "reportDesign.settings": "Design settings",
+  "reportDesign.validatedOnly": "Validated records only",
+  "publication.validatedOnly": "Validated records only",
+  "publication.validatedOnlyHint": "If enabled, the collection serves no rows that are still to be validated or were returned. Each row counts by its own state."
 }

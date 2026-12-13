@@ -1739,6 +1739,12 @@
   "changePasswordTooShort": {
     "defaultMessage": "Das neue Passwort muss mindestens 12 Zeichen haben."
   },
+  "chart.validatedOnly": {
+    "defaultMessage": "Nur validierte Datensätze?"
+  },
+  "chart.validatedOnlyHint": {
+    "defaultMessage": "Wenn aktiviert, zählt das Diagramm keine Datensätze, die noch zu validieren sind oder zurückgegeben wurden. Jeder Datensatz zählt nach seinem eigenen Status, Mengen und Taxa nach dem ihrer Kontrolle oder Massnahme. Berichte, die das Diagramm zeigen, folgen dieser Einstellung oder der ihres Designs, wenn sie dort aktiviert ist."
+  },
   "checkFilesOffline": {
     "defaultMessage": "Dateien offline verfügbar"
   },
@@ -1996,6 +2002,9 @@
   },
   "exportsRun.filterPlaceholder": {
     "defaultMessage": "Filter..."
+  },
+  "exportsRun.validatedOnly": {
+    "defaultMessage": "Nur validierte Datensätze"
   },
   "exportsRun.year": {
     "defaultMessage": "Bericht Jahr"
@@ -3578,6 +3587,12 @@
   "projectValidatorHelp": {
     "defaultMessage": "Darf die Validierung konfigurieren und bereits sichtbare Einträge prüfen. Ändert keine Lese-, Schreib- oder Designrechte."
   },
+  "publication.validatedOnly": {
+    "defaultMessage": "Nur validierte Datensätze"
+  },
+  "publication.validatedOnlyHint": {
+    "defaultMessage": "Wenn aktiviert, liefert die Sammlung keine Zeilen, die noch zu validieren sind oder zurückgegeben wurden. Jede Zeile zählt nach ihrem eigenen Status."
+  },
   "pvImpLb": {
     "defaultMessage": "Vorheriger Import"
   },
@@ -3835,6 +3850,12 @@
   },
   "recordTemplate": {
     "defaultMessage": "Beispielvorlage herunterladen"
+  },
+  "reportDesign.settings": {
+    "defaultMessage": "Einstellungen des Designs"
+  },
+  "reportDesign.validatedOnly": {
+    "defaultMessage": "Nur validierte Datensätze"
   },
   "rootExports.activateAll": {
     "defaultMessage": "Alle aktivieren"

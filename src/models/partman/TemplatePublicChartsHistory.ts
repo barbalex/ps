@@ -43,6 +43,8 @@ export default interface TemplatePublicChartsHistory {
   updated_at: Date;
 
   updated_by: string | null;
+
+  validated_only: boolean;
 }
 
 /** Represents the initializer for the table partman.template_public_charts_history */
@@ -88,6 +90,9 @@ export interface TemplatePublicChartsHistoryInitializer {
   updated_at: Date;
 
   updated_by?: string | null;
+
+  /** Default value: false */
+  validated_only?: boolean;
 }
 
 /** Represents the mutator for the table partman.template_public_charts_history */
@@ -133,4 +138,6 @@ export interface TemplatePublicChartsHistoryMutator {
   updated_at?: Date;
 
   updated_by?: string | null;
+
+  validated_only?: boolean;
 }

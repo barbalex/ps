@@ -17,6 +17,8 @@ import { Dismiss16Regular } from '@fluentui/react-icons'
 import { MdMenuBook } from 'react-icons/md'
 import { useSubprojectExportsRunNavData } from '../modules/useSubprojectExportsRunNavData.ts'
 import { filterStringFromFilter } from '../modules/filterStringFromFilter.ts'
+import { exportSql, namesValidatedRecords } from '../modules/validatedOnly.ts'
+import { useProjectValidates } from '../modules/useProjectValidates.ts'
 import styles from './subprojectExportsRun.module.css'
 
 import '../form.css'
@@ -73,6 +75,7 @@ async function runAndDownload({
   filterByYear,
   baseTable,
   filterString,
+  validatedOnly,
 }: {
   db: ReturnType<typeof usePGlite>
   sql: string
@@ -83,6 +86,7 @@ async function runAndDownload({
   filterByYear: boolean | null
   baseTable?: string | null
   filterString?: string
+  validatedOnly?: boolean
 }) {
   const params: (string | number)[] = []
   if (sql.includes('$1')) params.push(subprojectId)
@@ -95,12 +99,14 @@ async function runAndDownload({
   // export actually runs
   const XLSX = await import('@e965/xlsx')
 
-  // Shadow the base table with a filtered CTE so the export SQL automatically
-  // queries only rows that match the current app filter.
-  const effectiveSql =
-    filterString && baseTable ?
-      `WITH "${baseTable}" AS (\n  SELECT * FROM "${baseTable}" WHERE ${filterString}\n)\n${sql}`
-    : sql
+  // tables are shadowed by filtered CTEs: the export's SQL reads only the
+  // rows of the current app filter and, if asked, validated records
+  const effectiveSql = exportSql({
+    sql,
+    baseTable,
+    filterString,
+    validatedOnly,
+  })
 
   const result = await db.query(effectiveSql, params)
   const rows = result.rows as Record<string, unknown>[]
@@ -146,6 +152,10 @@ export const SubprojectExportsRun = (_: { from: string }) => {
   const currentYear = new Date().getFullYear().toString()
   const [year, setYear] = useState(currentYear)
   const [applyFilter, setApplyFilter] = useState<Record<string, boolean>>({})
+  const [validatedOnly, setValidatedOnly] = useState<Record<string, boolean>>(
+    {},
+  )
+  const projectValidates = useProjectValidates(projectId)
 
   const [projectsFilter] = useUrlFilter('projects')
   const [subprojectsFilter] = useUrlFilter('subprojects')
@@ -239,6 +249,7 @@ export const SubprojectExportsRun = (_: { from: string }) => {
         filterByYear: e.filter_by_year,
         baseTable: e.base_table,
         filterString: filterStr || undefined,
+        validatedOnly: validatedOnly[e.exports_id] ?? false,
       })
     } catch (error) {
       console.error('Error running export:', error)
@@ -333,6 +344,22 @@ export const SubprojectExportsRun = (_: { from: string }) => {
                     checked={applyFilter[e.exports_id] ?? false}
                     onChange={(_, data) =>
                       setApplyFilter((prev) => ({
+                        ...prev,
+                        [e.exports_id]: !!data.checked,
+                      }))
+                    }
+                    size="medium"
+                  />
+                )}
+                {projectValidates && namesValidatedRecords(e.sql) && (
+                  <Checkbox
+                    label={formatMessage({
+                      id: 'exportsRun.validatedOnly',
+                      defaultMessage: 'Nur validierte Datensätze',
+                    })}
+                    checked={validatedOnly[e.exports_id] ?? false}
+                    onChange={(_, data) =>
+                      setValidatedOnly((prev) => ({
                         ...prev,
                         [e.exports_id]: !!data.checked,
                       }))

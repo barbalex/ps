@@ -12,6 +12,7 @@ import {
   type VersionedRow,
 } from '../../components/shared/reportVersions.ts'
 import { onlineAtom } from '../../store.ts'
+import { andValidated, pendingCondition } from '../../modules/validatedOnly.ts'
 import styles from './projectReportComponents.module.css'
 
 /**
@@ -27,6 +28,11 @@ import styles from './projectReportComponents.module.css'
 export type ProjectReportContextValue = {
   projectId?: string
   year?: number | null
+  /**
+   * count validated records only (the design's setting): each record by its
+   * own state — a place that only qualifies another record still does so
+   */
+  validatedOnly?: boolean
 }
 
 export const ProjectReportContext = createContext<ProjectReportContextValue>({})
@@ -72,12 +78,13 @@ type ReportRow = {
 const useYearReports = (
   projectId: string | undefined,
   year: number | null | undefined,
+  validatedOnly?: boolean,
 ) => {
   const res = useLiveQuery(
     `SELECT r.subproject_id, r.year, r.data ->> 'beurteilung' AS beurteilung
      FROM subproject_reports r
        INNER JOIN subprojects s ON r.subproject_id = s.subproject_id
-     WHERE s.project_id = $1 AND r.year IN ($2, $3)`,
+     WHERE s.project_id = $1 AND r.year IN ($2, $3)${andValidated(validatedOnly, 'r')}`,
     [projectId ?? null, year ?? null, year != null ? year - 1 : null],
   )
   return (res?.rows ?? []) as unknown as ReportRow[]
@@ -90,11 +97,14 @@ type PlaceRow = {
   since: number | null
   status: string | null
   relevant: boolean
+  /** validation pending — by the current state, also for a past year */
+  pending?: boolean
 }
 
 const placeRowsFromVersions = (
   places: VersionedRow[],
   year: number,
+  pendingIds: Set<string>,
 ): PlaceRow[] =>
   asOfYear(places, year, 'place_id').map((place) => {
     const data = place.data as Record<string, unknown> | null
@@ -108,8 +118,23 @@ const placeRowsFromVersions = (
         place.relevant_for_reports == null
           ? true
           : !!place.relevant_for_reports,
+      pending: pendingIds.has(place.place_id as string),
     }
   })
+
+/** the project's places pending validation (none for a null projectId) */
+const usePendingPlaceIds = (projectId: string | null | undefined) => {
+  const res = useLiveQuery(
+    `SELECT place_id
+     FROM places
+     WHERE ${pendingCondition()}
+       AND subproject_id IN (SELECT subproject_id FROM subprojects WHERE project_id = $1)`,
+    [projectId ?? null],
+  )
+  return new Set(
+    ((res?.rows ?? []) as { place_id: string }[]).map((row) => row.place_id),
+  )
+}
 
 /** current local place rows per art (fallback while offline or yearless) */
 const useLivePlaceRowsByArt = (
@@ -117,7 +142,8 @@ const useLivePlaceRowsByArt = (
 ): Map<string, PlaceRow[]> => {
   const res = useLiveQuery(
     `SELECT place_id, parent_id, level, since, data ->> 'status' AS status,
-       COALESCE(relevant_for_reports, TRUE) AS relevant, subproject_id
+       COALESCE(relevant_for_reports, TRUE) AS relevant,
+       ${pendingCondition()} AS pending, subproject_id
      FROM places
      WHERE subproject_id IN (SELECT subproject_id FROM subprojects WHERE project_id = $1)`,
     [projectId ?? null],
@@ -146,6 +172,8 @@ const usePlaceRowsByArt = (
   projectId: string | undefined,
   arts: ArtRow[],
   years: number[],
+  // whether the rows need their pending flag (counted places)
+  validatedOnly = false,
 ): {
   rowsByArtByYear: Map<number, Map<string, PlaceRow[]>>
   loading: boolean
@@ -154,6 +182,9 @@ const usePlaceRowsByArt = (
   const needsVersions = online && years.length > 0 && arts.length > 0
   // a null projectId matches no rows — the live fallback is not needed then
   const liveByArt = useLivePlaceRowsByArt(needsVersions ? null : projectId)
+  const pendingIds = usePendingPlaceIds(
+    needsVersions && validatedOnly ? projectId : null,
+  )
   const queries = useQueries({
     queries: needsVersions
       ? arts.map((art) => reportVersionsOptions(art.subproject_id, online))
@@ -179,7 +210,10 @@ const usePlaceRowsByArt = (
       for (const year of years) {
         rowsByArtByYear
           .get(year)!
-          .set(art.subproject_id, placeRowsFromVersions(places, year))
+          .set(
+            art.subproject_id,
+            placeRowsFromVersions(places, year, pendingIds),
+          )
       }
     }
   })
@@ -241,6 +275,9 @@ export type PopYearCounts = {
 export const popCountsAsOfYear = (
   rows: PlaceRow[],
   year: number,
+  // validated records only: a pending pop is not counted, a pending tpop
+  // still lets its pop count
+  validatedOnly = false,
 ): PopYearCounts => {
   const knownTpopsByPop = new Map<string, number>()
   for (const tpop of rows) {
@@ -254,6 +291,7 @@ export const popCountsAsOfYear = (
   let pop200 = 0
   for (const pop of rows) {
     if (pop.level !== 1) continue
+    if (validatedOnly && pop.pending) continue
     if (pop.since == null || pop.since > year) continue
     const code = statusCode(pop.status)
     if (code !== 100 && code !== 200) continue
@@ -346,9 +384,9 @@ const ERFOLG_COLUMNS = [
 ] as const
 
 const ErfolgBlock = ({ title }: { title?: string }) => {
-  const { projectId, year } = useProjectReportContext()
+  const { projectId, year, validatedOnly } = useProjectReportContext()
   const arts = useArts(projectId)
-  const reports = useYearReports(projectId, year)
+  const reports = useYearReports(projectId, year, validatedOnly)
   const { rowsByArtByYear, loading } = usePlaceRowsByArt(
     projectId,
     arts,
@@ -362,7 +400,7 @@ const ErfolgBlock = ({ title }: { title?: string }) => {
        INNER JOIN subprojects s ON p.subproject_id = s.subproject_id
      WHERE s.project_id = $1
        AND a.data ->> 'typ' IS NOT NULL
-       AND extract(year from a.date)::int = $2`,
+       AND extract(year from a.date)::int = $2${andValidated(validatedOnly, 'a')}`,
     [projectId ?? null, year ?? null],
   )
   if (!projectId) return <NoContext label="Erfolg" />
@@ -468,13 +506,14 @@ const ErfolgBlock = ({ title }: { title?: string }) => {
 }
 
 const AktuellePopulationenBlock = ({ title }: { title?: string }) => {
-  const { projectId, year } = useProjectReportContext()
+  const { projectId, year, validatedOnly } = useProjectReportContext()
   const arts = useArts(projectId)
   // hooks before the early returns; an empty year list skips the queries
   const { rowsByArtByYear, loading } = usePlaceRowsByArt(
     projectId,
     arts,
     year != null ? [year, year - 1] : [],
+    validatedOnly,
   )
   if (!projectId) return <NoContext label="Übersicht Populationen" />
   if (year == null) return <NoContext label="Übersicht Populationen" />
@@ -484,8 +523,8 @@ const AktuellePopulationenBlock = ({ title }: { title?: string }) => {
     const rows = rowsByArtByYear.get(year)?.get(art.subproject_id) ?? []
     const previousRows =
       rowsByArtByYear.get(year - 1)?.get(art.subproject_id) ?? []
-    const current = popCountsAsOfYear(rows, year)
-    const previous = popCountsAsOfYear(previousRows, year - 1)
+    const current = popCountsAsOfYear(rows, year, validatedOnly)
+    const previous = popCountsAsOfYear(previousRows, year - 1, validatedOnly)
     return {
       art,
       current,

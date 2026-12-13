@@ -31,6 +31,8 @@ export default interface VectorLayerPublicationsHistory {
   updated_at: Date;
 
   updated_by: string | null;
+
+  validated_only: boolean;
 }
 
 /**
@@ -69,6 +71,9 @@ export interface VectorLayerPublicationsHistoryInitializer {
   updated_at?: Date;
 
   updated_by?: string | null;
+
+  /** Default value: false */
+  validated_only?: boolean;
 }
 
 /**
@@ -104,4 +109,6 @@ export interface VectorLayerPublicationsHistoryMutator {
   updated_at?: Date;
 
   updated_by?: string | null;
+
+  validated_only?: boolean;
 }

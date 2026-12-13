@@ -12,6 +12,9 @@ import { LazyPuckEditor } from '../../components/shared/lazyPuck.tsx'
 import { NotFound } from '../../components/NotFound.tsx'
 import { getValueFromChange } from '../../modules/getValueFromChange.ts'
 import { normalizePuckDesign } from '../../modules/normalizePuckDesign.ts'
+import { designValidatedOnly } from '../../modules/validatedOnly.ts'
+import { useProjectValidates } from '../../modules/useProjectValidates.ts'
+import { validatedOnlyRoot } from '../../components/shared/validatedOnlyRoot.tsx'
 import {
   useLocalReportDataVersion,
   useReportVersions,
@@ -45,6 +48,7 @@ type DesignRow = {
         name: string | null
         label: string | null
         subjects_single: boolean | null
+        validated_only: boolean | null
         subjects: unknown[] | null
       }[]
     | null
@@ -80,7 +84,7 @@ export const Form = ({
         ORDER BY name
       ) f) as fields,
       (SELECT json_agg(c) FROM (
-        SELECT c.chart_id, c.name, c.label, c.subjects_single, c.subjects_stacked, c.percent,
+        SELECT c.chart_id, c.name, c.label, c.subjects_single, c.subjects_stacked, c.percent, c.validated_only,
           (SELECT json_agg(cs ORDER BY cs.sort, cs.name) 
            FROM chart_subjects cs 
            WHERE cs.chart_id = c.chart_id) as subjects
@@ -102,6 +106,8 @@ export const Form = ({
   const charts = row?.charts ?? []
   const reportData = row?.report_data ?? ({} as Record<string, unknown>)
   const chartsJson = JSON.stringify(charts)
+  const validatedOnly = designValidatedOnly(row?.design)
+  const projectValidates = useProjectValidates(row?.project_id)
 
   // preview context: the project's first art and its latest report year
   const previewRes = useLiveQuery(
@@ -138,6 +144,7 @@ export const Form = ({
           placesVersions: versions?.places,
           subprojectsVersions: versions?.subprojects,
           reportYear: previewYear,
+          validatedOnly,
         })
         dataMap[chart.chart_id] = data
       }
@@ -153,6 +160,7 @@ export const Form = ({
     versions,
     localDataVersion,
     db,
+    validatedOnly,
   ])
 
   // Build Puck config from fields with actual data
@@ -248,12 +256,20 @@ export const Form = ({
     categories.charts.components.push(componentName)
   })
 
-  const config = { components, categories } as unknown as Config
+  const config = {
+    components,
+    categories,
+    // offered where the project validates, kept where a design has it on
+    ...(projectValidates || validatedOnly ?
+      { root: validatedOnlyRoot(formatMessage) }
+    : {}),
+  } as unknown as Config
 
   const previewContext = {
     projectId: row?.project_id,
     subprojectId: previewSubprojectId,
     year: previewYear,
+    validatedOnly,
   }
 
   const onActiveChange = async (

@@ -534,6 +534,46 @@ it('serves the rows the published filter selected, with their labels', async () 
   ).toBe(0)
 })
 
+it('serves validated rows only where the publication says so, each by its own state', async () => {
+  const validatedOnly = '72000000-0000-7000-8000-000000000010'
+  const all = '72000000-0000-7000-8000-000000000011'
+  const { db } = fixture
+  await db.exec(`
+    INSERT INTO vector_layer_publications (vector_layer_publication_id, vector_layer_id, label_de, validated_only)
+    VALUES ('${validatedOnly}', '${layer.checks2}', 'Validierte Kontrollen', TRUE),
+           ('${all}', '${layer.checks2}', 'Alle Kontrollen', FALSE);
+  `)
+  const ids = async (id: string) =>
+    (await get(`${itemsPath(id)}?limit=10`)).body.features
+      .map((feature: { id: string }) => feature.id)
+      .sort()
+  try {
+    // outside validation counts as validated; pending is left out, and a
+    // pending place does not hide its checks
+    await db.exec(`
+      UPDATE places SET validation_state = 'to_validate' WHERE place_id = '${place.level2}';
+      UPDATE checks SET validation_state = NULL WHERE check_id = '${check.volunteer}';
+      UPDATE checks SET validation_state = 'returned' WHERE check_id = '${check.field}';
+    `)
+    expect(await ids(validatedOnly)).toEqual([check.volunteer])
+    expect(await ids(all)).toEqual([check.field, check.volunteer].sort())
+
+    await db.exec(`
+      UPDATE checks SET validation_state = 'validated' WHERE check_id = '${check.field}';
+      UPDATE checks SET validation_state = 'to_validate' WHERE check_id = '${check.volunteer}';
+    `)
+    expect(await ids(validatedOnly)).toEqual([check.field])
+  } finally {
+    await db.exec(`
+      DELETE FROM vector_layer_publications
+        WHERE vector_layer_publication_id IN ('${validatedOnly}', '${all}');
+      UPDATE places SET validation_state = NULL WHERE place_id = '${place.level2}';
+      UPDATE checks SET validation_state = NULL
+        WHERE check_id IN ('${check.volunteer}', '${check.field}');
+    `)
+  }
+})
+
 it('lets consumers filter, sort and ask by box and time', async () => {
   const path = itemsPath(publication.upload)
   const names = (body: { features: { properties: { Name: string } }[] }) =>

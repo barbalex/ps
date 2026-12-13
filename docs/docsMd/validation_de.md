@@ -74,6 +74,21 @@ Filtere nach **Zu validieren**, **Zurückgegeben** oder beidem, wähle eine Tabe
 
 **Beobachtungen:** Ist ihre Validierung eingeschaltet, erhält das Teilprojekt des Imports einen Knoten **Beobachtungen zu validieren**. Wer dort schreiben darf, kann dessen Beobachtungen auch vor der Zuordnung zu einem Ort validieren. Die Entscheidung ändert die Zuordnung nicht. Willst du nur mit vertrauenswürdigen Beobachtungen arbeiten, wähle **Validiert** in der Beobachtungsliste. Andere Zustände werden nicht automatisch aus Karten, Exporten oder Berichten ausgeschlossen.
 
+## Nur validierte Datensätze verwenden
+
+Exporte, Diagramme, Berichte und GIS-Publikationen zeigen standardmässig alle Datensätze, unabhängig von ihrem Status. In einem Projekt, das etwas validiert, können sie Datensätze weglassen, die noch **Zu validieren** oder **Zurückgegeben** sind. Datensätze ausserhalb der Validierung zählen als validiert.
+
+- **Exporte:** Wähle vor dem Ausführen **Nur validierte Datensätze**. Das gilt nur für diesen Lauf.
+- **Diagramme:** Aktiviere im Formular des Diagramms **Nur validierte Datensätze?**. Das Diagramm behält die Einstellung.
+- **Berichte:** Ist im Design eines Berichts kein Baustein angewählt, zeigt der Eigenschaften-Bereich **Einstellungen des Designs**. Aktiviere dort **Nur validierte Datensätze**. Das gilt für die Tabellen, Listen und Diagramme des Berichts. Ein Projekt-Bericht wendet es auch auf die Teilprojekt-Berichte an, die er enthält. Ein Diagramm oder Teilprojekt-Bericht-Design, bei dem die Einstellung selbst aktiviert ist, wendet sie weiterhin an.
+- **GIS-Publikationen:** Aktiviere in einer Publikation von Orten, Kontrollen oder Massnahmen unter **Zeilen** **Nur validierte Datensätze**.
+
+Jeder Datensatz zählt nach seinem eigenen Status: Eine validierte Kontrolle eines Orts, der noch zu validieren ist, zählt. Ein Ort, der nur bestimmt, welche anderen Datensätze dazugehören, tut das weiterhin, zum Beispiel eine Population, deren Massnahmen aufgelistet werden. Weggelassen wird er nur, wo Orte selbst gezählt werden. Mengen, Taxa und Dateien folgen ihrer Kontrolle oder Massnahme.
+
+Exporte funktionieren anders: Ein Export liest jede Tabelle bereits gefiltert. Verbindet sein SQL Kontrollen mit ihrem Ort, lässt ein Ort, der noch zu validieren ist, auch seine Kontrollen weg.
+
+Die Optionen erscheinen nur in Projekten, die etwas validieren. Eine bereits aktivierte Option bleibt sichtbar.
+
 ## Qualitätskontrollen vs. Validierung
 
 Qualitätskontrollen sind Abfragen, die Unstimmigkeiten in den Daten finden sollen. Die Validierung ist ein manueller Schritt der Qualitätskontrolle für neu erfasste oder bearbeitete Daten. Beides blockiert die Dateneingabe nicht.

@@ -14,6 +14,7 @@ import { languageAtom } from '../../store.ts'
 import { subprojectNameSingularExpr } from '../../modules/subprojectNameCols.ts'
 import { jsonbDataFromRow } from '../../modules/jsonbDataFromRow.ts'
 import { normalizePuckDesign } from '../../modules/normalizePuckDesign.ts'
+import { designValidatedOnly } from '../../modules/validatedOnly.ts'
 import {
   useLocalReportDataVersion,
   useReportVersions,
@@ -55,7 +56,7 @@ export const SubprojectReportPrint = ({ from }: { from: string }) => {
         ORDER BY name
       ) f) as fields,
       (SELECT json_agg(c) FROM (
-        SELECT c.chart_id, c.name, c.subjects_single, c.subjects_stacked, c.percent,
+        SELECT c.chart_id, c.name, c.subjects_single, c.subjects_stacked, c.percent, c.validated_only,
           (SELECT json_agg(cs ORDER BY cs.sort, cs.name)
            FROM chart_subjects cs
            WHERE cs.chart_id = c.chart_id) as subjects
@@ -81,6 +82,7 @@ export const SubprojectReportPrint = ({ from }: { from: string }) => {
     string | undefined
   const jsonbData = jsonbDataFromRow(row)
   const design = row?.design ?? row?.active_design
+  const validatedOnly = designValidatedOnly(design)
   const fields = (row?.fields ?? []) as Fields[]
   const charts = (row?.charts ?? []) as Charts[]
   const chartsJson = JSON.stringify(charts)
@@ -107,6 +109,7 @@ export const SubprojectReportPrint = ({ from }: { from: string }) => {
           placesVersions: versions?.places,
           subprojectsVersions: versions?.subprojects,
           reportYear: row.year as number | null,
+          validatedOnly,
         })
         dataMap[chart.chart_id!] = data
       }
@@ -157,6 +160,7 @@ export const SubprojectReportPrint = ({ from }: { from: string }) => {
     localDataVersion,
     db,
     row.year,
+    validatedOnly,
   ])
 
   // Build Puck config from fields with actual data
@@ -261,6 +265,7 @@ export const SubprojectReportPrint = ({ from }: { from: string }) => {
             projectId: row.project_id as string | undefined,
             subprojectId: row.subproject_id as string | undefined,
             year: row.year as number | null,
+            validatedOnly,
           }}
         >
           {!!design && fields.length > 0 && (

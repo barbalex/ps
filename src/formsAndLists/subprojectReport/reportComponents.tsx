@@ -8,6 +8,7 @@ import {
   statusCode,
   useReportVersions,
 } from '../../components/shared/reportVersions.ts'
+import { andValidated, pendingCondition } from '../../modules/validatedOnly.ts'
 import styles from './reportComponents.module.css'
 
 /**
@@ -40,6 +41,12 @@ export type SubprojectReportContextValue = {
   projectId?: string
   subprojectId?: string
   year?: number | null
+  /**
+   * count validated records only (the design's setting, or the project
+   * report's around it): each record by its own state — a place that only
+   * qualifies another record still does so while pending
+   */
+  validatedOnly?: boolean
 }
 
 export const SubprojectReportContext =
@@ -117,6 +124,8 @@ type PlaceRow = {
   since: number | null
   status: string | null
   relevant: boolean
+  /** validation pending — by the current state, also for a past year */
+  pending: boolean
 }
 
 /**
@@ -134,14 +143,19 @@ const usePlaceRows = (
 ) => {
   const live = useLiveQuery(
     `SELECT place_id, parent_id, level, since, data ->> 'status' AS status,
-       COALESCE(relevant_for_reports, TRUE) AS relevant
+       COALESCE(relevant_for_reports, TRUE) AS relevant,
+       ${pendingCondition()} AS pending
      FROM places
      WHERE subproject_id = $1`,
     [subprojectId ?? null],
   )
   const { data: versions } = useReportVersions(subprojectId)
+  const liveRows = (live?.rows ?? []) as unknown as PlaceRow[]
 
   if (year != null && versions) {
+    const pendingIds = new Set(
+      liveRows.filter((row) => row.pending).map((row) => row.place_id),
+    )
     return asOfYear(versions.places, year, 'place_id').map((place) => {
       const data = place.data as Record<string, unknown> | null
       return {
@@ -154,10 +168,11 @@ const usePlaceRows = (
           place.relevant_for_reports == null
             ? true
             : !!place.relevant_for_reports,
+        pending: pendingIds.has(place.place_id as string),
       }
     })
   }
-  return (live?.rows ?? []) as unknown as PlaceRow[]
+  return liveRows
 }
 
 const useStartYear = (
@@ -198,12 +213,15 @@ const beurteilungCode = (text: string | null | undefined): number | null => {
   }
 }
 
-const useCheckReports = (subprojectId: string | undefined) => {
+const useCheckReports = (
+  subprojectId: string | undefined,
+  validatedOnly?: boolean,
+) => {
   const res = useLiveQuery(
     `SELECT r.place_id, r.year, r.data ->> 'entwicklung' AS entwicklung
      FROM check_reports r
        INNER JOIN places p ON r.place_id = p.place_id
-     WHERE p.subproject_id = $1`,
+     WHERE p.subproject_id = $1${andValidated(validatedOnly, 'r')}`,
     [subprojectId ?? null],
   )
   return (res?.rows ?? []) as unknown as {
@@ -213,12 +231,15 @@ const useCheckReports = (subprojectId: string | undefined) => {
   }[]
 }
 
-const useActionReports = (subprojectId: string | undefined) => {
+const useActionReports = (
+  subprojectId: string | undefined,
+  validatedOnly?: boolean,
+) => {
   const res = useLiveQuery(
     `SELECT r.place_id, r.year, r.data ->> 'beurteilung' AS beurteilung
      FROM action_reports r
        INNER JOIN places p ON r.place_id = p.place_id
-     WHERE p.subproject_id = $1`,
+     WHERE p.subproject_id = $1${andValidated(validatedOnly, 'r')}`,
     [subprojectId ?? null],
   )
   return (res?.rows ?? []) as unknown as {
@@ -228,12 +249,15 @@ const useActionReports = (subprojectId: string | undefined) => {
   }[]
 }
 
-const useReportActions = (subprojectId: string | undefined) => {
+const useReportActions = (
+  subprojectId: string | undefined,
+  validatedOnly?: boolean,
+) => {
   const res = useLiveQuery(
     `SELECT a.place_id, extract(year from a.date)::int AS year
      FROM actions a
        INNER JOIN places p ON a.place_id = p.place_id
-     WHERE p.subproject_id = $1 AND a.data ->> 'typ' IS NOT NULL`,
+     WHERE p.subproject_id = $1 AND a.data ->> 'typ' IS NOT NULL${andValidated(validatedOnly, 'a')}`,
     [subprojectId ?? null],
   )
   return (res?.rows ?? []) as unknown as { place_id: string; year: number }[]
@@ -280,13 +304,13 @@ const reportPlaceSets = (rows: PlaceRow[], jahr: number) => {
 }
 
 const ProgrammInfo = () => {
-  const { subprojectId, year } = useSubprojectReportContext()
+  const { subprojectId, year, validatedOnly } = useSubprojectReportContext()
   const rows = usePlaceRows(subprojectId, year)
   const startYear = useStartYear(subprojectId, year)
   const firstActionRes = useLiveQuery(
     `SELECT a.place_id, min(extract(year from a.date))::int AS year
      FROM actions a JOIN places p ON a.place_id = p.place_id
-     WHERE p.subproject_id = $1 AND a.data ->> 'typ' IS NOT NULL
+     WHERE p.subproject_id = $1 AND a.data ->> 'typ' IS NOT NULL${andValidated(validatedOnly, 'a')}
      GROUP BY a.place_id`,
     [subprojectId ?? null],
   )
@@ -295,7 +319,7 @@ const ProgrammInfo = () => {
      FROM check_reports r
        JOIN places tp ON r.place_id = tp.place_id
        JOIN places p ON p.place_id = COALESCE(tp.parent_id, tp.place_id)
-     WHERE p.subproject_id = $1 AND r.data ->> 'entwicklung' IS NOT NULL
+     WHERE p.subproject_id = $1 AND r.data ->> 'entwicklung' IS NOT NULL${andValidated(validatedOnly, 'r')}
      GROUP BY r.place_id`,
     [subprojectId ?? null],
   )
@@ -377,7 +401,7 @@ const Beurteilungsskala = () => {
 }
 
 const GrundmengenTable = ({ title }: { title?: string }) => {
-  const { subprojectId, year } = useSubprojectReportContext()
+  const { subprojectId, year, validatedOnly } = useSubprojectReportContext()
   const rows = usePlaceRows(subprojectId, year)
   const startYear = useStartYear(subprojectId, year)
   if (!subprojectId) return <NoContext label={title ?? 'Grundmengen'} />
@@ -391,6 +415,10 @@ const GrundmengenTable = ({ title }: { title?: string }) => {
   const nonPotential = (place: PlaceRow | undefined) =>
     place != null && (statusCode(place.status) ?? 0) < 300
 
+  // a place pending validation is not counted, but still qualifies: a
+  // pending tpop lets its pop count, a pending pop its tpops
+  const counted = (place: PlaceRow) => !validatedOnly || !place.pending
+
   // pop counts need a report-relevant tpop; for the angesiedelt split, apf2
   // requires that tpop to be known on the same side of the AP start year
   const popCount = (
@@ -398,7 +426,10 @@ const GrundmengenTable = ({ title }: { title?: string }) => {
     tpopPred: (tpop: PlaceRow) => boolean = () => true,
   ) =>
     popRows.filter(
-      (p) => pred(p) && (tpopsByPopId.get(p.place_id) ?? []).some(tpopPred),
+      (p) =>
+        counted(p) &&
+        pred(p) &&
+        (tpopsByPopId.get(p.place_id) ?? []).some(tpopPred),
     ).length
 
   const tpopCount = (
@@ -407,7 +438,7 @@ const GrundmengenTable = ({ title }: { title?: string }) => {
   ) =>
     relevantTpops.filter((t) => {
       const pop = popById.get(t.parent_id ?? '')
-      return popOk(pop) && pred(t)
+      return counted(t) && popOk(pop) && pred(t)
     }).length
 
   // a3: aktuell, davon ursprünglich
@@ -536,9 +567,9 @@ const DevelopmentTable = ({
   title?: string
   sinceYear?: number | null
 }) => {
-  const { subprojectId, year } = useSubprojectReportContext()
+  const { subprojectId, year, validatedOnly } = useSubprojectReportContext()
   const rows = usePlaceRows(subprojectId, year)
-  const berichte = useCheckReports(subprojectId)
+  const berichte = useCheckReports(subprojectId, validatedOnly)
   if (!subprojectId)
     return <NoContext label={title ?? 'Bestandesentwicklung'} />
 
@@ -609,10 +640,10 @@ const ActionsSummaryTable = ({
   title?: string
   sinceYear?: number | null
 }) => {
-  const { subprojectId, year } = useSubprojectReportContext()
+  const { subprojectId, year, validatedOnly } = useSubprojectReportContext()
   const rows = usePlaceRows(subprojectId, year)
-  const actions = useReportActions(subprojectId)
-  const actionReports = useActionReports(subprojectId)
+  const actions = useReportActions(subprojectId, validatedOnly)
+  const actionReports = useActionReports(subprojectId, validatedOnly)
   if (!subprojectId) return <NoContext label={title ?? 'Zwischenbilanz'} />
 
   const jahr = year ?? new Date().getFullYear()
@@ -734,12 +765,12 @@ const ActionsSummaryTable = ({
 }
 
 const GoalsTable = ({ title }: { title?: string }) => {
-  const { subprojectId, year } = useSubprojectReportContext()
+  const { subprojectId, year, validatedOnly } = useSubprojectReportContext()
   const reportYear = year ?? new Date().getFullYear()
   const res = useLiveQuery(
     `SELECT name, data
      FROM goals
-     WHERE subproject_id = $1 AND year = $2
+     WHERE subproject_id = $1 AND year = $2${andValidated(validatedOnly)}
      ORDER BY name`,
     [subprojectId ?? null, reportYear],
   )
@@ -789,7 +820,7 @@ const GoalsTable = ({ title }: { title?: string }) => {
 // ---------------------------------------------------------------------------
 
 const MassnahmenList = ({ title }: { title?: string }) => {
-  const { subprojectId, year } = useSubprojectReportContext()
+  const { subprojectId, year, validatedOnly } = useSubprojectReportContext()
   const reportYear = year ?? new Date().getFullYear()
   const res = useLiveQuery(
     `SELECT
@@ -801,7 +832,7 @@ const MassnahmenList = ({ title }: { title?: string }) => {
      FROM actions a
        INNER JOIN places p ON a.place_id = p.place_id
        LEFT JOIN places pp ON pp.place_id = p.parent_id
-     WHERE p.subproject_id = $1 AND extract(year from a.date) = $2
+     WHERE p.subproject_id = $1 AND extract(year from a.date) = $2${andValidated(validatedOnly, 'a')}
      ORDER BY pop_label, tpop_label, a.date`,
     [subprojectId ?? null, reportYear],
   )

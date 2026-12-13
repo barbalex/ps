@@ -12,6 +12,9 @@ import { LazyPuckEditor } from '../../components/shared/lazyPuck.tsx'
 import { NotFound } from '../../components/NotFound.tsx'
 import { getValueFromChange } from '../../modules/getValueFromChange.ts'
 import { normalizePuckDesign } from '../../modules/normalizePuckDesign.ts'
+import { designValidatedOnly } from '../../modules/validatedOnly.ts'
+import { useProjectValidates } from '../../modules/useProjectValidates.ts'
+import { validatedOnlyRoot } from '../../components/shared/validatedOnlyRoot.tsx'
 import { addOperationAtom, addNotificationAtom, languageAtom } from '../../store.ts'
 import { subprojectNameSingularExpr } from '../../modules/subprojectNameCols.ts'
 import {
@@ -102,6 +105,8 @@ export const Form = ({
   const charts = row?.charts ?? []
   const reportData = row?.report_data ?? ({} as Record<string, unknown>)
   const hasActiveSubprojectDesign = row?.has_active_subproject_design ?? false
+  const validatedOnly = designValidatedOnly(row?.design)
+  const projectValidates = useProjectValidates(row?.project_id)
   const subprojectNameSingular = row?.subproject_name_singular
     ? `${row.subproject_name_singular}-${formatMessage({ id: 'bCAdEf', defaultMessage: 'Berichte' })}`
     : formatMessage({ id: 'bC1tUv', defaultMessage: 'Subprojekt-Berichte' })
@@ -210,7 +215,14 @@ export const Form = ({
     categories.charts.components.push(componentName)
   })
 
-  const config = { components, categories } as unknown as Config
+  const config = {
+    components,
+    categories,
+    // offered where the project validates, kept where a design has it on
+    ...(projectValidates || validatedOnly ?
+      { root: validatedOnlyRoot(formatMessage) }
+    : {}),
+  } as unknown as Config
 
   const onActiveChange = async (
     e: React.ChangeEvent<HTMLElement>,
@@ -368,7 +380,11 @@ export const Form = ({
         }
       />
       <ProjectReportContext.Provider
-        value={{ projectId: row.project_id, year: row.report_year }}
+        value={{
+          projectId: row.project_id,
+          year: row.report_year,
+          validatedOnly,
+        }}
       >
         <Suspense fallback={<Loading />}>
           <LazyPuckEditor

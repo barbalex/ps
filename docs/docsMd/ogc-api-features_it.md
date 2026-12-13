@@ -1,6 +1,6 @@
 # Pubblicare livelli per un GIS
 
-_Ultimo aggiornamento: 8 dicembre 2026_
+_Ultimo aggiornamento: 13 dicembre 2026_
 
 ---
 
@@ -20,7 +20,7 @@ Un livello può essere pubblicato più volte. Ogni pubblicazione è una raccolta
 
 ## Cosa contiene una pubblicazione
 
-- **Righe:** quali righe fornisce la raccolta. Con **Applica il filtro corrente** prendi il filtro che hai al momento sulla lista di questa tabella. Il filtro vale per tutto il progetto, per ogni sottoprogetto. Senza filtro vengono fornite tutte le righe.
+- **Righe:** quali righe fornisce la raccolta. Con **Applica il filtro corrente** prendi il filtro che hai al momento sulla lista di questa tabella. Il filtro vale per tutto il progetto, per ogni sottoprogetto. Senza filtro vengono fornite tutte le righe. In un progetto che valida dati, **Solo dati validati** tralascia le righe ancora da validare o restituite, ogni riga secondo il proprio stato (vedi [Validazione](/docs/validation)).
 - **Proprietà:** cosa fornisce la raccolta per ogni oggetto. All'inizio è tutto selezionato. Una proprietà che il livello acquista in seguito viene pubblicata solo quando la selezioni qui.
 
 ## Bene saperlo

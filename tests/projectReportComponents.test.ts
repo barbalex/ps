@@ -14,6 +14,7 @@ type PlaceRow = {
   since: number | null
   status: string | null
   relevant: boolean
+  pending?: boolean
 }
 
 const pop = (
@@ -120,6 +121,26 @@ describe('popCountsAsOfYear (apf2 jber_akt_pop)', () => {
     expect(popCountsAsOfYear(rows, 2020)).toEqual({
       pop100: 1,
       pop200: 0,
+      total: 1,
+    })
+  })
+
+  it('leaves out pending pops only when validated records are asked for', () => {
+    const rows = [
+      { ...pop('p1', 'ursprünglich, aktuell'), pending: true },
+      tpop('t1', 'p1', 'ursprünglich, aktuell'),
+      pop('p2', 'angesiedelt, aktuell'),
+      // a pending tpop only qualifies its validated pop: it still counts
+      { ...tpop('t2', 'p2', 'angesiedelt, aktuell'), pending: true },
+    ]
+    expect(popCountsAsOfYear(rows, 2025)).toEqual({
+      pop100: 1,
+      pop200: 1,
+      total: 2,
+    })
+    expect(popCountsAsOfYear(rows, 2025, true)).toEqual({
+      pop100: 0,
+      pop200: 1,
       total: 1,
     })
   })

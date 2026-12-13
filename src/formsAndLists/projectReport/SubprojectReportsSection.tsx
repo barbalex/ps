@@ -14,6 +14,7 @@ import {
 } from '../subprojectReport/reportComponents.tsx'
 import type Charts from '../../models/public/Charts.ts'
 import { normalizePuckDesign } from '../../modules/normalizePuckDesign.ts'
+import { designValidatedOnly } from '../../modules/validatedOnly.ts'
 import {
   useLocalReportDataVersion,
   useReportVersions,
@@ -29,6 +30,9 @@ interface SubprojectReportItemProps {
   subprojectId: string
   year: number | null
   fields: FieldDef[]
+  // the project report's setting: validated records only, whatever the
+  // subproject report's design says
+  validatedOnly: boolean
 }
 
 // Renders a single subproject's report for a given year, using its active design if available
@@ -36,6 +40,7 @@ const SubprojectReportItem = ({
   subprojectId,
   year,
   fields,
+  validatedOnly: projectValidatedOnly,
 }: SubprojectReportItemProps) => {
   const [chartDataMap, setChartDataMap] = useState<Record<string, ChartData>>(
     {},
@@ -51,7 +56,7 @@ const SubprojectReportItem = ({
        WHERE project_id = (SELECT project_id FROM subprojects WHERE subproject_id = sr.subproject_id) AND active = true
        LIMIT 1) as active_design,
       (SELECT json_agg(c) FROM (
-        SELECT c.chart_id, c.name, c.subjects_single, c.subjects_stacked, c.percent,
+        SELECT c.chart_id, c.name, c.subjects_single, c.subjects_stacked, c.percent, c.validated_only,
           (SELECT json_agg(cs ORDER BY cs.sort, cs.name)
            FROM chart_subjects cs
            WHERE cs.chart_id = c.chart_id) as subjects
@@ -71,6 +76,7 @@ const SubprojectReportItem = ({
   const report = res?.rows?.[0]
   const charts = (report?.charts ?? []) as Charts[]
   const design = (report?.design ?? report?.active_design) as Data | undefined
+  const validatedOnly = projectValidatedOnly || designValidatedOnly(design)
   const jsonbData = (report?.data as Record<string, unknown>) ?? {}
   const chartsJson = JSON.stringify(charts)
   // server-side historized versions of the art's undated rows (online only,
@@ -94,6 +100,7 @@ const SubprojectReportItem = ({
           placesVersions: versions?.places,
           subprojectsVersions: versions?.subprojects,
           reportYear: year,
+          validatedOnly,
         })
         dataMap[chart.chart_id] = data
       }
@@ -101,7 +108,15 @@ const SubprojectReportItem = ({
     }
 
     buildAllChartData()
-  }, [chartsJson, subprojectId, versions, localDataVersion, db, year])
+  }, [
+    chartsJson,
+    subprojectId,
+    versions,
+    localDataVersion,
+    db,
+    year,
+    validatedOnly,
+  ])
 
   if (!res) return <div className={styles.loading}>Loading...</div>
   if (!report) {
@@ -189,6 +204,7 @@ const SubprojectReportItem = ({
         value={{
           subprojectId,
           year,
+          validatedOnly,
         }}
       >
         <Suspense fallback={<div className={styles.loading}>Loading...</div>}>
@@ -219,12 +235,14 @@ const SubprojectReportItem = ({
 interface SubprojectReportsSectionProps {
   projectId: string
   year: number | null
+  validatedOnly?: boolean
 }
 
 // Renders all subprojects with their reports for the given year
 export const SubprojectReportsSection = ({
   projectId,
   year,
+  validatedOnly = false,
 }: SubprojectReportsSectionProps) => {
   const res = useLiveQuery(
     `SELECT
@@ -266,6 +284,7 @@ export const SubprojectReportsSection = ({
             subprojectId={sp.subproject_id}
             year={year}
             fields={sp.fields ?? []}
+            validatedOnly={validatedOnly}
           />
         </div>
       ))}

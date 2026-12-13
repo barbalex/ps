@@ -7,7 +7,8 @@ const usePuckStore = createUsePuck()
 
 /**
  * Props panel for the design editors' custom Puck layout: the fields of the
- * component selected in the preview, with a header to remove it. The default
+ * component selected in the preview, with a header to remove it — or, with
+ * nothing selected, the design's own settings where the config has any. The default
  * Puck layout provides this panel; the editors render their own layout from
  * Puck.Components/Puck.Preview and must include it separately.
  */
@@ -21,6 +22,9 @@ export const PuckPropsPanel = () => {
   const label = selectedItem
     ? (config.components[selectedItem.type]?.label ?? selectedItem.type)
     : null
+  // a design's own settings (root fields, e.g. the report designs'
+  // "validated records only") show while no block is selected
+  const hasRootFields = Object.keys(config.root?.fields ?? {}).length > 0
 
   const onRemove = () => {
     if (itemSelector?.zone == null) return
@@ -51,13 +55,23 @@ export const PuckPropsPanel = () => {
           <Puck.Fields />
         </>
       ) : (
-        <div className={styles.emptyState}>
-          {formatMessage({
-            id: 'bPuckPanelHint',
-            defaultMessage:
-              'Baustein im Vorschau-Bereich anklicken, um ihn zu bearbeiten',
-          })}
-        </div>
+        <>
+          {hasRootFields && (
+            <>
+              <div className={styles.header}>
+                <div className={styles.title}>{config.root?.label}</div>
+              </div>
+              <Puck.Fields />
+            </>
+          )}
+          <div className={styles.emptyState}>
+            {formatMessage({
+              id: 'bPuckPanelHint',
+              defaultMessage:
+                'Baustein im Vorschau-Bereich anklicken, um ihn zu bearbeiten',
+            })}
+          </div>
+        </>
       )}
     </div>
   )

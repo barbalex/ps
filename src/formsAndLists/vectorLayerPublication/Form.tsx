@@ -20,6 +20,7 @@ import {
 } from '../../modules/oapifProperties.mjs'
 import { filterKeyFromTableAndLevel } from '../../modules/filterKeyFromTableAndLevel.ts'
 import { useUrlFilter } from '../../modules/useUrlFilter.ts'
+import { useProjectValidates } from '../../modules/useProjectValidates.ts'
 import { filterParts } from '../../modules/publicationFilterText.ts'
 import {
   hasListFilter,
@@ -171,6 +172,8 @@ export const PublicationForm = ({
 
   // ─── access: the service's address and the project's credentials ────────
   const projectId = layer?.project_id
+  // offered where the project validates, kept where a publication has it on
+  const projectValidates = useProjectValidates(projectId)
   const credentials = useQuery({
     queryKey: ['oapif-credentials', projectId],
     queryFn: () => listOapifCredentials(projectId!),
@@ -362,6 +365,32 @@ export const PublicationForm = ({
               })}
             </p>
           }
+          {(projectValidates || row.validated_only) && (
+            <>
+              <Checkbox
+                label={formatMessage({
+                  id: 'publication.validatedOnly',
+                  defaultMessage: 'Nur validierte Datensätze',
+                })}
+                checked={row.validated_only === true}
+                onChange={(_event, data) =>
+                  onChange(
+                    {
+                      target: { name: 'validated_only', type: 'change' },
+                    } as never,
+                    { value: data.checked === true },
+                  )
+                }
+              />
+              <p className={styles.note}>
+                {formatMessage({
+                  id: 'publication.validatedOnlyHint',
+                  defaultMessage:
+                    'Wenn aktiviert, liefert die Sammlung keine Zeilen, die noch zu validieren sind oder zurückgegeben wurden. Jede Zeile zählt nach ihrem eigenen Status.',
+                })}
+              </p>
+            </>
+          )}
         </Section>
       )}
 

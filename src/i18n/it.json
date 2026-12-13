@@ -2023,5 +2023,12 @@
   "validationSubmitAgain": "Inviare di nuovo",
   "validationReturnComment": "Che cosa deve essere modificato?",
   "validationSaveReturn": "Restituire la riga",
-  "validationCancel": "Annullare"
+  "validationCancel": "Annullare",
+  "exportsRun.validatedOnly": "Solo dati validati",
+  "chart.validatedOnly": "Solo dati validati?",
+  "chart.validatedOnlyHint": "Se attivato, il grafico non conta i dati ancora da validare o restituiti. Ogni dato conta secondo il proprio stato, quantità e taxa secondo quello del loro controllo o della loro misura. I rapporti che mostrano il grafico seguono questa impostazione, o quella del loro design se lì è attivata.",
+  "reportDesign.settings": "Impostazioni del design",
+  "reportDesign.validatedOnly": "Solo dati validati",
+  "publication.validatedOnly": "Solo dati validati",
+  "publication.validatedOnlyHint": "Se attivato, la collezione non fornisce righe ancora da validare o restituite. Ogni riga conta secondo il proprio stato."
 }

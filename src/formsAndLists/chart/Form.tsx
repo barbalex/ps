@@ -13,6 +13,7 @@ import { ChartType } from './ChartType.tsx'
 import { NotFound } from '../../components/NotFound.tsx'
 import { addOperationAtom } from '../../store.ts'
 import type Charts from '../../models/public/Charts.ts'
+import { useProjectValidates } from '../../modules/useProjectValidates.ts'
 
 interface Props {
   autoFocusRef: React.RefObject<HTMLInputElement | null>
@@ -21,7 +22,8 @@ interface Props {
 
 // separate from the route because it is also used inside other forms
 export const Form = ({ autoFocusRef }: Props) => {
-  const { chartId } = useParams({ strict: false })
+  const { chartId, projectId } = useParams({ strict: false })
+  const projectValidates = useProjectValidates(projectId)
   const addOperation = useSetAtom(addOperationAtom)
   const [validations, setValidations] = useState<
     Record<string, { state: 'error'; message: string }>
@@ -461,6 +463,26 @@ export const Form = ({ autoFocusRef }: Props) => {
             })
           }
         />
+        {(projectValidates || row.validated_only) && (
+          <SwitchField
+            label={formatMessage({
+              id: 'chart.validatedOnly',
+              defaultMessage: 'Nur validierte Datensätze?',
+            })}
+            name="validated_only"
+            value={row.validated_only as never}
+            onChange={onChange}
+            validationState={validations?.validated_only?.state}
+            validationMessage={
+              validations.validated_only?.message ??
+              formatMessage({
+                id: 'chart.validatedOnlyHint',
+                defaultMessage:
+                  'Wenn aktiviert, zählt das Diagramm keine Datensätze, die noch zu validieren sind oder zurückgegeben wurden. Jeder Datensatz zählt nach seinem eigenen Status, Mengen und Taxa nach dem ihrer Kontrolle oder Massnahme. Berichte, die das Diagramm zeigen, folgen dieser Einstellung oder der ihres Designs, wenn sie dort aktiviert ist.',
+              })
+            }
+          />
+        )}
         {/* templates are project-level charts offered in every subproject */}
         {!row.subproject_id && !row.place_id && (
           <SwitchField

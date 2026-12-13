@@ -61,6 +61,9 @@ export default interface Charts {
   updated_at: Date;
 
   updated_by: string | null;
+
+  /** Count only records that are not waiting for a validation decision: records to validate and returned records are left out, records outside validation count. Quantities and taxa follow their check, action or report */
+  validated_only: boolean;
 }
 
 /**
@@ -134,6 +137,12 @@ export interface ChartsInitializer {
   updated_at?: Date;
 
   updated_by?: string | null;
+
+  /**
+   * Count only records that are not waiting for a validation decision: records to validate and returned records are left out, records outside validation count. Quantities and taxa follow their check, action or report
+   * Default value: false
+   */
+  validated_only?: boolean;
 }
 
 /**
@@ -189,4 +198,7 @@ export interface ChartsMutator {
   updated_at?: Date;
 
   updated_by?: string | null;
+
+  /** Count only records that are not waiting for a validation decision: records to validate and returned records are left out, records outside validation count. Quantities and taxa follow their check, action or report */
+  validated_only?: boolean;
 }
