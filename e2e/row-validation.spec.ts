@@ -353,6 +353,11 @@ test('reviews goals and inline goal and subproject reports in their own queues',
   }
   await page.addInitScript(() => localStorage.setItem('language', '"en"'))
   await login(page, 'validation-goals-read-all@test.ch', password)
+  await page.goto(`${subproject}/subproject?panes=data`)
+  await expect(page.getByRole('heading', { name: 'Reports (1)', exact: true }))
+    .toBeVisible({ timeout: 120_000 })
+  await expect(page.getByRole('heading', { name: /Subproject Reports to validate/ }))
+    .toHaveCount(0)
   await page.goto(`${project}/project?panes=data`)
   await page
     .getByRole('button', { name: 'Configure validation' })
@@ -401,7 +406,7 @@ test('reviews goals and inline goal and subproject reports in their own queues',
     page
       .getByRole('list', { name: 'Validation queue', exact: true })
       .getByRole('listitem'),
-  ).toHaveCount(6)
+  ).toHaveCount(6, { timeout: 45_000 })
   for (const { table, key, title, path, scope, pending, existing } of tables) {
     // The ordinary list, including the two inline lists, retains its marks and bulk review.
     await page.goto(`${path}?panes=tree,data`)
@@ -424,9 +429,16 @@ test('reviews goals and inline goal and subproject reports in their own queues',
       await expect(scopeLink).toContainText(`${title} to validate (2)`)
       await scopeLink.click()
     } else {
-      // Inline reports have no tree folder. A bookmarked queue still works.
       await expect(scopeLink).toHaveCount(0)
-      await page.goto(`${scope}?panes=tree,data`)
+      const sourceTitle = table === 'goal_reports' ? 'Goal Reports' : 'Reports'
+      const source = page.getByRole('heading', { name: `${sourceTitle} (2)`, exact: true })
+      const inlineSection = source.locator('xpath=ancestor::section[1]/following-sibling::section[1]')
+      await inlineSection.getByRole('heading', { name: `${title} to validate (2)`, exact: true }).click()
+      await expect(page).toHaveURL(new RegExp(scope))
+      await expect(inlineSection.getByRole('listitem')).toHaveCount(2)
+      await expect(inlineSection).toContainText('Explain this record')
+      await page.reload()
+      await expect(inlineSection.getByRole('listitem')).toHaveCount(2)
     }
     const queue = page.getByRole('list', {
       name: `${title} to validate`,
@@ -496,6 +508,15 @@ test('reviews goals and inline goal and subproject reports in their own queues',
       )
       .toBe('validated')
   }
+
+  psql(`SELECT set_config('request.jwt.claims','{"user_id":"${users.design}"}',false);
+    UPDATE projects SET subproject_reports_in_subproject=false WHERE project_id='${projectId}';`)
+  await page.goto(`${subproject}/reports?panes=tree,data`)
+  const standaloneScope = `${subproject}/validation/subproject_reports`
+  await page.locator(`a[class*="contentLink"][href*="${standaloneScope}"]`).click()
+  await expect(page.getByRole('heading', {
+    name: 'Subproject Reports to validate (0)', level: 1,
+  })).toBeVisible()
 })
 
 test('reviews both report types and syncs quantity edits before reviewing again', async ({

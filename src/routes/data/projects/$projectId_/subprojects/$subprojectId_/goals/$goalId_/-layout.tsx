@@ -25,12 +25,11 @@ export const GoalLayout = () => {
   const isGoalRoute = location.pathname === `${baseUrl}/goal`
   const isReportsRoute =
     location.pathname === `${baseUrl}/reports` ||
-    location.pathname.startsWith(`${baseUrl}/reports/`)
+    location.pathname.startsWith(`${baseUrl}/reports/`) ||
+    location.pathname.replace(/\/$/, '') ===
+      `${baseUrl}/validation/goal_reports`
 
-  if (
-    goalReportsInGoal &&
-    (isBaseRoute || isGoalRoute || isReportsRoute)
-  ) {
+  if (goalReportsInGoal && (isBaseRoute || isGoalRoute || isReportsRoute)) {
     return <GoalWithReports from={goalFrom} />
   }
   return <Outlet />

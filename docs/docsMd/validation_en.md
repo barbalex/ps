@@ -16,7 +16,7 @@ Switching validation on does not send existing records for review. New matching 
 
 **Goals**, **Goal Reports** and **Subproject Reports** have separate project-wide switches, off by default, with the same enrollment options for existing records. The ordinary subproject permissions determine who may review them. A goal and each of its reports are reviewed independently: changing a report does not reopen the goal. Validation reviews the stored record, not a frozen copy of a generated report or its underlying source data.
 
-Their forms, list icons and **Validate all shown** work like those of checks and actions. **Goals to validate** and **Subproject Reports to validate** appear under the subproject; **Goal Reports to validate** appears under each goal, even when reports are displayed inside its form. These lists include returned records, follow their source list's order and support next/back navigation. All three types also appear in the subproject's **Validation queue**.
+Their forms, list icons and **Validate all shown** work like those of checks and actions. When reports are shown inside a subproject or goal form, open **Subproject Reports to validate** or **Goal Reports to validate** directly below the reports section. When reports are shown in the navigation tree instead, their validation list follows them there. These lists include returned records, follow their source list's order and support next/back navigation. All three types also appear in the subproject's **Validation queue**.
 
 ### Include existing records
 
@@ -60,7 +60,7 @@ Filter by **To validate**, **Validated** or **Returned**. In a list of checks, a
 
 ### A view of what is left to validate
 
-Each enabled validation scope automatically gets its own navigation node, including places and individual table views: for example **Populations to validate**, **Checks to validate** or **Surveys to validate**. The same configured name appears in the breadcrumbs and list header. The list includes both **To validate** and **Returned** records, with their return comments. Place lists appear under their subproject or parent place; check, action and report lists under their place. No separate show/hide switch or duplicate table view is needed. Renaming a scope or changing its filter updates the node and list; disabling it removes the node. **Validate all shown** and next/back navigation work within that scope.
+In the navigation tree, each list with validation enabled is followed by its validation node, including places and individual table views: for example **Populations to validate**, **Checks to validate** or **Surveys to validate**. The same configured name appears in the breadcrumbs and list header. The list includes both **To validate** and **Returned** records, with their return comments. Place lists appear under their subproject or parent place; check, action and report lists under their place. No separate show/hide switch or duplicate table view is needed. Renaming a scope or changing its filter updates the node and list; disabling it removes the node. **Validate all shown** and next/back navigation work within that scope.
 
 In the form of a table view, checks and actions can also be filtered by **Validation state**. Such a view is not offered as a validation scope: a new record has no state yet when its scope is decided.
 

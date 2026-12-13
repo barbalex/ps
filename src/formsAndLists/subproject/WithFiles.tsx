@@ -15,6 +15,7 @@ import { FaPlus } from 'react-icons/fa'
 import { Header } from './Header.tsx'
 import { SubprojectForm as Form } from './Form.tsx'
 import { SubprojectReports } from '../subprojectReports.tsx'
+import { InlineValidationQueue } from '../validationQueue.tsx'
 import { SubprojectTaxa } from '../subprojectTaxa.tsx'
 import { SubprojectUsers } from '../subprojectUsers.tsx'
 import { Loading } from '../../components/shared/Loading.tsx'
@@ -306,6 +307,16 @@ export const SubprojectWithFiles = ({ from }: { from: string }) => {
               (isReportsList ? <SubprojectReports hideHeader /> : <Outlet />)}
           </Section>
         : isReportsOpen && <Outlet />}
+        {reportsInSubproject && (
+          <InlineValidationQueue
+            parentUrl={subprojectUrl}
+            params={{
+              projectId: projectId!,
+              subprojectId: subprojectId!,
+              validationScope: 'subproject_reports',
+            }}
+          />
+        )}
         {showTaxa && taxaInSubproject ?
           <Section
             title={`${formatMessage({ id: '7sVbg1', defaultMessage: 'Taxa' })} (${subprojectTaxaCount})`}

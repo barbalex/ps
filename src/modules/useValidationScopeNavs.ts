@@ -22,12 +22,16 @@ export type ValidationScopeParams = {
 export const useValidationScopeNavs = (
   subprojectId: string,
   parentId?: string,
+  scopeId?: string,
 ) => {
   const language = useAtomValue(languageAtom)
   const { formatMessage } = useIntl()
+  const params = [subprojectId, parentId ?? null, language]
   const result = useLiveQuery<ValidationScope & { count: number }>(
-    validationScopeNavSql,
-    [subprojectId, parentId ?? null, language],
+    scopeId ?
+      `SELECT * FROM (${validationScopeNavSql}) scopes WHERE id = $4`
+    : validationScopeNavSql,
+    scopeId ? [...params, scopeId] : params,
   )
   return {
     loading: !result,
@@ -54,6 +58,7 @@ export const useValidationScopeNavData = ({
   const { loading, navs } = useValidationScopeNavs(
     subprojectId,
     goalId ?? placeId2 ?? placeId,
+    validationScope,
   )
   const scope = navs.find((nav) => nav.scopeId === validationScope)
   const ownUrl = validationQueueUrl(
