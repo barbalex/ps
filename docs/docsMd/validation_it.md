@@ -12,6 +12,12 @@ La validazione può garantire che la qualità dei dati soddisfi le aspettative. 
 
 L’attivazione non contrassegna i dati esistenti. I nuovi dati pertinenti iniziano come **Da validare**; anche una modifica che fa entrare un dato in una vista scelta può contrassegnarlo. La disattivazione nasconde il contrassegno e il filtro senza cancellare le decisioni.
 
+### Obiettivi e rapporti di sottoprogetto
+
+**Obiettivi**, **Rapporti degli obiettivi** e **Rapporti di sottoprogetto** hanno impostazioni separate per tutto il progetto, inizialmente disattivate, con le stesse opzioni per includere i record esistenti. I normali diritti del sottoprogetto determinano chi può verificarli. Un obiettivo e ciascuno dei suoi rapporti sono validati separatamente: modificare un rapporto non riapre l’obiettivo. La validazione riguarda il record salvato, non una copia congelata di un rapporto generato o dei suoi dati di origine.
+
+Moduli, icone e **Valida tutti i dati mostrati** funzionano come per controlli e misure. **Obiettivi da validare** e **Rapporti di sottoprogetto da validare** appaiono sotto il sottoprogetto; **Rapporti degli obiettivi da validare** sotto ciascun obiettivo, anche quando i rapporti sono mostrati nel suo modulo. Queste liste includono i record restituiti, seguono l’ordine della lista di origine e offrono la navigazione avanti/indietro. Le tre tabelle compaiono anche nella **Lista di validazione** del sottoprogetto.
+
 ### Includere i dati esistenti
 
 In **Configura la validazione**, ogni tabella/livello attivo e l’impostazione delle osservazioni indicano quanti record esistenti non hanno ancora uno stato di validazione e puoi validare. Scegli **Invia per la validazione** per esaminarli in seguito, oppure **Segna come validati** se ti fidi dei dati esistenti. Conferma il numero e l’ambito prima di qualsiasi modifica. Sono inclusi solo i record corrispondenti già presenti su questo dispositivo, una sola volta anche se più viste si sovrappongono. I record già da validare, validati o restituiti restano invariati.

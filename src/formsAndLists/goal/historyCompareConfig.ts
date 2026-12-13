@@ -9,6 +9,10 @@ export const excludedRestoreFields = new Set([
   'updated_at',
   'updated_by',
   'deleted',
+  'validation_state',
+  'validation_comment',
+  'validation_by',
+  'validation_at',
 ])
 
 export const preferredOrder = ['year', 'name', 'data']

@@ -12,6 +12,12 @@ La validation peut garantir que la qualité des données répond aux attentes. C
 
 L’activation ne marque pas les anciennes fiches. Les nouvelles fiches concernées sont **À valider** ; une modification qui fait entrer une fiche dans une vue choisie peut aussi la marquer. La désactivation masque le repère et le filtre sans effacer les décisions.
 
+### Objectifs et rapports de sous-projet
+
+Les **Objectifs**, **Rapports d’objectifs** et **Rapports de sous-projet** ont chacun un réglage pour tout le projet, désactivé au départ, avec les mêmes options pour inclure les fiches existantes. Les droits habituels du sous-projet déterminent qui peut les vérifier. Un objectif et chacun de ses rapports sont validés séparément : modifier un rapport ne remet pas l’objectif à valider. La validation porte sur la fiche enregistrée, pas sur une copie figée d’un rapport généré ni de ses données sources.
+
+Les formulaires, icônes et **Valider les fiches affichées** fonctionnent comme pour les contrôles et mesures. Les **Objectifs à valider** et **Rapports de sous-projet à valider** apparaissent sous le sous-projet ; les **Rapports d’objectifs à valider** sous chaque objectif, même si les rapports sont affichés dans son formulaire. Ces listes incluent les fiches renvoyées, suivent l’ordre de leur liste d’origine et proposent la navigation suivante/retour. Les trois tables figurent aussi dans la **Liste de validation** du sous-projet.
+
 ### Inclure les fiches existantes
 
 Dans **Configurer la validation**, chaque table/niveau activé et le réglage des observations indiquent combien de fiches existantes n’ont pas encore d’état de validation et que tu peux valider. Choisis **Soumettre à validation** pour les examiner plus tard, ou **Marquer comme validés** si tu fais confiance aux données existantes. Confirme le nombre et le périmètre avant toute modification. Seules les fiches correspondantes déjà présentes sur cet appareil sont incluses, une seule fois même si plusieurs vues se recoupent. Les fiches déjà à valider, validées ou renvoyées restent inchangées.

@@ -13,7 +13,11 @@ import {
 } from '@fluentui/react-components'
 
 import { addOperationAtom, languageAtom } from '../../store.ts'
-import type { ValidationSetting } from '../../modules/validationAccess.ts'
+import type {
+  ValidationSetting,
+  ProjectValidationSetting,
+} from '../../modules/validationAccess.ts'
+import type Projects from '../../models/public/Projects.ts'
 import { getPlaceFallbackNames } from '../../modules/placeNameFallback.ts'
 import { filterReadsValidation } from '../../modules/toValidateView.ts'
 import { SwitchField } from './SwitchField.tsx'
@@ -74,20 +78,15 @@ export const ValidationSettings = ({
      FROM table_views tv WHERE project_id = $1 AND table_name IN ('places','checks','actions') ORDER BY sort, label`,
     [projectId, language],
   )
-  const project = useLiveQuery<{
-    project_id: string
-    type: string | null
-    occurrences: boolean | null
-    validate_observations: boolean
-  }>(
-    'SELECT project_id, type, occurrences, validate_observations FROM projects WHERE project_id = $1',
+  const project = useLiveQuery<Projects>(
+    'SELECT * FROM projects WHERE project_id = $1',
     [projectId],
   )?.rows[0]
   if (!levels || !views || !project) return <Loading />
 
   const save = async (
     level: Level | null,
-    column: ValidationSetting | 'validate_observations',
+    column: ValidationSetting | ProjectValidationSetting,
     value: boolean | Record<string, boolean>,
   ) => {
     const table = level ? 'place_levels' : 'projects'
@@ -105,7 +104,7 @@ export const ValidationSettings = ({
         operation: 'update',
         separateEdit: true,
         draft: { [column]: value },
-        prev: level ?? project,
+        prev: { ...(level ?? project) },
       })
       setError('')
     } catch (cause) {
@@ -117,8 +116,34 @@ export const ValidationSettings = ({
     defaultMessage:
       'Im Projekt ausgeschaltet. Neue Einträge werden trotzdem vorgemerkt, bis du das hier ausschaltest.',
   })
-  const showObservations =
-    project.occurrences !== false || project.validate_observations
+  const projectTables = [
+    {
+      kind: 'observations',
+      active: project.occurrences !== false,
+      name: formatMessage({
+        id: 'validationObservationsEnabled',
+        defaultMessage: 'Beobachtungen im Projekt validieren',
+      }),
+    },
+    {
+      kind: 'goals',
+      active: project.goals !== false,
+      name: formatMessage({ id: '3srcwg', defaultMessage: 'Ziele' }),
+    },
+    {
+      kind: 'goal_reports',
+      active: project.goals !== false,
+      name: formatMessage({ id: 'SmwFfB', defaultMessage: 'Ziel-Berichte' }),
+    },
+    {
+      kind: 'subproject_reports',
+      active: project.subproject_reports !== false,
+      name: formatMessage({
+        id: 'validationSubprojectReports',
+        defaultMessage: 'Teilprojekt-Berichte',
+      }),
+    },
+  ] as const
   return (
     <>
       <p>
@@ -128,31 +153,32 @@ export const ValidationSettings = ({
             'Wähle ganze Tabellen oder einzelne Ansichten, so wie das Projekt sie verwendet. Nur neue oder neu passende Einträge werden zur Validierung vorgemerkt.',
         })}
       </p>
-      {!levelId && showObservations && (
-        <section className={styles.table}>
-          <SwitchField
-            label={formatMessage({
-              id: 'validationObservationsEnabled',
-              defaultMessage: 'Beobachtungen im Projekt validieren',
-            })}
-            value={project.validate_observations}
-            hint={project.occurrences === false ? inactiveHint : undefined}
-            onChange={(_, data) =>
-              void save(null, 'validate_observations', data?.checked === true)
-            }
-          />
-          {project.validate_observations && (
-            <ValidationEnrollment
-              projectId={projectId}
-              table="observations"
-              label={formatMessage({
-                id: 'validationObservationsEnabled',
-                defaultMessage: 'Beobachtungen im Projekt validieren',
-              })}
-            />
-          )}
-        </section>
-      )}
+      {!levelId &&
+        projectTables.map(
+          ({ kind, active, name }) =>
+            (active || project[`validate_${kind}`]) && (
+              <section
+                key={kind}
+                className={styles.table}
+              >
+                <SwitchField
+                  label={name}
+                  value={project[`validate_${kind}`]}
+                  hint={active ? undefined : inactiveHint}
+                  onChange={(_, data) =>
+                    void save(null, `validate_${kind}`, data?.checked === true)
+                  }
+                />
+                {project[`validate_${kind}`] && (
+                  <ValidationEnrollment
+                    projectId={projectId}
+                    table={kind}
+                    label={name}
+                  />
+                )}
+              </section>
+            ),
+        )}
       <p className={styles.hint}>
         {formatMessage(
           {

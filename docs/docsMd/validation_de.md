@@ -12,6 +12,12 @@ Die Validierung kann sicherstellen, dass die Datenqualität den Erwartungen ents
 
 Das Einschalten markiert keine bestehenden Datensätze zur Prüfung. Neue passende Datensätze starten mit **Zu validieren**; auch ein Eintrag, der durch Bearbeiten neu in eine gewählte Ansicht fällt, kann so markiert werden. Ausschalten blendet die Kennzeichnung und den Filter aus; frühere Entscheidungen bleiben erhalten.
 
+### Ziele und Teilprojekt-Berichte
+
+**Ziele**, **Ziel-Berichte** und **Teilprojekt-Berichte** haben eigene projektweite Schalter, anfangs ausgeschaltet, mit denselben Möglichkeiten zum Einbeziehen bestehender Datensätze. Die gewöhnlichen Rechte im Teilprojekt bestimmen, wer sie prüfen darf. Ein Ziel und jeder seiner Berichte werden unabhängig validiert: Eine Änderung am Bericht öffnet das Ziel nicht erneut. Geprüft wird der gespeicherte Datensatz, keine eingefrorene Kopie eines erzeugten Berichts oder seiner zugrunde liegenden Daten.
+
+Formulare, Listensymbole und **Alle angezeigten validieren** funktionieren wie bei Kontrollen und Massnahmen. **Ziele zu validieren** und **Teilprojekt-Berichte zu validieren** stehen beim Teilprojekt; **Ziel-Berichte zu validieren** beim jeweiligen Ziel, auch wenn die Berichte in dessen Formular angezeigt werden. Diese Listen enthalten zurückgegebene Datensätze, folgen der Reihenfolge ihrer Ausgangsliste und bieten die Navigation zum nächsten Datensatz und zurück. Alle drei Tabellen erscheinen auch in der **Validierungsliste** des Teilprojekts.
+
 ### Bestehende Datensätze einbeziehen
 
 Unter **Validierung konfigurieren** steht bei jeder eingeschalteten Tabelle/Stufe und bei den Beobachtungen, wie viele bestehende Datensätze noch keinen Validierungsstand haben und du validieren darfst. Wähle **Zur Validierung vorlegen**, um sie später zu prüfen, oder **Als validiert markieren**, wenn du den vorhandenen Daten vertraust. Vor der Änderung bestätigst du Anzahl und Bereich. Einbezogen werden nur passende Datensätze, die bereits auf diesem Gerät liegen; überlappende Ansichten zählen einen Datensatz einmal. Bereits zu validierende, validierte und zurückgegebene Datensätze bleiben unverändert.

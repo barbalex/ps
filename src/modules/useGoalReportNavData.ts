@@ -4,6 +4,7 @@ import { isEqual } from 'es-toolkit'
 import { useIntl } from 'react-intl'
 
 import { treeOpenNodesSetAtom } from '../store.ts'
+import { validationMarkSql, type ValidationMark } from './validationAccess.ts'
 
 type Props = {
   projectId: string
@@ -15,6 +16,7 @@ type Props = {
 type NavData = {
   id: string
   label: string | null
+  validation_mark?: ValidationMark
 }
 
 export const useGoalReportNavData = ({
@@ -30,7 +32,7 @@ export const useGoalReportNavData = ({
     `
       SELECT
         goal_report_id AS id,
-        label
+        label, ${validationMarkSql('goal_reports')} AS validation_mark
       FROM 
         goal_reports
       WHERE 
@@ -74,6 +76,7 @@ export const useGoalReportNavData = ({
     urlPath,
     ownUrl,
     label,
+    validation_mark: nav?.validation_mark,
     notFound,
     navs: [],
   }

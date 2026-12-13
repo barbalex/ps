@@ -7,6 +7,7 @@ import { useRowSelection } from '../modules/useRowSelection.ts'
 import { ListHeader } from '../components/ListHeader.tsx'
 import { Row } from '../components/shared/Row.tsx'
 import { Loading } from '../components/shared/Loading.tsx'
+import { ValidationRecordsBulkButton } from '../components/shared/ValidationBulkButton.tsx'
 import '../form.css'
 
 export const GoalReports = ({ hideHeader = false }) => {
@@ -15,7 +16,10 @@ export const GoalReports = ({ hideHeader = false }) => {
   const reportsBaseUrl = `/data/projects/${projectId}/subprojects/${subprojectId}/goals/${goalId}/reports`
 
   const { loading, navData } = useGoalReportsNavData({
-    projectId: projectId!,    subprojectId: subprojectId!,    goalId: goalId!,  })
+    projectId: projectId!,
+    subprojectId: subprojectId!,
+    goalId: goalId!,
+  })
   const { navs, label, nameSingular } = navData
 
   const requestDelete = useRequestRowDelete()
@@ -30,10 +34,20 @@ export const GoalReports = ({ hideHeader = false }) => {
   )
   // without the header there is no selection bar to delete or clear a selection
   const canSelect = !hideHeader
+  const bulk = (
+    <ValidationRecordsBulkButton
+      records={navs.map(({ id }) => ({
+        table_name: 'goal_reports',
+        row_id: id,
+      }))}
+    />
+  )
 
   const add = async () => {
     const id = await createGoalReport({
-      projectId: projectId!,      goalId: goalId!,    })
+      projectId: projectId!,
+      goalId: goalId!,
+    })
 
     if (!id) return
 
@@ -48,15 +62,18 @@ export const GoalReports = ({ hideHeader = false }) => {
           nameSingular={nameSingular}
           addRow={add}
           selection={selection}
+          menus={bulk}
         />
       )}
+      {hideHeader && bulk}
       <div className="list-container">
         {loading ?
           <Loading />
-        : navs.map(({ id, label }) => (
+        : navs.map(({ id, label, validation_mark }) => (
             <Row
               key={id}
               label={label ?? id}
+              validationMark={validation_mark}
               to={`${reportsBaseUrl}/${id}/`}
               onDelete={() =>
                 requestDelete({
@@ -67,7 +84,9 @@ export const GoalReports = ({ hideHeader = false }) => {
               }
               isSelected={canSelect && selection.selected.has(id)}
               onSelect={
-                canSelect ? (shiftKey) => selection.toggle(id, shiftKey) : undefined
+                canSelect ?
+                  (shiftKey) => selection.toggle(id, shiftKey)
+                : undefined
               }
               isSelectionDeleting={selection.isDeleting}
             />

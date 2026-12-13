@@ -1,6 +1,6 @@
 # Proposal: validate recorded rows
 
-**Status: core implemented; phase 2 started.** The phase-2 increments so far are the subproject-wide review queue, with filters, permission-aware bulk validation and next-record navigation, the guard against decisions on stale copies, automatic *To validate* nodes for configured tables and views, enrollment of existing records, and check and action reports. Projects opt in to reviewing recorded data. New matching rows start **to validate**; a reviewer **validates** them or **returns** them with a comment. Validation is a **marker, not a gate**: it changes neither access nor the ability to save, including offline. See the [user guide](../docs/docsMd/validation_en.md) for what is available now.
+**Status: core and original phase 2 implemented; the conversation extension remains proposed.** The phase-2 increments are the subproject-wide review queue, with filters, permission-aware bulk validation and next-record navigation, the guard against decisions on stale copies, automatic *To validate* nodes for configured tables and views, enrollment of existing records, check and action reports, goals, goal reports and subproject reports. Projects opt in to reviewing recorded data. New matching rows start **to validate**; a reviewer **validates** them or **returns** them with a comment. Validation is a **marker, not a gate**: it changes neither access nor the ability to save, including offline. See the [user guide](../docs/docsMd/validation_en.md) for what is available now.
 
 ## What this could feel like
 
@@ -44,7 +44,7 @@ Validation belongs to **recorded data**: what people enter in the field and in t
 | Places, on each level | yes | `validate_places` on the place level |
 | Checks, actions | yes | `validate_checks`, `validate_actions` on the place level |
 | Check reports, action reports | yes, phase 2 (implemented; quantities are part of their report) | `validate_check_reports`, `validate_action_reports` on the place level |
-| Goals, goal reports, subproject reports | yes, phase 2 | `validate_goals`, `validate_goal_reports`, `validate_subproject_reports` on the project |
+| Goals, goal reports, subproject reports | yes, phase 2 (implemented; independently reviewed) | `validate_goals`, `validate_goal_reports`, `validate_subproject_reports` on the project |
 | Quantities, taxa and files of a row above | **part of that row** | follows the row |
 | Observations | yes | `validate_observations` on the project; review is independent of assessing and assigning an observation |
 | The subproject itself | no | only designers create it |
@@ -126,7 +126,7 @@ What *accepting recorded data into the dataset* means for **outputs** is a separ
 
 - **Columns.** Four per table above and the switches, added to the live table, the history table and the partman template, as [`08_rowOrder.sql`](../backend/db/init/08_rowOrder.sql) did. A from-scratch build takes them from `04_createTables.sql`.
 - **Shapes.** Tables whose [shape](../backend/auth/shapeDefinitions.mjs) lists its columns (checks, actions, place levels and the report tables) get the new ones in the same change. `tests/shapeScopeIntegrity.test.ts` fails by name if one is missing.
-- **Order of release: backend first, then the frontend.** The server accepts a narrower column list than it defines, so older browsers and companions keep syncing. A new browser asking for columns an old server lacks gets a 403. Each client downloads a changed table once.
+- **Order of release: backend first, then the frontend and companion.** A narrower column list remains accepted, but shapes with no column list (`projects`, `places`, `observations`, `goal_reports`) deliver new columns to old clients too. Those clients need updating before they can apply those messages. Coordinate migrations and client releases; a new browser asking for columns an old server lacks gets a 403. Each client downloads a changed table once.
 - **Companion.** Nothing to change in phase 1. A geometry edit of a validated row in a GIS sends it back, like any other edit.
 - **History.** Decisions and state changes show in the time machine. Restoring an old version never restores a state: the columns go on `excludedRestoreFields`, and the restore counts as an edit.
 - **Production.** Migrated by hand, with the owner's separate go-ahead, as with the role and map-template changes.
@@ -148,7 +148,7 @@ What *accepting recorded data into the dataset* means for **outputs** is a separ
 ## Phases
 
 1. **Core, on places, checks and actions.** Switches with server enforcement; columns, migration and shapes; the triggers (default, transitions, edit and part resets); the form block and filter; the tree count; *Validate all shown*; documents, translations, tests.
-2. **Working efficiently.** The list across places and *next to validate* are implemented. The stale-decision guard, the *To validate* view, explicit enrollment of existing records and the check and action reports are implemented. Still ahead: goals, goal reports and subproject reports. Open-state icons in ordinary lists were included in the core.
+2. **Working efficiently.** The list across places and *next to validate* are implemented. The stale-decision guard, the *To validate* view, explicit enrollment of existing records, check and action reports, goals, goal reports and subproject reports are implemented. Open-state icons in ordinary lists were included in the core. The separate conversation proposal below remains open.
 3. **Downstream ideas, not part of this implementation.** Explicit *validated only* output options for exports, OGC, charts and reports. No automatic exclusion or four-eyes requirement.
 
 Not proposed: **notifications** (the count and the filter are the signal) and **locking** (writers can still edit and delete a validated row; an edit sends it back and a deletion shows in the history. A lock would block offline edits for little gain).

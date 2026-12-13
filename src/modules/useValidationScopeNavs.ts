@@ -16,17 +16,18 @@ export type ValidationScopeParams = {
   validationScope: string
   placeId?: string
   placeId2?: string
+  goalId?: string
 }
 
 export const useValidationScopeNavs = (
   subprojectId: string,
-  placeId?: string,
+  parentId?: string,
 ) => {
   const language = useAtomValue(languageAtom)
   const { formatMessage } = useIntl()
   const result = useLiveQuery<ValidationScope & { count: number }>(
     validationScopeNavSql,
-    [subprojectId, placeId ?? null, language],
+    [subprojectId, parentId ?? null, language],
   )
   return {
     loading: !result,
@@ -47,18 +48,21 @@ export const useValidationScopeNavData = ({
   validationScope,
   placeId,
   placeId2,
+  goalId,
 }: ValidationScopeParams) => {
   const { formatMessage } = useIntl()
   const { loading, navs } = useValidationScopeNavs(
     subprojectId,
-    placeId2 ?? placeId,
+    goalId ?? placeId2 ?? placeId,
   )
   const scope = navs.find((nav) => nav.scopeId === validationScope)
   const ownUrl = validationQueueUrl(
     projectId,
     subprojectId,
     validationScope,
-    `${placeId ? `/places/${placeId}` : ''}${placeId2 ? `/places/${placeId2}` : ''}`,
+    goalId ?
+      `/goals/${goalId}`
+    : `${placeId ? `/places/${placeId}` : ''}${placeId2 ? `/places/${placeId2}` : ''}`,
   )
   return {
     loading,

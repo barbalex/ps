@@ -1,4 +1,6 @@
 import { useIntl } from 'react-intl'
+import { useParams } from '@tanstack/react-router'
+import { SubprojectValidationPanel } from '../../components/shared/SubprojectValidationPanel.tsx'
 import type Goals from '../../models/public/Goals.ts'
 
 import { TextField } from '../../components/shared/TextField.tsx'
@@ -33,6 +35,7 @@ export const GoalForm = ({
   autoFocusRef,
 }: Props) => {
   const { formatMessage } = useIntl()
+  const { goalReportId } = useParams({ strict: false })
   // need to extract the jsonb data from the row
   // as inside filters it's name is a path
   // instead of it being inside of the data field
@@ -40,6 +43,12 @@ export const GoalForm = ({
 
   return (
     <>
+      <SubprojectValidationPanel
+        table="goals"
+        row={row}
+        readOnly={from.includes('/histories/') || !!goalReportId}
+        onFilterChange={orIndex !== undefined ? onChange : undefined}
+      />
       <TextField
         label={formatMessage({ id: 'bB4FgH', defaultMessage: 'Jahr' })}
         name="year"

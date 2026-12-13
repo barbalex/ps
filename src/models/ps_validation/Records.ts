@@ -1,14 +1,13 @@
-import type { ObservationsObservationId as public_ObservationsObservationId } from '../public/Observations.ts';
-import type { PlacesPlaceId as public_PlacesPlaceId } from '../public/Places.ts';
+import type { SubprojectReportsSubprojectReportId as public_SubprojectReportsSubprojectReportId } from '../public/SubprojectReports.ts';
 import type { SubprojectsSubprojectId as public_SubprojectsSubprojectId } from '../public/Subprojects.ts';
 
 /** Represents the view ps_validation.records */
 export default interface Records {
   table_name: string;
 
-  row_id: public_ObservationsObservationId;
+  row_id: public_SubprojectReportsSubprojectReportId;
 
-  place_id: public_PlacesPlaceId | null;
+  place_id: string;
 
   subproject_id: public_SubprojectsSubprojectId | null;
 

@@ -18,7 +18,7 @@ import {
 export const useValidationQueue = (
   subprojectId?: string,
   scope?: string,
-  placeId?: string,
+  parentId?: string,
   current?: ValidationRecordRef,
 ) => {
   const userId = useAtomValue(userIdAtom)
@@ -33,7 +33,7 @@ export const useValidationQueue = (
       validationScopeOrderSql
     : 'SELECT NULL WHERE false',
     subprojectId && userId && scope ?
-      [subprojectId, placeId ?? null, language, scope]
+      [subprojectId, parentId ?? null, language, scope]
     : [],
   )
   const order = config?.rows[0]
@@ -54,7 +54,7 @@ export const useValidationQueue = (
         ...(scope && scopedQuery ?
           [
             scope,
-            placeId ?? null,
+            parentId ?? null,
             current?.row_id ?? null,
             ...scopedQuery.params,
           ]

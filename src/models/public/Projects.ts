@@ -173,6 +173,12 @@ export default interface Projects {
   places_label_recipe: unknown | null;
 
   validate_observations: boolean;
+
+  validate_goals: boolean;
+
+  validate_goal_reports: boolean;
+
+  validate_subproject_reports: boolean;
 }
 
 /**
@@ -422,6 +428,15 @@ export interface ProjectsInitializer {
 
   /** Default value: false */
   validate_observations?: boolean;
+
+  /** Default value: false */
+  validate_goals?: boolean;
+
+  /** Default value: false */
+  validate_goal_reports?: boolean;
+
+  /** Default value: false */
+  validate_subproject_reports?: boolean;
 }
 
 /**
@@ -592,4 +607,10 @@ export interface ProjectsMutator {
   places_label_recipe?: unknown | null;
 
   validate_observations?: boolean;
+
+  validate_goals?: boolean;
+
+  validate_goal_reports?: boolean;
+
+  validate_subproject_reports?: boolean;
 }

@@ -123,6 +123,12 @@ export default interface TemplatePublicProjectsHistory {
   places_label_recipe: unknown | null;
 
   validate_observations: boolean;
+
+  validate_goals: boolean;
+
+  validate_goal_reports: boolean;
+
+  validate_subproject_reports: boolean;
 }
 
 /** Represents the initializer for the table partman.template_public_projects_history */
@@ -249,6 +255,15 @@ export interface TemplatePublicProjectsHistoryInitializer {
 
   /** Default value: false */
   validate_observations?: boolean;
+
+  /** Default value: false */
+  validate_goals?: boolean;
+
+  /** Default value: false */
+  validate_goal_reports?: boolean;
+
+  /** Default value: false */
+  validate_subproject_reports?: boolean;
 }
 
 /** Represents the mutator for the table partman.template_public_projects_history */
@@ -374,4 +389,10 @@ export interface TemplatePublicProjectsHistoryMutator {
   places_label_recipe?: unknown | null;
 
   validate_observations?: boolean;
+
+  validate_goals?: boolean;
+
+  validate_goal_reports?: boolean;
+
+  validate_subproject_reports?: boolean;
 }

@@ -3199,6 +3199,42 @@ queues, single and bulk decisions, and a quantity edited on the server syncing
 before a fresh review. The action-report quantity must reach the browser too:
 without its new shape, the stale guard would refuse every such decision.
 
+The sixth increment adds goals, goal reports and subproject reports. Each has its
+own project switch (`validate_goals`, `validate_goal_reports`,
+`validate_subproject_reports`) and the four validation columns on live rows,
+history and partman templates. Their scope level is `0` (not a place level).
+`user_can_validate_subproject` requires ordinary subproject access plus an
+appointment, or design/ownership of that scope. `user_can_validate_goal` resolves
+a goal report's parent. The UPDATE exceptions never permit content, parent or
+identity changes by readers, nor INSERT/DELETE. The source subproject is checked
+as well as the destination when moving a record.
+
+Goals and their reports are independent records, not each other's parts. The
+stale base includes the stored row only, not generated report output or the
+changing data it displays. Unlike the other two labels, a goal report's `label`
+is stored rather than generated, so changing it counts as content. Merely
+blurring a goal's empty name must not write an empty string over NULL: that
+changed the local version just before a reader's decision and made it stale.
+
+Settings offer enrollment for all three types. Source lists and tree nodes show
+open marks/counts; inline report lists also offer bulk validation. Goal and
+subproject-report scopes live under the subproject, goal-report scopes under
+each goal, including with inline reports. The scope query's parent parameter
+may be a place or goal ID; `validationQueueGoal` retains the latter for
+next/back links. Scoped order is the source list's `label` order. The global
+queue includes all three. History restore excludes validation columns.
+
+**Rollout:** apply the same four SQL files as the fifth increment, without a
+reset; release the backend and matching frontend **and companion** together.
+This increment changes the no-column-list shapes `projects` and `goal_reports`,
+so unlike adding columns to a listed shape it does affect old clients: they
+cannot apply new columns until they reload/update. The mirrored SQL upgrades
+existing browser and companion databases before syncing. Production migration
+and companion release still require the owner's authorization. The focused
+unit and browser tests cover subproject permissions, enrollment, independent
+states, stale decisions, inline lists, scoped order, offline decisions and
+next/back navigation.
+
 On an **existing database**, with separate authorization for production,
 apply `35_rowValidation.sql`, `12_writePermissionTriggers.sql` and
 `31_rolePolicies.sql` in that order, in one transaction. Reload the

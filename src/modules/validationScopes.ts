@@ -7,9 +7,12 @@ export type ValidationScope = {
     | 'check_reports'
     | 'action_reports'
     | 'observations'
+    | 'goals'
+    | 'goal_reports'
+    | 'subproject_reports'
   view_id: string | null
   filter: unknown
-  level: 1 | 2
+  level: 0 | 1 | 2
   name: string | null
   project_type: string | null
 }
@@ -26,6 +29,11 @@ export const withValidationScopeNavs = <
     if (scope.table_name === 'places') return 'places'
     if (scope.view_id) return `table-views/${scope.view_id}/${scope.table_name}`
     if (scope.table_name === 'observations') return 'observations-not-to-assign'
+    if (
+      scope.table_name === 'goal_reports' ||
+      scope.table_name === 'subproject_reports'
+    )
+      return 'reports'
     return scope.table_name.replace('_', '-')
   }
   return [
@@ -37,18 +45,22 @@ export const withValidationScopeNavs = <
   ]
 }
 
-// The parameters are SQL placeholders, not values from the URL.
+// SQL placeholders, not URL values. Parent is a place or goal; null at subproject level.
 export const validationScopeCtes = (
   subproject: string,
-  place: string,
+  parent: string,
   language: string,
 ) => `
   context AS (
     SELECT s.project_id, pr.type AS project_type, pr.validate_observations, pr.occurrences,
+      pr.validate_goals, pr.validate_goal_reports, pr.validate_subproject_reports,
+      pr.goals, pr.subproject_reports, g.goal_id,
       coalesce(p.level, 0) AS level
     FROM subprojects s JOIN projects pr USING (project_id)
-    LEFT JOIN places p ON p.place_id = ${place}::uuid AND p.subproject_id = s.subproject_id
-    WHERE s.subproject_id = ${subproject} AND (${place}::uuid IS NULL OR p.place_id IS NOT NULL)
+    LEFT JOIN places p ON p.place_id = ${parent}::uuid AND p.subproject_id = s.subproject_id
+    LEFT JOIN goals g ON g.goal_id = ${parent}::uuid AND g.subproject_id = s.subproject_id
+    WHERE s.subproject_id = ${subproject}
+      AND (${parent}::uuid IS NULL OR p.place_id IS NOT NULL OR g.goal_id IS NOT NULL)
   ),
   tables AS (
     SELECT pl.*, context.project_type, k.table_name, k.enabled, k.active
@@ -60,7 +72,7 @@ export const validationScopeCtes = (
       ('check_reports', pl.validate_check_reports, pl.check_reports),
       ('action_reports', pl.validate_action_reports, pl.action_reports)
     ) k(table_name, enabled, active)
-    WHERE pl.level = context.level + CASE WHEN k.table_name = 'places' THEN 1 ELSE 0 END
+    WHERE context.goal_id IS NULL AND pl.level = context.level + CASE WHEN k.table_name = 'places' THEN 1 ELSE 0 END
   ),
   validation_scopes AS (
     SELECT t.table_name AS id, t.table_name, NULL::uuid AS view_id, NULL::jsonb AS filter,
@@ -83,15 +95,24 @@ export const validationScopeCtes = (
       )
     UNION ALL
     SELECT 'observations', 'observations', NULL::uuid, NULL::jsonb, 1, project_type, NULL::text, 0
-    FROM context WHERE level = 0 AND validate_observations AND occurrences IS DISTINCT FROM false
+    FROM context WHERE level = 0 AND goal_id IS NULL AND validate_observations AND occurrences IS DISTINCT FROM false
+    UNION ALL
+    SELECT k.table_name, k.table_name, NULL::uuid, NULL::jsonb, 0, project_type, NULL::text, 0
+    FROM context CROSS JOIN LATERAL (VALUES
+      ('goals', validate_goals AND goals IS DISTINCT FROM false AND goal_id IS NULL),
+      ('subproject_reports', validate_subproject_reports AND subproject_reports IS DISTINCT FROM false AND goal_id IS NULL),
+      ('goal_reports', validate_goal_reports AND goals IS DISTINCT FROM false AND goal_id IS NOT NULL)
+    ) k(table_name, enabled) WHERE level = 0 AND k.enabled
   )`
 
-// The callers join the actual row as p/c/a/cr/ar, and its scope record as vr.
-export const validationScopeMatchesSql = (place: string) => `
-  scope.table_name = vr.table_name AND (vr.table_name = 'observations' OR (scope.level = p.level
+// Callers join rows as p/c/a/cr/ar/gr and their scope records as vr.
+export const validationScopeMatchesSql = (parent: string) => `
+  scope.table_name = vr.table_name AND (vr.table_name IN ('observations','goals','subproject_reports')
+  OR (vr.table_name = 'goal_reports' AND gr.goal_id = ${parent}::uuid)
+  OR (scope.level = p.level
   AND CASE WHEN vr.table_name = 'places'
-    THEN p.parent_id IS NOT DISTINCT FROM ${place}::uuid
-    ELSE p.place_id = ${place}::uuid END
+    THEN p.parent_id IS NOT DISTINCT FROM ${parent}::uuid
+    ELSE p.place_id = ${parent}::uuid END
   AND CASE vr.table_name
     WHEN 'places' THEN ps_validation.matches_row(p, scope.filter)
     WHEN 'checks' THEN ps_validation.matches_row(c, scope.filter)
@@ -100,7 +121,7 @@ export const validationScopeMatchesSql = (place: string) => `
     WHEN 'action_reports' THEN ps_validation.matches_row(ar, scope.filter)
     ELSE false END))`
 
-// $1 subproject, $2 containing place (null for top-level places), $3 language.
+// $1 subproject, $2 containing place or goal (null at subproject level), $3 language.
 export const validationScopeNavSql = `
   WITH ${validationScopeCtes('$1', '$2', '$3')}
   SELECT scope.*, (
@@ -112,6 +133,7 @@ export const validationScopeNavSql = `
       AND cr.place_check_report_id = vr.row_id
     LEFT JOIN action_reports ar ON vr.table_name = 'action_reports'
       AND ar.place_action_report_id = vr.row_id
+    LEFT JOIN goal_reports gr ON vr.table_name = 'goal_reports' AND gr.goal_report_id = vr.row_id
     WHERE vr.subproject_id = $1 AND vr.validation_state IN ('to_validate', 'returned')
       AND ${validationScopeMatchesSql('$2')}
   ) AS count FROM validation_scopes scope
