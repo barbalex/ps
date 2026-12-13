@@ -26,7 +26,7 @@ Jeder geänderte Datensatz erhält einen Eintrag in der Historie. Das geht auch 
 
 ## Einen Datensatz prüfen
 
-Solange ein Datensatz geprüft werden muss, steht die Validierung oben im Formular. Sobald er **Validiert** ist, steht der Abschnitt zugeklappt unter den Datenfeldern, noch vor den Unterformularen. Klappe ihn auf, um die Diskussion zu lesen oder die Entscheidung erneut anzusehen.
+Solange ein Datensatz geprüft werden muss, zeigt der Abschnitt **Validierung** oben im Formular den aktuellen Stand. Nach der Validierung findest du das grüne Häkchen mit **Validiert** unter den Datenfeldern, noch vor den Unterformularen. Klappe diesen Abschnitt auf, um die Diskussion zu lesen oder die Entscheidung erneut anzusehen.
 
 Öffne den Datensatz. Wer als Validator eingesetzt ist oder für den Datensatz Design- oder Eigentumsrechte hat, kann:
 

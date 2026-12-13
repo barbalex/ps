@@ -185,17 +185,19 @@ test('keeps a validation conversation across offline replies, resubmission and l
     await expect(heading.or(field).or(files)).toHaveText([
       'Validation', 'Relevant for reports', 'Files (0)',
     ])
+    const stateLine = form.locator('p').filter({ hasText: /^State:/ })
+    await expect(stateLine).toHaveText('State: To validate')
     await reviewer
       .getByRole('button', { name: 'Validate', exact: true })
       .click()
     await expect.poll(state).toBe('validated')
-    const disclosure = form.getByRole('button', { name: 'Validation: Validated' })
+    const disclosure = form.getByRole('button', { name: 'Validated', exact: true })
     await expect(disclosure).toHaveAttribute('aria-expanded', 'false')
     await expect(field.or(disclosure).or(files)).toHaveText([
-      'Relevant for reports', 'Validation: Validated', 'Files (0)',
+      'Relevant for reports', 'Validated', 'Files (0)',
     ])
     await expect(reviewerDiscussion).toBeHidden()
-    await writer.getByRole('button', { name: 'Validation: Validated' }).click()
+    await writer.getByRole('button', { name: 'Validated', exact: true }).click()
     await expect(
       discussion.getByText('Does this include seedlings?', { exact: true }),
     ).toBeVisible()
@@ -211,6 +213,7 @@ test('keeps a validation conversation across offline replies, resubmission and l
     await disclosure.focus()
     await disclosure.press('Enter')
     await expect(reviewerDiscussion).toBeVisible()
+    await expect(stateLine).toHaveCount(0)
     await reviewer.getByRole('button', { name: 'Return', exact: true }).click()
     await reviewer
       .getByRole('textbox', { name: 'What needs to change?' })
@@ -222,6 +225,7 @@ test('keeps a validation conversation across offline replies, resubmission and l
       discussion.getByText('One more question', { exact: true }),
     ).toBeVisible()
     await expect(heading.or(field)).toHaveText(['Validation', 'Relevant for reports'])
+    await expect(stateLine).toHaveText('State: Returned')
     await writerContext.setOffline(true)
     await writer
       .getByRole('textbox', { name: 'Your reply', exact: true })
