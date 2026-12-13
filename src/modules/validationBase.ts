@@ -9,8 +9,8 @@ type Queryable = Pick<PGlite | Transaction, 'query'>
  * form shows (ps_validation.record_versions). Sent with a decision, the
  * server refuses the decision when someone else changed one of them since.
  * Read before the local UPDATE, which bumps the record's updated_at. The
- * values stay the database's own text: a JavaScript Date drops the
- * microseconds and nothing would ever match.
+ * timestamps are cast to text before JSON aggregation: JavaScript Date drops
+ * the microseconds and a valid decision would otherwise be rejected as stale.
  */
 export const readValidationBase = async (
   db: Queryable,
@@ -18,7 +18,7 @@ export const readValidationBase = async (
   rowId: string,
 ): Promise<Record<string, string>> => {
   const { rows } = await db.query<{ base: Record<string, string> | null }>(
-    `SELECT jsonb_object_agg(row_id, updated_at) AS base
+    `SELECT jsonb_object_agg(row_id, updated_at::text) AS base
      FROM ps_validation.record_versions($1, $2::uuid)`,
     [table, rowId],
   )

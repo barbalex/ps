@@ -35,7 +35,15 @@ La decisione indica chi l’ha presa e quando. Una correzione di chi può scrive
 
 Se qualcun altro ha modificato il dato – o le sue quantità, taxa o file – dopo che l’hai visto, il server non accetta la tua decisione. Succede soprattutto offline. L’app mostra di nuovo lo stato del server e ti chiede di verificare il dato ancora una volta. Anche la decisione di un’altra persona che valida, presa nel frattempo, conta come modifica.
 
-Chi ha il diritto di scrittura può anche inviare di nuovo un dato restituito senza modificarne il contenuto. Attualmente il commento del validatore viene conservato, ma non è ancora possibile aggiungere una risposta.
+### Rispondi e invia di nuovo
+
+La **Discussione sulla validazione** conserva i commenti di restituzione e le risposte, con autori e date. Chi ha il diritto di scrittura e i validatori possono **Rispondere** senza cambiare lo stato. I normali lettori possono leggere la discussione, ma non rispondere.
+
+Su un dato restituito, scrivi la tua spiegazione e scegli **Rispondi e invia di nuovo** per chiedere una nuova verifica senza modificare il contenuto. Il server salva la risposta e passa il dato a **Da validare** insieme, oppure non fa nessuna delle due cose. Per esempio: «Il conteggio include le plantule; la foto lo conferma.»
+
+Le risposte offline mostrano **In attesa di sincronizzazione** e restano dopo il ricaricamento. Lo stato cambia solo dopo l’accettazione del server. Se nel frattempo il dato, la decisione o la discussione è cambiato, l’app conserva la risposta non inviata con una spiegazione: leggi la versione attuale, poi modifica e invia di nuovo la risposta. Una nuova risposta invalida anche una precedente decisione di validazione offline.
+
+I messaggi inviati non possono essere modificati o eliminati. Restano dopo la validazione e seguono i diritti di lettura del dato; eliminando il dato si elimina la discussione. I commenti esistenti vengono conservati, anche quelli della cronologia disponibile.
 
 ## Trovare i dati da validare
 

@@ -170,6 +170,7 @@ BEGIN
     expected.validation_comment := p_new.validation_comment;
     expected.validation_by := p_new.validation_by;
     expected.validation_at := p_new.validation_at;
+    expected.validation_discussion := p_new.validation_discussion;
   END IF;
   -- The generated label is not available yet in a BEFORE trigger. On
   -- places the label is not generated and must be compared like other data.

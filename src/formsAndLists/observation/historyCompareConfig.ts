@@ -12,6 +12,7 @@ export const excludedRestoreFields = new Set([
   'validation_comment',
   'validation_by',
   'validation_at',
+  'validation_discussion',
   'observation_id',
   'observation_import_id',
   'id_in_source',

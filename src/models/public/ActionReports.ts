@@ -40,6 +40,8 @@ export default interface ActionReports {
 
   /** Time of the most recent validation decision. */
   validation_at: Date | null;
+
+  validation_discussion: unknown;
 }
 
 /**
@@ -83,6 +85,9 @@ export interface ActionReportsInitializer {
 
   /** Time of the most recent validation decision. */
   validation_at?: Date | null;
+
+  /** Default value: '[]'::jsonb */
+  validation_discussion?: unknown;
 }
 
 /**
@@ -120,4 +125,6 @@ export interface ActionReportsMutator {
 
   /** Time of the most recent validation decision. */
   validation_at?: Date | null;
+
+  validation_discussion?: unknown;
 }

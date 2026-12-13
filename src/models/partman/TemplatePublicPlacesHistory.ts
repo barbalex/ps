@@ -41,6 +41,8 @@ export default interface TemplatePublicPlacesHistory {
   validation_by: string | null;
 
   validation_at: Date | null;
+
+  validation_discussion: unknown;
 }
 
 /** Represents the initializer for the table partman.template_public_places_history */
@@ -86,6 +88,9 @@ export interface TemplatePublicPlacesHistoryInitializer {
   validation_by?: string | null;
 
   validation_at?: Date | null;
+
+  /** Default value: '[]'::jsonb */
+  validation_discussion?: unknown;
 }
 
 /** Represents the mutator for the table partman.template_public_places_history */
@@ -131,4 +136,6 @@ export interface TemplatePublicPlacesHistoryMutator {
   validation_by?: string | null;
 
   validation_at?: Date | null;
+
+  validation_discussion?: unknown;
 }

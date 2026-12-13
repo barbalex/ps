@@ -33,6 +33,8 @@ export default interface TemplatePublicActionsHistory {
   validation_by: string | null;
 
   validation_at: Date | null;
+
+  validation_discussion: unknown;
 }
 
 /** Represents the initializer for the table partman.template_public_actions_history */
@@ -70,6 +72,9 @@ export interface TemplatePublicActionsHistoryInitializer {
   validation_by?: string | null;
 
   validation_at?: Date | null;
+
+  /** Default value: '[]'::jsonb */
+  validation_discussion?: unknown;
 }
 
 /** Represents the mutator for the table partman.template_public_actions_history */
@@ -107,4 +112,6 @@ export interface TemplatePublicActionsHistoryMutator {
   validation_by?: string | null;
 
   validation_at?: Date | null;
+
+  validation_discussion?: unknown;
 }

@@ -35,7 +35,15 @@ La décision indique qui l’a prise et quand. Lorsqu’une personne ayant le dr
 
 Si quelqu’un d’autre a modifié la fiche – ou ses quantités, taxons ou fichiers – après que tu l’as consultée, le serveur n’accepte pas ta décision. Cela arrive surtout hors ligne. L’app affiche alors de nouveau l’état du serveur et te demande de vérifier la fiche à nouveau. Une décision prise entre-temps par une autre personne compte aussi comme une modification.
 
-Une personne ayant le droit d’écriture peut aussi soumettre à nouveau une fiche renvoyée sans en modifier le contenu. Actuellement, le commentaire du validateur est conservé, mais la personne ne peut pas encore ajouter de réponse.
+### Répondre et soumettre à nouveau
+
+La **Discussion de validation** conserve les commentaires de renvoi et les réponses, avec leurs auteurs et dates. Les personnes ayant le droit d’écriture et les validateurs peuvent **Répondre** sans changer l’état. Les simples lecteurs peuvent lire la discussion, mais pas répondre.
+
+Sur une fiche renvoyée, écris ton explication et choisis **Répondre et soumettre à nouveau** pour demander une nouvelle vérification sans modifier le contenu. Le serveur enregistre la réponse et passe la fiche à **À valider** ensemble, ou ne fait ni l’un ni l’autre. Par exemple : « Le comptage inclut les plantules ; la photo le confirme. »
+
+Hors ligne, les réponses portent la mention **En attente de synchronisation** et sont conservées au rechargement. L’état change seulement après acceptation par le serveur. Si la fiche, la décision ou la discussion a changé entre-temps, l’app garde ta réponse non envoyée avec une explication : lis la version actuelle, puis modifie et renvoie ta réponse. Une nouvelle réponse invalide aussi une ancienne décision de validation hors ligne.
+
+Les messages envoyés ne peuvent être ni modifiés ni supprimés. Ils restent après validation et suivent les droits de lecture de la fiche ; supprimer celle-ci supprime sa discussion. Les commentaires existants sont conservés, y compris ceux de l’historique disponible.
 
 ## Trouver les fiches à valider
 

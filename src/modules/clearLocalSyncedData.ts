@@ -2,6 +2,8 @@ import {
   initialSyncAppliedAtom,
   initialSyncingAtom,
   operationsQueueAtom,
+  failedValidationRepliesAtom,
+  acceptedValidationRepliesAtom,
   pgliteDbAtom,
   store,
   syncObjectAtom,
@@ -127,6 +129,8 @@ export const clearLocalSyncedData = async () => {
   // buffered field edits belong to the wiped local data
   clearAggregatedUpdates()
   store.set(operationsQueueAtom, [])
+  store.set(failedValidationRepliesAtom, [])
+  store.set(acceptedValidationRepliesAtom, [])
   store.set(initialSyncingAtom, true)
   store.set(initialSyncAppliedAtom, false)
 

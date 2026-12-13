@@ -50,6 +50,8 @@ export default interface Actions {
 
   /** Time of the most recent validation decision. */
   validation_at: Date | null;
+
+  validation_discussion: unknown;
 }
 
 /**
@@ -107,6 +109,9 @@ export interface ActionsInitializer {
 
   /** Time of the most recent validation decision. */
   validation_at?: Date | null;
+
+  /** Default value: '[]'::jsonb */
+  validation_discussion?: unknown;
 }
 
 /**
@@ -154,4 +159,6 @@ export interface ActionsMutator {
 
   /** Time of the most recent validation decision. */
   validation_at?: Date | null;
+
+  validation_discussion?: unknown;
 }

@@ -451,6 +451,19 @@ it('places validation nodes after their source without changing the configured v
     'validation/observations',
     'files',
   ])
+
+  expect(
+    withValidationScopeNavs(
+      [{ id: 'subproject' }, { id: 'files' }],
+      [
+        {
+          id: 'validation/subproject_reports',
+          table_name: 'subproject_reports',
+          view_id: null,
+        },
+      ],
+    ).map((nav) => nav.id),
+  ).toEqual(['subproject', 'files'])
 })
 
 it('automatically lists enabled tables and views, with scoped pending and returned rows at both levels', async () => {

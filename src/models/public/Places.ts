@@ -64,6 +64,8 @@ export default interface Places {
 
   /** Time of the most recent validation decision. */
   validation_at: Date | null;
+
+  validation_discussion: unknown;
 }
 
 /**
@@ -139,6 +141,9 @@ export interface PlacesInitializer {
 
   /** Time of the most recent validation decision. */
   validation_at?: Date | null;
+
+  /** Default value: '[]'::jsonb */
+  validation_discussion?: unknown;
 }
 
 /**
@@ -202,4 +207,6 @@ export interface PlacesMutator {
 
   /** Time of the most recent validation decision. */
   validation_at?: Date | null;
+
+  validation_discussion?: unknown;
 }

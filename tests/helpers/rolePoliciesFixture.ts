@@ -118,7 +118,7 @@ const primaryKeyOf = (table: string) =>
 
 type Column = { column_name: string; data_type: string }
 
-const createRolePoliciesDb = async (): Promise<PolicyFixture> => {
+export const createRolePoliciesDb = async (): Promise<PolicyFixture> => {
   const { db, ids } = await createTestDb([
     '12_writePermissionTriggers.sql',
     '20_importVectorFeatures.sql',

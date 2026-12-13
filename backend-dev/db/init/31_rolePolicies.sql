@@ -340,8 +340,27 @@ SET search_path = public, pg_temp AS $$
       OR user_can_write_place(p_place_id, get_jwt_user_id()))
 $$;
 
+CREATE OR REPLACE FUNCTION user_reads_validation_record(p_table text, p_id uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = public, pg_temp AS $$
+  SELECT coalesce(CASE
+    WHEN p_table = 'places' THEN user_reads_place(p_id)
+    WHEN p_table IN ('checks', 'actions', 'check_reports', 'action_reports', 'goals')
+      THEN user_reads_parent(p_table, p_id)
+    WHEN p_table = 'goal_reports' THEN user_reads_parent('goals', (
+      SELECT goal_id FROM goal_reports WHERE goal_report_id = p_id))
+    WHEN p_table = 'subproject_reports' THEN user_reads_subproject((
+      SELECT subproject_id FROM subproject_reports WHERE subproject_report_id = p_id))
+    WHEN p_table = 'observations' THEN (
+      SELECT user_reads_observation_import(observation_import_id)
+        AND (place_id IS NULL OR user_reads_place(place_id))
+      FROM observations WHERE observation_id = p_id)
+    ELSE false END, false)
+$$;
+
 -- the probes the policies call
 REVOKE EXECUTE ON FUNCTION
+  user_reads_validation_record(text, uuid),
   user_can_configure_validation(uuid),
   user_can_validate_place(uuid),
   user_can_validate_subproject(uuid),
@@ -374,6 +393,7 @@ REVOKE EXECUTE ON FUNCTION
   user_can_manage_place_roles(uuid, uuid)
 FROM PUBLIC, web_anon;
 GRANT EXECUTE ON FUNCTION
+  user_reads_validation_record(text, uuid),
   user_can_configure_validation(uuid),
   user_can_validate_place(uuid),
   user_can_validate_subproject(uuid),

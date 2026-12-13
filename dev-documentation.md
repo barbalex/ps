@@ -3222,7 +3222,8 @@ subproject-report scopes live under the subproject, goal-report scopes under
 each goal, including with inline reports. The scope query's parent parameter
 may be a place or goal ID; `validationQueueGoal` retains the latter for
 next/back links. Scoped order is the source list's `label` order. The global
-queue includes all three. History restore excludes validation columns.
+queue includes all three. History restore excludes validation columns and the
+discussion, so reverting content never removes a newer reply.
 
 **Rollout:** apply the same four SQL files as the fifth increment, without a
 reset; release the backend and matching frontend **and companion** together.
@@ -3234,6 +3235,54 @@ and companion release still require the owner's authorization. The focused
 unit and browser tests cover subproject permissions, enrollment, independent
 states, stale decisions, inline lists, scoped order, offline decisions and
 next/back navigation.
+
+The reply-and-resubmit conversation is stored in a `validation_discussion`
+JSONB array on each of the nine reviewed record types, their history tables and
+partition templates. This keeps messages inside the parent's existing read and
+sync scope, preserves them in history, and lets Undo restore an older record
+without replacing a newer discussion. Do not replace the array from a client:
+`36_validationConversation.sql` defines `ps_validation.reply`, which locks the
+parent row and appends one message server-side. Concurrent replies serialize on
+that row instead of overwriting one another. Each message has a stable UUID, so
+retries are idempotent.
+
+The reply function checks the parent's read scope, enabled validation scope and
+writer/reviewer authority. A resubmission also checks the exact decision
+(including its microsecond timestamp) and the reviewed versions before changing
+`returned` to `to_validate` in the same transaction. The `validationReply`
+operation always uses `apply_operations`, including when its one-by-one support
+switch is on. Return comments from older clients and direct API decisions are
+appended by the row-validation trigger. The one-time migration folds in
+available legacy message-table rows and current/history decision comments,
+preserving their attribution; the four existing validation columns remain the
+latest decision for filters and older clients, not the discussion.
+
+`ValidationConversation` shows synced messages and locally queued replies.
+Replies do not optimistically change the parent: “Waiting to sync” stays visible
+until the local live query renders the server's message. A server-accepted reply
+leaves the upload queue but stays in the tab's `acceptedValidationRepliesAtom`
+until then, including across form navigation; logout clears it. Sync's `onApplied`
+notifies only the tables changed in that commit, so the gated statement triggers
+do not leave small live updates invisible until reload. Rejected/stale replies go to persisted
+`failedValidationReplies` drafts, with an explicit error and edit/discard
+controls; logout clears them along with queued edits. Message UUIDs and
+timestamps are included in `record_versions`, so another person's reply also
+invalidates an older offline decision.
+
+**Conversation rollout:** on an existing database apply
+`35_rowValidation.sql`, `12_writePermissionTriggers.sql`,
+`31_rolePolicies.sql`, `36_validationConversation.sql` and
+`14_applyOperations.sql`, in that order, without resetting or reseeding.
+`31_rolePolicies.sql` and `14_applyOperations.sql` contain their own
+transactions; do not wrap either in a second `BEGIN`/`COMMIT`. Reload the
+PostgREST schema and deploy the auth shape before clients. Existing browser and
+companion databases add the JSONB column before syncing it; no separate message
+shape or table is required. Production migration and companion release remain
+separately authorized. `tests/validationConversation.test.ts` covers
+permissions, all nine parent scopes, append-only enforcement, migration,
+retries and atomic stale rejection. `e2e/row-validation.spec.ts` exercises two
+users, offline replies, resubmission, retained discussion and an unsent reply
+surviving reload.
 
 On an **existing database**, with separate authorization for production,
 apply `35_rowValidation.sql`, `12_writePermissionTriggers.sql` and

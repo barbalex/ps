@@ -35,7 +35,15 @@ Die Entscheidung zeigt, wer sie wann getroffen hat. Korrigiert eine schreibberec
 
 Hat jemand anderes den Datensatz – oder seine Mengen, Taxa oder Dateien – geändert, nachdem du ihn angeschaut hast, nimmt der Server deine Entscheidung nicht an. Das kann vor allem offline passieren. Die App zeigt dann wieder den Stand des Servers und bittet dich, den Datensatz erneut zu prüfen. Hat inzwischen jemand anderes über den Datensatz entschieden, zählt das ebenfalls als Änderung.
 
-Eine schreibberechtigte Person kann einen zurückgegebenen Datensatz auch ohne Änderung erneut einreichen. Dabei bleibt derzeit der Kommentar des Validators erhalten; eine Antwort lässt sich noch nicht hinzufügen.
+### Antworten und erneut einreichen
+
+Die **Diskussion zur Validierung** bewahrt Rückgabekommentare und Antworten mit Autor und Datum auf. Schreibberechtigte und Validatoren können **Antworten**, ohne den Stand zu ändern. Gewöhnliche Leseberechtigte können die Diskussion lesen, aber nicht antworten.
+
+Schreibe bei einem zurückgegebenen Datensatz deine Erklärung und wähle **Antworten und erneut einreichen**, um ohne Inhaltsänderung eine neue Prüfung anzufordern. Der Server speichert die Antwort und setzt den Stand auf **Zu validieren** – beides zusammen oder keines von beidem. Zum Beispiel: «Die Zählung umfasst die Keimlinge; das Foto bestätigt sie.»
+
+Offline-Antworten erscheinen mit **Wartet auf Synchronisierung** und bleiben beim Neuladen erhalten. Der Stand ändert sich erst, wenn der Server die erneute Einreichung annimmt. Hat sich der Datensatz, die Entscheidung oder die Diskussion inzwischen geändert, bleibt deine ungesendete Antwort mit einer Erklärung erhalten: Lies den aktuellen Stand, bearbeite die Antwort und sende sie erneut. Neue Antworten machen auch eine ältere Offline-Validierungsentscheidung ungültig.
+
+Gesendete Nachrichten lassen sich nicht bearbeiten oder löschen. Sie bleiben nach der Validierung erhalten und folgen den Leserechten des Datensatzes. Wird dieser gelöscht, wird auch seine Diskussion gelöscht. Bestehende Kommentare werden übernommen, einschliesslich jener in der verfügbaren Historie.
 
 ## Datensätze zur Validierung finden
 
