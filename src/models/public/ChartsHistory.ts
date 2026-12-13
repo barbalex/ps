@@ -47,6 +47,8 @@ export default interface ChartsHistory {
   updated_at: Date;
 
   updated_by: string | null;
+
+  validated_only: boolean;
 }
 
 /**
@@ -106,6 +108,9 @@ export interface ChartsHistoryInitializer {
   updated_at?: Date;
 
   updated_by?: string | null;
+
+  /** Default value: false */
+  validated_only?: boolean;
 }
 
 /**
@@ -155,4 +160,6 @@ export interface ChartsHistoryMutator {
   updated_at?: Date;
 
   updated_by?: string | null;
+
+  validated_only?: boolean;
 }

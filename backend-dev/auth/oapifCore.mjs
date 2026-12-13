@@ -58,6 +58,8 @@ const EXTENT_CACHE_MS = 10 * 60_000
  * @property {string|null} description
  * @property {unknown[]|null} filter
  * @property {string[]|null} properties
+ * @property {boolean} [validatedOnly] serve validated rows only: those
+ *   pending validation (to_validate, returned) are left out
  * @property {string[]|null} layerProperties the keys of an upload layer's features
  * @property {{ point_count: number|null, line_count: number|null, polygon_count: number|null }|null} layerCounts
  */
@@ -126,6 +128,7 @@ const COLLECTION_COLUMNS = `
          p.description,
          p.filter,
          p.properties,
+         p.validated_only AS "validatedOnly",
          vl.properties AS "layerProperties",
          CASE WHEN vl.type = 'upload' THEN
            jsonb_build_object('point_count', vl.point_count, 'line_count', vl.line_count,
@@ -269,6 +272,11 @@ export const sourceOf = (collection) => {
   // a place belongs to the project through its subproject, its own or its
   // parent's; an action or a check through its place
   const level = collection.ownTableLevel === 2 ? 'IS NOT NULL' : 'IS NULL'
+  // each row by its own state: a pending place does not hide its actions
+  const validated =
+    collection.validatedOnly ?
+      ` AND coalesce(t.validation_state, 'validated') = 'validated'`
+    : ''
   if (table === 'places')
     return {
       table,
@@ -277,7 +285,7 @@ export const sourceOf = (collection) => {
         SELECT x.place_id FROM places x
         LEFT JOIN places parent ON parent.place_id = x.parent_id
         LEFT JOIN subprojects sp ON sp.subproject_id = coalesce(x.subproject_id, parent.subproject_id)
-        WHERE sp.project_id = $1 AND x.parent_id ${level})`,
+        WHERE sp.project_id = $1 AND x.parent_id ${level})${validated}`,
       parameter: collection.projectId,
       geometry: 'collection',
     }
@@ -289,7 +297,7 @@ export const sourceOf = (collection) => {
       JOIN places p ON p.place_id = x.place_id
       LEFT JOIN places parent ON parent.place_id = p.parent_id
       LEFT JOIN subprojects sp ON sp.subproject_id = coalesce(p.subproject_id, parent.subproject_id)
-      WHERE sp.project_id = $1 AND p.parent_id ${level})`,
+      WHERE sp.project_id = $1 AND p.parent_id ${level})${validated}`,
     parameter: collection.projectId,
     geometry: 'collection',
   }

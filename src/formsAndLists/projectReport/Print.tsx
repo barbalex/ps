@@ -15,6 +15,7 @@ import { getValueFromChange } from '../../modules/getValueFromChange.ts'
 import { addOperationAtom } from '../../store.ts'
 import { jsonbDataFromRow } from '../../modules/jsonbDataFromRow.ts'
 import { normalizePuckDesign } from '../../modules/normalizePuckDesign.ts'
+import { designValidatedOnly } from '../../modules/validatedOnly.ts'
 import { buildData } from '../chart/Chart/buildData/index.ts'
 import type { ChartData } from '../chart/Chart/buildData/index.ts'
 import { groupSeriesBySubject } from '../chart/Chart/buildData/index.ts'
@@ -54,7 +55,7 @@ export const ProjectReportPrint = ({ from }: { from: string }) => {
         ORDER BY name
       ) f) as fields,
       (SELECT json_agg(c) FROM (
-        SELECT c.chart_id, c.name, c.subjects_single,
+        SELECT c.chart_id, c.name, c.subjects_single, c.validated_only,
           (SELECT json_agg(cs ORDER BY cs.sort, cs.name) 
            FROM chart_subjects cs 
            WHERE cs.chart_id = c.chart_id) as subjects
@@ -76,6 +77,7 @@ export const ProjectReportPrint = ({ from }: { from: string }) => {
   const row = (res?.rows?.[0] ?? {}) as Record<string, unknown>
   const jsonbData = jsonbDataFromRow(row)
   const design = row?.design
+  const validatedOnly = designValidatedOnly(design)
   const fields = (row?.fields ?? []) as Fields[]
   const charts = (row?.charts ?? []) as Charts[]
   const chartsJson = JSON.stringify(charts)
@@ -95,6 +97,7 @@ export const ProjectReportPrint = ({ from }: { from: string }) => {
           project_id: projectId,
           subproject_id: undefined as unknown as string,
           db,
+          validatedOnly,
         })
         dataMap[chart.chart_id!] = data
       }
@@ -102,7 +105,7 @@ export const ProjectReportPrint = ({ from }: { from: string }) => {
     }
 
     buildAllChartData()
-  }, [chartsJson, projectId, db])
+  }, [chartsJson, projectId, db, validatedOnly])
 
   // Build Puck config from fields with actual data
   const components: Record<string, unknown> = {
@@ -186,6 +189,7 @@ export const ProjectReportPrint = ({ from }: { from: string }) => {
       <SubprojectReportsSection
         projectId={projectId!}
         year={(row.year as number | null) ?? null}
+        validatedOnly={validatedOnly}
       />
     ),
   }
@@ -278,7 +282,11 @@ export const ProjectReportPrint = ({ from }: { from: string }) => {
         {!!design && (
           <Suspense fallback={<Loading />}>
             <ProjectReportContext.Provider
-              value={{ projectId, year: (row.year as number | null) ?? null }}
+              value={{
+                projectId,
+                year: (row.year as number | null) ?? null,
+                validatedOnly,
+              }}
             >
               <LazyPuckRender
                 config={config}

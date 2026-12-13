@@ -74,6 +74,21 @@ Open a record to review it in its usual form. **Next record to validate** follow
 
 **Observations:** the importing subproject has an **Observations to validate** node when observation validation is enabled. Anyone with write access to that subproject may review its observations, even before they are assigned to a place. A decision does not assign an observation or mark it “not to assign”. To work only with observations the team trusts, choose **Validated** in the observation list. Other states are not automatically excluded from maps, exports or reports.
 
+## Use validated records only
+
+Exports, charts, reports and GIS publications show every record by default, whatever its state. In a project that validates anything, each of them can leave out records that are still **To validate** or were **Returned**. Records outside validation count as validated.
+
+- **Exports:** tick **Validated records only** before running an export. It applies to that run only.
+- **Charts:** turn on **Validated records only?** in the chart's form. The chart keeps the setting.
+- **Reports:** in a report design, with no block selected, the properties panel shows **Design settings**. Turn on **Validated records only** there. It applies to the report's tables, lists and charts. A project report also applies it to the subproject reports it contains. A chart or subproject report design with its own setting turned on keeps applying it.
+- **GIS publications:** in a publication of places, checks or actions, turn on **Validated records only** under **Rows**.
+
+Each record counts by its own state: a validated check of a place still to validate counts. A place that only decides which other records to include, such as a population whose actions are listed, still does so. It is left out only where places themselves are counted. Quantities, taxa and files follow their check or action.
+
+Exports work differently: an export reads every table already filtered. If its SQL joins checks to their place, a place still to validate also leaves out its checks.
+
+The options appear only in projects that validate something. An option already turned on stays visible.
+
 ## Quality controls vs Validation
 
 Quality controls are queries designed to find inconsistencies in data. Validation is a manual quality control step performed on newly edited data. Neither one blocks data entry.

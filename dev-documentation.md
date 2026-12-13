@@ -3284,6 +3284,40 @@ retries and atomic stale rejection. `e2e/row-validation.spec.ts` exercises two
 users, offline replies, resubmission, retained discussion and an unsent reply
 surviving reload.
 
+Phase 3 lets outputs leave out records waiting for a decision. One condition
+serves all of them: `coalesce(validation_state, 'validated') = 'validated'`, so
+`to_validate` and `returned` drop out and records outside validation stay
+(`src/modules/validatedOnly.ts`, `validatedCondition`). Each record counts by its
+own state; a table that only qualifies other rows (a place whose checks are
+counted) is not filtered, and quantities, taxa and files follow their check or
+action.
+
+- **Exports:** a per-run checkbox. `exportSql` shadows every validatable table
+  the SQL names, and its parts and files, with a filtered CTE of the same name
+  (`keepCondition`), so a join to a pending parent also drops its validated
+  children. The SQL is free; a qualifying
+  table cannot be told apart from a counted one.
+- **Charts:** `charts.validated_only`, read by `buildData`.
+- **Reports:** a Puck root prop of the design (`validatedOnlyRoot.tsx`, read by
+  `designValidatedOnly`), shown by `PuckPropsPanel` while no block is
+  selected. The report contexts pass it to their blocks; a project report
+  hands it to the subproject reports it contains. A chart's own setting still
+  applies (`validatedOnly || chart.validated_only`).
+- **OGC:** `vector_layer_publications.validated_only`; `sourceOf`
+  (`backend/auth/oapifCore.mjs`) adds the condition to the scope of places,
+  checks and actions. The extent cache is keyed by collection, so a toggle may
+  show the old extent for up to ten minutes, like a filter change.
+
+The options show only where `useProjectValidates` finds an enabled scope, and
+stay visible while on. `tests/validatedOnly.test.ts` covers the conditions and
+the export shadowing on the real schema; `tests/oapif.test.ts` a publication
+with and without the column. Both new columns are in listed shapes, so older
+clients keep syncing. **Rollout:** apply the outputs block of
+`35_rowValidation.sql` (it adds the column to the live, history and partman
+template tables) **before** the backend: the OGC server selects
+`p.validated_only`. Then the backend, with the shapes, then the frontend.
+Production needs separate authorization.
+
 On an **existing database**, with separate authorization for production,
 apply `35_rowValidation.sql`, `12_writePermissionTriggers.sql` and
 `31_rolePolicies.sql` in that order, in one transaction. Reload the

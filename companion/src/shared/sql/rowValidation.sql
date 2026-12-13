@@ -57,6 +57,27 @@ BEGIN
 END
 $$;
 
+-- Outputs that can leave out records waiting for a decision (phase 3): a
+-- chart and a published collection carry the choice. History tables and their
+-- partman templates are created LIKE the live tables and need the column too,
+-- or the versioning trigger breaks on the next update
+DO $$
+DECLARE
+  t text;
+  relation regclass;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['charts', 'vector_layer_publications'] LOOP
+    FOREACH relation IN ARRAY ARRAY[to_regclass(t), to_regclass(t || '_history'),
+      to_regclass('partman.template_public_' || t || '_history')] LOOP
+      IF relation IS NOT NULL THEN
+        EXECUTE format('ALTER TABLE %s
+          ADD COLUMN IF NOT EXISTS validated_only boolean NOT NULL DEFAULT false', relation);
+      END IF;
+    END LOOP;
+  END LOOP;
+END
+$$;
+
 ALTER TABLE place_levels
   ADD COLUMN IF NOT EXISTS validate_table_views jsonb NOT NULL DEFAULT '{}',
   ADD COLUMN IF NOT EXISTS validate_places boolean NOT NULL DEFAULT FALSE,

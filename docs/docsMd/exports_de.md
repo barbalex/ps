@@ -1,6 +1,6 @@
 # Exporte
 
-_Zuletzt aktualisiert am 27.11.2026_
+_Zuletzt aktualisiert am 13.12.2026_
 
 ---
 
@@ -20,6 +20,8 @@ Benutzer mit der Rolle "Eigentümer" oder "Designer" können wählen, welche der
 Exporte gibt es auf Stufe Projekt und Teil-Projekt (Art/Biotop).
 
 Willst du den Export filtern? Du kannst auf der Basis-Tabelle im Filter-Formular einen beliebigen Filter setzen und diesen dann beim Export anwenden.
+
+In einem Projekt, das Datensätze validiert, kannst du ausserdem **Nur validierte Datensätze** wählen: Dieser Lauf lässt Datensätze weg, die noch zu validieren oder zurückgegeben sind (siehe [Validierung](/docs/validation)).
 
 ## Ein Projekt in QGIS öffnen
 

@@ -1,6 +1,6 @@
 # Publier des couches pour un SIG
 
-_Dernière mise à jour : 8 décembre 2026_
+_Dernière mise à jour : 13 décembre 2026_
 
 ---
 
@@ -20,7 +20,7 @@ Une couche peut être publiée plusieurs fois. Chaque publication est sa propre 
 
 ## Ce que contient une publication
 
-- **Lignes :** quelles lignes la collection fournit. Avec **Appliquer le filtre actuel**, tu reprends le filtre que tu as actuellement sur la liste de cette table. Le filtre vaut pour tout le projet, pour chaque sous-projet. Sans filtre, toutes les lignes sont fournies.
+- **Lignes :** quelles lignes la collection fournit. Avec **Appliquer le filtre actuel**, tu reprends le filtre que tu as actuellement sur la liste de cette table. Le filtre vaut pour tout le projet, pour chaque sous-projet. Sans filtre, toutes les lignes sont fournies. Dans un projet qui valide des fiches, **Uniquement les fiches validées** laisse de côté les lignes encore à valider ou renvoyées, chaque ligne selon son propre état (voir [Validation](/docs/validation)).
 - **Propriétés :** ce que la collection donne pour chaque objet. Tout est coché au début. Une propriété que la couche gagne plus tard n'est publiée que dès que tu la coches ici.
 
 ## Bon à savoir

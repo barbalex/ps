@@ -74,6 +74,21 @@ Ouvre une fiche dans son formulaire habituel. **Fiche suivante à valider** suit
 
 **Observations :** quand leur validation est activée, le sous-projet de l’import reçoit un nœud **Observations à valider**. Toute personne pouvant y écrire peut valider ses observations, même avant leur attribution à un lieu. Cette décision ne change pas l’attribution. Pour ne travailler qu’avec les observations jugées fiables, choisis **Validé** dans la liste. Les autres états ne sont pas automatiquement exclus des cartes, exports ou rapports.
 
+## N’utiliser que les fiches validées
+
+Les exports, graphiques, rapports et publications SIG montrent par défaut toutes les fiches, quel que soit leur état. Dans un projet qui valide quelque chose, chacun d’eux peut laisser de côté les fiches encore **À valider** ou **Renvoyé**. Les fiches hors validation comptent comme validées.
+
+- **Exports :** coche **Uniquement les fiches validées** avant d’exécuter un export. Cela vaut pour cette exécution seulement.
+- **Graphiques :** active **Uniquement les fiches validées?** dans le formulaire du graphique. Le graphique garde le réglage.
+- **Rapports :** dans le design d’un rapport, quand aucun bloc n’est sélectionné, le panneau des propriétés montre **Paramètres du design**. Actives-y **Uniquement les fiches validées**. Cela vaut pour les tableaux, listes et graphiques du rapport. Un rapport de projet l’applique aussi aux rapports de sous-projet qu’il contient. Un graphique ou un design de rapport de sous-projet dont le réglage est lui-même activé continue de l’appliquer.
+- **Publications SIG :** dans une publication de lieux, contrôles ou mesures, active **Uniquement les fiches validées** sous **Lignes**.
+
+Chaque fiche compte selon son propre état : un contrôle validé d’un lieu encore à valider compte. Un lieu qui décide seulement quelles autres fiches sont incluses continue de le faire, par exemple une population dont les mesures sont listées. Il n’est laissé de côté que là où les lieux eux-mêmes sont comptés. Les quantités, taxons et fichiers suivent leur contrôle ou leur mesure.
+
+Les exports fonctionnent autrement : un export lit chaque table déjà filtrée. Si son SQL relie des contrôles à leur lieu, un lieu encore à valider laisse aussi de côté ses contrôles.
+
+Les options n’apparaissent que dans les projets qui valident quelque chose. Une option déjà activée reste visible.
+
 ## Contrôles de qualité et validation
 
 Les contrôles de qualité sont des requêtes conçues pour trouver des incohérences dans les données. La validation est une étape manuelle du contrôle de qualité appliquée aux données nouvellement saisies ou modifiées. Ni l’un ni l’autre ne bloque la saisie.

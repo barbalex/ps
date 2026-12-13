@@ -1,6 +1,6 @@
 # Esportazioni
 
-*Ultimo aggiornamento: 27 novembre 2026*
+*Ultimo aggiornamento: 13 dicembre 2026*
 
 ---
 
@@ -20,6 +20,8 @@ Gli utenti con il ruolo "Proprietario" o "Designer" possono scegliere quali dell
 Le esportazioni sono disponibili a livello di progetto e sotto-progetto (specie/biotopo).
 
 Vuoi filtrare l'esportazione? Puoi impostare qualsiasi filtro sulla tabella di base nel modulo di filtro e applicarlo durante l'esecuzione dell'esportazione.
+
+In un progetto che valida dati, puoi anche selezionare **Solo dati validati**: quell'esecuzione tralascia i dati ancora da validare o restituiti (vedi [Validazione](/docs/validation)).
 
 ## Aprire un progetto in QGIS
 

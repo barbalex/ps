@@ -1,6 +1,6 @@
 # Exports
 
-*Dernière mise à jour: 27 novembre 2026*
+*Dernière mise à jour: 13 décembre 2026*
 
 ---
 
@@ -20,6 +20,8 @@ Les utilisateurs ayant le rôle « Propriétaire » ou « Concepteur » peuvent 
 Les exports sont disponibles au niveau du projet et du sous-projet (espèce/biotope).
 
 Tu veux filtrer l'export? Tu peux définir un filtre quelconque sur la table de base dans le formulaire de filtre, puis l'appliquer lors de l'exécution de l'export.
+
+Dans un projet qui valide des fiches, tu peux aussi cocher **Uniquement les fiches validées**: cette exécution laisse de côté les fiches encore à valider ou renvoyées (voir [Validation](/docs/validation)).
 
 ## Ouvrir un projet dans QGIS
 

@@ -125,6 +125,38 @@ describe('buildData', () => {
     expect(rowThis?.[series[0]!.key]).toBe(1)
   })
 
+  it('counts validated records only where the chart asks, each by its own state', async () => {
+    const { db, subprojectId, tpop1a } = await setup()
+    // tpop1a waits for a decision, yet its validated check counts
+    await db.exec(`
+      UPDATE places SET validation_state = 'to_validate' WHERE place_id = '${tpop1a}';
+      UPDATE checks SET validation_state = 'validated'
+        WHERE check_id IN ('80000000-0000-7000-8000-0000000000a1', '80000000-0000-7000-8000-0000000000a2');
+      UPDATE checks SET validation_state = 'returned'
+        WHERE check_id = '80000000-0000-7000-8000-0000000000b1';
+    `)
+    const count = async (table_name: string, validated_only: boolean) => {
+      const { data, series } = await buildData({
+        chart: { ...chartRow, validated_only } as Charts,
+        subjects: [subject({ table_name, table_level: '2', calc_method: 'count_rows' })],
+        subproject_id: subprojectId,
+        db,
+      })
+      return (year: number) => data.find((d) => d.year === year)?.[series[0]!.key]
+    }
+    const placesAll = await count('places', false)
+    const placesValidated = await count('places', true)
+    expect(placesAll(2015)).toBe(3)
+    expect(placesValidated(2015)).toBe(2)
+    const checksAll = await count('checks', false)
+    const checksValidated = await count('checks', true)
+    // last year: tpop1a (validated checks) and tpop1b (a returned one)
+    expect(checksAll(thisYear - 1)).toBe(2)
+    expect(checksValidated(thisYear - 1)).toBe(1)
+    // a check outside validation counts as validated
+    expect(checksValidated(thisYear)).toBe(1)
+  })
+
   it('splits place counts by data-field values with one series per value', async () => {
     const { db, subprojectId } = await setup()
     const { data, series } = await buildData({

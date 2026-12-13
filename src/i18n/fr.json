@@ -2019,5 +2019,12 @@
   "validationSubmitAgain": "Soumettre à nouveau",
   "validationReturnComment": "Que faut-il modifier?",
   "validationSaveReturn": "Renvoyer la ligne",
-  "validationCancel": "Annuler"
+  "validationCancel": "Annuler",
+  "exportsRun.validatedOnly": "Uniquement les fiches validées",
+  "chart.validatedOnly": "Uniquement les fiches validées?",
+  "chart.validatedOnlyHint": "Si activé, le graphique ne compte pas les fiches encore à valider ou renvoyées. Chaque fiche compte selon son propre état, les quantités et taxons selon celui de leur contrôle ou mesure. Les rapports qui affichent le graphique suivent ce réglage, ou celui de leur design s’il y est activé.",
+  "reportDesign.settings": "Paramètres du design",
+  "reportDesign.validatedOnly": "Uniquement les fiches validées",
+  "publication.validatedOnly": "Uniquement les fiches validées",
+  "publication.validatedOnlyHint": "Si activé, la collection ne fournit aucune ligne encore à valider ou renvoyée. Chaque ligne compte selon son propre état."
 }

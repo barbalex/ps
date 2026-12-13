@@ -38,6 +38,9 @@ export default interface VectorLayerPublications {
   updated_at: Date;
 
   updated_by: string | null;
+
+  /** Serve only rows that are not waiting for a validation decision: rows to validate and returned rows are left out, rows outside validation are served */
+  validated_only: boolean;
 }
 
 /**
@@ -76,6 +79,12 @@ export interface VectorLayerPublicationsInitializer {
   updated_at?: Date;
 
   updated_by?: string | null;
+
+  /**
+   * Serve only rows that are not waiting for a validation decision: rows to validate and returned rows are left out, rows outside validation are served
+   * Default value: false
+   */
+  validated_only?: boolean;
 }
 
 /**
@@ -111,4 +120,7 @@ export interface VectorLayerPublicationsMutator {
   updated_at?: Date;
 
   updated_by?: string | null;
+
+  /** Serve only rows that are not waiting for a validation decision: rows to validate and returned rows are left out, rows outside validation are served */
+  validated_only?: boolean;
 }

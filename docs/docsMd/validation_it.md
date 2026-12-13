@@ -74,6 +74,21 @@ Apri un dato nel suo modulo abituale. **Dato successivo da validare** segue la s
 
 **Osservazioni:** quando la loro validazione è attivata, il sottoprogetto dell’importazione riceve un nodo **Osservazioni da validare**. Chi vi ha il diritto di scrittura può validarne le osservazioni anche prima che siano assegnate a un luogo. La decisione non cambia l’assegnazione. Per lavorare solo con osservazioni ritenute attendibili, scegli **Validato** nella lista. Gli altri stati non sono esclusi automaticamente da mappe, esportazioni o rapporti.
 
+## Usare solo i dati validati
+
+Esportazioni, grafici, rapporti e pubblicazioni GIS mostrano di regola tutti i dati, qualunque sia il loro stato. In un progetto che valida qualcosa, ognuno di essi può tralasciare i dati ancora **Da validare** o **Restituito**. I dati al di fuori della validazione contano come validati.
+
+- **Esportazioni:** seleziona **Solo dati validati** prima di eseguire un'esportazione. Vale solo per quell'esecuzione.
+- **Grafici:** attiva **Solo dati validati?** nel modulo del grafico. Il grafico mantiene l'impostazione.
+- **Rapporti:** nel design di un rapporto, quando nessun blocco è selezionato, il pannello delle proprietà mostra **Impostazioni del design**. Attiva lì **Solo dati validati**. Vale per le tabelle, gli elenchi e i grafici del rapporto. Un rapporto di progetto lo applica anche ai rapporti di sottoprogetto che contiene. Un grafico o un design di rapporto di sottoprogetto con l'impostazione attivata continua ad applicarla.
+- **Pubblicazioni GIS:** in una pubblicazione di luoghi, controlli o misure, attiva **Solo dati validati** sotto **Righe**.
+
+Ogni dato conta secondo il proprio stato: un controllo validato di un luogo ancora da validare conta. Un luogo che decide solo quali altri dati includere continua a farlo, per esempio una popolazione di cui sono elencate le misure. Viene tralasciato solo dove si contano i luoghi stessi. Quantità, taxa e file seguono il loro controllo o la loro misura.
+
+Le esportazioni funzionano diversamente: un'esportazione legge ogni tabella già filtrata. Se il suo SQL collega i controlli al loro luogo, un luogo ancora da validare tralascia anche i suoi controlli.
+
+Le opzioni compaiono solo nei progetti che validano qualcosa. Un'opzione già attivata resta visibile.
+
 ## Controlli di qualità e validazione
 
 I controlli di qualità sono query progettate per trovare incoerenze nei dati. La validazione è una fase manuale del controllo di qualità dei dati appena inseriti o modificati. Nessuno dei due blocca l’inserimento dei dati.
