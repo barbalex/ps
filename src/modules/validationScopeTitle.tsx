@@ -31,10 +31,8 @@ export const validationScopeTitle = (
         : scope.table_name === 'goal_reports' ?
           formatMessage({ id: 'SmwFfB', defaultMessage: 'Ziel-Berichte' })
         : scope.table_name === 'subproject_reports' ?
-          formatMessage({
-            id: 'validationSubprojectReports',
-            defaultMessage: 'Teilprojekt-Berichte',
-          })
+          // the subproject names its reports list just "Reports"
+          formatMessage({ id: 'CiJ0SG', defaultMessage: 'Berichte' })
         : scope.table_name === 'checks' ?
           formatMessage({ id: 'oPMDm+', defaultMessage: 'Kontrollen' })
         : scope.table_name === 'check_reports' ?
