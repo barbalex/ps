@@ -321,6 +321,7 @@ test('reviews goals and inline goal and subproject reports in their own queues',
       parentKey: 'subproject_id',
       parent: subprojectId,
       title: 'Goals',
+      scopeTitle: 'Goals',
       path: `${subproject}/goals`,
       scope: `${subproject}/validation/goals`,
       existing: goal,
@@ -331,6 +332,7 @@ test('reviews goals and inline goal and subproject reports in their own queues',
       parentKey: 'goal_id',
       parent: goal,
       title: 'Goal Reports',
+      scopeTitle: 'Goal Reports',
       path: `${subproject}/goals/${goal}/reports`,
       scope: `${subproject}/goals/${goal}/validation/goal_reports`,
       existing: randomUUID(),
@@ -341,6 +343,8 @@ test('reviews goals and inline goal and subproject reports in their own queues',
       parentKey: 'subproject_id',
       parent: subprojectId,
       title: 'Subproject Reports',
+      // the subproject calls the list "Reports", and its validation list follows it
+      scopeTitle: 'Reports',
       path: `${subproject}/reports`,
       scope: `${subproject}/validation/subproject_reports`,
       existing: randomUUID(),
@@ -356,7 +360,7 @@ test('reviews goals and inline goal and subproject reports in their own queues',
   await page.goto(`${subproject}/subproject?panes=data`)
   await expect(page.getByRole('heading', { name: 'Reports (1)', exact: true }))
     .toBeVisible({ timeout: 120_000 })
-  await expect(page.getByRole('heading', { name: /Subproject Reports to validate/ }))
+  await expect(page.getByRole('heading', { name: /^Reports to validate/ }))
     .toHaveCount(0)
   await page.goto(`${project}/project?panes=data`)
   await page
@@ -407,7 +411,7 @@ test('reviews goals and inline goal and subproject reports in their own queues',
       .getByRole('list', { name: 'Validation queue', exact: true })
       .getByRole('listitem'),
   ).toHaveCount(6, { timeout: 45_000 })
-  for (const { table, key, title, path, scope, pending, existing } of tables) {
+  for (const { table, key, scopeTitle, path, scope, pending, existing } of tables) {
     // The ordinary list, including the two inline lists, retains its marks and bulk review.
     await page.goto(`${path}?panes=tree,data`)
     const rowList = page
@@ -426,14 +430,13 @@ test('reviews goals and inline goal and subproject reports in their own queues',
       .locator(`a[class*="contentLink"][href*="${scope}"]`)
       .first()
     if (table === 'goals') {
-      await expect(scopeLink).toContainText(`${title} to validate (2)`)
+      await expect(scopeLink).toContainText(`${scopeTitle} to validate (2)`)
       await scopeLink.click()
     } else {
       await expect(scopeLink).toHaveCount(0)
-      const sourceTitle = table === 'goal_reports' ? 'Goal Reports' : 'Reports'
-      const source = page.getByRole('heading', { name: `${sourceTitle} (2)`, exact: true })
+      const source = page.getByRole('heading', { name: `${scopeTitle} (2)`, exact: true })
       const inlineSection = source.locator('xpath=ancestor::section[1]/following-sibling::section[1]')
-      await inlineSection.getByRole('heading', { name: `${title} to validate (2)`, exact: true }).click()
+      await inlineSection.getByRole('heading', { name: `${scopeTitle} to validate (2)`, exact: true }).click()
       await expect(page).toHaveURL(new RegExp(scope))
       await expect(inlineSection.getByRole('listitem')).toHaveCount(2)
       await expect(inlineSection).toContainText('Explain this record')
@@ -441,7 +444,7 @@ test('reviews goals and inline goal and subproject reports in their own queues',
       await expect(inlineSection.getByRole('listitem')).toHaveCount(2)
     }
     const queue = page.getByRole('list', {
-      name: `${title} to validate`,
+      name: `${scopeTitle} to validate`,
       exact: true,
     })
     await expect(queue.getByRole('listitem')).toHaveCount(2)
@@ -482,7 +485,7 @@ test('reviews goals and inline goal and subproject reports in their own queues',
     await page.getByRole('button', { name: 'Back to validation queue' }).click()
     await expect(
       page.getByRole('heading', {
-        name: `${title} to validate (1)`,
+        name: `${scopeTitle} to validate (1)`,
         exact: true,
       }),
     ).toBeVisible({ timeout: 45_000 })
@@ -515,7 +518,7 @@ test('reviews goals and inline goal and subproject reports in their own queues',
   const standaloneScope = `${subproject}/validation/subproject_reports`
   await page.locator(`a[class*="contentLink"][href*="${standaloneScope}"]`).click()
   await expect(page.getByRole('heading', {
-    name: 'Subproject Reports to validate (0)', level: 1,
+    name: 'Reports to validate (0)', level: 1,
   })).toBeVisible()
 })
 
