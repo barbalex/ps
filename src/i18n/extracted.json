@@ -4475,6 +4475,9 @@
   "validationAllStates": {
     "defaultMessage": "Alle Validierungsstände"
   },
+  "validationAutomaticNodes": {
+    "defaultMessage": "Für jeden eingeschalteten Bereich erscheint automatisch «{name} zu validieren» im Baum. Die Liste enthält auch zurückgegebene Datensätze."
+  },
   "validationBulkButton": {
     "defaultMessage": "Alle angezeigten validieren ({count})"
   },
@@ -4604,14 +4607,11 @@
   "validationScopeHelp": {
     "defaultMessage": "Wähle ganze Tabellen oder einzelne Ansichten, so wie das Projekt sie verwendet. Nur neue oder neu passende Einträge werden zur Validierung vorgemerkt."
   },
+  "validationScopeTitle": {
+    "defaultMessage": "{name} zu validieren"
+  },
   "validationSettings": {
     "defaultMessage": "Validierung konfigurieren"
-  },
-  "validationShowToValidateView": {
-    "defaultMessage": "Ansicht «{view}» im Baum zeigen"
-  },
-  "validationShowToValidateViewHint": {
-    "defaultMessage": "Listet unter jedem Ort, was zu validieren ist."
   },
   "validationState": {
     "defaultMessage": "Validierungsstand"

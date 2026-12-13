@@ -12,6 +12,9 @@ import { buildNavLabel } from './buildNavLabel.ts'
 import { filterStringFromFilter } from './filterStringFromFilter.ts'
 import { getPlaceFallbackNames } from './placeNameFallback.ts'
 import { filesScopeWhere } from './filesScopeWhere.ts'
+import { useValidationScopeNavs } from './useValidationScopeNavs.ts'
+import { withValidationScopeNavs } from './validationScopes.ts'
+import { isLegacyToValidateView } from './toValidateView.ts'
 import {
   type ValidationMark,
   placeValidationCountsSql,
@@ -60,6 +63,10 @@ export const usePlaceNavData = ({
   const [openNodesSet] = useAtom(treeOpenNodesSetAtom)
   const [language] = useAtom(languageAtom)
   const { formatMessage } = useIntl()
+  const validationScopes = useValidationScopeNavs(
+    subprojectId,
+    placeId2 ?? placeId,
+  )
 
   const area = useProjectAreaFilter(projectId)
   const [placesFilter] = useUrlFilter('places2')
@@ -218,7 +225,9 @@ export const usePlaceNavData = ({
     boolean | null
   >
   const enabledTableViews = tableViews.filter(
-    (view) => tableViewsMap[view.table_view_id] === true,
+    (view) =>
+      tableViewsMap[view.table_view_id] === true &&
+      !isLegacyToValidateView(view),
   )
   const enabledTableViewsWithCounts = enabledTableViews.filter(
     (view) => view.table_name === 'checks' || view.table_name === 'actions',
@@ -499,5 +508,11 @@ export const usePlaceNavData = ({
     ],
   }
 
-  return { navData, loading }
+  return {
+    navData: {
+      ...navData,
+      navs: withValidationScopeNavs(navData.navs, validationScopes.navs),
+    },
+    loading,
+  }
 }

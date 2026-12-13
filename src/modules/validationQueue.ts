@@ -4,6 +4,10 @@ import {
   validationKeys,
   type ValidationTable,
 } from './validationAccess.ts'
+import {
+  validationScopeCtes,
+  validationScopeMatchesSql,
+} from './validationScopes.ts'
 
 export type ValidationQueueState = 'open' | 'to_validate' | 'returned'
 export type ValidationQueueFilter = {
@@ -53,8 +57,8 @@ export const validationQueueAllowedSql = (alias: string, userId: string) =>
 
 // $1 subproject, $2 user, $3 language, $4 state, $5 table, $6 text.
 // The shared scope view keeps overlapping table views to one record.
-export const validationQueueSql = `
-  WITH queue AS (
+const queueSql = (scoped: boolean) => `
+  WITH ${scoped ? `${validationScopeCtes('$1', '$8', '$3')},` : ''} queue AS (
     SELECT vr.table_name, vr.row_id, vr.subproject_id, vr.place_id,
       s.project_id, p.parent_id, p.subproject_id AS place_subproject_id,
       ps.project_id AS place_project_id,
@@ -79,13 +83,18 @@ export const validationQueueSql = `
     LEFT JOIN checks c ON vr.table_name = 'checks' AND c.check_id = vr.row_id
     LEFT JOIN actions a ON vr.table_name = 'actions' AND a.action_id = vr.row_id
     LEFT JOIN observations o ON vr.table_name = 'observations' AND o.observation_id = vr.row_id
+    ${scoped ? `JOIN validation_scopes scope ON scope.id = $7 AND ${validationScopeMatchesSql('$8')}` : ''}
     LEFT JOIN LATERAL (
-      SELECT sc.view_id FROM ps_validation.scopes sc
+      ${
+        scoped ?
+          'SELECT scope.view_id'
+        : `SELECT sc.view_id FROM ps_validation.scopes sc
       WHERE sc.project_id = s.project_id AND sc.level = p.level AND sc.table_name = vr.table_name
         AND CASE vr.table_name WHEN 'places' THEN ps_validation.matches_row(p, sc.filter)
           WHEN 'checks' THEN ps_validation.matches_row(c, sc.filter)
           WHEN 'actions' THEN ps_validation.matches_row(a, sc.filter) ELSE false END
-      ORDER BY sc.view_id NULLS FIRST LIMIT 1
+      ORDER BY sc.view_id NULLS FIRST LIMIT 1`
+      }
     ) view_scope ON true
     LEFT JOIN table_views tv ON tv.table_view_id = view_scope.view_id
     WHERE vr.subproject_id = $1
@@ -97,8 +106,17 @@ export const validationQueueSql = `
   WHERE $6 = '' OR strpos(lower(concat_ws(' ', label, place_label, parent_label, level_name, view_name)), lower($6)) > 0
   ORDER BY table_name, row_id`
 
-export const validationQueueUrl = (projectId: string, subprojectId: string) =>
-  `/data/projects/${projectId}/subprojects/${subprojectId}/validation`
+export const validationQueueSql = queueSql(false)
+// The queue's six parameters, then $7 scope id and $8 containing place.
+export const validationScopeQueueSql = queueSql(true)
+
+export const validationQueueUrl = (
+  projectId: string,
+  subprojectId: string,
+  scope?: string,
+  placePath = '',
+) =>
+  `/data/projects/${projectId}/subprojects/${subprojectId}${placePath}/validation${scope ? `/${scope}` : ''}`
 
 export const validationRecordUrl = (row: ValidationQueueRow) => {
   const base = `/data/projects/${row.project_id}/subprojects/${row.subproject_id}`

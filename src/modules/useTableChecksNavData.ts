@@ -14,6 +14,11 @@ import { usePlaceValidationCounts } from './usePlaceValidationCounts.ts'
 import { viewListQuery } from './tableViewRowOrder.ts'
 import { treeOpenNodesSetAtom, languageAtom } from '../store.ts'
 import type { TableRowFilter } from '../store.ts'
+import {
+  isLegacyToValidateView,
+  openValidationFilter,
+} from './toValidateView.ts'
+import { validationScopeTitle } from './validationScopeTitle.tsx'
 
 type Props = {
   projectId: string
@@ -83,7 +88,9 @@ export const useTableChecksNavData = ({
   const view = resView?.rows?.[0]
 
   // the view's static filter defines which rows belong to it
-  const viewFilter = (view?.filter ?? []) as TableRowFilter[]
+  const legacy = !!view && isLegacyToValidateView(view)
+  const viewFilter = (
+    legacy ? openValidationFilter : (view?.filter ?? [])) as TableRowFilter[]
   const viewFilterString = filterStringFromFilter(viewFilter)
 
   // the user's runtime filter on top of the view
@@ -121,9 +128,19 @@ export const useTableChecksNavData = ({
   const isActive = isEqual(urlPath, ownArray)
 
   const namePlural =
-    view?.[`name_plural_${language}`] ??
-    view?.name_plural_de ??
-    formatMessage({ id: 'oPMDm+', defaultMessage: 'Kontrollen' })
+    legacy ?
+      validationScopeTitle(
+        {
+          table_name: 'checks',
+          name: null,
+          level: placeId2 ? 2 : 1,
+          project_type: null,
+        },
+        formatMessage,
+      )
+    : (view?.[`name_plural_${language}`] ??
+      view?.name_plural_de ??
+      formatMessage({ id: 'oPMDm+', defaultMessage: 'Kontrollen' }))
   const nameSingular =
     view?.[`name_singular_${language}`] ??
     view?.name_singular_de ??

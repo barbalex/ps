@@ -3122,24 +3122,26 @@ release's `md5(pg_get_functiondef(…))`; a rehearsal in a rolled-back
 transaction and the commit both gave the dev database's. Then frontend
 0.1.208.
 
-The third increment, also frontend-only, offers the *To validate* view with
-one switch per level and table (checks, actions) in the validation dialog
-(`src/modules/toValidateView.ts`). It is an ordinary table view whose filter
-is exactly `[{"validation_state":{"$eq":"to_validate"}}]`:
-`filterStringFromFilter` compiles it for the list and the tree's count, and
-`ps_validation.matches_row` reads it on the server. Showing reuses the
-project's first view with that filter — one a designer made by hand
-included — or inserts one named in all four languages, then sets
-`place_levels.table_views[id]`; hiding sets it false on that level and keeps
-the view. Both writes are project configuration, which the server allows from
-`write-all` up, so the dialog offers the switch only then: a validator who
-only reads would be refused. A view whose filter reads a `validation_*`
-column is not offered as a validation scope unless it already is one — a new
-row has no state when its scope is decided, so such a scope never matches.
-Only the dialog holds this; the server would accept it. The view form's
-filter editor offers *Validation state* for checks and actions, its option
-values being the stored filter keys. `tests/toValidateView.test.ts` covers
-the module, the validation e2e the switch and the tree's count.
+The third increment's optional generated *To validate* views are superseded
+by automatic scope nodes (owner's choice, 13 December 2026), still frontend-only.
+`validationScopes.ts` derives active scopes from the level configuration and
+current table views; `useValidationScopeNavs` supplies tree and breadcrumb labels.
+The navigation interleaves each scope immediately after its table or view,
+preserving the configured view order. Child-place view scopes stay with the
+places collection; observation scopes follow the observation folders.
+Places use their containing subproject or parent place; checks/actions use their
+place; observations use their importing subproject. Each `validation/<table-or-view-id>` route uses the existing queue with a
+scope constraint, including pending and returned rows. View-specific links keep
+the selected view even when scopes overlap. Next/back navigation retains the
+scope and place in URL search parameters. No duplicate table views are written.
+Old switch-generated views stay in the database for saved links, but are hidden
+from ordinary tree children; their list hooks recognize the exact original names
+and filter, include returned rows, and prefix the table name. Custom views keep
+their names and exact filters. `tests/toValidateView.test.ts` and the validation
+e2e cover the scope nodes, counts, labels, navigation and configuration layout.
+A view whose filter reads a `validation_*` column is not offered as a new
+validation scope: a new row has no state when its scope is decided. The view
+form's filter editor still offers *Validation state* for checks and actions.
 
 The fourth increment enrolls existing unstated records explicitly, per enabled
 table/level or for observations in `ValidationSettings`. `validationBatch.ts`

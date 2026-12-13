@@ -44,7 +44,7 @@ Filtre par état : **À valider**, **Validé** ou **Renvoyé**. Dans les listes 
 
 ### Une vue de ce qui reste à valider
 
-Là où les contrôles ou les mesures d’un niveau sont validés, **Configurer la validation** propose en dessous **Afficher la vue «À valider» dans l’arbre**. Un seul interrupteur crée une vue de tableau qui ne liste que les fiches à valider et l’active à ce niveau : sous chaque lieu, l’arbre affiche alors **À valider** avec son nombre à côté des contrôles ou des mesures, et la liste propose **Valider les fiches affichées**. Les fiches renvoyées n’y figurent pas : elles attendent une correction. Désactivé, l’interrupteur masque la vue à ce niveau sans toucher aux autres niveaux. Il modifie la configuration du projet : seuls ceux qui peuvent écrire dans le projet le voient, pas un validateur qui ne fait que lire.
+Chaque périmètre de validation activé reçoit automatiquement son propre nœud, y compris les lieux et les vues individuelles : par exemple **Populations à valider**, **Contrôles à valider** ou **Relevés à valider**. Le même nom configuré apparaît dans le fil d’Ariane et le titre de la liste. Celle-ci inclut les fiches **À valider** et **Renvoyées**, avec leurs commentaires. Les listes de lieux apparaissent sous le sous-projet ou le lieu parent, celles des contrôles et mesures sous leur lieu. Aucun interrupteur supplémentaire ni copie de vue n’est nécessaire. Les changements de nom ou de filtre s’appliquent aussi ici ; désactiver le périmètre supprime son nœud. **Valider les fiches affichées** et la navigation suivante/retour restent dans ce périmètre.
 
 Dans le formulaire d’une vue de tableau, les contrôles et les mesures peuvent aussi être filtrés par **État de validation**. Une telle vue n’est pas proposée comme périmètre de validation : une nouvelle fiche n’a pas encore d’état quand son périmètre est déterminé.
 
@@ -56,7 +56,7 @@ Filtre par **À valider**, **Renvoyé** ou les deux, choisis une table et recher
 
 Ouvre une fiche dans son formulaire habituel. **Fiche suivante à valider** suit la même liste filtrée, même après la validation de la fiche actuelle. Ce bouton ne valide rien et le passage à la fiche suivante n’est pas automatique. **Retour à la liste de validation** conserve tes filtres. S’il ne reste aucune autre fiche correspondante, le bouton suivant est désactivé. Les personnes ayant le droit d’écriture peuvent utiliser **Renvoyé** pour trouver les corrections à apporter dans les différents lieux.
 
-**Observations :** toute personne pouvant écrire dans le sous-projet de l’import peut valider ses observations, même avant leur attribution à un lieu. Cette décision ne change pas l’attribution. Pour ne travailler qu’avec les observations jugées fiables, choisis **Validé** dans la liste. Les autres états ne sont pas automatiquement exclus des cartes, exports ou rapports.
+**Observations :** quand leur validation est activée, le sous-projet de l’import reçoit un nœud **Observations à valider**. Toute personne pouvant y écrire peut valider ses observations, même avant leur attribution à un lieu. Cette décision ne change pas l’attribution. Pour ne travailler qu’avec les observations jugées fiables, choisis **Validé** dans la liste. Les autres états ne sont pas automatiquement exclus des cartes, exports ou rapports.
 
 ## Contrôles de qualité et validation
 

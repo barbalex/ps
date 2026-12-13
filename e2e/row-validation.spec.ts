@@ -9,7 +9,6 @@ import {
 } from './helpers.ts'
 
 const projectId = randomUUID()
-const toValidateSwitch = 'Show the view «To validate» in the tree'
 test.afterEach(() => {
   psql(
     `SET electric.syncing = true; DELETE FROM projects WHERE project_id='${projectId}'`,
@@ -117,10 +116,6 @@ test('appoint a reader, choose a view, and review matching checks and unassigned
     })
     await observationScope.click()
     await expect(observationScope).toBeChecked()
-    // the view is project configuration: a validator who only reads is not offered it
-    await expect(
-      settings.getByRole('switch', { name: toValidateSwitch }),
-    ).toHaveCount(0)
     await settings.getByRole('button', { name: 'Close' }).click()
     await expect
       .poll(() =>
@@ -157,6 +152,11 @@ test('appoint a reader, choose a view, and review matching checks and unassigned
       exact: true,
     })
     await expect(queue.getByRole('listitem')).toHaveCount(3)
+    await expect(
+      reviewer
+        .locator(`a[class*="contentLink"][href*="/validation/observations"]`)
+        .first(),
+    ).toContainText('Observations to validate (1)')
     const desktopViewport = reviewer.viewportSize()
     await reviewer.setViewportSize({ width: 390, height: 844 })
     const stateControl = reviewer.getByRole('combobox', {
@@ -367,91 +367,146 @@ test('appoint a reader, choose a view, and review matching checks and unassigned
       reviewer.getByRole('button', { name: /Validate all shown/ }),
     ).toHaveCount(0)
 
-    // the designer shows the "To validate" view on level 1 with one switch
+    // Scope nodes appear without creating a second table view.
     psql(`SELECT set_config('request.jwt.claims','{"user_id":"${designer}"}',false);
       UPDATE checks SET validation_state='to_validate' WHERE check_id='${match}';`)
-    await page.goto(`${project}/project?panes=data`)
-    await page
-      .getByRole('button', { name: 'Configure validation' })
-      .click({ timeout: 120_000 })
-    const configure = page.getByRole('dialog', {
-      name: 'Configure validation',
-    })
-    const showView = configure
-      .getByRole('switch', { name: toValidateSwitch })
-      .first()
-    await showView.click()
-    await expect(showView).toBeChecked()
-    const toValidateViewOn = () =>
-      psql(`SELECT tv.table_view_id FROM table_views tv JOIN place_levels pl USING (project_id)
-        WHERE tv.project_id='${projectId}' AND tv.table_name='checks'
-          AND tv.filter='[{"validation_state":{"$eq":"to_validate"}}]'::jsonb
-          AND pl.level=1 AND pl.table_views->>tv.table_view_id::text='true'`)
-    await expect.poll(toValidateViewOn).toMatch(/^[0-9a-f-]{36}$/)
-    const toValidateId = toValidateViewOn()
-    await configure.getByRole('button', { name: 'Close' }).click()
     await page.goto(`${subproject}/places/${placeId}/place?panes=tree,data`)
+    const scopeLink = page
+      .locator(
+        `a[class*="contentLink"][href*="/places/${placeId}/validation/${viewId}"]`,
+      )
+      .first()
+    await expect(scopeLink).toContainText('Surveys to validate (1)', {
+      timeout: 60_000,
+    })
+    await expect
+      .poll(() =>
+        scopeLink.evaluate((link) => {
+          const previous = link.closest('[data-index]')?.previousElementSibling
+          return previous
+            ?.querySelector('a')
+            ?.getAttribute('href')
+            ?.split('?')[0]
+        }),
+      )
+      .toBe(`${subproject}/places/${placeId}/table-views/${viewId}/checks`)
+    await scopeLink.click()
+    await expect(
+      page.getByRole('heading', { name: 'Surveys to validate (1)' }),
+    ).toBeVisible()
     await expect(
       page
-        .locator(
-          `a[class*="contentLink"][href*="/table-views/${toValidateId}/checks"]`,
-        )
-        .first(),
-    ).toContainText('To validate (1)', { timeout: 60_000 })
-
-    await page.goto(`${project}/table-views/checks/${toValidateId}?panes=data`)
-    await expect(
-      page.getByRole('combobox', { name: 'Field', exact: true }),
-    ).toHaveText('Validation state')
-    const filterValue = page.getByRole('combobox', {
-      name: 'Value',
+        .locator('.crumb-label-text')
+        .filter({ hasText: /^Surveys to validate \(1\)$/ }),
+    ).toBeVisible()
+    await page.goto(
+      `${subproject}/places/${placeId}/places/${childPlace}/validation/${viewId}?panes=tree,data`,
+    )
+    const scopedQueue = page.getByRole('list', {
+      name: 'Surveys to validate',
       exact: true,
     })
-    await expect(filterValue).toHaveText('To validate')
-    for (const [label, state] of [
-      ['Returned', 'returned'],
-      ['To validate', 'to_validate'],
-    ]) {
-      await filterValue.click()
-      await page.getByRole('option', { name: label, exact: true }).click()
-      await expect
-        .poll(() =>
-          JSON.parse(
-            psql(
-              `SELECT filter FROM table_views WHERE table_view_id='${toValidateId}'`,
-            ),
-          ),
-        )
-        .toEqual([{ validation_state: { $eq: state } }])
-    }
+    await expect(scopedQueue.getByRole('listitem')).toHaveCount(1)
+    await expect(scopedQueue).toContainText('Review again')
+    await scopedQueue.getByRole('link').click()
+    await expect(page).toHaveURL(
+      new RegExp(`/table-views/${viewId}/checks/${returnedCheck}`),
+    )
+    await page.getByRole('button', { name: 'Back to validation queue' }).click()
+    await expect(page).toHaveURL(
+      new RegExp(`/places/${childPlace}/validation/${viewId}`),
+    )
+    await expect(scopedQueue.getByRole('listitem')).toHaveCount(1)
+
+    psql(`SELECT set_config('request.jwt.claims','{"user_id":"${designer}"}',false);
+      UPDATE place_levels SET validate_places=true,
+        name_plural_en=CASE level WHEN 1 THEN 'Populations' ELSE 'Plots' END
+        WHERE project_id='${projectId}';
+      UPDATE places SET validation_state='to_validate' WHERE place_id='${placeId}';
+      UPDATE places SET validation_state='returned',validation_comment='Check this plot' WHERE place_id='${childPlace}';`)
+    await page.goto(`${subproject}/subproject?panes=tree,data`)
+    const populationNode = page
+      .locator(
+        `a[class*="contentLink"][href*="/subprojects/${subprojectId}/validation/places"]`,
+      )
+      .first()
+    await expect(populationNode).toContainText('Populations to validate (1)')
+    await populationNode.click()
+    await expect(
+      page.getByRole('heading', { name: 'Populations to validate (1)' }),
+    ).toBeVisible()
+    await page
+      .getByRole('list', { name: 'Populations to validate', exact: true })
+      .getByRole('link')
+      .click()
+    await expect(page).toHaveURL(new RegExp(`/places/${placeId}/place`))
+    const plotNode = page
+      .locator(
+        `a[class*="contentLink"][href*="/places/${placeId}/validation/places"]`,
+      )
+      .first()
+    await expect(plotNode).toContainText('Plots to validate (1)')
+    await plotNode.click()
+    await expect(
+      page.getByRole('heading', { name: 'Plots to validate (1)' }),
+    ).toBeVisible()
+    await expect(
+      page.getByRole('list', { name: 'Plots to validate', exact: true }),
+    ).toContainText('Check this plot')
 
     await page.goto(`${project}/project?panes=data`)
     await page.getByRole('button', { name: 'Configure validation' }).click()
+    const configure = page.getByRole('dialog', { name: 'Configure validation' })
     await expect(
-      configure.getByRole('switch', { name: 'View: To validate', exact: true }),
+      configure.getByRole('switch', { name: /Show the view/ }),
     ).toHaveCount(0)
-    const levelSwitches = configure.getByRole('switch', {
-      name: toValidateSwitch,
-    })
-    await expect(levelSwitches).toHaveCount(2)
-    await levelSwitches.nth(1).click()
-    await expect(levelSwitches.nth(1)).toBeChecked()
-    await levelSwitches.nth(0).click()
-    await expect(levelSwitches.nth(0)).not.toBeChecked()
+    const checksSwitch = configure
+      .getByRole('switch', { name: 'Checks', exact: true })
+      .first()
+    await checksSwitch.click()
+    await expect(checksSwitch).toBeChecked()
     await expect
       .poll(() =>
-        psql(`SELECT string_agg(table_views->>'${toValidateId}', ',' ORDER BY level)
-          FROM place_levels WHERE project_id='${projectId}'`),
+        psql(
+          `SELECT validate_checks FROM place_levels WHERE project_id='${projectId}' AND level=1`,
+        ),
       )
-      .toBe('false,true')
+      .toBe('t')
+    const settingsLevels = configure.locator('fieldset')
+    await expect(settingsLevels).toHaveCount(2)
+    const levelGap = await settingsLevels.evaluateAll(
+      (levels) =>
+        levels[1].getBoundingClientRect().top -
+        levels[0].getBoundingClientRect().bottom,
+    )
+    expect(levelGap).toBeGreaterThanOrEqual(24)
+    await configure.getByRole('button', { name: 'Close' }).click()
+    await page.goto(
+      `${subproject}/places/${placeId}/validation/checks?panes=tree,data`,
+    )
+    await expect(
+      page.getByRole('heading', { name: 'Checks to validate (1)' }),
+    ).toBeVisible()
+    await expect(
+      page
+        .locator('.crumb-label-text')
+        .filter({ hasText: /^Checks to validate \(1\)$/ }),
+    ).toBeVisible()
+    await page.goto(`${project}/project?panes=data`)
+    await page.getByRole('button', { name: 'Configure validation' }).click()
+    await checksSwitch.click()
+    await expect
+      .poll(() =>
+        psql(
+          `SELECT validate_checks FROM place_levels WHERE project_id='${projectId}' AND level=1`,
+        ),
+      )
+      .toBe('f')
     expect(
-      psql(`SELECT count(*) FROM table_views WHERE project_id='${projectId}'
-        AND table_name='checks' AND filter='[{"validation_state":{"$eq":"to_validate"}}]'::jsonb`),
+      psql(
+        `SELECT count(*) FROM table_views WHERE project_id='${projectId}' AND table_name='checks'`,
+      ),
     ).toBe('1')
-    expect(
-      psql(`SELECT bool_and(table_views->>'${viewId}'='true') FROM place_levels
-        WHERE project_id='${projectId}'`),
-    ).toBe('t')
 
     const checksEnrollment = configure.getByRole('group', {
       name: /: Checks$/,

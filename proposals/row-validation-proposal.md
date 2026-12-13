@@ -1,6 +1,6 @@
 # Proposal: validate recorded rows
 
-**Status: core implemented; phase 2 started.** The phase-2 increments so far are the subproject-wide review queue, with filters, permission-aware bulk validation and next-record navigation, the guard against decisions on stale copies, and the *To validate* view offered with one switch. Projects opt in to reviewing recorded data. New matching rows start **to validate**; a reviewer **validates** them or **returns** them with a comment. Validation is a **marker, not a gate**: it changes neither access nor the ability to save, including offline. See the [user guide](../docs/docsMd/validation_en.md) for what is available now.
+**Status: core implemented; phase 2 started.** The phase-2 increments so far are the subproject-wide review queue, with filters, permission-aware bulk validation and next-record navigation, the guard against decisions on stale copies, automatic *To validate* nodes for configured tables and views, and enrollment of existing records. Projects opt in to reviewing recorded data. New matching rows start **to validate**; a reviewer **validates** them or **returns** them with a comment. Validation is a **marker, not a gate**: it changes neither access nor the ability to save, including offline. See the [user guide](../docs/docsMd/validation_en.md) for what is available now.
 
 ## What this could feel like
 
@@ -114,7 +114,7 @@ Phase 2:
 
 - **Implemented: one list across places** at the subproject's `validation` route, reachable from its header and, while work is open, its tree. Places, checks, actions and observations share one list, using `ps_validation.records` so overlapping scopes produce one entry. Filters cover pending/returned, table and label/place text. Labels show the place path and configured view or place-level name. Bulk validation rechecks scope and the user's permission per row; filtered-out rows stay untouched. Form links preserve the queue's filters and offer *next to validate* and *back to validation queue*. The next cursor uses table and row ID, remaining stable when the current record leaves the queue after a decision. Writers can filter the visible returned records; there is no claim that `updated_by` identifies an assignee.
 - **State icons in lists** were included in the core.
-- **Implemented: the *To validate* view, offered with one switch** per level for checks and actions in the validation dialog, to those who may write the project's configuration. It is an ordinary table view filtering `validation_state` on *to validate*, enabled on that level, so the tree shows it with its count under each place. The view form's filter editor also offers the validation state. A view filtering on the state is not offered as a validation scope: a new row has no state when its scope is decided.
+- **Implemented: automatic *To validate* nodes** for every enabled table or view, including places at both levels. They use the scope's current name and filter, include returned rows, and share the scoped queue's bulk review and next/back navigation. The owner chose automatic nodes instead of separate visibility switches on 13 December 2026. The view form's filter editor also offers the validation state. A view filtering on the state is not offered as a validation scope: a new row has no state when its scope is decided.
 
 ## Readers and outputs
 
