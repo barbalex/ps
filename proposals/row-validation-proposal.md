@@ -1,6 +1,6 @@
 # Proposal: validate recorded rows
 
-**Status: core, phase 2 and the reply-and-resubmit conversation implemented.** The phase-2 increments are the subproject-wide review queue, with filters, permission-aware bulk validation and next-record navigation, the guard against decisions on stale copies, automatic *To validate* nodes for configured tables and views, enrollment of existing records, check and action reports, goals, goal reports and subproject reports. Projects opt in to reviewing recorded data. New matching rows start **to validate**; a reviewer **validates** them or **returns** them with a comment. Validation is a **marker, not a gate**: it changes neither access nor the ability to save, including offline. See the [user guide](../docs/docsMd/validation_en.md) for what is available now.
+**Status: core, phase 2 and the reply-and-resubmit conversation implemented; phase 3 declined.** The phase-2 increments are the subproject-wide review queue, with filters, permission-aware bulk validation and next-record navigation, the guard against decisions on stale copies, automatic *To validate* nodes for configured tables and views, enrollment of existing records, check and action reports, goals, goal reports and subproject reports. Projects opt in to reviewing recorded data. New matching rows start **to validate**; a reviewer **validates** them or **returns** them with a comment. Validation is a **marker, not a gate**: it changes neither access nor the ability to save, including offline. See the [user guide](../docs/docsMd/validation_en.md) for what is available now.
 
 ## What this could feel like
 
@@ -120,7 +120,7 @@ Phase 2:
 
 **First version: a marker, not a gate.** Rows to validate are visible to everyone who can read the table today, and they sync as today. The alternative, hiding unvalidated rows from readers, would put the state into the sync shapes' `where`: every decision would move a row in or out of each reader's data. That is the most delicate part of the app to change, and it is not needed for a lead to look at what came in.
 
-What *accepting recorded data into the dataset* means for **outputs** is a separate step, phase 3: **validated only** for exports, OGC collections, charts and reports. The state is a column, so a designer can already filter on it in an export or a view. At Info Flora the validators have the last word on whether a record is used, and unvalidated records can be left out of maps, exports and analyses; the same idea fits here, as an output filter, not an access barrier.
+**Outputs stay as they are.** Phase 3 would have added explicit *validated only* options to exports, OGC collections, charts and reports, as an output filter rather than an access barrier. The owner decided on 13 December 2026 that these outputs do not need it. They show every record, whatever its state. The state is a column, so whoever wants it can still filter on it: in an export's SQL, in a table view, and in an OGC publication that takes over a list filter on the state.
 
 ## Sync, history and rollout
 
@@ -149,7 +149,7 @@ What *accepting recorded data into the dataset* means for **outputs** is a separ
 
 1. **Core, on places, checks and actions.** Switches with server enforcement; columns, migration and shapes; the triggers (default, transitions, edit and part resets); the form block and filter; the tree count; *Validate all shown*; documents, translations, tests.
 2. **Working efficiently.** The list across places and *next to validate* are implemented. The stale-decision guard, the *To validate* view, explicit enrollment of existing records, check and action reports, goals, goal reports and subproject reports are implemented. Open-state icons in ordinary lists were included in the core. The conversation extension below is implemented.
-3. **Downstream ideas, not part of this implementation.** Explicit *validated only* output options for exports, OGC, charts and reports. No automatic exclusion or four-eyes requirement.
+3. **Declined.** Explicit *validated only* output options for exports, OGC, charts and reports: the owner decided on 13 December 2026 that these outputs do not need them (see *Readers and outputs*). There is no automatic exclusion and no four-eyes requirement.
 
 Not proposed: **notifications** (the count and the filter are the signal) and **locking** (writers can still edit and delete a validated row; an edit sends it back and a deletion shows in the history. A lock would block offline edits for little gain).
 
