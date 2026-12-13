@@ -65,6 +65,11 @@ DOING:
 
 **Validation**: continue with phase 2
 
+- it seems table view got no 'to validate' tree node?
+- it seems places get no 'to validate' tree node?
+- 'to validate' nodes list no returned rows. They should.
+- 'To validate' nodes should prepend their object's name. Example: 'Checks to validate'. Same in bookmarks and list view header
+
 ---
 
 ---
