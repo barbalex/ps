@@ -1,17 +1,21 @@
 import { randomUUID } from 'node:crypto'
 import { expect, it } from 'vitest'
 import { createIntl } from 'react-intl'
+import type { PGlite } from '@electric-sql/pglite'
 
 import { createTestDb } from './helpers/createTestDb.ts'
 import {
   validationScopeNavSql,
+  validationScopeOrderSql,
   withValidationScopeNavs,
   type ValidationScope,
+  type ValidationScopeOrder,
 } from '../src/modules/validationScopes.ts'
 import { validationScopeTitle } from '../src/modules/validationScopeTitle.tsx'
 import {
-  validationScopeQueueSql,
+  validationScopeQueueQuery,
   validationRecordUrl,
+  nextValidationRecord,
   type ValidationQueueRow,
 } from '../src/modules/validationQueue.ts'
 import {
@@ -19,6 +23,266 @@ import {
   openValidationFilter,
 } from '../src/modules/toValidateView.ts'
 import { filterStringFromFilter } from '../src/modules/rowFilterSql.mjs'
+import { spatialListQuery } from '../src/modules/spatialListQuery.ts'
+import { viewListQuery } from '../src/modules/tableViewRowOrder.ts'
+import { placeRowOrder } from '../src/modules/rowOrder.ts'
+
+const scopedRows = async (
+  db: PGlite,
+  subproject: string,
+  user: string,
+  scope: string,
+  place: string | null,
+  current: string | null = null,
+) => {
+  const config = await db.query<ValidationScopeOrder>(validationScopeOrderSql, [
+    subproject,
+    place,
+    'en',
+    scope,
+  ])
+  if (!config.rows[0]) return []
+  const query = validationScopeQueueQuery(config.rows[0])
+  return (
+    await db.query<ValidationQueueRow>(query.sql, [
+      subproject,
+      user,
+      'en',
+      'open',
+      '',
+      '',
+      scope,
+      place,
+      current,
+      ...query.params,
+    ])
+  ).rows
+}
+
+it('orders actions to validate like the ordinary actions list, not by UUID', async () => {
+  const { db, ids } = await createTestDb()
+  try {
+    await db.query(
+      `INSERT INTO place_levels (project_id, level, actions, validate_actions)
+       VALUES ($1, 1, true, true)`,
+      [ids.project],
+    )
+    await db.transaction(async (tx) => {
+      await tx.exec("SET LOCAL electric.syncing = 'true'")
+      for (const [id, date, state] of [
+        ['00000000-0000-4000-8000-000000000001', '2026-01-01', 'to_validate'],
+        ['00000000-0000-4000-8000-000000000002', '2024-01-01', 'returned'],
+        ['00000000-0000-4000-8000-000000000003', '2025-01-01', 'to_validate'],
+        ['00000000-0000-4000-8000-000000000004', '2023-01-01', 'validated'],
+      ]) {
+        await tx.query(
+          'INSERT INTO actions (action_id, place_id, date, validation_state) VALUES ($1,$2,$3,$4)',
+          [id, ids.place, date, state],
+        )
+      }
+    })
+    const source = await db.query<{ id: string }>(
+      spatialListQuery({
+        open: true,
+        select: 'action_id AS id, label',
+        from: 'actions',
+        where: 'place_id = $1',
+        filter: "validation_state IN ('to_validate', 'returned')",
+      }),
+      [ids.place],
+    )
+    const queue = await scopedRows(
+      db,
+      ids.subproject,
+      ids.reader,
+      'actions',
+      ids.place,
+    )
+    expect(queue.map((row) => row.row_id)).toEqual(
+      source.rows.map((row) => row.id),
+    )
+    const current = queue[1]
+    expect(nextValidationRecord(queue, current)?.row_id).toBe(queue[2].row_id)
+    expect(nextValidationRecord(queue, queue[2])?.row_id).toBe(queue[0].row_id)
+    await db.query(
+      "UPDATE actions SET validation_state='validated' WHERE action_id=$1",
+      [current.row_id],
+    )
+    const after = await scopedRows(
+      db,
+      ids.subproject,
+      ids.reader,
+      'actions',
+      ids.place,
+      current.row_id,
+    )
+    expect(after.map((row) => row.row_id)).not.toContain(current.row_id)
+    expect(nextValidationRecord(after, current)?.row_id).toBe(queue[2].row_id)
+  } finally {
+    await db.close()
+  }
+}, 120_000)
+
+it.each(['checks', 'actions'] as const)(
+  'orders a %s validation view by its own labels and configured order',
+  async (table) => {
+    const { db, ids } = await createTestDb()
+    try {
+      const viewId = randomUUID()
+      const field = "number%'$1\\"
+      const view = {
+        label_recipe: [{ type: 'field', value: 'data:title' }],
+        order_by: null as string | null,
+      }
+      await db.query(
+        `INSERT INTO table_views (table_view_id,project_id,table_name,label_recipe)
+         VALUES ($1,$2,$3,$4)`,
+        [viewId, ids.project, table, view.label_recipe],
+      )
+      await db.query(
+        `INSERT INTO place_levels (project_id,level,checks,actions,table_views,validate_table_views)
+         VALUES ($1,1,true,true,$2,$2)`,
+        [ids.project, { [viewId]: true }],
+      )
+      await db.transaction(async (tx) => {
+        await tx.exec("SET LOCAL electric.syncing = 'true'")
+        for (const [title, number, date] of [
+          ['Z', '2', '2026-01-01'],
+          ['A', '10', '2024-01-01'],
+          ['B', '2', '2025-01-01'],
+          ['C', null, null],
+        ]) {
+          await tx.query(
+            `INSERT INTO ${table} (place_id,date,data,validation_state) VALUES ($1,$2,$3,'to_validate')`,
+            [ids.place, date, { title, [field]: number }],
+          )
+        }
+      })
+      for (const order of [null, `data:${field},column:date DESC`]) {
+        view.order_by = order
+        await db.query(
+          'UPDATE table_views SET order_by=$1 WHERE table_view_id=$2',
+          [order, viewId],
+        )
+        const query = viewListQuery(
+          table,
+          view,
+          ids.place,
+          true,
+          '',
+          filterStringFromFilter(openValidationFilter),
+        )
+        const source = await db.query<{ id: string; label: string }>(
+          query.sql,
+          query.params,
+        )
+        const queue = await scopedRows(
+          db,
+          ids.subproject,
+          ids.reader,
+          viewId,
+          ids.place,
+        )
+        expect(
+          queue.map(({ row_id, label }) => ({ id: row_id, label })),
+        ).toEqual(source.rows.map(({ id, label }) => ({ id, label })))
+        expect(queue.map((row) => row.label)).toEqual(
+          order ? ['Z', 'B', 'A', 'C'] : ['A', 'B', 'C', 'Z'],
+        )
+      }
+    } finally {
+      await db.close()
+    }
+  },
+  120_000,
+)
+
+it('uses place level ordering and its legacy fallback, and observation label ordering', async () => {
+  const { db, ids } = await createTestDb()
+  try {
+    await db.query(
+      `INSERT INTO place_levels (project_id,level,validate_places) VALUES ($1,2,true)`,
+      [ids.project],
+    )
+    await db.transaction(async (tx) => {
+      await tx.exec("SET LOCAL electric.syncing = 'true'")
+      for (const [name, number] of [
+        ['A', '10'],
+        ['Z', '2'],
+        ['B', null],
+      ]) {
+        await tx.query(
+          `INSERT INTO places (subproject_id,parent_id,level,name,data,validation_state)
+           VALUES ($1,$2,2,$3,$4,'to_validate')`,
+          [ids.subproject, ids.place, name, { number }],
+        )
+      }
+    })
+    for (const [level, legacy] of [
+      ['data:number DESC', null],
+      [null, ['number']],
+    ] as const) {
+      await db.query(
+        'UPDATE place_levels SET order_by=$1 WHERE project_id=$2 AND level=2',
+        [level, ids.project],
+      )
+      await db.query(
+        'UPDATE projects SET places_order_by=$1 WHERE project_id=$2',
+        [legacy, ids.project],
+      )
+      const order = placeRowOrder(level, legacy, 2)
+      const source = await db.query<{ id: string }>(
+        spatialListQuery({
+          open: true,
+          select: ['place_id AS id', 'label', ...order.sourceColumns].join(
+            ', ',
+          ),
+          from: 'places',
+          where: 'parent_id=$1',
+          filter: '',
+          orderBy: order.sql,
+        }),
+        [ids.place, ...order.params],
+      )
+      const queue = await scopedRows(
+        db,
+        ids.subproject,
+        ids.reader,
+        'places',
+        ids.place,
+      )
+      expect(queue.map((row) => row.row_id)).toEqual(
+        source.rows.map((row) => row.id),
+      )
+      expect(queue).toHaveLength(3)
+    }
+    await db.query(
+      'UPDATE projects SET validate_observations=true WHERE project_id=$1',
+      [ids.project],
+    )
+    const observationImport = randomUUID()
+    await db.query(
+      'INSERT INTO observation_imports (observation_import_id,subproject_id) VALUES ($1,$2)',
+      [observationImport, ids.subproject],
+    )
+    await db.query(
+      `INSERT INTO observations (observation_id,observation_import_id,label)
+       VALUES ('00000000-0000-4000-8000-000000000001',$1,'Z'),
+         ('00000000-0000-4000-8000-000000000002',$1,'A')`,
+      [observationImport],
+    )
+    const queue = await scopedRows(
+      db,
+      ids.subproject,
+      ids.reader,
+      'observations',
+      null,
+    )
+    expect(queue.map((row) => row.label)).toEqual(['A', 'Z'])
+  } finally {
+    await db.close()
+  }
+}, 120_000)
 
 it('places validation nodes after their source without changing the configured view order', () => {
   const scopes: (Pick<ValidationScope, 'table_name' | 'view_id'> & {
@@ -152,18 +416,7 @@ it('automatically lists enabled tables and views, with scoped pending and return
         )
       ).rows
     const queue = async (scope: string, place: string | null) =>
-      (
-        await db.query<ValidationQueueRow>(validationScopeQueueSql, [
-          ids.subproject,
-          ids.reader,
-          'en',
-          'open',
-          '',
-          '',
-          scope,
-          place,
-        ])
-      ).rows
+      scopedRows(db, ids.subproject, ids.reader, scope, place)
 
     expect(
       (await nav()).map(({ id, name, count }) => ({ id, name, count })),

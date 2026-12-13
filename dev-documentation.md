@@ -3134,6 +3134,11 @@ place; observations use their importing subproject. Each `validation/<table-or-v
 scope constraint, including pending and returned rows. View-specific links keep
 the selected view even when scopes overlap. Next/back navigation retains the
 scope and place in URL search parameters. No duplicate table views are written.
+Scoped queues use the source list's row order too: labels for ordinary
+checks/actions/observations, the level's order (or legacy project fallback) for
+places, and the view's label and configured order for check/action views. The
+shared row-order compilers build both lists. A source row's position is retained
+after validation so *Next* continues in that order even when it leaves the queue.
 Old switch-generated views stay in the database for saved links, but are hidden
 from ordinary tree children; their list hooks recognize the exact original names
 and filter, include returned rows, and prefix the table name. Custom views keep

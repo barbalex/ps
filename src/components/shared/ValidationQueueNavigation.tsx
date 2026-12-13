@@ -39,6 +39,7 @@ const Navigation = ({
     subprojectId,
     scope,
     placeId2 ?? placeId,
+    current,
   )
   const source = useLiveQuery<{ project_id: string }>(
     `SELECT s.project_id FROM subprojects s
