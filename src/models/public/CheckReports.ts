@@ -28,6 +28,18 @@ export default interface CheckReports {
   updated_at: Date;
 
   updated_by: string | null;
+
+  /** NULL when validation is off; otherwise to_validate, validated or returned. */
+  validation_state: string | null;
+
+  /** Comment from the most recent validation decision. */
+  validation_comment: string | null;
+
+  /** Email of the user who made the most recent validation decision. */
+  validation_by: string | null;
+
+  /** Time of the most recent validation decision. */
+  validation_at: Date | null;
 }
 
 /**
@@ -59,6 +71,18 @@ export interface CheckReportsInitializer {
   updated_at?: Date;
 
   updated_by?: string | null;
+
+  /** NULL when validation is off; otherwise to_validate, validated or returned. */
+  validation_state?: string | null;
+
+  /** Comment from the most recent validation decision. */
+  validation_comment?: string | null;
+
+  /** Email of the user who made the most recent validation decision. */
+  validation_by?: string | null;
+
+  /** Time of the most recent validation decision. */
+  validation_at?: Date | null;
 }
 
 /**
@@ -84,4 +108,16 @@ export interface CheckReportsMutator {
   updated_at?: Date;
 
   updated_by?: string | null;
+
+  /** NULL when validation is off; otherwise to_validate, validated or returned. */
+  validation_state?: string | null;
+
+  /** Comment from the most recent validation decision. */
+  validation_comment?: string | null;
+
+  /** Email of the user who made the most recent validation decision. */
+  validation_by?: string | null;
+
+  /** Time of the most recent validation decision. */
+  validation_at?: Date | null;
 }

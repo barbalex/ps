@@ -71,11 +71,15 @@ const queueSql = (sourceOrder?: string) => `
       vr.validation_state,
       CASE vr.table_name WHEN 'places' THEN p.validation_comment
         WHEN 'checks' THEN c.validation_comment WHEN 'actions' THEN a.validation_comment
+        WHEN 'check_reports' THEN cr.validation_comment
+        WHEN 'action_reports' THEN ar.validation_comment
         ELSE o.validation_comment END AS validation_comment,
       COALESCE(${
         sourceOrder ? 'source.label' : (
           `CASE vr.table_name WHEN 'places' THEN p.label
-        WHEN 'checks' THEN c.label WHEN 'actions' THEN a.label ELSE o.label END`
+        WHEN 'checks' THEN c.label WHEN 'actions' THEN a.label
+        WHEN 'check_reports' THEN cr.label WHEN 'action_reports' THEN ar.label
+        ELSE o.label END`
         )
       }, vr.row_id::text) AS label,
       ${
@@ -97,6 +101,10 @@ const queueSql = (sourceOrder?: string) => `
     LEFT JOIN place_levels pl ON pl.project_id = ps.project_id AND pl.level = p.level
     LEFT JOIN checks c ON vr.table_name = 'checks' AND c.check_id = vr.row_id
     LEFT JOIN actions a ON vr.table_name = 'actions' AND a.action_id = vr.row_id
+    LEFT JOIN check_reports cr ON vr.table_name = 'check_reports'
+      AND cr.place_check_report_id = vr.row_id
+    LEFT JOIN action_reports ar ON vr.table_name = 'action_reports'
+      AND ar.place_action_report_id = vr.row_id
     LEFT JOIN observations o ON vr.table_name = 'observations' AND o.observation_id = vr.row_id
     ${
       sourceOrder ?
@@ -112,7 +120,9 @@ const queueSql = (sourceOrder?: string) => `
       WHERE sc.project_id = s.project_id AND sc.level = p.level AND sc.table_name = vr.table_name
         AND CASE vr.table_name WHEN 'places' THEN ps_validation.matches_row(p, sc.filter)
           WHEN 'checks' THEN ps_validation.matches_row(c, sc.filter)
-          WHEN 'actions' THEN ps_validation.matches_row(a, sc.filter) ELSE false END
+          WHEN 'actions' THEN ps_validation.matches_row(a, sc.filter)
+          WHEN 'check_reports' THEN ps_validation.matches_row(cr, sc.filter)
+          WHEN 'action_reports' THEN ps_validation.matches_row(ar, sc.filter) ELSE false END
       ORDER BY sc.view_id NULLS FIRST LIMIT 1`
       }
     ) view_scope ON true
@@ -183,7 +193,7 @@ export const validationRecordUrl = (row: ValidationQueueRow) => {
       : `${place}/place`
   }
   const view = row.view_id ? `/table-views/${row.view_id}` : ''
-  return `${place}${view}/${row.table_name}/${row.row_id}`
+  return `${place}${view}/${row.table_name.replace('_', '-')}/${row.row_id}`
 }
 
 export const nextValidationRecord = (

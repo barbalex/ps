@@ -8,7 +8,7 @@ La validation peut garantir que la qualité des données répond aux attentes. C
 
 1. Dans les utilisateurs du projet, ouvre la fiche du membre et coche **Validateur ou validatrice**. Seuls les designers et propriétaires du projet peuvent déléguer cette tâche. La personne peut vérifier les fiches qu’elle a déjà le droit de lire, y compris les siennes. Si une personne ayant un droit de lecture devient validatrice, elle peut seulement valider, pas modifier le contenu.
 2. Choisis **Configurer la validation** dans l’en-tête du projet. Les designers, propriétaires et membres désignés y ont accès hors du mode conception. À la première désignation, la fenêtre s’ouvre si rien n’est encore configuré. La fermer n’active rien. Retirer le dernier validateur n’efface ni les réglages ni les fiches à vérifier.
-3. Pour chaque niveau de lieu, choisis les lieux, contrôles ou mesures, ou certaines vues déjà activées à ce niveau. Par exemple, choisis uniquement la vue « Relevés » au niveau 2 pour ne vérifier que les contrôles correspondants. Une fiche qui apparaît dans deux vues ne demande qu’une décision. Comme l’arborescence, la liste suit la configuration du projet : chaque niveau porte le nom configuré, et seules les tables et vues activées à ce niveau apparaissent. Si la validation reste activée pour une table désactivée entre-temps, elle reste visible avec une remarque pour que tu puisses la désactiver. **Valider les observations de ce projet** est un réglage distinct pour tout le projet.
+3. Pour chaque niveau de lieu, choisis les lieux, contrôles, mesures, rapports de contrôle ou rapports de mesure, ou certaines vues déjà activées à ce niveau. Les rapports se valident dans leur ensemble : ils n’ont pas de vues. Par exemple, choisis uniquement la vue « Relevés » au niveau 2 pour ne vérifier que les contrôles correspondants. Une fiche qui apparaît dans deux vues ne demande qu’une décision. Comme l’arborescence, la liste suit la configuration du projet : chaque niveau porte le nom configuré, et seules les tables et vues activées à ce niveau apparaissent. Si la validation reste activée pour une table désactivée entre-temps, elle reste visible avec une remarque pour que tu puisses la désactiver. **Valider les observations de ce projet** est un réglage distinct pour tout le projet.
 
 L’activation ne marque pas les anciennes fiches. Les nouvelles fiches concernées sont **À valider** ; une modification qui fait entrer une fiche dans une vue choisie peut aussi la marquer. La désactivation masque le repère et le filtre sans effacer les décisions.
 
@@ -25,7 +25,7 @@ Ouvre la fiche. Une personne désignée, ou qui dispose des droits de conception
 - la marquer comme **Validée** ;
 - la **renvoyer** avec un commentaire expliquant ce qui doit être modifié.
 
-La décision indique qui l’a prise et quand. Lorsqu’une personne ayant le droit d’écriture, mais pas de validation, corrige une fiche validée ou renvoyée, elle repasse **À valider**. Les quantités, taxons et fichiers joints font partie de la fiche.
+La décision indique qui l’a prise et quand. Lorsqu’une personne ayant le droit d’écriture, mais pas de validation, corrige une fiche validée ou renvoyée, elle repasse **À valider**. Les quantités, taxons et fichiers joints font partie de la fiche, tout comme les quantités d’un rapport de contrôle ou de mesure.
 
 Si quelqu’un d’autre a modifié la fiche – ou ses quantités, taxons ou fichiers – après que tu l’as consultée, le serveur n’accepte pas ta décision. Cela arrive surtout hors ligne. L’app affiche alors de nouveau l’état du serveur et te demande de vérifier la fiche à nouveau. Une décision prise entre-temps par une autre personne compte aussi comme une modification.
 
@@ -38,19 +38,19 @@ L’arbre de navigation et les listes signalent par des icônes ce qui reste ouv
 - **Horloge grise :** à valider
 - **Flèche orange vers l’arrière :** renvoyé
 
-Sur un sous-projet, un lieu et un dossier de contrôles, de mesures ou de vues de tableau, un nombre à côté de l’icône compte les fiches qu’il contient. Survole une icône avec la souris pour voir son texte. La navigation ne signale pas les fiches validées ; dans le formulaire, l’état **Validé** porte une **coche verte**.
+Sur un sous-projet, un lieu et un dossier de contrôles, de mesures, de rapports ou de vues de tableau, un nombre à côté de l’icône compte les fiches qu’il contient. Survole une icône avec la souris pour voir son texte. La navigation ne signale pas les fiches validées ; dans le formulaire, l’état **Validé** porte une **coche verte**.
 
-Filtre par état : **À valider**, **Validé** ou **Renvoyé**. Dans les listes de contrôles et de mesures, **Valider les fiches affichées** indique combien de fiches seront validées avant confirmation ; les autres restent inchangées.
+Filtre par état : **À valider**, **Validé** ou **Renvoyé**. Dans les listes de contrôles, de mesures et de rapports, **Valider les fiches affichées** indique combien de fiches seront validées avant confirmation ; les autres restent inchangées.
 
 ### Une vue de ce qui reste à valider
 
-Chaque périmètre de validation activé reçoit automatiquement son propre nœud, y compris les lieux et les vues individuelles : par exemple **Populations à valider**, **Contrôles à valider** ou **Relevés à valider**. Le même nom configuré apparaît dans le fil d’Ariane et le titre de la liste. Celle-ci inclut les fiches **À valider** et **Renvoyées**, avec leurs commentaires. Les listes de lieux apparaissent sous le sous-projet ou le lieu parent, celles des contrôles et mesures sous leur lieu. Aucun interrupteur supplémentaire ni copie de vue n’est nécessaire. Les changements de nom ou de filtre s’appliquent aussi ici ; désactiver le périmètre supprime son nœud. **Valider les fiches affichées** et la navigation suivante/retour restent dans ce périmètre.
+Chaque périmètre de validation activé reçoit automatiquement son propre nœud, y compris les lieux et les vues individuelles : par exemple **Populations à valider**, **Contrôles à valider** ou **Relevés à valider**. Le même nom configuré apparaît dans le fil d’Ariane et le titre de la liste. Celle-ci inclut les fiches **À valider** et **Renvoyées**, avec leurs commentaires. Les listes de lieux apparaissent sous le sous-projet ou le lieu parent, celles des contrôles, mesures et rapports sous leur lieu. Aucun interrupteur supplémentaire ni copie de vue n’est nécessaire. Les changements de nom ou de filtre s’appliquent aussi ici ; désactiver le périmètre supprime son nœud. **Valider les fiches affichées** et la navigation suivante/retour restent dans ce périmètre.
 
 Dans le formulaire d’une vue de tableau, les contrôles et les mesures peuvent aussi être filtrés par **État de validation**. Une telle vue n’est pas proposée comme périmètre de validation : une nouvelle fiche n’a pas encore d’état quand son périmètre est déterminé.
 
 ### Vérifier plusieurs lieux
 
-Ouvre la **Liste de validation** dans l’en-tête du sous-projet ou dans son arbre de navigation tant que des validations sont en attente. Elle réunit lieux, contrôles, mesures et observations des différents niveaux de lieu du sous-projet. Seules les fiches des périmètres de validation activés apparaissent ; des vues qui se recoupent ne créent pas de doublons.
+Ouvre la **Liste de validation** dans l’en-tête du sous-projet ou dans son arbre de navigation tant que des validations sont en attente. Elle réunit lieux, contrôles, mesures, leurs rapports et observations des différents niveaux de lieu du sous-projet. Seules les fiches des périmètres de validation activés apparaissent ; des vues qui se recoupent ne créent pas de doublons.
 
 Filtre par **À valider**, **Renvoyé** ou les deux, choisis une table et recherche un libellé ou un lieu. Chaque entrée montre son chemin de lieu et l’éventuel commentaire de renvoi. **Valider les fiches affichées** ne traite que les fiches filtrées que tu as le droit de valider ; la confirmation en indique le nombre. Cela fonctionne aussi hors ligne ; le serveur vérifie les droits lors de la synchronisation.
 

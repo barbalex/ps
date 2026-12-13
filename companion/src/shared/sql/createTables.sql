@@ -399,6 +399,8 @@ CREATE TABLE IF NOT EXISTS place_levels(
   check_files_in_check boolean DEFAULT TRUE,
   check_files_offline boolean DEFAULT FALSE,
   validate_checks boolean NOT NULL DEFAULT FALSE,
+  validate_check_reports boolean NOT NULL DEFAULT FALSE,
+  validate_action_reports boolean NOT NULL DEFAULT FALSE,
   -- label depends on language, thus generated in app code
   label text GENERATED ALWAYS AS (
     CASE
@@ -489,6 +491,8 @@ COMMENT ON COLUMN place_levels.check_files_offline IS 'Mark all files of checks 
 COMMENT ON COLUMN place_levels.validate_places IS 'Whether new places on this level require validation. Preset: false.';
 COMMENT ON COLUMN place_levels.validate_actions IS 'Whether new actions on this level require validation. Preset: false.';
 COMMENT ON COLUMN place_levels.validate_checks IS 'Whether new checks on this level require validation. Preset: false.';
+COMMENT ON COLUMN place_levels.validate_check_reports IS 'Whether new check reports on this level require validation. Preset: false.';
+COMMENT ON COLUMN place_levels.validate_action_reports IS 'Whether new action reports on this level require validation. Preset: false.';
 COMMENT ON TABLE place_levels IS 'Goal: manage place levels. Enable working with one or two levels. Organize what features are used on which level.';
 
 --------------------------------------------------------------
@@ -1034,6 +1038,10 @@ CREATE TABLE IF NOT EXISTS check_reports(
   place_id uuid DEFAULT NULL REFERENCES places(place_id) ON DELETE CASCADE ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
   year integer DEFAULT DATE_PART('year', now()::date),
   data jsonb DEFAULT NULL,
+  validation_state text DEFAULT NULL CHECK (validation_state IN ('to_validate', 'validated', 'returned')),
+  validation_comment text DEFAULT NULL,
+  validation_by text DEFAULT NULL,
+  validation_at timestamptz DEFAULT NULL,
   label text GENERATED ALWAYS AS (coalesce(year::text, place_check_report_id::text)) STORED,
   sys_period tstzrange DEFAULT NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
@@ -1086,6 +1094,10 @@ CREATE TABLE IF NOT EXISTS action_reports(
   place_id uuid DEFAULT NULL REFERENCES places(place_id) ON DELETE CASCADE ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
   year integer DEFAULT DATE_PART('year', now()::date),
   data jsonb DEFAULT NULL,
+  validation_state text DEFAULT NULL CHECK (validation_state IN ('to_validate', 'validated', 'returned')),
+  validation_comment text DEFAULT NULL,
+  validation_by text DEFAULT NULL,
+  validation_at timestamptz DEFAULT NULL,
   label text GENERATED ALWAYS AS (coalesce(year::text, place_action_report_id::text)) STORED,
   sys_period tstzrange DEFAULT NULL,
   created_at timestamptz NOT NULL DEFAULT now(),

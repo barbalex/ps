@@ -141,6 +141,8 @@ BEGIN
     expected.validate_places := p_new.validate_places;
     expected.validate_checks := p_new.validate_checks;
     expected.validate_actions := p_new.validate_actions;
+    expected.validate_check_reports := p_new.validate_check_reports;
+    expected.validate_action_reports := p_new.validate_action_reports;
     expected.validate_table_views := p_new.validate_table_views;
   ELSE
     expected.validation_state := p_new.validation_state;
@@ -150,7 +152,7 @@ BEGIN
   END IF;
   -- The generated label is not available yet in a BEFORE trigger. On
   -- places the label is not generated and must be compared like other data.
-  IF p_table IN ('place_levels', 'checks', 'actions') THEN expected.label := p_new.label; END IF;
+  IF p_table IN ('place_levels', 'checks', 'actions', 'check_reports', 'action_reports') THEN expected.label := p_new.label; END IF;
   expected.updated_at := p_new.updated_at;
   expected.updated_by := p_new.updated_by;
   RETURN expected IS NOT DISTINCT FROM p_new;
@@ -316,9 +318,12 @@ BEGIN
   END IF;
 
   IF TG_TABLE_NAME = 'place_levels' THEN
-    IF ((TG_OP = 'INSERT' AND (NEW.validate_places OR NEW.validate_checks OR NEW.validate_actions OR NEW.validate_table_views <> '{}'))
-        OR (TG_OP = 'UPDATE' AND (NEW.validate_places, NEW.validate_checks, NEW.validate_actions, NEW.validate_table_views)
-            IS DISTINCT FROM (OLD.validate_places, OLD.validate_checks, OLD.validate_actions, OLD.validate_table_views)))
+    IF ((TG_OP = 'INSERT' AND (NEW.validate_places OR NEW.validate_checks OR NEW.validate_actions
+           OR NEW.validate_check_reports OR NEW.validate_action_reports OR NEW.validate_table_views <> '{}'))
+        OR (TG_OP = 'UPDATE' AND (NEW.validate_places, NEW.validate_checks, NEW.validate_actions,
+              NEW.validate_check_reports, NEW.validate_action_reports, NEW.validate_table_views)
+            IS DISTINCT FROM (OLD.validate_places, OLD.validate_checks, OLD.validate_actions,
+              OLD.validate_check_reports, OLD.validate_action_reports, OLD.validate_table_views)))
        AND NOT user_can_configure_validation(v_project_id) THEN
       RAISE EXCEPTION 'Insufficient permissions: validator, designer or owner required to configure validation'
         USING ERRCODE = '42501';
@@ -409,7 +414,7 @@ BEGIN
     RAISE EXCEPTION 'Insufficient permissions on source place' USING ERRCODE = '42501';
   END IF;
   IF v_place_id IS NOT NULL AND NOT user_can_write_place(v_place_id, v_user_id) THEN
-    IF TG_OP = 'UPDATE' AND TG_TABLE_NAME IN ('actions', 'checks') THEN
+    IF TG_OP = 'UPDATE' AND TG_TABLE_NAME IN ('actions', 'checks', 'action_reports', 'check_reports') THEN
       IF user_can_validate_place(OLD.place_id) AND validation_only_update(OLD, NEW, TG_TABLE_NAME) THEN
         NEW.updated_by := OLD.updated_by;
         NEW.updated_at := OLD.updated_at;

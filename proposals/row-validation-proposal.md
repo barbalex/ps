@@ -1,6 +1,6 @@
 # Proposal: validate recorded rows
 
-**Status: core implemented; phase 2 started.** The phase-2 increments so far are the subproject-wide review queue, with filters, permission-aware bulk validation and next-record navigation, the guard against decisions on stale copies, automatic *To validate* nodes for configured tables and views, and enrollment of existing records. Projects opt in to reviewing recorded data. New matching rows start **to validate**; a reviewer **validates** them or **returns** them with a comment. Validation is a **marker, not a gate**: it changes neither access nor the ability to save, including offline. See the [user guide](../docs/docsMd/validation_en.md) for what is available now.
+**Status: core implemented; phase 2 started.** The phase-2 increments so far are the subproject-wide review queue, with filters, permission-aware bulk validation and next-record navigation, the guard against decisions on stale copies, automatic *To validate* nodes for configured tables and views, enrollment of existing records, and check and action reports. Projects opt in to reviewing recorded data. New matching rows start **to validate**; a reviewer **validates** them or **returns** them with a comment. Validation is a **marker, not a gate**: it changes neither access nor the ability to save, including offline. See the [user guide](../docs/docsMd/validation_en.md) for what is available now.
 
 ## What this could feel like
 
@@ -43,7 +43,7 @@ Validation belongs to **recorded data**: what people enter in the field and in t
 |---|---|---|
 | Places, on each level | yes | `validate_places` on the place level |
 | Checks, actions | yes | `validate_checks`, `validate_actions` on the place level |
-| Check reports, action reports | yes, phase 2 | `validate_check_reports`, `validate_action_reports` on the place level |
+| Check reports, action reports | yes, phase 2 (implemented; quantities are part of their report) | `validate_check_reports`, `validate_action_reports` on the place level |
 | Goals, goal reports, subproject reports | yes, phase 2 | `validate_goals`, `validate_goal_reports`, `validate_subproject_reports` on the project |
 | Quantities, taxa and files of a row above | **part of that row** | follows the row |
 | Observations | yes | `validate_observations` on the project; review is independent of assessing and assigning an observation |
@@ -148,7 +148,7 @@ What *accepting recorded data into the dataset* means for **outputs** is a separ
 ## Phases
 
 1. **Core, on places, checks and actions.** Switches with server enforcement; columns, migration and shapes; the triggers (default, transitions, edit and part resets); the form block and filter; the tree count; *Validate all shown*; documents, translations, tests.
-2. **Working efficiently.** The list across places and *next to validate* are implemented. The stale-decision guard, the *To validate* view and explicit enrollment of existing records are implemented. Still ahead: the report tables, goals and goal reports. Open-state icons in ordinary lists were included in the core.
+2. **Working efficiently.** The list across places and *next to validate* are implemented. The stale-decision guard, the *To validate* view, explicit enrollment of existing records and the check and action reports are implemented. Still ahead: goals, goal reports and subproject reports. Open-state icons in ordinary lists were included in the core.
 3. **Downstream ideas, not part of this implementation.** Explicit *validated only* output options for exports, OGC, charts and reports. No automatic exclusion or four-eyes requirement.
 
 Not proposed: **notifications** (the count and the filter are the signal) and **locking** (writers can still edit and delete a validated row; an edit sends it back and a deletion shows in the history. A lock would block offline edits for little gain).

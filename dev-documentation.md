@@ -3164,6 +3164,41 @@ and cannot guarantee that existing decisions survive offline enrollment. The
 unit and browser tests cover scoped enrollment, preserved decisions, cancellation,
 offline replay and same-user races; user guides explain the history cost.
 
+The fifth increment validates place reports. `check_reports` and
+`action_reports` get the four validation columns, and `place_levels` gets
+`validate_check_reports` and `validate_action_reports`. These scopes are whole
+tables only, because reports have no table views. A report's quantities are its
+parts:
+- `record_versions` includes them in the stale guard.
+- A quantity insert, update or delete by someone who cannot validate reopens the
+  report (`reset_parent_validation_after_child_change`).
+
+The validator-only update exception in `12_writePermissionTriggers.sql` and
+`31_rolePolicies.sql` now covers both report tables. Reports use hyphenated
+navigation segments (`check-reports`), so `validationScopes.ts` and
+`validationRecordUrl` translate table names.
+
+The report shapes deliver the new columns, and `place_levels` delivers the two
+switches. A new `action_report_quantities` shape also closes an old gap:
+browsers never synced that table. The stages derive it from the foreign keys.
+The auth server accepts a subset of a shape's columns, so older frontends and
+companions keep syncing after the backend ships. The new frontend needs the
+backend first.
+
+On an existing database, apply `35_rowValidation.sql`,
+`12_writePermissionTriggers.sql`, `31_rolePolicies.sql` and
+`14_applyOperations.sql` in that order, in one transaction (production needs
+separate authorization). The last file also installs the preceding increment's
+enrollment guard if it has not shipped yet. Then release the backend, then the
+frontend. `tests/rowValidation.test.ts` covers enrollment, the
+scope and queue listing, reader-validator decisions, the stale guard and the
+reopening by quantity inserts, edits and deletions for both report tables.
+`e2e/row-validation.spec.ts` keeps a browser regression for both: configuring
+scopes as a reader-validator, enrolling existing reports, marks and scoped
+queues, single and bulk decisions, and a quantity edited on the server syncing
+before a fresh review. The action-report quantity must reach the browser too:
+without its new shape, the stale guard would refuse every such decision.
+
 On an **existing database**, with separate authorization for production,
 apply `35_rowValidation.sql`, `12_writePermissionTriggers.sql` and
 `31_rolePolicies.sql` in that order, in one transaction. Reload the

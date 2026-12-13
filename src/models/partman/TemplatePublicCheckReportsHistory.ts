@@ -17,6 +17,14 @@ export default interface TemplatePublicCheckReportsHistory {
   updated_at: Date;
 
   updated_by: string | null;
+
+  validation_state: string | null;
+
+  validation_comment: string | null;
+
+  validation_by: string | null;
+
+  validation_at: Date | null;
 }
 
 /** Represents the initializer for the table partman.template_public_check_reports_history */
@@ -38,6 +46,14 @@ export interface TemplatePublicCheckReportsHistoryInitializer {
   updated_at: Date;
 
   updated_by?: string | null;
+
+  validation_state?: string | null;
+
+  validation_comment?: string | null;
+
+  validation_by?: string | null;
+
+  validation_at?: Date | null;
 }
 
 /** Represents the mutator for the table partman.template_public_check_reports_history */
@@ -59,4 +75,12 @@ export interface TemplatePublicCheckReportsHistoryMutator {
   updated_at?: Date;
 
   updated_by?: string | null;
+
+  validation_state?: string | null;
+
+  validation_comment?: string | null;
+
+  validation_by?: string | null;
+
+  validation_at?: Date | null;
 }

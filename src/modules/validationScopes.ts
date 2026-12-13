@@ -1,6 +1,12 @@
 export type ValidationScope = {
   id: string
-  table_name: 'places' | 'checks' | 'actions' | 'observations'
+  table_name:
+    | 'places'
+    | 'checks'
+    | 'actions'
+    | 'check_reports'
+    | 'action_reports'
+    | 'observations'
   view_id: string | null
   filter: unknown
   level: 1 | 2
@@ -20,7 +26,7 @@ export const withValidationScopeNavs = <
     if (scope.table_name === 'places') return 'places'
     if (scope.view_id) return `table-views/${scope.view_id}/${scope.table_name}`
     if (scope.table_name === 'observations') return 'observations-not-to-assign'
-    return scope.table_name
+    return scope.table_name.replace('_', '-')
   }
   return [
     ...navs.flatMap<Nav | ScopeNav>((nav) => [
@@ -50,7 +56,9 @@ export const validationScopeCtes = (
     CROSS JOIN LATERAL (VALUES
       ('places', pl.validate_places, true),
       ('checks', pl.validate_checks, pl.checks),
-      ('actions', pl.validate_actions, pl.actions)
+      ('actions', pl.validate_actions, pl.actions),
+      ('check_reports', pl.validate_check_reports, pl.check_reports),
+      ('action_reports', pl.validate_action_reports, pl.action_reports)
     ) k(table_name, enabled, active)
     WHERE pl.level = context.level + CASE WHEN k.table_name = 'places' THEN 1 ELSE 0 END
   ),
@@ -78,7 +86,7 @@ export const validationScopeCtes = (
     FROM context WHERE level = 0 AND validate_observations AND occurrences IS DISTINCT FROM false
   )`
 
-// The callers join the actual row as p/c/a, and its scope record as vr.
+// The callers join the actual row as p/c/a/cr/ar, and its scope record as vr.
 export const validationScopeMatchesSql = (place: string) => `
   scope.table_name = vr.table_name AND (vr.table_name = 'observations' OR (scope.level = p.level
   AND CASE WHEN vr.table_name = 'places'
@@ -88,6 +96,8 @@ export const validationScopeMatchesSql = (place: string) => `
     WHEN 'places' THEN ps_validation.matches_row(p, scope.filter)
     WHEN 'checks' THEN ps_validation.matches_row(c, scope.filter)
     WHEN 'actions' THEN ps_validation.matches_row(a, scope.filter)
+    WHEN 'check_reports' THEN ps_validation.matches_row(cr, scope.filter)
+    WHEN 'action_reports' THEN ps_validation.matches_row(ar, scope.filter)
     ELSE false END))`
 
 // $1 subproject, $2 containing place (null for top-level places), $3 language.
@@ -98,6 +108,10 @@ export const validationScopeNavSql = `
     LEFT JOIN places p ON p.place_id = vr.place_id
     LEFT JOIN checks c ON vr.table_name = 'checks' AND c.check_id = vr.row_id
     LEFT JOIN actions a ON vr.table_name = 'actions' AND a.action_id = vr.row_id
+    LEFT JOIN check_reports cr ON vr.table_name = 'check_reports'
+      AND cr.place_check_report_id = vr.row_id
+    LEFT JOIN action_reports ar ON vr.table_name = 'action_reports'
+      AND ar.place_action_report_id = vr.row_id
     WHERE vr.subproject_id = $1 AND vr.validation_state IN ('to_validate', 'returned')
       AND ${validationScopeMatchesSql('$2')}
   ) AS count FROM validation_scopes scope

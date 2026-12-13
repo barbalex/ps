@@ -99,6 +99,10 @@ export default interface TemplatePublicPlaceLevelsHistory {
   validate_actions: boolean;
 
   validate_table_views: unknown;
+
+  validate_check_reports: boolean;
+
+  validate_action_reports: boolean;
 }
 
 /** Represents the initializer for the table partman.template_public_place_levels_history */
@@ -206,6 +210,12 @@ export interface TemplatePublicPlaceLevelsHistoryInitializer {
 
   /** Default value: '{}'::jsonb */
   validate_table_views?: unknown;
+
+  /** Default value: false */
+  validate_check_reports?: boolean;
+
+  /** Default value: false */
+  validate_action_reports?: boolean;
 }
 
 /** Represents the mutator for the table partman.template_public_place_levels_history */
@@ -309,4 +319,8 @@ export interface TemplatePublicPlaceLevelsHistoryMutator {
   validate_actions?: boolean;
 
   validate_table_views?: unknown;
+
+  validate_check_reports?: boolean;
+
+  validate_action_reports?: boolean;
 }

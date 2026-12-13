@@ -28,17 +28,22 @@ type Level = {
   name: string | null
   checks: boolean | null
   actions: boolean | null
+  check_reports: boolean | null
+  action_reports: boolean | null
   table_views: Record<string, boolean> | null
   validate_table_views: Record<string, boolean>
   validate_places: boolean
   validate_checks: boolean
   validate_actions: boolean
+  validate_check_reports: boolean
+  validate_action_reports: boolean
 }
-type Kind = 'places' | 'checks' | 'actions'
+type Kind = 'places' | 'checks' | 'actions' | 'check_reports' | 'action_reports'
+type ViewKind = 'places' | 'checks' | 'actions'
 
 // Lists what the project uses, as the tree does (usePlaceNavData): the
-// level's own name, checks and actions only where the level has them, the
-// views enabled on the level. A scope that is on stays listed, so it can be
+// level's own name, checks, actions and their reports only where the level
+// has them, the views enabled on the level (reports have none). A scope that is on stays listed, so it can be
 // switched off after its table was.
 export const ValidationSettings = ({
   projectId,
@@ -60,7 +65,7 @@ export const ValidationSettings = ({
   const views = useLiveQuery<{
     id: string
     name: string | null
-    table_name: Kind
+    table_name: ViewKind
     filter: unknown
   }>(
     `SELECT table_view_id AS id, CASE WHEN table_name = 'places'
@@ -184,6 +189,22 @@ export const ValidationSettings = ({
                 defaultMessage: 'Massnahmen',
               }),
               active: !!level.actions,
+            },
+            {
+              kind: 'check_reports',
+              name: formatMessage({
+                id: 'bCSxTz',
+                defaultMessage: 'Kontroll-Berichte',
+              }),
+              active: !!level.check_reports,
+            },
+            {
+              kind: 'action_reports',
+              name: formatMessage({
+                id: 'mARBts',
+                defaultMessage: 'Massnahmen-Berichte',
+              }),
+              active: !!level.action_reports,
             },
           ]
           return (

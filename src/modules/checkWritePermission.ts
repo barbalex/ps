@@ -3,6 +3,7 @@ import {
   configureValidationSql,
   validatePlaceSql,
   validateObservationSql,
+  validationKeys,
   validationSettings,
 } from './validationAccess.ts'
 
@@ -262,7 +263,7 @@ export async function checkWritePermission(
       }
     }
     if (
-      ['places', 'checks', 'actions', 'observations'].includes(table) &&
+      Object.hasOwn(validationKeys, table) &&
       'validation_state' in draft &&
       keys.every((k) => k === 'validation_state' || k === 'validation_comment')
     ) {

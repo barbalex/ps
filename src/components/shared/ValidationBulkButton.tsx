@@ -10,7 +10,10 @@ import {
   addOperationAtom,
   userIdAtom,
 } from '../../store.ts'
-import { validationKeys } from '../../modules/validationAccess.ts'
+import {
+  validationKeys,
+  type PlaceChildValidationTable,
+} from '../../modules/validationAccess.ts'
 import { type ValidationRecordRef } from '../../modules/validationQueue.ts'
 import {
   applyValidationBatch,
@@ -20,7 +23,7 @@ import {
 } from '../../modules/validationBatch.ts'
 
 type Props = {
-  table: 'checks' | 'actions'
+  table: PlaceChildValidationTable
   placeId: string
   shown: string[]
 }
