@@ -262,6 +262,9 @@ CREATE TABLE IF NOT EXISTS projects(
   subproject_reports_in_subproject boolean DEFAULT TRUE,
   goal_reports_in_goal boolean DEFAULT TRUE,
   goals boolean DEFAULT TRUE,
+  validate_goals boolean NOT NULL DEFAULT false,
+  validate_goal_reports boolean NOT NULL DEFAULT false,
+  validate_subproject_reports boolean NOT NULL DEFAULT false,
   occurrences boolean DEFAULT TRUE,
   taxa boolean DEFAULT TRUE,
   charts boolean DEFAULT TRUE,
@@ -1211,6 +1214,10 @@ CREATE TABLE IF NOT EXISTS goals(
   year integer DEFAULT DATE_PART('year', now()::date),
   name text DEFAULT NULL,
   data jsonb DEFAULT NULL,
+  validation_state text DEFAULT NULL CHECK (validation_state IN ('to_validate', 'validated', 'returned')),
+  validation_comment text DEFAULT NULL,
+  validation_by text DEFAULT NULL,
+  validation_at timestamptz DEFAULT NULL,
   label text GENERATED ALWAYS AS (
     CASE 
       WHEN year is null then goal_id::text 
@@ -1238,6 +1245,10 @@ CREATE TABLE IF NOT EXISTS goal_reports(
   goal_id uuid DEFAULT NULL REFERENCES goals(goal_id) ON DELETE CASCADE ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
   year integer DEFAULT DATE_PART('year', now()::date),
   data jsonb DEFAULT NULL,
+  validation_state text DEFAULT NULL CHECK (validation_state IN ('to_validate', 'validated', 'returned')),
+  validation_comment text DEFAULT NULL,
+  validation_by text DEFAULT NULL,
+  validation_at timestamptz DEFAULT NULL,
   label text DEFAULT NULL,
   sys_period tstzrange DEFAULT NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
@@ -1262,6 +1273,10 @@ CREATE TABLE IF NOT EXISTS subproject_reports(
   subproject_report_design_id uuid DEFAULT NULL, -- FK added after subproject_report_designs exists
   year integer DEFAULT DATE_PART('year', now()::date),
   data jsonb DEFAULT NULL,
+  validation_state text DEFAULT NULL CHECK (validation_state IN ('to_validate', 'validated', 'returned')),
+  validation_comment text DEFAULT NULL,
+  validation_by text DEFAULT NULL,
+  validation_at timestamptz DEFAULT NULL,
   label text GENERATED ALWAYS AS (coalesce(year::text, subproject_report_id::text)) STORED,
   sys_period tstzrange DEFAULT NULL,
   created_at timestamptz NOT NULL DEFAULT now(),

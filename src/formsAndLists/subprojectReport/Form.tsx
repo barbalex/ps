@@ -5,6 +5,7 @@ import { useLiveQuery } from '@electric-sql/pglite-react'
 import { TextField } from '../../components/shared/TextField.tsx'
 import { DropdownFieldOptions } from '../../components/shared/DropdownFieldOptions.tsx'
 import { Jsonb } from '../../components/shared/Jsonb/index.tsx'
+import { SubprojectValidationPanel } from '../../components/shared/SubprojectValidationPanel.tsx'
 import { jsonbDataFromRow } from '../../modules/jsonbDataFromRow.ts'
 
 import type SubprojectReports from '../../models/public/SubprojectReports.ts'
@@ -61,6 +62,12 @@ export const SubprojectReportForm = ({
 
   return (
     <>
+      <SubprojectValidationPanel
+        table="subproject_reports"
+        row={row}
+        readOnly={from.includes('/histories/')}
+        onFilterChange={orIndex !== undefined ? onChange : undefined}
+      />
       {designOptions.length > 1 && (
         <DropdownFieldOptions
           label={formatMessage({

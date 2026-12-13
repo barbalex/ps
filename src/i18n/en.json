@@ -1958,6 +1958,7 @@
   "validationLevel": "Level {level}: {name}",
   "validationView": "View: {name}",
   "validationScopeTitle": "{name} to validate",
+  "validationSubprojectReports": "Subproject Reports",
   "validationAutomaticNodes": "Each enabled scope automatically gets a «{name} to validate» node in the tree. Its list includes returned records.",
   "validationClose": "Close",
   "validationEnrollConfirm": "Mark {count} existing records in «{scope}» as «{state}»? Only records without a validation state that you may validate are included. Existing decisions are preserved. Each changed record creates a history entry.",

@@ -59,6 +59,102 @@ const scopedRows = async (
   ).rows
 }
 
+it('scopes goals and reports to their source, including inline reports and returned rows', async () => {
+  const { db, ids } = await createTestDb()
+  try {
+    await db.query(
+      `UPDATE projects SET validate_goals=true, validate_goal_reports=true,
+      validate_subproject_reports=true WHERE project_id=$1`,
+      [ids.project],
+    )
+    const goal = randomUUID()
+    const otherGoal = randomUUID()
+    await db.query(
+      `INSERT INTO goals(goal_id,subproject_id,name) VALUES($1,$3,'B'),($2,$3,'A')`,
+      [goal, otherGoal, ids.subproject],
+    )
+    await db.query(
+      `INSERT INTO goal_reports(goal_id,label) VALUES($1,'B'),($1,'A'),($2,'Other goal')`,
+      [goal, otherGoal],
+    )
+    await db.query(
+      `INSERT INTO subproject_reports(subproject_id,year) VALUES($1,2026),($1,2024)`,
+      [ids.subproject],
+    )
+    await db.exec(
+      "UPDATE goal_reports SET validation_state='returned', validation_comment='Explain' WHERE label='B'",
+    )
+    const root = await db.query<ValidationScope & { count: number }>(
+      validationScopeNavSql,
+      [ids.subproject, null, 'en'],
+    )
+    expect(root.rows.map((r) => [r.id, r.count])).toEqual([
+      ['goals', 2],
+      ['subproject_reports', 2],
+    ])
+    const child = await db.query<ValidationScope & { count: number }>(
+      validationScopeNavSql,
+      [ids.subproject, goal, 'en'],
+    )
+    expect(child.rows.map((r) => [r.id, r.count])).toEqual([
+      ['goal_reports', 2],
+    ])
+    expect(
+      (await db.query(validationScopeNavSql, [ids.subproject, ids.place, 'en']))
+        .rows,
+    ).toHaveLength(0)
+    for (const [table, parent, path] of [
+      ['goals', null, 'goals'],
+      ['subproject_reports', null, 'reports'],
+      ['goal_reports', goal, `goals/${goal}/reports`],
+    ] as const) {
+      const queue = await scopedRows(
+        db,
+        ids.subproject,
+        ids.designer,
+        table,
+        parent,
+      )
+      expect(queue).toHaveLength(2)
+      expect(queue.every((r) => r.can_validate)).toBe(true)
+      const source = await db.query<{ id: string }>(
+        `SELECT ${
+          table === 'goals' ? 'goal_id'
+          : table === 'goal_reports' ? 'goal_report_id'
+          : 'subproject_report_id'
+        } AS id
+         FROM ${table} WHERE ${table === 'goal_reports' ? 'goal_id' : 'subproject_id'}=$1 ORDER BY label`,
+        [parent ?? ids.subproject],
+      )
+      expect(queue.map((r) => r.row_id)).toEqual(source.rows.map((r) => r.id))
+      expect(validationRecordUrl(queue[0])).toBe(
+        `/data/projects/${ids.project}/subprojects/${ids.subproject}/${path}/${queue[0].row_id}`,
+      )
+      expect(
+        withValidationScopeNavs(
+          [{ id: path.split('/').at(-1)! }, { id: 'files' }],
+          [{ id: `validation/${table}`, table_name: table, view_id: null }],
+        ).map((r) => r.id),
+      ).toEqual([path.split('/').at(-1), `validation/${table}`, 'files'])
+    }
+    // A report queue remains offered when reports are displayed inside a goal.
+    expect(
+      (await db.query(validationScopeNavSql, [ids.subproject, goal, 'en']))
+        .rows,
+    ).toHaveLength(1)
+    await db.query(
+      'UPDATE projects SET validate_goal_reports=false WHERE project_id=$1',
+      [ids.project],
+    )
+    expect(
+      (await db.query(validationScopeNavSql, [ids.subproject, goal, 'en']))
+        .rows,
+    ).toHaveLength(0)
+  } finally {
+    await db.close()
+  }
+}, 120_000)
+
 it('orders actions to validate like the ordinary actions list, not by UUID', async () => {
   const { db, ids } = await createTestDb()
   try {

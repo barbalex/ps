@@ -6,6 +6,8 @@ import {
   configureValidationSql,
   validatePlaceSql,
   validateObservationSql,
+  validateSubprojectSql,
+  validateGoalSql,
   type ValidationTable,
 } from './validationAccess.ts'
 
@@ -28,18 +30,31 @@ export const useMayConfigureValidation = (id?: string | null) =>
 export const useMayValidateObservation = (id?: string | null) =>
   useValidationAccess(validateObservationSql, id)
 
+export const useMayValidateSubproject = (id?: string | null) =>
+  useValidationAccess(validateSubprojectSql, id)
+export const useMayValidateGoal = (id?: string | null) =>
+  useValidationAccess(validateGoalSql, id)
+
 export const useMayResubmit = (
   table: ValidationTable,
-  row: { subproject_id?: string | null; place_id?: string | null },
+  row: {
+    subproject_id?: string | null
+    place_id?: string | null
+    goal_id?: string | null
+  },
   returned: boolean,
 ) => {
   // Observation writers can already review; every other writer needs the
   // ordinary write permission for the place or its subproject.
-  const place = table === 'places'
-  const id = place ? row.subproject_id : row.place_id
+  const subproject = ['places', 'goals', 'subproject_reports'].includes(table)
+  const id =
+    subproject ? row.subproject_id
+    : table === 'goal_reports' ? row.goal_id
+    : row.place_id
   return useValidationAccess(
-    place ?
-      'SELECT user_can_write_subproject($1, $2) AS allowed'
+    subproject ? 'SELECT user_can_write_subproject($1, $2) AS allowed'
+    : table === 'goal_reports' ?
+      'SELECT user_can_write_subproject((SELECT subproject_id FROM goals WHERE goal_id=$1), $2) AS allowed'
     : 'SELECT user_can_write_place($1, $2) AS allowed',
     returned && table !== 'observations' && typeof id === 'string' ? id : null,
   )

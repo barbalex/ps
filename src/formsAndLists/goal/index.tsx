@@ -33,7 +33,8 @@ export const Goal = ({ from }: { from: string }) => {
   ) => {
     const { name, value } = getValueFromChange(e, data)
     // only change if value has changed: maybe only focus entered and left
-    if ((row as unknown as Record<string, unknown>)[name] === value) return
+    const previous = row?.[name as keyof Goals]
+    if (previous === value || (previous == null && value === '')) return
 
     try {
       await db.query(`UPDATE goals SET ${name} = $1 WHERE goal_id = $2`, [
@@ -68,9 +69,9 @@ export const Goal = ({ from }: { from: string }) => {
     <div className="form-outer-container">
       <Header autoFocusRef={autoFocusRef} />
       <div className="form-container">
-        {!res ? (
+        {!res ?
           <Loading />
-        ) : row ? (
+        : row ?
           <Form
             onChange={onChange}
             row={row}
@@ -78,9 +79,11 @@ export const Goal = ({ from }: { from: string }) => {
             from={from}
             validations={validations}
           />
-        ) : (
-          <NotFound table="Goal" id={goalId} />
-        )}
+        : <NotFound
+            table="Goal"
+            id={goalId}
+          />
+        }
       </div>
     </div>
   )

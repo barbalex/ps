@@ -23,6 +23,7 @@ const retainedKeys = new Set([
   'validationQueueScope',
   'validationQueuePlace',
   'validationQueuePlace2',
+  'validationQueueGoal',
   'validationQueueState',
   'validationQueueTable',
   'validationQueueText',

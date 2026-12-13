@@ -5,6 +5,9 @@ import {
   validateObservationSql,
   validationKeys,
   validationSettings,
+  projectValidationSettings,
+  validateSubprojectSql,
+  validateGoalSql,
 } from './validationAccess.ts'
 
 type RowData = Record<string, unknown>
@@ -251,7 +254,7 @@ export async function checkWritePermission(
     const keys = Object.keys(draft)
     const settingsKeys: readonly string[] =
       table === 'place_levels' ? validationSettings
-      : table === 'projects' ? ['validate_observations']
+      : table === 'projects' ? projectValidationSettings
       : []
     if (settingsKeys.some((key) => key in draft)) {
       const { rows } = await db.query<{ allowed: boolean }>(
@@ -268,8 +271,19 @@ export async function checkWritePermission(
       keys.every((k) => k === 'validation_state' || k === 'validation_comment')
     ) {
       const { rows } = await db.query<{ allowed: boolean }>(
-        table === 'observations' ? validateObservationSql : validatePlaceSql,
-        [table === 'observations' ? row.observation_id : row.place_id, userId],
+        table === 'observations' ? validateObservationSql
+        : table === 'goal_reports' ? validateGoalSql
+        : table === 'goals' || table === 'subproject_reports' ?
+          validateSubprojectSql
+        : validatePlaceSql,
+        [
+          table === 'observations' ? row.observation_id
+          : table === 'goal_reports' ? row.goal_id
+          : table === 'goals' || table === 'subproject_reports' ?
+            row.subproject_id
+          : row.place_id,
+          userId,
+        ],
       )
       // Writers can also resubmit a returned row under their ordinary role.
       if (

@@ -21,8 +21,20 @@ export const validationScopeTitle = (
             defaultMessage: 'Beobachtungen',
           })
         : scope.table_name === 'places' ?
-          getPlaceFallbackNames(scope.project_type, scope.level, formatMessage)
-            .plural
+          getPlaceFallbackNames(
+            scope.project_type,
+            scope.level === 2 ? 2 : 1,
+            formatMessage,
+          ).plural
+        : scope.table_name === 'goals' ?
+          formatMessage({ id: '3srcwg', defaultMessage: 'Ziele' })
+        : scope.table_name === 'goal_reports' ?
+          formatMessage({ id: 'SmwFfB', defaultMessage: 'Ziel-Berichte' })
+        : scope.table_name === 'subproject_reports' ?
+          formatMessage({
+            id: 'validationSubprojectReports',
+            defaultMessage: 'Teilprojekt-Berichte',
+          })
         : scope.table_name === 'checks' ?
           formatMessage({ id: 'oPMDm+', defaultMessage: 'Kontrollen' })
         : scope.table_name === 'check_reports' ?

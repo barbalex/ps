@@ -38,7 +38,7 @@ export const ValidationQueue = ({
     useValidationQueue(
       subprojectId,
       scope?.validationScope,
-      scope?.placeId2 ?? scope?.placeId,
+      scope?.goalId ?? scope?.placeId2 ?? scope?.placeId,
     )
   const rows = result?.rows ?? []
   const title =
@@ -48,6 +48,15 @@ export const ValidationQueue = ({
       defaultMessage: 'Validierungsliste',
     })
   const tableLabels: Record<ValidationTable, string> = {
+    goals: formatMessage({ id: '3srcwg', defaultMessage: 'Ziele' }),
+    goal_reports: formatMessage({
+      id: 'SmwFfB',
+      defaultMessage: 'Ziel-Berichte',
+    }),
+    subproject_reports: formatMessage({
+      id: 'validationSubprojectReports',
+      defaultMessage: 'Teilprojekt-Berichte',
+    }),
     places: formatMessage({
       id: 'validationQueuePlaces',
       defaultMessage: 'Orte',
@@ -226,6 +235,7 @@ export const ValidationQueue = ({
                       validationQueueScope: scope?.validationScope,
                       validationQueuePlace: scope?.placeId,
                       validationQueuePlace2: scope?.placeId2,
+                      validationQueueGoal: scope?.goalId,
                     })}
                   >
                     <span className={styles.label}>

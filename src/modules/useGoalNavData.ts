@@ -5,6 +5,10 @@ import { useIntl } from 'react-intl'
 
 import { treeOpenNodesSetAtom } from '../store.ts'
 import { buildNavLabel } from './buildNavLabel.ts'
+import { validationMarkSql, type ValidationMark } from './validationAccess.ts'
+import { useSubprojectValidationCounts } from './useSubprojectValidationCounts.ts'
+import { useValidationScopeNavs } from './useValidationScopeNavs.ts'
+import { withValidationScopeNavs } from './validationScopes.ts'
 
 type Props = {
   projectId: string
@@ -15,6 +19,7 @@ type Props = {
 type NavData = {
   id: string
   label: string | null
+  validation_mark?: ValidationMark
   goal_reports_count: number
   goal_reports_in_goal?: boolean | null
 }
@@ -22,6 +27,12 @@ type NavData = {
 export const useGoalNavData = ({ projectId, subprojectId, goalId }: Props) => {
   const [openNodesSet] = useAtom(treeOpenNodesSetAtom)
   const { formatMessage } = useIntl()
+  const validationCounts = useSubprojectValidationCounts(
+    'goal_reports',
+    subprojectId,
+    goalId,
+  )
+  const validationScopes = useValidationScopeNavs(subprojectId, goalId)
 
   const res = useLiveQuery(
     `
@@ -30,6 +41,7 @@ export const useGoalNavData = ({ projectId, subprojectId, goalId }: Props) => {
       SELECT
         g.goal_id AS id,
         g.label,
+        ${validationMarkSql('goals', 'g')} AS validation_mark,
         p.goal_reports_in_goal AS goal_reports_in_goal,
         goal_reports_count.count AS goal_reports_count
       FROM 
@@ -76,6 +88,7 @@ export const useGoalNavData = ({ projectId, subprojectId, goalId }: Props) => {
     urlPath,
     ownUrl,
     label,
+    validation_mark: nav?.validation_mark,
     notFound,
     navs: [
       ...(nav?.goal_reports_in_goal === false ?
@@ -90,6 +103,7 @@ export const useGoalNavData = ({ projectId, subprojectId, goalId }: Props) => {
         [
           {
             id: 'reports',
+            validation_counts: validationCounts,
             label: buildNavLabel({
               loading,
               countFiltered: nav?.goal_reports_count ?? 0,
@@ -104,5 +118,11 @@ export const useGoalNavData = ({ projectId, subprojectId, goalId }: Props) => {
     ],
   }
 
-  return { navData, loading }
+  return {
+    navData: {
+      ...navData,
+      navs: withValidationScopeNavs(navData.navs, validationScopes.navs),
+    },
+    loading,
+  }
 }

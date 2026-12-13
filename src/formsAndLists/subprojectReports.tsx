@@ -6,6 +6,8 @@ import { ListHeader } from '../components/ListHeader.tsx'
 import { Row } from '../components/shared/Row.tsx'
 import { FilterButton } from '../components/shared/FilterButton.tsx'
 import { Loading } from '../components/shared/Loading.tsx'
+import { ValidationRecordsBulkButton } from '../components/shared/ValidationBulkButton.tsx'
+import type { ValidationMark } from '../modules/validationAccess.ts'
 import '../form.css'
 
 export const SubprojectReports = ({ hideHeader = false }) => {
@@ -15,16 +17,31 @@ export const SubprojectReports = ({ hideHeader = false }) => {
   const reportsBaseUrl = `/data/projects/${projectId}/subprojects/${subprojectId}/reports`
 
   const { loading, navData, isFiltered } = useSubprojectReportsNavData({
-    projectId: projectId!,    subprojectId: subprojectId!,  })
+    forceRows: true,
+    projectId: projectId!,
+    subprojectId: subprojectId!,
+  })
   const { navs: navsIn, label, nameSingular } = navData
-  const navs = navsIn as { id: string; label: string | null }[]
+  const navs = navsIn as {
+    id: string
+    label: string | null
+    validation_mark?: ValidationMark
+  }[]
+  const bulk = (
+    <ValidationRecordsBulkButton
+      records={navs.map(({ id }) => ({
+        table_name: 'subproject_reports',
+        row_id: id,
+      }))}
+    />
+  )
 
   const add = async () => {
     const id = await createSubprojectReport({
       projectId: projectId!,
       subprojectId: subprojectId!,
     })
-   if (!id) return
+    if (!id) return
     navigate({ to: `${reportsBaseUrl}/${id}/` })
   }
 
@@ -35,17 +52,24 @@ export const SubprojectReports = ({ hideHeader = false }) => {
           label={label}
           nameSingular={nameSingular}
           addRow={add}
-          menus={<FilterButton isFiltered={isFiltered} />}
+          menus={
+            <>
+              {bulk}
+              <FilterButton isFiltered={isFiltered} />
+            </>
+          }
         />
       )}
+      {hideHeader && bulk}
       <div className="list-container">
         {loading ?
           <Loading />
-        : navs.map(({ id, label }) => (
+        : navs.map(({ id, label, validation_mark }) => (
             <Row
               key={id}
               to={`${reportsBaseUrl}/${id}/`}
               label={label ?? id}
+              validationMark={validation_mark}
             />
           ))
         }

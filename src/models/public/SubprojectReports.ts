@@ -31,6 +31,14 @@ export default interface SubprojectReports {
   updated_at: Date;
 
   updated_by: string | null;
+
+  validation_state: string | null;
+
+  validation_comment: string | null;
+
+  validation_by: string | null;
+
+  validation_at: Date | null;
 }
 
 /**
@@ -64,6 +72,14 @@ export interface SubprojectReportsInitializer {
   updated_at?: Date;
 
   updated_by?: string | null;
+
+  validation_state?: string | null;
+
+  validation_comment?: string | null;
+
+  validation_by?: string | null;
+
+  validation_at?: Date | null;
 }
 
 /**
@@ -91,4 +107,12 @@ export interface SubprojectReportsMutator {
   updated_at?: Date;
 
   updated_by?: string | null;
+
+  validation_state?: string | null;
+
+  validation_comment?: string | null;
+
+  validation_by?: string | null;
+
+  validation_at?: Date | null;
 }

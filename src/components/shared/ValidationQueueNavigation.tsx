@@ -27,16 +27,18 @@ const Navigation = ({
   const [rawScope] = useStringSearchParam('validationQueueScope')
   const [rawPlace] = useStringSearchParam('validationQueuePlace')
   const [rawPlace2] = useStringSearchParam('validationQueuePlace2')
+  const [rawGoal] = useStringSearchParam('validationQueueGoal')
   const scope =
     Object.hasOwn(validationKeys, rawScope) || isUuid(rawScope) ?
       rawScope
     : undefined
   const placeId = isUuid(rawPlace) ? rawPlace : undefined
   const placeId2 = placeId && isUuid(rawPlace2) ? rawPlace2 : undefined
+  const goalId = isUuid(rawGoal) ? rawGoal : undefined
   const { result } = useValidationQueue(
     subprojectId,
     scope,
-    placeId2 ?? placeId,
+    goalId ?? placeId2 ?? placeId,
     current,
   )
   const source = useLiveQuery<{ project_id: string }>(
@@ -59,7 +61,9 @@ const Navigation = ({
               projectId,
               subprojectId,
               scope,
-              `${placeId ? `/places/${placeId}` : ''}${placeId2 ? `/places/${placeId2}` : ''}`,
+              goalId ?
+                `/goals/${goalId}`
+              : `${placeId ? `/places/${placeId}` : ''}${placeId2 ? `/places/${placeId2}` : ''}`,
             ),
           })
         }

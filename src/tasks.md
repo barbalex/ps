@@ -54,6 +54,12 @@ Map templates (map_preferences.*) are server-only and not in the export. Minor.
 ---
 
 normal ordering of dates: down, thus newest above? Would be helpful once only 'last x' are shown
+I guess we should have the ability to design ordering.
+
+Places where this is relevant:
+
+- goals
+- observations (to assess, not to assign, assigned)
 
 ---
 
@@ -66,6 +72,13 @@ normal ordering of dates: down, thus newest above? Would be helpful once only 'l
 DOING:
 
 **Validation**: continue with phase 2
+
+---
+
+'xxx to validate':
+
+1. Some tables/views? can be set to be rendered as subforms in configuration (project, place levels). Their 'xxx to validate' should follow the configuration setting of xxx itself. I saw it for 'Subproject Reports to validate': It appeared in the nav tree but without 'Reports'.
+2. The same name should be used. In this case it is not 'Subproject Reports' but simply 'Reports', thus: 'Reports to validate'
 
 ---
 

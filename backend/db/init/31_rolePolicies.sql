@@ -344,6 +344,8 @@ $$;
 REVOKE EXECUTE ON FUNCTION
   user_can_configure_validation(uuid),
   user_can_validate_place(uuid),
+  user_can_validate_subproject(uuid),
+  user_can_validate_goal(uuid),
   user_can_validate_observation(uuid),
   is_app_admin(),
   jwt_project_user_ids(),
@@ -374,6 +376,8 @@ FROM PUBLIC, web_anon;
 GRANT EXECUTE ON FUNCTION
   user_can_configure_validation(uuid),
   user_can_validate_place(uuid),
+  user_can_validate_subproject(uuid),
+  user_can_validate_goal(uuid),
   user_can_validate_observation(uuid),
   is_app_admin(),
   jwt_project_user_ids(),
@@ -584,6 +588,10 @@ BEGIN
           -- this exception. No additional SELECT, INSERT or DELETE scope.
           CASE WHEN s.table_name IN ('places', 'checks', 'actions', 'check_reports', 'action_reports')
                THEN ' OR (user_reads_place(place_id) AND user_can_validate_place(place_id))'
+               WHEN s.table_name IN ('goals', 'subproject_reports')
+               THEN ' OR (user_reads_subproject(subproject_id) AND user_can_validate_subproject(subproject_id))'
+               WHEN s.table_name = 'goal_reports'
+               THEN ' OR (user_reads_parent(''goals'', goal_id) AND user_can_validate_goal(goal_id))'
                WHEN s.table_name IN ('projects', 'place_levels') THEN ' OR user_can_configure_validation(project_id)'
                WHEN s.table_name = 'observations' THEN format(' OR (%s AND user_can_validate_observation(observation_import_id))', s.read_expr)
                ELSE '' END);

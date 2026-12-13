@@ -1,6 +1,7 @@
 import {
   validateObservationAllowedSql,
   validatePlaceAllowedSql,
+  validateSubprojectAllowedSql,
   validationKeys,
   type ValidationTable,
 } from './validationAccess.ts'
@@ -43,6 +44,7 @@ export type ValidationQueueRow = ValidationRecordRef & {
   can_validate: boolean
   queue_position?: number
   current_position?: number | null
+  goal_id?: string | null
 }
 
 export const validationQueueFilter = (
@@ -58,6 +60,8 @@ export const validationQueueFilter = (
 export const validationQueueAllowedSql = (alias: string, userId: string) =>
   `CASE WHEN ${alias}.table_name = 'observations'
     THEN ${validateObservationAllowedSql(`${alias}.row_id`, userId)}
+    WHEN ${alias}.table_name IN ('goals', 'goal_reports', 'subproject_reports')
+    THEN ${validateSubprojectAllowedSql(`${alias}.subproject_id`, userId)}
     ELSE ${validatePlaceAllowedSql(`${alias}.place_id`, userId)} END`
 
 // $1 subproject, $2 user, $3 language, $4 state, $5 table, $6 text.
@@ -68,17 +72,22 @@ const queueSql = (sourceOrder?: string) => `
       s.project_id, p.parent_id, p.subproject_id AS place_subproject_id,
       ps.project_id AS place_project_id,
       o.not_to_assign,
+      gr.goal_id,
       vr.validation_state,
       CASE vr.table_name WHEN 'places' THEN p.validation_comment
         WHEN 'checks' THEN c.validation_comment WHEN 'actions' THEN a.validation_comment
         WHEN 'check_reports' THEN cr.validation_comment
         WHEN 'action_reports' THEN ar.validation_comment
+        WHEN 'goals' THEN g.validation_comment WHEN 'goal_reports' THEN gr.validation_comment
+        WHEN 'subproject_reports' THEN sr.validation_comment
         ELSE o.validation_comment END AS validation_comment,
       COALESCE(${
         sourceOrder ? 'source.label' : (
           `CASE vr.table_name WHEN 'places' THEN p.label
         WHEN 'checks' THEN c.label WHEN 'actions' THEN a.label
         WHEN 'check_reports' THEN cr.label WHEN 'action_reports' THEN ar.label
+        WHEN 'goals' THEN g.label WHEN 'goal_reports' THEN gr.label
+        WHEN 'subproject_reports' THEN sr.label
         ELSE o.label END`
         )
       }, vr.row_id::text) AS label,
@@ -88,7 +97,7 @@ const queueSql = (sourceOrder?: string) => `
         (SELECT queue_position FROM source_order WHERE source_id = $9::uuid) AS current_position,`
         : ''
       }
-      p.label AS place_label, parent.label AS parent_label,
+      coalesce(p.label, goal_parent.label) AS place_label, parent.label AS parent_label,
       COALESCE(to_jsonb(pl)->>('name_singular_' || $3::text), pl.name_singular_de) AS level_name,
       view_scope.view_id,
       COALESCE(to_jsonb(tv)->>('name_plural_' || $3::text), tv.name_plural_de) AS view_name,
@@ -106,6 +115,10 @@ const queueSql = (sourceOrder?: string) => `
     LEFT JOIN action_reports ar ON vr.table_name = 'action_reports'
       AND ar.place_action_report_id = vr.row_id
     LEFT JOIN observations o ON vr.table_name = 'observations' AND o.observation_id = vr.row_id
+    LEFT JOIN goals g ON vr.table_name = 'goals' AND g.goal_id = vr.row_id
+    LEFT JOIN goal_reports gr ON vr.table_name = 'goal_reports' AND gr.goal_report_id = vr.row_id
+    LEFT JOIN goals goal_parent ON goal_parent.goal_id = gr.goal_id
+    LEFT JOIN subproject_reports sr ON vr.table_name = 'subproject_reports' AND sr.subproject_report_id = vr.row_id
     ${
       sourceOrder ?
         `JOIN validation_scopes scope ON scope.id = $7 AND ${validationScopeMatchesSql('$8')}
@@ -138,7 +151,7 @@ const queueSql = (sourceOrder?: string) => `
 
 export const validationQueueSql = queueSql()
 
-// The queue's six parameters, $7 scope, $8 containing place, $9 current row,
+// The queue's six parameters, $7 scope, $8 containing place or goal, $9 current row,
 // then the parameters returned with this query.
 export const validationScopeQueueQuery = (scope: ValidationScopeOrder) => {
   const table = scope.table_name
@@ -153,7 +166,9 @@ export const validationScopeQueueQuery = (scope: ValidationScopeOrder) => {
         sourceColumns: table === 'places' ? places.sourceColumns : [],
       }
   const where =
-    table === 'places' ?
+    table === 'goals' || table === 'subproject_reports' ? 'subproject_id = $1'
+    : table === 'goal_reports' ? 'goal_id = $8'
+    : table === 'places' ?
       'subproject_id = $1 AND parent_id IS NOT DISTINCT FROM $8::uuid'
     : table === 'observations' ?
       'observation_import_id IN (SELECT observation_import_id FROM observation_imports WHERE subproject_id = $1)'
@@ -176,12 +191,17 @@ export const validationQueueUrl = (
   projectId: string,
   subprojectId: string,
   scope?: string,
-  placePath = '',
+  parentPath = '',
 ) =>
-  `/data/projects/${projectId}/subprojects/${subprojectId}${placePath}/validation${scope ? `/${scope}` : ''}`
+  `/data/projects/${projectId}/subprojects/${subprojectId}${parentPath}/validation${scope ? `/${scope}` : ''}`
 
 export const validationRecordUrl = (row: ValidationQueueRow) => {
   const base = `/data/projects/${row.project_id}/subprojects/${row.subproject_id}`
+  if (row.table_name === 'goals') return `${base}/goals/${row.row_id}`
+  if (row.table_name === 'goal_reports')
+    return `${base}/goals/${row.goal_id}/reports/${row.row_id}`
+  if (row.table_name === 'subproject_reports')
+    return `${base}/reports/${row.row_id}`
   if (row.table_name === 'observations' && !row.place_id) {
     return `${base}/${row.not_to_assign ? 'observations-not-to-assign' : 'observations-to-assess'}/${row.row_id}`
   }

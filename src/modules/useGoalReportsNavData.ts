@@ -6,6 +6,8 @@ import { useIntl } from 'react-intl'
 
 import { buildNavLabel } from './buildNavLabel.ts'
 import { treeOpenNodesSetAtom } from '../store.ts'
+import { validationMarkSql, type ValidationMark } from './validationAccess.ts'
+import { useSubprojectValidationCounts } from './useSubprojectValidationCounts.ts'
 
 type Props = {
   projectId: string
@@ -16,6 +18,7 @@ type Props = {
 type NavData = {
   id: string
   label: string
+  validation_mark?: ValidationMark
 }[]
 
 export const useGoalReportsNavData = ({
@@ -26,12 +29,17 @@ export const useGoalReportsNavData = ({
   const [openNodesSet] = useAtom(treeOpenNodesSetAtom)
   const location = useLocation()
   const { formatMessage } = useIntl()
+  const validationCounts = useSubprojectValidationCounts(
+    'goal_reports',
+    subprojectId,
+    goalId,
+  )
 
   const res = useLiveQuery<NavData[number]>(
     `
       SELECT 
         goal_report_id AS id, 
-        label 
+        label, ${validationMarkSql('goal_reports')} AS validation_mark
       FROM goal_reports 
       WHERE goal_id = $1 
       ORDER BY label`,
@@ -80,6 +88,7 @@ export const useGoalReportsNavData = ({
       defaultMessage: 'Ziel-Bericht',
     }),
     navs,
+    validation_counts: validationCounts,
   }
 
   return { loading, navData }

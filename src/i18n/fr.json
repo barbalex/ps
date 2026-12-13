@@ -1958,6 +1958,7 @@
   "validationLevel": "Niveau {level}: {name}",
   "validationView": "Vue: {name}",
   "validationScopeTitle": "{name} à valider",
+  "validationSubprojectReports": "Rapports de sous-projet",
   "validationAutomaticNodes": "Chaque périmètre activé reçoit automatiquement un nœud «{name} à valider» dans l’arbre. Sa liste inclut les fiches renvoyées.",
   "validationClose": "Fermer",
   "validationEnrollConfirm": "Marquer {count} enregistrements existants dans «{scope}» comme «{state}»? Seuls les enregistrements sans état de validation que tu peux valider sont inclus. Les décisions existantes sont conservées. Chaque enregistrement modifié crée une entrée dans l’historique.",

@@ -1962,6 +1962,7 @@
   "validationLevel": "Livello {level}: {name}",
   "validationView": "Vista: {name}",
   "validationScopeTitle": "{name} da validare",
+  "validationSubprojectReports": "Rapporti di sottoprogetto",
   "validationAutomaticNodes": "Ogni ambito attivato riceve automaticamente un nodo «{name} da validare» nell’albero. La lista include i dati restituiti.",
   "validationClose": "Chiudi",
   "validationEnrollConfirm": "Contrassegnare {count} record esistenti in «{scope}» come «{state}»? Sono inclusi solo i record senza stato di validazione che puoi validare. Le decisioni esistenti vengono conservate. Ogni record modificato crea una voce nella cronologia.",

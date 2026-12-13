@@ -6,6 +6,7 @@ import { useIntl } from 'react-intl'
 
 import { getValueFromChange } from '../../modules/getValueFromChange.ts'
 import { Jsonb } from '../../components/shared/Jsonb/index.tsx'
+import { SubprojectValidationPanel } from '../../components/shared/SubprojectValidationPanel.tsx'
 import { TextField } from '../../components/shared/TextField.tsx'
 import { Header } from './Header.tsx'
 import { Loading } from '../../components/shared/Loading.tsx'
@@ -42,10 +43,10 @@ export const GoalReport = ({ from }: { from: string }) => {
     if ((row as unknown as Record<string, unknown>)[name] === value) return
 
     try {
-      await db.query(`UPDATE goal_reports SET ${name} = $1 WHERE goal_report_id = $2`, [
-        value,
-        goalReportId,
-      ])
+      await db.query(
+        `UPDATE goal_reports SET ${name} = $1 WHERE goal_report_id = $2`,
+        [value, goalReportId],
+      )
     } catch (error) {
       setValidations((prev) => ({
         ...prev,
@@ -73,13 +74,25 @@ export const GoalReport = ({ from }: { from: string }) => {
   if (!res) return <Loading />
 
   if (!row) {
-    return <NotFound table="Goal Report" id={goalReportId} />
+    return (
+      <NotFound
+        table="Goal Report"
+        id={goalReportId}
+      />
+    )
   }
 
   return (
     <div className="form-outer-container">
-      <Header autoFocusRef={autoFocusRef} from={from} />
+      <Header
+        autoFocusRef={autoFocusRef}
+        from={from}
+      />
       <div className="form-container">
+        <SubprojectValidationPanel
+          table="goal_reports"
+          row={row}
+        />
         <TextField
           label={formatMessage({ id: 'bB4FgH', defaultMessage: 'Jahr' })}
           name="year"

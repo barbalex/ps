@@ -12,6 +12,12 @@ Validation can ensure data quality meets expectations. It is a marker, not a gat
 
 Switching validation on does not send existing records for review. New matching records start **To validate**; an edit that brings a record into a selected view can also mark it. Switching validation off hides the marker and filter without erasing past decisions.
 
+### Goals and subproject reports
+
+**Goals**, **Goal Reports** and **Subproject Reports** have separate project-wide switches, off by default, with the same enrollment options for existing records. The ordinary subproject permissions determine who may review them. A goal and each of its reports are reviewed independently: changing a report does not reopen the goal. Validation reviews the stored record, not a frozen copy of a generated report or its underlying source data.
+
+Their forms, list icons and **Validate all shown** work like those of checks and actions. **Goals to validate** and **Subproject Reports to validate** appear under the subproject; **Goal Reports to validate** appears under each goal, even when reports are displayed inside its form. These lists include returned records, follow their source list's order and support next/back navigation. All three types also appear in the subproject's **Validation queue**.
+
 ### Include existing records
 
 In **Configure validation**, each enabled table/level and the observations switch show how many existing records have no validation state and you may validate. Choose **Submit for validation** to review them later, or **Mark as validated** if you trust the existing data. Confirm the count and scope before anything changes. Only matching records currently on this device are included, once even if several selected views overlap. Existing pending, validated and returned records are left untouched.

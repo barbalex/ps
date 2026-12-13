@@ -7,6 +7,35 @@ ALTER TABLE IF EXISTS project_users_history ADD COLUMN IF NOT EXISTS is_validato
 ALTER TABLE projects ADD COLUMN IF NOT EXISTS validate_observations boolean NOT NULL DEFAULT false;
 ALTER TABLE IF EXISTS projects_history ADD COLUMN IF NOT EXISTS validate_observations boolean NOT NULL DEFAULT false;
 
+DO $$
+DECLARE
+  t text;
+  relation regclass;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['projects', 'projects_history', 'partman.template_public_projects_history'] LOOP
+    relation := to_regclass(t);
+    IF relation IS NOT NULL THEN
+      EXECUTE format('ALTER TABLE %s
+        ADD COLUMN IF NOT EXISTS validate_goals boolean NOT NULL DEFAULT false,
+        ADD COLUMN IF NOT EXISTS validate_goal_reports boolean NOT NULL DEFAULT false,
+        ADD COLUMN IF NOT EXISTS validate_subproject_reports boolean NOT NULL DEFAULT false', relation);
+    END IF;
+  END LOOP;
+  FOREACH t IN ARRAY ARRAY['goals', 'goal_reports', 'subproject_reports'] LOOP
+    FOREACH relation IN ARRAY ARRAY[to_regclass(t), to_regclass(t || '_history'),
+      to_regclass('partman.template_public_' || t || '_history')] LOOP
+      IF relation IS NOT NULL THEN
+        EXECUTE format('ALTER TABLE %s
+          ADD COLUMN IF NOT EXISTS validation_state text,
+          ADD COLUMN IF NOT EXISTS validation_comment text,
+          ADD COLUMN IF NOT EXISTS validation_by text,
+          ADD COLUMN IF NOT EXISTS validation_at timestamptz', relation);
+      END IF;
+    END LOOP;
+  END LOOP;
+END
+$$;
+
 ALTER TABLE place_levels
   ADD COLUMN IF NOT EXISTS validate_table_views jsonb NOT NULL DEFAULT '{}',
   ADD COLUMN IF NOT EXISTS validate_places boolean NOT NULL DEFAULT FALSE,
@@ -122,7 +151,8 @@ DO $$
 DECLARE
   v_table text;
 BEGIN
-  FOREACH v_table IN ARRAY ARRAY['places', 'checks', 'actions', 'check_reports', 'action_reports', 'observations']
+  FOREACH v_table IN ARRAY ARRAY['places', 'checks', 'actions', 'check_reports', 'action_reports', 'observations',
+    'goals', 'goal_reports', 'subproject_reports']
   LOOP
     IF NOT EXISTS (
       SELECT 1
@@ -152,6 +182,12 @@ CREATE INDEX IF NOT EXISTS action_reports_to_validate_place_idx
   ON action_reports (place_id) WHERE validation_state = 'to_validate';
 CREATE INDEX IF NOT EXISTS observations_to_validate_import_idx
   ON observations (observation_import_id) WHERE validation_state = 'to_validate';
+CREATE INDEX IF NOT EXISTS goals_to_validate_subproject_idx
+  ON goals (subproject_id) WHERE validation_state = 'to_validate';
+CREATE INDEX IF NOT EXISTS goal_reports_to_validate_goal_idx
+  ON goal_reports (goal_id) WHERE validation_state = 'to_validate';
+CREATE INDEX IF NOT EXISTS subproject_reports_to_validate_subproject_idx
+  ON subproject_reports (subproject_id) WHERE validation_state = 'to_validate';
 
 COMMENT ON COLUMN places.validation_state IS 'NULL when validation is off; otherwise to_validate, validated or returned.';
 COMMENT ON COLUMN places.validation_comment IS 'Comment from the most recent validation decision.';
@@ -188,7 +224,13 @@ CREATE OR REPLACE VIEW ps_validation.scopes WITH (security_invoker = true) AS
   FROM place_levels pl JOIN table_views tv USING (project_id)
   WHERE pl.table_views -> tv.table_view_id::text = 'true'::jsonb
     AND pl.validate_table_views -> tv.table_view_id::text = 'true'::jsonb
-    AND tv.table_name IN ('places', 'checks', 'actions');
+    AND tv.table_name IN ('places', 'checks', 'actions')
+  UNION ALL
+  SELECT pr.project_id, 0, k.table_name, NULL::uuid, NULL::jsonb
+  FROM projects pr CROSS JOIN LATERAL (VALUES
+    ('goals', pr.validate_goals), ('goal_reports', pr.validate_goal_reports),
+    ('subproject_reports', pr.validate_subproject_reports)
+  ) k(table_name, enabled) WHERE k.enabled;
 
 -- Interpret the existing table-view filter as data, never as executable SQL.
 -- tests/rowValidation.test.ts checks parity with rowFilterSql.mjs. Only
@@ -263,7 +305,20 @@ CREATE OR REPLACE VIEW ps_validation.records WITH (security_invoker = true) AS
   SELECT 'observations', o.observation_id, o.place_id, oi.subproject_id, o.validation_state
   FROM observations o JOIN observation_imports oi USING (observation_import_id)
   JOIN subprojects s USING (subproject_id) JOIN projects pr USING (project_id)
-  WHERE pr.validate_observations;
+  WHERE pr.validate_observations
+  UNION ALL
+  SELECT 'goals', g.goal_id, NULL::uuid, g.subproject_id, g.validation_state
+  FROM goals g JOIN subprojects s USING (subproject_id) JOIN projects pr USING (project_id)
+  WHERE pr.validate_goals
+  UNION ALL
+  SELECT 'goal_reports', r.goal_report_id, NULL::uuid, g.subproject_id, r.validation_state
+  FROM goal_reports r JOIN goals g USING (goal_id)
+  JOIN subprojects s USING (subproject_id) JOIN projects pr USING (project_id)
+  WHERE pr.validate_goal_reports
+  UNION ALL
+  SELECT 'subproject_reports', r.subproject_report_id, NULL::uuid, r.subproject_id, r.validation_state
+  FROM subproject_reports r JOIN subprojects s USING (subproject_id) JOIN projects pr USING (project_id)
+  WHERE pr.validate_subproject_reports;
 
 -- What a validator reviews: the record and the parts its form shows (taxa,
 -- quantities, files; a place's own files only, as filesScopeWhere.ts reads
@@ -319,6 +374,15 @@ LANGUAGE sql STABLE AS $$
   UNION ALL
   SELECT o.observation_id, o.updated_at, o.updated_by, o.validation_by, o.validation_at
   FROM observations o WHERE p_table = 'observations' AND o.observation_id = p_id
+  UNION ALL
+  SELECT g.goal_id, g.updated_at, g.updated_by, g.validation_by, g.validation_at
+  FROM goals g WHERE p_table = 'goals' AND g.goal_id = p_id
+  UNION ALL
+  SELECT r.goal_report_id, r.updated_at, r.updated_by, r.validation_by, r.validation_at
+  FROM goal_reports r WHERE p_table = 'goal_reports' AND r.goal_report_id = p_id
+  UNION ALL
+  SELECT r.subproject_report_id, r.updated_at, r.updated_by, r.validation_by, r.validation_at
+  FROM subproject_reports r WHERE p_table = 'subproject_reports' AND r.subproject_report_id = p_id
 $$;
 
 -- p_base maps row ids to the updated_at the validator saw. Changed means
@@ -353,6 +417,7 @@ DECLARE
   v_new_without_geometry record;
   v_old_without_geometry record;
   v_place_id uuid;
+  v_subproject_id uuid;
   v_project_id uuid;
   v_level integer;
   v_enabled boolean := false;
@@ -368,6 +433,8 @@ DECLARE
     WHEN 'actions' THEN 'action_id' WHEN 'observations' THEN 'observation_id'
     WHEN 'check_reports' THEN 'place_check_report_id'
     WHEN 'action_reports' THEN 'place_action_report_id'
+    WHEN 'goals' THEN 'goal_id' WHEN 'goal_reports' THEN 'goal_report_id'
+    WHEN 'subproject_reports' THEN 'subproject_report_id'
     ELSE 'place_id' END;
 BEGIN
   IF COALESCE(NULLIF(current_setting('electric.syncing', true), ''), 'false')::boolean THEN
@@ -378,6 +445,14 @@ BEGIN
     SELECT pr.validate_observations INTO v_enabled FROM observation_imports oi
     JOIN subprojects s USING (subproject_id) JOIN projects pr USING (project_id)
     WHERE oi.observation_import_id = NEW.observation_import_id;
+  ELSIF TG_TABLE_NAME IN ('goals', 'goal_reports', 'subproject_reports') THEN
+    IF TG_TABLE_NAME = 'goal_reports' THEN
+      SELECT subproject_id INTO v_subproject_id FROM goals WHERE goal_id = NEW.goal_id;
+    ELSE
+      v_subproject_id := NEW.subproject_id;
+    END IF;
+    SELECT project_id INTO v_project_id FROM subprojects WHERE subproject_id = v_subproject_id;
+    v_level := 0;
   ELSIF TG_TABLE_NAME = 'places' THEN
     v_place_id := NEW.place_id;
     SELECT s.project_id, NEW.level
@@ -413,14 +488,16 @@ BEGIN
   IF v_user_id IS NOT NULL THEN
     IF TG_TABLE_NAME = 'observations' THEN
       v_can_validate := user_can_validate_observation(NEW.observation_import_id);
+    ELSIF TG_TABLE_NAME IN ('goals', 'goal_reports', 'subproject_reports') THEN
+      v_can_validate := user_can_validate_subproject(v_subproject_id);
     ELSE
       v_can_validate := user_can_validate_place(v_place_id);
     END IF;
   END IF;
 
-  -- Reports have no geometry. The other tables leave it out of the JSON:
+  -- Goals and reports have no geometry. The other tables leave it out of the JSON:
   -- converting a large polygon is costly, and it is compared directly.
-  IF TG_TABLE_NAME IN ('check_reports', 'action_reports') THEN
+  IF TG_TABLE_NAME IN ('check_reports', 'action_reports', 'goals', 'goal_reports', 'subproject_reports') THEN
     v_row := to_jsonb(NEW);
     v_old := to_jsonb(OLD);
   ELSE
@@ -465,7 +542,8 @@ BEGIN
       'created_at', 'updated_at', 'updated_by', 'sys_period', 'label', 'bbox',
       'search_text'
     ])
-    OR v_geometry_changed;
+    OR v_geometry_changed
+    OR (TG_TABLE_NAME = 'goal_reports' AND v_row->'label' IS DISTINCT FROM v_old->'label');
 
   v_is_resubmission :=
     v_user_id IS NOT NULL
@@ -681,6 +759,21 @@ EXECUTE FUNCTION apply_row_validation();
 
 CREATE OR REPLACE TRIGGER apply_row_validation_trigger
 BEFORE INSERT OR UPDATE ON action_reports
+FOR EACH ROW WHEN (pg_trigger_depth() < 1)
+EXECUTE FUNCTION apply_row_validation();
+
+CREATE OR REPLACE TRIGGER apply_row_validation_trigger
+BEFORE INSERT OR UPDATE ON goals
+FOR EACH ROW WHEN (pg_trigger_depth() < 1)
+EXECUTE FUNCTION apply_row_validation();
+
+CREATE OR REPLACE TRIGGER apply_row_validation_trigger
+BEFORE INSERT OR UPDATE ON goal_reports
+FOR EACH ROW WHEN (pg_trigger_depth() < 1)
+EXECUTE FUNCTION apply_row_validation();
+
+CREATE OR REPLACE TRIGGER apply_row_validation_trigger
+BEFORE INSERT OR UPDATE ON subproject_reports
 FOR EACH ROW WHEN (pg_trigger_depth() < 1)
 EXECUTE FUNCTION apply_row_validation();
 

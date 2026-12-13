@@ -100,6 +100,24 @@ SET search_path = public, pg_temp AS $$
   )
 $$;
 
+CREATE OR REPLACE FUNCTION user_can_validate_subproject(p_subproject_id uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = public, pg_temp AS $$
+  SELECT user_can_manage_subproject_roles(p_subproject_id, get_jwt_user_id()) OR EXISTS (
+    SELECT FROM subprojects s JOIN project_users pu USING (project_id)
+    JOIN project_roles pr USING (project_id, project_user_id)
+    JOIN subproject_roles sr USING (subproject_id, project_user_id)
+    WHERE s.subproject_id = p_subproject_id AND pu.is_validator
+      AND pu.project_user_id IN (SELECT project_user_id FROM user_project_user_ids(get_jwt_user_id()))
+  )
+$$;
+
+CREATE OR REPLACE FUNCTION user_can_validate_goal(p_goal_id uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = public, pg_temp AS $$
+  SELECT user_can_validate_subproject((SELECT subproject_id FROM goals WHERE goal_id = p_goal_id))
+$$;
+
 CREATE OR REPLACE FUNCTION user_can_validate_place(p_place_id uuid)
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path = public, pg_temp AS $$
@@ -137,6 +155,9 @@ DECLARE
 BEGIN
   IF p_table = 'projects' THEN
     expected.validate_observations := p_new.validate_observations;
+    expected.validate_goals := p_new.validate_goals;
+    expected.validate_goal_reports := p_new.validate_goal_reports;
+    expected.validate_subproject_reports := p_new.validate_subproject_reports;
   ELSIF p_table = 'place_levels' THEN
     expected.validate_places := p_new.validate_places;
     expected.validate_checks := p_new.validate_checks;
@@ -152,7 +173,7 @@ BEGIN
   END IF;
   -- The generated label is not available yet in a BEFORE trigger. On
   -- places the label is not generated and must be compared like other data.
-  IF p_table IN ('place_levels', 'checks', 'actions', 'check_reports', 'action_reports') THEN expected.label := p_new.label; END IF;
+  IF p_table IN ('place_levels', 'checks', 'actions', 'check_reports', 'action_reports', 'goals', 'subproject_reports') THEN expected.label := p_new.label; END IF;
   expected.updated_at := p_new.updated_at;
   expected.updated_by := p_new.updated_by;
   RETURN expected IS NOT DISTINCT FROM p_new;
@@ -221,9 +242,12 @@ BEGIN
     RAISE EXCEPTION 'Insufficient permissions: designer or owner role required to change the project area'
       USING ERRCODE = '42501';
   END IF;
-  IF TG_OP = 'UPDATE' AND NEW.validate_observations IS DISTINCT FROM OLD.validate_observations
+  IF TG_OP = 'UPDATE' AND
+     (NEW.validate_observations, NEW.validate_goals, NEW.validate_goal_reports, NEW.validate_subproject_reports)
+       IS DISTINCT FROM
+     (OLD.validate_observations, OLD.validate_goals, OLD.validate_goal_reports, OLD.validate_subproject_reports)
      AND NOT user_can_configure_validation(OLD.project_id) THEN
-    RAISE EXCEPTION 'Insufficient permissions to configure observation validation' USING ERRCODE = '42501';
+    RAISE EXCEPTION 'Insufficient permissions to configure validation' USING ERRCODE = '42501';
   END IF;
 
   RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
@@ -341,6 +365,7 @@ SET search_path = public, pg_temp AS $$
 DECLARE
   v_user_id       uuid;
   v_subproject_id uuid;
+  v_old_subproject_id uuid;
 BEGIN
   IF is_electric_sync() THEN
     RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
@@ -353,7 +378,31 @@ BEGIN
             HINT = 'A valid session is required to modify data';
   END IF;
 
-  v_subproject_id := CASE WHEN TG_OP = 'DELETE' THEN OLD.subproject_id ELSE NEW.subproject_id END;
+  IF TG_TABLE_NAME = 'goal_reports' THEN
+    SELECT subproject_id INTO v_subproject_id FROM goals
+    WHERE goal_id = CASE WHEN TG_OP = 'DELETE' THEN OLD.goal_id ELSE NEW.goal_id END;
+  ELSE
+    v_subproject_id := CASE WHEN TG_OP = 'DELETE' THEN OLD.subproject_id ELSE NEW.subproject_id END;
+  END IF;
+
+  IF TG_OP <> 'INSERT' AND TG_TABLE_NAME IN ('goals', 'goal_reports', 'subproject_reports') THEN
+    IF TG_TABLE_NAME = 'goal_reports' THEN
+      SELECT subproject_id INTO v_old_subproject_id FROM goals WHERE goal_id = OLD.goal_id;
+    ELSE
+      v_old_subproject_id := OLD.subproject_id;
+    END IF;
+    IF NOT user_can_write_subproject(v_old_subproject_id, v_user_id) THEN
+      IF TG_OP = 'UPDATE' AND user_can_validate_subproject(v_old_subproject_id) THEN
+        IF validation_only_update(OLD, NEW, TG_TABLE_NAME) THEN
+          NEW.updated_by := OLD.updated_by;
+          NEW.updated_at := OLD.updated_at;
+          RETURN NEW;
+        END IF;
+      END IF;
+      RAISE EXCEPTION 'Insufficient permissions: writer or higher role required on the source subproject'
+        USING ERRCODE = '42501';
+    END IF;
+  END IF;
 
   IF v_subproject_id IS NOT NULL AND NOT user_can_write_subproject(v_subproject_id, v_user_id) THEN
     RAISE EXCEPTION 'Insufficient permissions: writer or higher role required on this subproject'
@@ -889,7 +938,13 @@ FOR EACH ROW
 WHEN (pg_trigger_depth() < 1)
 EXECUTE FUNCTION enforce_project_roles_write();
 
--- subproject-level tables (direct subproject_id FK)
+-- subproject-level tables (goal reports reach the subproject through their goal)
+CREATE OR REPLACE TRIGGER enforce_subproject_write_trigger
+BEFORE INSERT OR UPDATE OR DELETE ON goal_reports
+FOR EACH ROW
+WHEN (pg_trigger_depth() < 1)
+EXECUTE FUNCTION enforce_subproject_write();
+
 CREATE OR REPLACE TRIGGER enforce_subproject_write_trigger
 BEFORE INSERT OR UPDATE OR DELETE ON goals
 FOR EACH ROW
