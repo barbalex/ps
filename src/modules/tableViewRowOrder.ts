@@ -5,9 +5,17 @@ import { tableViewLabel } from './tableViewLabel.ts'
 
 type View = { label_recipe?: unknown; label_by?: unknown; order_by?: unknown }
 
-const tableViewRowOrder = (table: 'checks' | 'actions', view?: View) => {
-  const label = tableViewLabel(table, view)
-  const order = compileRowOrder(table, view?.order_by, label.params.length + 1)
+export const tableViewRowOrder = (
+  table: 'checks' | 'actions',
+  view?: View,
+  firstParam = 1,
+) => {
+  const label = tableViewLabel(table, view, firstParam)
+  const order = compileRowOrder(
+    table,
+    view?.order_by,
+    firstParam + label.params.length,
+  )
   return {
     label: label.sql,
     orderBy: order.sql,

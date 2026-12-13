@@ -627,6 +627,50 @@ test('appoint a reader, choose a view, and review matching checks and unassigned
         `SELECT validation_state FROM checks WHERE check_id='${returnedCheck}'`,
       ),
     ).toBe('returned')
+
+    await configure.getByRole('button', { name: 'Close' }).click()
+    const actionIds = [randomUUID(), randomUUID(), randomUUID()].sort()
+    psql(`SELECT set_config('request.jwt.claims','{"user_id":"${designer}"}',false);
+      UPDATE place_levels SET actions=true,validate_actions=true WHERE place_level_id='${placeLevelId}';
+      INSERT INTO actions(action_id,place_id,date) VALUES
+        ('${actionIds[0]}','${placeId}','2026-01-01'),
+        ('${actionIds[1]}','${placeId}','2024-01-01'),
+        ('${actionIds[2]}','${placeId}','2025-01-01');
+      UPDATE actions SET validation_state='returned',validation_comment='Check this action'
+        WHERE action_id='${actionIds[1]}';`)
+    const actionsUrl = `${subproject}/places/${placeId}/actions`
+    await page.goto(`${actionsUrl}?panes=data`)
+    const sourceLabels = page.locator('.list-container .row [class*="label"]')
+    await expect(sourceLabels).toHaveText([
+      '2024.01.01',
+      '2025.01.01',
+      '2026.01.01',
+    ])
+    const sourceOrder = await sourceLabels.allTextContents()
+    await page.goto(
+      `${subproject}/places/${placeId}/validation/actions?panes=data`,
+    )
+    const actionQueue = page.getByRole('list', {
+      name: 'Actions to validate',
+      exact: true,
+    })
+    await expect(actionQueue.getByRole('link')).toHaveCount(3)
+    const reviewLabels = actionQueue.locator('[class*="label"] [title]')
+    await expect(reviewLabels).toHaveText(sourceOrder)
+    await actionQueue.getByRole('link').nth(1).click()
+    await page.getByRole('button', { name: 'Validate', exact: true }).click()
+    await expect
+      .poll(() =>
+        psql(
+          `SELECT validation_state FROM actions WHERE action_id='${actionIds[2]}'`,
+        ),
+      )
+      .toBe('validated')
+    await page.getByRole('button', { name: 'Next record to validate' }).click()
+    await expect(page).toHaveURL(new RegExp(`/actions/${actionIds[0]}`))
+    await page.getByRole('button', { name: 'Back to validation queue' }).click()
+    await expect(actionQueue.getByRole('link')).toHaveCount(2)
+    await expect(reviewLabels).toHaveText([sourceOrder[0], sourceOrder[2]])
   } finally {
     await context.close()
   }

@@ -7,7 +7,10 @@ import {
 import {
   validationScopeCtes,
   validationScopeMatchesSql,
+  type ValidationScopeOrder,
 } from './validationScopes.ts'
+import { placeRowOrder } from './rowOrder.ts'
+import { tableViewRowOrder } from './tableViewRowOrder.ts'
 
 export type ValidationQueueState = 'open' | 'to_validate' | 'returned'
 export type ValidationQueueFilter = {
@@ -38,6 +41,8 @@ export type ValidationQueueRow = ValidationRecordRef & {
   view_id: string | null
   view_name: string | null
   can_validate: boolean
+  queue_position?: number
+  current_position?: number | null
 }
 
 export const validationQueueFilter = (
@@ -57,8 +62,8 @@ export const validationQueueAllowedSql = (alias: string, userId: string) =>
 
 // $1 subproject, $2 user, $3 language, $4 state, $5 table, $6 text.
 // The shared scope view keeps overlapping table views to one record.
-const queueSql = (scoped: boolean) => `
-  WITH ${scoped ? `${validationScopeCtes('$1', '$8', '$3')},` : ''} queue AS (
+const queueSql = (sourceOrder?: string) => `
+  WITH ${sourceOrder ? `${validationScopeCtes('$1', '$8', '$3')}, ${sourceOrder},` : ''} queue AS (
     SELECT vr.table_name, vr.row_id, vr.subproject_id, vr.place_id,
       s.project_id, p.parent_id, p.subproject_id AS place_subproject_id,
       ps.project_id AS place_project_id,
@@ -67,8 +72,18 @@ const queueSql = (scoped: boolean) => `
       CASE vr.table_name WHEN 'places' THEN p.validation_comment
         WHEN 'checks' THEN c.validation_comment WHEN 'actions' THEN a.validation_comment
         ELSE o.validation_comment END AS validation_comment,
-      COALESCE(CASE vr.table_name WHEN 'places' THEN p.label
-        WHEN 'checks' THEN c.label WHEN 'actions' THEN a.label ELSE o.label END, vr.row_id::text) AS label,
+      COALESCE(${
+        sourceOrder ? 'source.label' : (
+          `CASE vr.table_name WHEN 'places' THEN p.label
+        WHEN 'checks' THEN c.label WHEN 'actions' THEN a.label ELSE o.label END`
+        )
+      }, vr.row_id::text) AS label,
+      ${
+        sourceOrder ?
+          `source.queue_position,
+        (SELECT queue_position FROM source_order WHERE source_id = $9::uuid) AS current_position,`
+        : ''
+      }
       p.label AS place_label, parent.label AS parent_label,
       COALESCE(to_jsonb(pl)->>('name_singular_' || $3::text), pl.name_singular_de) AS level_name,
       view_scope.view_id,
@@ -83,10 +98,15 @@ const queueSql = (scoped: boolean) => `
     LEFT JOIN checks c ON vr.table_name = 'checks' AND c.check_id = vr.row_id
     LEFT JOIN actions a ON vr.table_name = 'actions' AND a.action_id = vr.row_id
     LEFT JOIN observations o ON vr.table_name = 'observations' AND o.observation_id = vr.row_id
-    ${scoped ? `JOIN validation_scopes scope ON scope.id = $7 AND ${validationScopeMatchesSql('$8')}` : ''}
+    ${
+      sourceOrder ?
+        `JOIN validation_scopes scope ON scope.id = $7 AND ${validationScopeMatchesSql('$8')}
+      JOIN source_order source ON source.source_id = vr.row_id`
+      : ''
+    }
     LEFT JOIN LATERAL (
       ${
-        scoped ?
+        sourceOrder ?
           'SELECT scope.view_id'
         : `SELECT sc.view_id FROM ps_validation.scopes sc
       WHERE sc.project_id = s.project_id AND sc.level = p.level AND sc.table_name = vr.table_name
@@ -104,11 +124,43 @@ const queueSql = (scoped: boolean) => `
   )
   SELECT * FROM queue
   WHERE $6 = '' OR strpos(lower(concat_ws(' ', label, place_label, parent_label, level_name, view_name)), lower($6)) > 0
-  ORDER BY table_name, row_id`
+  ORDER BY ${sourceOrder ? 'queue_position' : 'table_name, row_id'}`
 
-export const validationQueueSql = queueSql(false)
-// The queue's six parameters, then $7 scope id and $8 containing place.
-export const validationScopeQueueSql = queueSql(true)
+export const validationQueueSql = queueSql()
+
+// The queue's six parameters, $7 scope, $8 containing place, $9 current row,
+// then the parameters returned with this query.
+export const validationScopeQueueQuery = (scope: ValidationScopeOrder) => {
+  const table = scope.table_name
+  const places = placeRowOrder(scope.place_order_by, scope.places_order_by, 10)
+  const order =
+    scope.view_id && (table === 'checks' || table === 'actions') ?
+      tableViewRowOrder(table, scope, 10)
+    : {
+        label: `${table}.label`,
+        orderBy: table === 'places' ? places.sql : 'label',
+        params: table === 'places' ? places.params : [],
+        sourceColumns: table === 'places' ? places.sourceColumns : [],
+      }
+  const where =
+    table === 'places' ?
+      'subproject_id = $1 AND parent_id IS NOT DISTINCT FROM $8::uuid'
+    : table === 'observations' ?
+      'observation_import_id IN (SELECT observation_import_id FROM observation_imports WHERE subproject_id = $1)'
+    : 'place_id = $8'
+  // Rank the source, not just its open validations: a decision removes the
+  // current row from the queue but must not lose its position for "Next".
+  const source = `
+    source_rows AS (
+      SELECT ${validationKeys[table]} AS source_id, ${order.label} AS label
+        ${order.sourceColumns.length ? `, ${order.sourceColumns.join(', ')}` : ''}
+      FROM ${table} WHERE ${where}
+    ), source_order AS (
+      SELECT source_id, label, row_number() OVER (ORDER BY ${order.orderBy})::int AS queue_position
+      FROM source_rows
+    )`
+  return { sql: queueSql(source), params: order.params }
+}
 
 export const validationQueueUrl = (
   projectId: string,
@@ -142,6 +194,19 @@ export const nextValidationRecord = (
     (row) =>
       row.table_name !== current.table_name || row.row_id !== current.row_id,
   )
+  if (rows[0]?.queue_position !== undefined) {
+    const position =
+      rows.find((row) => row.row_id === current.row_id)?.queue_position ??
+      rows[0].current_position
+    return (
+      others.find(
+        (row) =>
+          position != null &&
+          row.queue_position != null &&
+          row.queue_position > position,
+      ) ?? others[0]
+    )
+  }
   // Keep the cursor stable even after a decision removes the current row.
   return (
     others.find(

@@ -102,3 +102,26 @@ export const validationScopeNavSql = `
       AND ${validationScopeMatchesSql('$2')}
   ) AS count FROM validation_scopes scope
   ORDER BY level, table_name, sort, name, id`
+
+export type ValidationScopeOrder = Pick<
+  ValidationScope,
+  'table_name' | 'view_id'
+> & {
+  place_order_by: string | null
+  places_order_by: unknown
+  order_by: unknown
+  label_recipe: unknown
+  label_by: unknown
+}
+
+// The nav's three parameters, then $4 scope id.
+export const validationScopeOrderSql = `
+  WITH ${validationScopeCtes('$1', '$2', '$3')}
+  SELECT scope.table_name, scope.view_id, pl.order_by AS place_order_by,
+    pr.places_order_by, tv.order_by, tv.label_recipe, tv.label_by
+  FROM validation_scopes scope
+  CROSS JOIN context
+  JOIN projects pr ON pr.project_id = context.project_id
+  LEFT JOIN place_levels pl ON pl.project_id = pr.project_id AND pl.level = scope.level
+  LEFT JOIN table_views tv ON tv.table_view_id = scope.view_id
+  WHERE scope.id = $4`

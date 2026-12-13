@@ -6,14 +6,20 @@ import { useStringSearchParam } from './useUrlSearchParam.ts'
 import {
   validationQueueFilter,
   validationQueueSql,
-  validationScopeQueueSql,
+  validationScopeQueueQuery,
   type ValidationQueueRow,
+  type ValidationRecordRef,
 } from './validationQueue.ts'
+import {
+  validationScopeOrderSql,
+  type ValidationScopeOrder,
+} from './validationScopes.ts'
 
 export const useValidationQueue = (
   subprojectId?: string,
   scope?: string,
   placeId?: string,
+  current?: ValidationRecordRef,
 ) => {
   const userId = useAtomValue(userIdAtom)
   const language = useAtomValue(languageAtom)
@@ -22,12 +28,22 @@ export const useValidationQueue = (
   const [text, setText] = useStringSearchParam('validationQueueText')
   const filter = validationQueueFilter(state, table, text)
   if (scope) filter.table = ''
-  const result = useLiveQuery<ValidationQueueRow>(
-    subprojectId && userId ?
-      scope ? validationScopeQueueSql
-      : validationQueueSql
+  const config = useLiveQuery<ValidationScopeOrder>(
+    subprojectId && userId && scope ?
+      validationScopeOrderSql
     : 'SELECT NULL WHERE false',
-    subprojectId && userId ?
+    subprojectId && userId && scope ?
+      [subprojectId, placeId ?? null, language, scope]
+    : [],
+  )
+  const order = config?.rows[0]
+  const scopedQuery = order ? validationScopeQueueQuery(order) : undefined
+  const ready = subprojectId && userId && (!scope || scopedQuery)
+  const result = useLiveQuery<ValidationQueueRow>(
+    ready ?
+      (scopedQuery?.sql ?? validationQueueSql)
+    : 'SELECT NULL WHERE false',
+    ready ?
       [
         subprojectId,
         userId,
@@ -35,9 +51,23 @@ export const useValidationQueue = (
         filter.state,
         filter.table,
         filter.text,
-        ...(scope ? [scope, placeId ?? null] : []),
+        ...(scope && scopedQuery ?
+          [
+            scope,
+            placeId ?? null,
+            current?.row_id ?? null,
+            ...scopedQuery.params,
+          ]
+        : []),
       ]
     : [],
   )
-  return { result, filter, text, setState, setTable, setText }
+  return {
+    result: scope && !config ? undefined : result,
+    filter,
+    text,
+    setState,
+    setTable,
+    setText,
+  }
 }
