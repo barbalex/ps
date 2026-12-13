@@ -76,8 +76,6 @@ DOING:
 
 ---
 
-Validation happens once. After that a forms data might be visited several times. Issue: Validation (especially with a discussion) takes up prime space at the top. That prime space makes sense while validating, but no more later. Once status is validated, the validation should move to the bottom of the form (above its subforms) where it can live as a closed area that can be opened.
-
 ---
 
 'xxx to validate':
