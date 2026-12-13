@@ -146,7 +146,7 @@ export const ValidationPanel = ({
             aria-controls={bodyId}
             onClick={() => setExpanded(!expanded)}
           >
-            {title}: <ValidationStateLabel state="validated" />
+            <ValidationStateLabel state="validated" />
           </button>
         : title}
       </h2>
@@ -169,23 +169,25 @@ export const ValidationPanel = ({
             onChange={onFilterChange}
           />
         : <>
-            <p>
-              {formatMessage(
-                {
-                  id: 'validationCurrentState',
-                  defaultMessage: 'Stand: {state}',
-                },
-                {
-                  state:
-                    state ?
-                      <ValidationStateLabel state={state} />
-                    : formatMessage({
-                        id: 'validationNotIncluded',
-                        defaultMessage: 'Nicht in Validierung',
-                      }),
-                },
-              )}
-            </p>
+            {!completed && (
+              <p>
+                {formatMessage(
+                  {
+                    id: 'validationCurrentState',
+                    defaultMessage: 'Stand: {state}',
+                  },
+                  {
+                    state:
+                      state ?
+                        <ValidationStateLabel state={state} />
+                      : formatMessage({
+                          id: 'validationNotIncluded',
+                          defaultMessage: 'Nicht in Validierung',
+                        }),
+                  },
+                )}
+              </p>
+            )}
             {typeof row.validation_by === 'string' && (
               <p>
                 {formatMessage(

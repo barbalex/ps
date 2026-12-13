@@ -26,7 +26,7 @@ Each changed record creates a history entry. This also works offline: decisions 
 
 ## Review a record
 
-Validation is at the top of the form while a record needs review. Once it is **Validated**, the section moves below the record’s fields, before any subforms, and closes. Open it to read the discussion or revisit the decision.
+While a record needs review, the **Validation** section at the top of the form shows its current state. After validation, look for the green checkmark and **Validated** below the record’s fields, before any subforms. Select that heading to read the discussion or revisit the decision.
 
 Open the record. A validator, or a designer or owner responsible for it, can:
 
