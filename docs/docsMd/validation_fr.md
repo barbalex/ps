@@ -26,6 +26,8 @@ Chaque fiche modifiée crée une entrée dans l’historique. Cela fonctionne au
 
 ## Vérifier une fiche
 
+Tant qu’une fiche est à vérifier, la validation figure en haut du formulaire. Une fois la fiche **Validée**, la section se replie sous les champs de la fiche, avant les sous-formulaires. Ouvre-la pour lire la discussion ou revoir la décision.
+
 Ouvre la fiche. Une personne désignée, ou qui dispose des droits de conception ou de propriété sur la fiche, peut :
 
 - la marquer comme **Validée** ;

@@ -101,14 +101,13 @@ export const PlaceTableView = () => {
             table="Ort"
             id={placeId2 ?? placeId}
           />
-        : <>
-            <ValidationPanel
-              key={id}
-              row={row}
-              table="places"
-              enabled={enabled}
-              mayValidate={mayValidate}
-            />
+        : <ValidationPanel
+            key={id}
+            row={row}
+            table="places"
+            enabled={enabled}
+            mayValidate={mayValidate}
+          >
             <WithFormDesign
               table="places"
               idField="place_id"
@@ -123,7 +122,7 @@ export const PlaceTableView = () => {
                 fieldIds={fieldIds}
               />
             </WithFormDesign>
-          </>
+          </ValidationPanel>
         }
       </div>
     </div>

@@ -60,6 +60,7 @@ Places where this is relevant:
 
 - goals
 - observations (to assess, not to assign, assigned)
+- action reports
 
 ---
 
@@ -75,10 +76,21 @@ DOING:
 
 ---
 
+---
+
 'xxx to validate':
 
-1. Some tables/views? can be set to be rendered as subforms in configuration (project, place levels). Their 'xxx to validate' should follow the configuration setting of xxx itself. I saw it for 'Subproject Reports to validate': It appeared in the nav tree but without 'Reports'.
-2. The same name should be used. In this case it is not 'Subproject Reports' but simply 'Reports', thus: 'Reports to validate'
+I said:
+"Some tables/views? can be set to be rendered as subforms in configuration (project, place levels). Their 'xxx to validate' should follow the configuration setting of xxx itself. I saw it for 'Subproject Reports to validate': It appeared in the nav tree but without 'Reports'."
+
+You changed and answered:
+"Validation tree nodes now appear only beside their visible source list, so inline reports no longer show up as orphaned “to validate” nodes. Their records remain available in the validation queue."
+
+What I meant was: If a table or view is rendered as a subform and thus not in the nav tree, not only should the validation node not be rendered in the nav tree. but: the validation list should be rendered as an additional subform under the table's subform in the parent's form.
+
+---
+
+The validation area/card now moves top or bottom depending on validation state. that is great. when it is at the bottom: the title needs not be: 'Validation: (icon) Validated'. Nicer would be: '(icon) Validated'. In this state the next line is no more needed either: 'State: (icon) Validated'. It _is_ needed when validation is happening and the area/card is top in the form.
 
 ---
 

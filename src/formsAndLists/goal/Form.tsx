@@ -42,13 +42,12 @@ export const GoalForm = ({
   const jsonbData = jsonbDataFromRow(row)
 
   return (
-    <>
-      <SubprojectValidationPanel
-        table="goals"
-        row={row}
-        readOnly={from.includes('/histories/') || !!goalReportId}
-        onFilterChange={orIndex !== undefined ? onChange : undefined}
-      />
+    <SubprojectValidationPanel
+      table="goals"
+      row={row}
+      readOnly={from.includes('/histories/') || !!goalReportId}
+      onFilterChange={orIndex !== undefined ? onChange : undefined}
+    >
       <TextField
         label={formatMessage({ id: 'bB4FgH', defaultMessage: 'Jahr' })}
         name="year"
@@ -76,6 +75,6 @@ export const GoalForm = ({
         orIndex={orIndex}
         from={from}
       />
-    </>
+    </SubprojectValidationPanel>
   )
 }

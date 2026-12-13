@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Fragment, useId, useState, type ReactNode } from 'react'
 import { usePGlite } from '@electric-sql/pglite-react'
 import { useSetAtom } from 'jotai'
 import { useIntl } from 'react-intl'
@@ -24,6 +24,7 @@ import styles from './ValidationPanel.module.css'
 const { Button, Field, Textarea } = fluentUiReactComponents
 
 type Props = {
+  children: ReactNode
   row: Partial<
     Pick<
       Checks,
@@ -35,9 +36,9 @@ type Props = {
   > &
     Partial<
       Record<
-        (typeof validationKeys)[ValidationTable] |
-          'subproject_id' |
-          'observation_import_id',
+        | (typeof validationKeys)[ValidationTable]
+        | 'subproject_id'
+        | 'observation_import_id',
         string | null
       >
     >
@@ -49,6 +50,7 @@ type Props = {
 }
 
 export const ValidationPanel = ({
+  children,
   row,
   table,
   enabled,
@@ -62,13 +64,16 @@ export const ValidationPanel = ({
   const [isReturning, setIsReturning] = useState(false)
   const [returnComment, setReturnComment] = useState('')
   const [error, setError] = useState('')
+  const [expanded, setExpanded] = useState(false)
+  const bodyId = useId()
+  const completed =
+    enabled && !onFilterChange && row.validation_state === 'validated'
+  if (!completed && expanded) setExpanded(false)
   const mayWrite = useMayResubmit(
     table,
     row,
     enabled && !readOnly && !onFilterChange,
   )
-  if (!enabled) return null
-
   const stateLabelMap = Object.fromEntries(
     validationStates.map((value) => [
       value,
@@ -116,21 +121,41 @@ export const ValidationPanel = ({
     }
   }
 
-  // a framed box of its own, so that it visibly ends where the form begins
-  return (
-    <section className={styles.panel}>
+  const navigation = !readOnly &&
+    !onFilterChange &&
+    typeof rowId === 'string' && (
+      <ValidationQueueNavigation
+        current={{ table_name: table, row_id: rowId }}
+      />
+    )
+  const title = formatMessage({
+    id: 'validationTitle',
+    defaultMessage: 'Validierung',
+  })
+  const panel = enabled && (
+    <section
+      key="validation"
+      className={styles.panel}
+    >
       <h2 className={styles.title}>
-        {formatMessage({
-          id: 'validationTitle',
-          defaultMessage: 'Validierung',
-        })}
+        {completed ?
+          <button
+            type="button"
+            className={styles.disclosure}
+            aria-expanded={expanded}
+            aria-controls={bodyId}
+            onClick={() => setExpanded(!expanded)}
+          >
+            {title}: <ValidationStateLabel state="validated" />
+          </button>
+        : title}
       </h2>
-      <div className={styles.body}>
-        {!readOnly && !onFilterChange && typeof rowId === 'string' && (
-          <ValidationQueueNavigation
-            current={{ table_name: table, row_id: rowId }}
-          />
-        )}
+      <div
+        id={bodyId}
+        className={styles.body}
+        hidden={completed && !expanded}
+      >
+        {!completed && navigation}
         {onFilterChange ?
           <RadioGroupField
             label={formatMessage({
@@ -283,5 +308,12 @@ export const ValidationPanel = ({
         }
       </div>
     </section>
+  )
+  const fields = <Fragment key="fields">{children}</Fragment>
+  return (
+    <>
+      {completed && navigation}
+      {completed ? [fields, panel] : [panel, fields]}
+    </>
   )
 }

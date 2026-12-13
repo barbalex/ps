@@ -92,25 +92,26 @@ export const GoalReport = ({ from }: { from: string }) => {
         <SubprojectValidationPanel
           table="goal_reports"
           row={row}
-        />
-        <TextField
-          label={formatMessage({ id: 'bB4FgH', defaultMessage: 'Jahr' })}
-          name="year"
-          type="number"
-          value={row.year ?? ''}
-          onChange={onChange}
-          validationState={validations?.year?.state}
-          validationMessage={validations?.year?.message}
-        />
-        <Jsonb
-          table="goal_reports"
-          idField="goal_report_id"
-          id={row.goal_report_id}
-          data={(row.data ?? {}) as Record<string, unknown>}
-          autoFocus
-          ref={autoFocusRef}
-          from={from}
-        />
+        >
+          <TextField
+            label={formatMessage({ id: 'bB4FgH', defaultMessage: 'Jahr' })}
+            name="year"
+            type="number"
+            value={row.year ?? ''}
+            onChange={onChange}
+            validationState={validations?.year?.state}
+            validationMessage={validations?.year?.message}
+          />
+          <Jsonb
+            table="goal_reports"
+            idField="goal_report_id"
+            id={row.goal_report_id}
+            data={(row.data ?? {}) as Record<string, unknown>}
+            autoFocus
+            ref={autoFocusRef}
+            from={from}
+          />
+        </SubprojectValidationPanel>
       </div>
     </div>
   )

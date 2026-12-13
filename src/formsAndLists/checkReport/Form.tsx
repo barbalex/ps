@@ -55,16 +55,15 @@ export const CheckReportForm = ({
   )
 
   return (
-    <>
-      <ValidationPanel
-        key={rowId}
-        row={row}
-        table="check_reports"
-        enabled={validationEnabled}
-        readOnly={pathname.includes('/histories')}
-        mayValidate={mayValidate}
-        onFilterChange={isFilter ? onChange : undefined}
-      />
+    <ValidationPanel
+      key={rowId}
+      row={row}
+      table="check_reports"
+      enabled={validationEnabled}
+      readOnly={pathname.includes('/histories')}
+      mayValidate={mayValidate}
+      onFilterChange={isFilter ? onChange : undefined}
+    >
       <TextField
         label={formatMessage({ id: 'bB4FgH', defaultMessage: 'Jahr' })}
         name="year"
@@ -84,6 +83,6 @@ export const CheckReportForm = ({
         autoFocus
         ref={autoFocusRef as unknown as React.Ref<HTMLDivElement>}
       />
-    </>
+    </ValidationPanel>
   )
 }

@@ -37,6 +37,7 @@ export const SubprojectValidationPanel = ({
   )
   return (
     <ValidationPanel
+      key={row[validationKeys[table]]}
       {...props}
       table={table}
       row={row}

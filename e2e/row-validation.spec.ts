@@ -49,7 +49,7 @@ test('keeps a validation conversation across offline replies, resubmission and l
     })
   }
   psql(`SELECT set_config('request.jwt.claims','{"user_id":"${users.design}"}',false);
-    UPDATE place_levels SET validate_checks=true WHERE place_level_id='${placeLevelId}';
+    UPDATE place_levels SET validate_checks=true, check_files=true, check_files_in_check=true WHERE place_level_id='${placeLevelId}';
     UPDATE project_users SET is_validator=true WHERE project_id='${projectId}' AND auth_user_id='${users['read-all']}';
     INSERT INTO checks(check_id,place_id,data) VALUES ('${checkId}','${placeId}','{"count":12}');`)
   const url = `/data/projects/${projectId}/subprojects/${subprojectId}/places/${placeId}/checks/${checkId}?panes=data`
@@ -178,10 +178,24 @@ test('keeps a validation conversation across offline replies, resubmission and l
     await expect(
       reviewerDiscussion.getByText('The photograph confirms the count', { exact: true }),
     ).toBeVisible()
+    const form = reviewer.locator('.form-container')
+    const heading = form.getByRole('heading', { name: 'Validation', exact: true })
+    const field = form.getByText('Relevant for reports', { exact: true })
+    const files = form.getByRole('heading', { name: 'Files (0)', exact: true })
+    await expect(heading.or(field).or(files)).toHaveText([
+      'Validation', 'Relevant for reports', 'Files (0)',
+    ])
     await reviewer
       .getByRole('button', { name: 'Validate', exact: true })
       .click()
     await expect.poll(state).toBe('validated')
+    const disclosure = form.getByRole('button', { name: 'Validation: Validated' })
+    await expect(disclosure).toHaveAttribute('aria-expanded', 'false')
+    await expect(field.or(disclosure).or(files)).toHaveText([
+      'Relevant for reports', 'Validation: Validated', 'Files (0)',
+    ])
+    await expect(reviewerDiscussion).toBeHidden()
+    await writer.getByRole('button', { name: 'Validation: Validated' }).click()
     await expect(
       discussion.getByText('Does this include seedlings?', { exact: true }),
     ).toBeVisible()
@@ -194,6 +208,9 @@ test('keeps a validation conversation across offline replies, resubmission and l
       psql(`SELECT data->>'count' FROM checks WHERE check_id='${checkId}'`),
     ).toBe('12')
 
+    await disclosure.focus()
+    await disclosure.press('Enter')
+    await expect(reviewerDiscussion).toBeVisible()
     await reviewer.getByRole('button', { name: 'Return', exact: true }).click()
     await reviewer
       .getByRole('textbox', { name: 'What needs to change?' })
@@ -204,6 +221,7 @@ test('keeps a validation conversation across offline replies, resubmission and l
     await expect(
       discussion.getByText('One more question', { exact: true }),
     ).toBeVisible()
+    await expect(heading.or(field)).toHaveText(['Validation', 'Relevant for reports'])
     await writerContext.setOffline(true)
     await writer
       .getByRole('textbox', { name: 'Your reply', exact: true })
@@ -398,8 +416,14 @@ test('reviews goals and inline goal and subproject reports in their own queues',
     const scopeLink = page
       .locator(`a[class*="contentLink"][href*="${scope}"]`)
       .first()
-    await expect(scopeLink).toContainText(`${title} to validate (2)`)
-    await scopeLink.click()
+    if (table === 'goals') {
+      await expect(scopeLink).toContainText(`${title} to validate (2)`)
+      await scopeLink.click()
+    } else {
+      // Inline reports have no tree folder. A bookmarked queue still works.
+      await expect(scopeLink).toHaveCount(0)
+      await page.goto(`${scope}?panes=tree,data`)
+    }
     const queue = page.getByRole('list', {
       name: `${title} to validate`,
       exact: true,

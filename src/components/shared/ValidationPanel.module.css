@@ -26,6 +26,33 @@
   }
 }
 
+.body[hidden] {
+  display: none;
+}
+
+.disclosure {
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.disclosure::before {
+  content: '';
+  border-block: 0.3em solid transparent;
+  border-inline-start: 0.45em solid currentColor;
+}
+
+.disclosure[aria-expanded='true']::before {
+  transform: rotate(90deg);
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;

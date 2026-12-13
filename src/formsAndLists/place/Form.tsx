@@ -205,16 +205,15 @@ export const PlaceForm = ({
   }
 
   const content = (
-    <>
-      <ValidationPanel
-        key={row.place_id}
-        row={row}
-        table="places"
-        enabled={validationEnabled}
-        readOnly={pathname.includes('/histories')}
-        mayValidate={mayValidate}
-        onFilterChange={isFilter ? onChange : undefined}
-      />
+    <ValidationPanel
+      key={row.place_id}
+      row={row}
+      table="places"
+      enabled={validationEnabled}
+      readOnly={pathname.includes('/histories')}
+      mayValidate={mayValidate}
+      onFilterChange={isFilter ? onChange : undefined}
+    >
       <WithFormDesign
         table="places"
         idField="place_id"
@@ -239,7 +238,7 @@ export const PlaceForm = ({
         />
         <FormColumn column="relevant_for_reports" />
       </WithFormDesign>
-    </>
+    </ValidationPanel>
   )
 
   if (!withContainer) return content

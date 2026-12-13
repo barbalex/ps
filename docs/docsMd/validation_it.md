@@ -26,6 +26,8 @@ Ogni record modificato crea una voce nella cronologia. Funziona anche offline: d
 
 ## Verificare un dato
 
+Finché un dato è da verificare, la validazione si trova in cima al modulo. Quando il dato è **Validato**, la sezione si chiude e si sposta sotto i campi del modulo, prima dei sottomoduli. Aprila per leggere la discussione o rivedere la decisione.
+
 Apri il dato. Una persona incaricata o che ha il ruolo di designer o proprietario per quel dato può:
 
 - contrassegnarlo come **Validato**;
