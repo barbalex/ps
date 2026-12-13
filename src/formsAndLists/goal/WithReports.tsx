@@ -16,6 +16,7 @@ import { createGoalReport } from '../../modules/createRows.ts'
 import { Header } from './Header.tsx'
 import { GoalForm as Form } from './Form.tsx'
 import { GoalReports } from '../goalReports.tsx'
+import { InlineValidationQueue } from '../validationQueue.tsx'
 import { Loading } from '../../components/shared/Loading.tsx'
 import { NotFound } from '../../components/NotFound.tsx'
 import { Section } from '../../components/shared/Section.tsx'
@@ -162,6 +163,17 @@ export const GoalWithReports = ({ from }: { from: string }) => {
               (isReportsList ? <GoalReports hideHeader /> : <Outlet />)}
           </Section>
         : isReportsOpen && <Outlet />}
+        {goalReportsInGoal && (
+          <InlineValidationQueue
+            parentUrl={goalUrl}
+            params={{
+              projectId: projectId!,
+              subprojectId: subprojectId!,
+              goalId,
+              validationScope: 'goal_reports',
+            }}
+          />
+        )}
       </div>
     </div>
   )

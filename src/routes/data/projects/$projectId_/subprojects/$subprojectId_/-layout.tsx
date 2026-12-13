@@ -27,7 +27,9 @@ export const SubprojectLayout = () => {
   const isSubprojectRoute = location.pathname === `${baseUrl}/subproject`
   const isReportsRoute =
     location.pathname === `${baseUrl}/reports` ||
-    location.pathname.startsWith(`${baseUrl}/reports/`)
+    location.pathname.startsWith(`${baseUrl}/reports/`) ||
+    location.pathname.replace(/\/$/, '') ===
+      `${baseUrl}/validation/subproject_reports`
   const isUsersRoute =
     location.pathname === `${baseUrl}/users` ||
     location.pathname.startsWith(`${baseUrl}/users/`)

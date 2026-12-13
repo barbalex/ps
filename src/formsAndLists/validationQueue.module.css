@@ -26,6 +26,10 @@
   overflow: auto;
 }
 
+.inlineQueue .list {
+  max-height: 60vh;
+}
+
 .items {
   position: relative;
   width: 100%;

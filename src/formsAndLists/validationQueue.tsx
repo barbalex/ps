@@ -1,13 +1,14 @@
 'use no memo'
 
 import { useRef } from 'react'
-import { Link, useParams } from '@tanstack/react-router'
+import { Link, useLocation, useParams } from '@tanstack/react-router'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { Field, Input, Select } from '@fluentui/react-components'
 import { useIntl } from 'react-intl'
 
 import { ListHeader } from '../components/ListHeader.tsx'
 import { Loading } from '../components/shared/Loading.tsx'
+import { Section } from '../components/shared/Section.tsx'
 import { ValidationMarks } from '../components/shared/ValidationMarks.tsx'
 import { ValidationRecordsBulkButton } from '../components/shared/ValidationBulkButton.tsx'
 import { useValidationQueue } from '../modules/useValidationQueue.ts'
@@ -27,10 +28,43 @@ export const ScopedValidationQueue = () => {
   return <ValidationQueue scope={{ ...params, title: scope.title }} />
 }
 
+export const InlineValidationQueue = ({
+  params,
+  parentUrl,
+}: {
+  params: ValidationScopeParams
+  parentUrl: string
+}) => {
+  const { pathname } = useLocation()
+  const { scope, loading, navData } = useValidationScopeNavData(params)
+  const open = pathname.replace(/\/$/, '') === navData.ownUrl
+  if (!scope) {
+    if (!open) return null
+    return loading ? <Loading /> : <p role="alert">{navData.label}</p>
+  }
+  return (
+    <Section
+      title={scope.label}
+      parentUrl={parentUrl}
+      listUrl={navData.ownUrl}
+      isOpen={open}
+    >
+      {open && (
+        <ValidationQueue
+          scope={{ ...params, title: scope.title }}
+          inline
+        />
+      )}
+    </Section>
+  )
+}
+
 export const ValidationQueue = ({
   scope,
+  inline = false,
 }: {
   scope?: ValidationScopeParams & { title: string }
+  inline?: boolean
 }) => {
   const { subprojectId } = useParams({ strict: false })
   const { formatMessage } = useIntl()
@@ -91,26 +125,30 @@ export const ValidationQueue = ({
     overscan: 10,
   })
 
+  const bulk = (
+    <ValidationRecordsBulkButton
+      records={rows.filter((row) => row.can_validate)}
+    />
+  )
   return (
-    <div className="list-view">
-      <ListHeader
-        label={`${title} (${rows.length})`}
-        nameSingular={title}
-        description={
-          scope ? undefined : (
-            formatMessage({
-              id: 'validationQueueDescription',
-              defaultMessage:
-                'Offene Validierungen im ganzen Teilprojekt. Die Liste zeigt nur Datensätze in eingeschalteten Validierungsbereichen.',
-            })
-          )
-        }
-        menus={
-          <ValidationRecordsBulkButton
-            records={rows.filter((row) => row.can_validate)}
-          />
-        }
-      />
+    <div className={inline ? styles.inlineQueue : 'list-view'}>
+      {inline ?
+        bulk
+      : <ListHeader
+          label={`${title} (${rows.length})`}
+          nameSingular={title}
+          description={
+            scope ? undefined : (
+              formatMessage({
+                id: 'validationQueueDescription',
+                defaultMessage:
+                  'Offene Validierungen im ganzen Teilprojekt. Die Liste zeigt nur Datensätze in eingeschalteten Validierungsbereichen.',
+              })
+            )
+          }
+          menus={bulk}
+        />
+      }
       <div className={styles.filters}>
         <Field
           className={styles.filter}
