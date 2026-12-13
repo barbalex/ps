@@ -90,7 +90,7 @@ What I meant was: If a table or view is rendered as a subform and thus not in th
 
 ---
 
-The validation area/card now moves top or bottom depending on validation state. that is great. when it is at the bottom: the title needs not be: 'Validation: (icon) Validated'. Nicer would be: '(icon) Validated'
+The validation area/card now moves top or bottom depending on validation state. that is great. when it is at the bottom: the title needs not be: 'Validation: (icon) Validated'. Nicer would be: '(icon) Validated'. In this state the next line is no more needed either: 'State: (icon) Validated'. It _is_ needed when validation is happening and the area/card is top in the form.
 
 ---
 
