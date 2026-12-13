@@ -8,7 +8,7 @@ Die Validierung kann sicherstellen, dass die Datenqualität den Erwartungen ents
 
 1. Öffne im Projekt unter **Benutzer** das Mitglied und schalte **Validator/in** ein. Nur Designer und Eigentümer des Projekts können diese Aufgabe vergeben. Die Person darf eigene und fremde Datensätze prüfen, die sie bereits lesen darf. Wird eine leseberechtigte Person als Validator eingesetzt, darf sie validieren, aber keine Inhalte bearbeiten.
 2. Öffne **Validierung konfigurieren** im Projektkopf. Designer, Eigentümer und eingesetzte Validatoren können das auch ausserhalb des Designmodus. Beim ersten Validator öffnet sich die Auswahl, wenn noch nichts konfiguriert ist. Schliessen schaltet nichts ein. Das Entfernen des letzten Validators löscht weder Einstellungen noch ausstehende Prüfungen.
-3. Wähle je Ort-Stufe Orte, Kontrollen oder Massnahmen als Ganzes oder einzelne dort eingeschaltete Tabellenansichten. Wählst du auf Stufe 2 etwa nur die Ansicht «Erhebungen», sind nur dazu passende Kontrollen zu prüfen. Passt ein Datensatz zu zwei Ansichten, genügt eine Entscheidung. Die Liste folgt der Konfiguration des Projekts wie der Baum: Jede Stufe heisst, wie sie konfiguriert ist, und es erscheinen nur die Tabellen und Ansichten, die dort eingeschaltet sind. Ist eine Validierung noch eingeschaltet, obwohl ihre Tabelle ausgeschaltet wurde, bleibt sie mit einem Hinweis sichtbar, damit du sie ausschalten kannst. **Beobachtungen im Projekt validieren** gilt gesondert für das ganze Projekt.
+3. Wähle je Ort-Stufe Orte, Kontrollen, Massnahmen, Kontroll-Berichte oder Massnahmen-Berichte als Ganzes oder einzelne dort eingeschaltete Tabellenansichten. Berichte werden als Ganzes validiert: Für sie gibt es keine Tabellenansichten. Wählst du auf Stufe 2 etwa nur die Ansicht «Erhebungen», sind nur dazu passende Kontrollen zu prüfen. Passt ein Datensatz zu zwei Ansichten, genügt eine Entscheidung. Die Liste folgt der Konfiguration des Projekts wie der Baum: Jede Stufe heisst, wie sie konfiguriert ist, und es erscheinen nur die Tabellen und Ansichten, die dort eingeschaltet sind. Ist eine Validierung noch eingeschaltet, obwohl ihre Tabelle ausgeschaltet wurde, bleibt sie mit einem Hinweis sichtbar, damit du sie ausschalten kannst. **Beobachtungen im Projekt validieren** gilt gesondert für das ganze Projekt.
 
 Das Einschalten markiert keine bestehenden Datensätze zur Prüfung. Neue passende Datensätze starten mit **Zu validieren**; auch ein Eintrag, der durch Bearbeiten neu in eine gewählte Ansicht fällt, kann so markiert werden. Ausschalten blendet die Kennzeichnung und den Filter aus; frühere Entscheidungen bleiben erhalten.
 
@@ -25,7 +25,7 @@ Jeder geänderte Datensatz erhält einen Eintrag in der Historie. Das geht auch 
 - den Datensatz als **Validiert** markieren;
 - ihn mit einem Kommentar zurückgeben, der die nötige Änderung erklärt.
 
-Die Entscheidung zeigt, wer sie wann getroffen hat. Korrigiert eine schreibberechtigte Person ohne Validierungsrecht einen validierten oder zurückgegebenen Datensatz, steht er wieder auf **Zu validieren**. Mengen, Taxa und angehängte Dateien zählen zum übergeordneten Datensatz.
+Die Entscheidung zeigt, wer sie wann getroffen hat. Korrigiert eine schreibberechtigte Person ohne Validierungsrecht einen validierten oder zurückgegebenen Datensatz, steht er wieder auf **Zu validieren**. Mengen, Taxa und angehängte Dateien zählen zum übergeordneten Datensatz, ebenso die Mengen eines Kontroll- oder Massnahmen-Berichts.
 
 Hat jemand anderes den Datensatz – oder seine Mengen, Taxa oder Dateien – geändert, nachdem du ihn angeschaut hast, nimmt der Server deine Entscheidung nicht an. Das kann vor allem offline passieren. Die App zeigt dann wieder den Stand des Servers und bittet dich, den Datensatz erneut zu prüfen. Hat inzwischen jemand anderes über den Datensatz entschieden, zählt das ebenfalls als Änderung.
 
@@ -38,19 +38,19 @@ Navigationsbaum und Listen zeigen mit Symbolen, was noch offen ist:
 - **Graue Uhr:** zu validieren
 - **Oranger Pfeil zurück:** zurückgegeben
 
-Neben einem Teilprojekt, einem Ort und einem Ordner von Kontrollen, Massnahmen oder Tabellenansichten zählt eine Zahl beim Symbol die betroffenen Datensätze darin. Zeigst du mit der Maus auf ein Symbol, erscheint sein Text. Validierte Datensätze markiert die Navigation nicht; im Formular steht beim Stand **Validiert** ein **grünes Häkchen**.
+Neben einem Teilprojekt, einem Ort und einem Ordner von Kontrollen, Massnahmen, Berichten oder Tabellenansichten zählt eine Zahl beim Symbol die betroffenen Datensätze darin. Zeigst du mit der Maus auf ein Symbol, erscheint sein Text. Validierte Datensätze markiert die Navigation nicht; im Formular steht beim Stand **Validiert** ein **grünes Häkchen**.
 
-Filtere nach **Zu validieren**, **Validiert** oder **Zurückgegeben**. In Kontroll- und Massnahmenlisten zeigt **Alle angezeigten validieren** die Anzahl vor dem Bestätigen; ausgefilterte Einträge bleiben unverändert.
+Filtere nach **Zu validieren**, **Validiert** oder **Zurückgegeben**. In Listen von Kontrollen, Massnahmen und Berichten zeigt **Alle angezeigten validieren** die Anzahl vor dem Bestätigen; ausgefilterte Einträge bleiben unverändert.
 
 ### Eine Ansicht dessen, was zu validieren bleibt
 
-Jeder eingeschaltete Validierungsbereich erhält automatisch einen eigenen Baumknoten, auch Orte und einzelne Tabellenansichten: etwa **Populationen zu validieren**, **Kontrollen zu validieren** oder **Erhebungen zu validieren**. Derselbe konfigurierte Name steht in der Pfadnavigation und im Listentitel. Die Liste enthält **zu validierende** und **zurückgegebene** Datensätze mit ihren Kommentaren. Ort-Listen stehen beim Teilprojekt oder übergeordneten Ort, Kontroll- und Massnahmenlisten beim Ort. Ein zusätzlicher Schalter oder eine kopierte Tabellenansicht ist nicht nötig. Änderungen am Namen oder Filter gelten sofort auch hier; wird der Bereich ausgeschaltet, verschwindet sein Knoten. **Alle angezeigten validieren** und die Navigation zum nächsten Datensatz und zurück bleiben innerhalb dieses Bereichs.
+Jeder eingeschaltete Validierungsbereich erhält automatisch einen eigenen Baumknoten, auch Orte und einzelne Tabellenansichten: etwa **Populationen zu validieren**, **Kontrollen zu validieren** oder **Erhebungen zu validieren**. Derselbe konfigurierte Name steht in der Pfadnavigation und im Listentitel. Die Liste enthält **zu validierende** und **zurückgegebene** Datensätze mit ihren Kommentaren. Ort-Listen stehen beim Teilprojekt oder übergeordneten Ort, Kontroll-, Massnahmen- und Berichtslisten beim Ort. Ein zusätzlicher Schalter oder eine kopierte Tabellenansicht ist nicht nötig. Änderungen am Namen oder Filter gelten sofort auch hier; wird der Bereich ausgeschaltet, verschwindet sein Knoten. **Alle angezeigten validieren** und die Navigation zum nächsten Datensatz und zurück bleiben innerhalb dieses Bereichs.
 
 Im Formular einer Tabellenansicht lassen sich Kontrollen und Massnahmen auch nach **Validierungsstand** filtern. Eine solche Ansicht wird nicht als Validierungsbereich angeboten: Ein neuer Datensatz hat noch keinen Stand, wenn sein Bereich bestimmt wird.
 
 ### Ortsübergreifend prüfen
 
-Öffne die **Validierungsliste** im Teilprojektkopf oder, solange Prüfungen offen sind, im Navigationsbaum. Sie vereint Orte, Kontrollen, Massnahmen und Beobachtungen über die Ort-Stufen des Teilprojekts hinweg. Es erscheinen nur Datensätze aus eingeschalteten Validierungsbereichen; überlappende Tabellenansichten erzeugen keine doppelten Einträge.
+Öffne die **Validierungsliste** im Teilprojektkopf oder, solange Prüfungen offen sind, im Navigationsbaum. Sie vereint Orte, Kontrollen, Massnahmen, deren Berichte und Beobachtungen über die Ort-Stufen des Teilprojekts hinweg. Es erscheinen nur Datensätze aus eingeschalteten Validierungsbereichen; überlappende Tabellenansichten erzeugen keine doppelten Einträge.
 
 Filtere nach **Zu validieren**, **Zurückgegeben** oder beidem, wähle eine Tabelle und suche nach Bezeichnung oder Ort. Jeder Eintrag zeigt seinen Ort-Pfad und einen allfälligen Rückgabekommentar. **Alle angezeigten validieren** berücksichtigt nur gefilterte Datensätze, die du validieren darfst; die Bestätigung nennt die Anzahl. Das funktioniert auch offline; beim Synchronisieren prüft der Server die Berechtigungen.
 

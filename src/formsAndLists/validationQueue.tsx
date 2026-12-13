@@ -60,6 +60,14 @@ export const ValidationQueue = ({
       id: 'validationQueueActions',
       defaultMessage: 'Massnahmen',
     }),
+    check_reports: formatMessage({
+      id: 'bCSxTz',
+      defaultMessage: 'Kontroll-Berichte',
+    }),
+    action_reports: formatMessage({
+      id: 'mARBts',
+      defaultMessage: 'Massnahmen-Berichte',
+    }),
     observations: formatMessage({
       id: 'validationQueueObservations',
       defaultMessage: 'Beobachtungen',

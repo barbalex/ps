@@ -44,6 +44,8 @@ export const validationSettings = [
   'validate_places',
   'validate_checks',
   'validate_actions',
+  'validate_check_reports',
+  'validate_action_reports',
   'validate_table_views',
 ] as const
 export type ValidationSetting = (typeof validationSettings)[number]
@@ -58,6 +60,8 @@ export const validationKeys = {
   places: 'place_id',
   checks: 'check_id',
   actions: 'action_id',
+  check_reports: 'place_check_report_id',
+  action_reports: 'place_action_report_id',
   observations: 'observation_id',
 } as const
 export type ValidationTable = keyof typeof validationKeys
@@ -81,10 +85,17 @@ export const validationMarkSql = (
      WHERE vr.table_name = '${table}' AND vr.row_id = ${alias}.${validationKeys[table]})
    THEN ${alias}.validation_state END`
 
-// A place's checks or actions awaiting validation or returned, optionally
-// only those of a view. Like a folder's other counts they ignore user filters.
+// The tables validated per place: everything but places and observations.
+export type PlaceChildValidationTable = Exclude<
+  ValidationTable,
+  'places' | 'observations'
+>
+
+// A place's checks, actions or reports awaiting validation or returned,
+// optionally only those of a view. Like a folder's other counts they ignore
+// user filters.
 export const placeValidationCountsSql = (
-  table: 'checks' | 'actions',
+  table: PlaceChildValidationTable,
   placeId: string | undefined,
   viewFilter = '',
 ) =>

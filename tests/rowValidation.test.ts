@@ -29,6 +29,7 @@ import {
   validationQueueFilter,
   type ValidationQueueRow,
 } from '../src/modules/validationQueue.ts'
+import { validationScopeNavSql } from '../src/modules/validationScopes.ts'
 import {
   readValidationBase,
   restoreServerValidation,
@@ -915,42 +916,43 @@ describe('row validation', () => {
       'INSERT INTO check_quantities (check_quantity_id, check_id) VALUES ($1, $2)',
       [quantityId, checkId],
     )
-    expect((await decide(ids.reader, decision('validated', base)))[0].status).toBe(
-      'stale',
-    )
+    expect(
+      (await decide(ids.reader, decision('validated', base)))[0].status,
+    ).toBe('stale')
     base = await seen()
     expect(Object.keys(base)).toContain(quantityId)
     await asWriter(
       'UPDATE check_quantities SET quantity_integer = 3 WHERE check_quantity_id = $1',
       [quantityId],
     )
-    expect((await decide(ids.reader, decision('validated', base)))[0].status).toBe(
-      'stale',
-    )
+    expect(
+      (await decide(ids.reader, decision('validated', base)))[0].status,
+    ).toBe('stale')
     base = await seen()
-    await asWriter('DELETE FROM check_quantities WHERE check_quantity_id = $1', [
-      quantityId,
-    ])
-    expect((await decide(ids.reader, decision('validated', base)))[0].status).toBe(
-      'stale',
+    await asWriter(
+      'DELETE FROM check_quantities WHERE check_quantity_id = $1',
+      [quantityId],
     )
+    expect(
+      (await decide(ids.reader, decision('validated', base)))[0].status,
+    ).toBe('stale')
     base = await seen()
     await asWriter(
       'INSERT INTO files (file_id, project_id, subproject_id, place_id, check_id, name) VALUES ($1, $2, $3, $4, $5, $6)',
       [randomUUID(), own.project, own.subproject, own.place, checkId, 'a.jpg'],
     )
-    expect((await decide(ids.reader, decision('validated', base)))[0].status).toBe(
-      'stale',
-    )
+    expect(
+      (await decide(ids.reader, decision('validated', base)))[0].status,
+    ).toBe('stale')
 
     // another validator decided meanwhile
     base = await seen()
     expect(
       (await decide(ids.designer, decision('validated', base)))[0].status,
     ).toBe('applied')
-    expect((await decide(ids.reader, decision('returned', base)))[0].status).toBe(
-      'stale',
-    )
+    expect(
+      (await decide(ids.reader, decision('returned', base)))[0].status,
+    ).toBe('stale')
     expect(await stateOf()).toEqual({
       validation_state: 'validated',
       validation_by: 'designer@example.com',
@@ -1022,10 +1024,277 @@ describe('row validation', () => {
       false,
     )
     expect(
-      await restoreServerValidation(db, 'users', checkId, JSON.stringify(server)),
+      await restoreServerValidation(
+        db,
+        'users',
+        checkId,
+        JSON.stringify(server),
+      ),
     ).toBe(false)
     // the fixture is shared: leave the reader as the next test expects
     await asAppUser(db, ids.designer)
+    await db.query(
+      `UPDATE project_users SET is_validator = false WHERE project_id = $1 AND email = 'reader@example.com'`,
+      [own.project],
+    )
+    await asSuperuser(db)
+  })
+
+  it('validates place reports, reopening them when a quantity changes', async () => {
+    const { db, ids, own } = await getPolicyFixture()
+    await asSuperuser(db)
+    await db.exec(
+      readFileSync(
+        new URL('../backend/db/init/14_applyOperations.sql', import.meta.url),
+        'utf8',
+      ),
+    )
+    const stateOf = async (table: string, key: string, id: string) => {
+      await asSuperuser(db)
+      return (
+        await db.query<{ validation_state: string | null }>(
+          `SELECT validation_state FROM ${table} WHERE ${key} = $1`,
+          [id],
+        )
+      ).rows[0].validation_state
+    }
+    const insertReports = async () => {
+      const ids2 = { check: randomUUID(), action: randomUUID() }
+      await asAppUser(db, ids.writer)
+      await db.query(
+        'INSERT INTO check_reports (place_check_report_id, place_id) VALUES ($1, $2)',
+        [ids2.check, own.place],
+      )
+      await db.query(
+        'INSERT INTO action_reports (place_action_report_id, place_id) VALUES ($1, $2)',
+        [ids2.action, own.place],
+      )
+      return ids2
+    }
+    const decide = async (
+      user: string,
+      table: 'check_reports' | 'action_reports',
+      rowId: string,
+      draft: Record<string, unknown>,
+      validationBase?: Record<string, string>,
+    ) => {
+      await asAppUser(db, user)
+      return (
+        await db.query<{ status: string }>(
+          'SELECT status FROM apply_operations($1)',
+          [
+            JSON.stringify([
+              {
+                table,
+                operation: 'update',
+                rowIdName:
+                  table === 'check_reports' ?
+                    'place_check_report_id'
+                  : 'place_action_report_id',
+                rowId,
+                draft,
+                ...(validationBase ? { validationBase } : {}),
+              },
+            ]),
+          ],
+        )
+      ).rows[0].status
+    }
+
+    // off by default: nothing is enrolled
+    const off = await insertReports()
+    expect(
+      await stateOf('check_reports', 'place_check_report_id', off.check),
+    ).toBeNull()
+
+    await asAppUser(db, ids.designer)
+    await db.query(
+      `UPDATE project_users SET is_validator = true WHERE project_id = $1 AND email = 'reader@example.com'`,
+      [own.project],
+    )
+    await asAppUser(db, ids.reader)
+    await db.query(
+      `UPDATE place_levels SET validate_check_reports = true, validate_action_reports = true
+       WHERE project_id = $1 AND level = 1`,
+      [own.project],
+    )
+    const report = await insertReports()
+    expect(
+      await stateOf('check_reports', 'place_check_report_id', report.check),
+    ).toBe('to_validate')
+    expect(
+      await stateOf('action_reports', 'place_action_report_id', report.action),
+    ).toBe('to_validate')
+
+    // listed under the place, linked to the report's own form
+    const { rows: scopes } = await db.query<{ id: string; count: number }>(
+      validationScopeNavSql,
+      [own.subproject, own.place, 'en'],
+    )
+    expect(scopes.filter((scope) => scope.id.endsWith('_reports'))).toEqual([
+      expect.objectContaining({ id: 'action_reports', count: 1 }),
+      expect.objectContaining({ id: 'check_reports', count: 1 }),
+    ])
+    const queued = (
+      await db.query<ValidationQueueRow>(validationQueueSql, [
+        own.subproject,
+        ids.reader,
+        'en',
+        'open',
+        'check_reports',
+        '',
+      ])
+    ).rows
+    expect(queued.map((row) => [row.row_id, row.can_validate])).toEqual([
+      [report.check, true],
+    ])
+    expect(validationRecordUrl(queued[0])).toMatch(
+      new RegExp(`/places/${own.place}/check-reports/${report.check}$`),
+    )
+
+    // a validator who only reads decides, but cannot edit the contents
+    expect(
+      await decide(ids.reader, 'check_reports', report.check, {
+        validation_state: 'validated',
+        data: { changed: true },
+      }),
+    ).toBe('permission')
+    await asSuperuser(db)
+    const base = await readValidationBase(db, 'check_reports', report.check)
+    expect(
+      await decide(
+        ids.reader,
+        'check_reports',
+        report.check,
+        { validation_state: 'validated', validation_comment: null },
+        base,
+      ),
+    ).toBe('applied')
+    expect(
+      await stateOf('check_reports', 'place_check_report_id', report.check),
+    ).toBe('validated')
+
+    // a quantity is part of its report: what the validator saw is stale,
+    // and the validated report is reopened
+    const quantityId = randomUUID()
+    await asAppUser(db, ids.writer)
+    await db.query(
+      'INSERT INTO check_report_quantities (place_check_report_quantity_id, place_check_report_id, quantity_integer) VALUES ($1, $2, 1)',
+      [quantityId, report.check],
+    )
+    expect(
+      await stateOf('check_reports', 'place_check_report_id', report.check),
+    ).toBe('to_validate')
+    expect(
+      await decide(
+        ids.reader,
+        'check_reports',
+        report.check,
+        { validation_state: 'validated', validation_comment: null },
+        base,
+      ),
+    ).toBe('stale')
+    await asSuperuser(db)
+    expect(
+      Object.keys(await readValidationBase(db, 'check_reports', report.check)),
+    ).toContain(quantityId)
+
+    expect(
+      await decide(ids.reader, 'action_reports', report.action, {
+        validation_state: 'validated',
+        validation_comment: null,
+      }),
+    ).toBe('applied')
+    await asAppUser(db, ids.writer)
+    await db.query(
+      'INSERT INTO action_report_quantities (place_action_report_id, quantity_integer) VALUES ($1, 2)',
+      [report.action],
+    )
+    expect(
+      await stateOf('action_reports', 'place_action_report_id', report.action),
+    ).toBe('to_validate')
+
+    for (const [table, key, rowId, quantities] of [
+      [
+        'check_reports',
+        'place_check_report_id',
+        report.check,
+        'check_report_quantities',
+      ],
+      [
+        'action_reports',
+        'place_action_report_id',
+        report.action,
+        'action_report_quantities',
+      ],
+    ] as const) {
+      expect(
+        await decide(ids.writer, table, rowId, {
+          validation_state: 'validated',
+        }),
+      ).toBe('permission')
+      expect(
+        await decide(ids.reader, table, rowId, {
+          validation_state: 'returned',
+          validation_comment: 'Explain the quantity',
+        }),
+      ).toBe('applied')
+      await asSuperuser(db)
+      const beforeEdit = await readValidationBase(db, table, rowId)
+      await asAppUser(db, ids.writer)
+      await db.query(
+        `UPDATE ${quantities} SET quantity_integer=5 WHERE ${key}=$1`,
+        [rowId],
+      )
+      expect(await stateOf(table, key, rowId)).toBe('to_validate')
+      expect(
+        await decide(
+          ids.reader,
+          table,
+          rowId,
+          {
+            validation_state: 'validated',
+            validation_comment: null,
+          },
+          beforeEdit,
+        ),
+      ).toBe('stale')
+
+      expect(
+        await decide(ids.reader, table, rowId, {
+          validation_state: 'validated',
+          validation_comment: null,
+        }),
+      ).toBe('applied')
+      await asSuperuser(db)
+      const beforeDelete = await readValidationBase(db, table, rowId)
+      await asAppUser(db, ids.writer)
+      await db.query(`DELETE FROM ${quantities} WHERE ${key}=$1`, [rowId])
+      expect(await stateOf(table, key, rowId)).toBe('to_validate')
+      expect(Object.keys(await readValidationBase(db, table, rowId))).toEqual([
+        rowId,
+      ])
+      expect(
+        await decide(
+          ids.reader,
+          table,
+          rowId,
+          {
+            validation_state: 'validated',
+            validation_comment: null,
+          },
+          beforeDelete,
+        ),
+      ).toBe('stale')
+    }
+
+    // the fixture is shared: leave it as the next test expects
+    await asAppUser(db, ids.designer)
+    await db.query(
+      `UPDATE place_levels SET validate_check_reports = false, validate_action_reports = false
+       WHERE project_id = $1 AND level = 1`,
+      [own.project],
+    )
     await db.query(
       `UPDATE project_users SET is_validator = false WHERE project_id = $1 AND email = 'reader@example.com'`,
       [own.project],

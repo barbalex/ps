@@ -5,6 +5,7 @@ import { useIntl } from 'react-intl'
 import { validate as isUuid } from 'uuid'
 
 import { useStringSearchParam } from '../../modules/useUrlSearchParam.ts'
+import { validationKeys } from '../../modules/validationAccess.ts'
 import { useValidationQueue } from '../../modules/useValidationQueue.ts'
 import {
   nextValidationRecord,
@@ -27,10 +28,7 @@ const Navigation = ({
   const [rawPlace] = useStringSearchParam('validationQueuePlace')
   const [rawPlace2] = useStringSearchParam('validationQueuePlace2')
   const scope =
-    (
-      ['places', 'checks', 'actions', 'observations'].includes(rawScope) ||
-      isUuid(rawScope)
-    ) ?
+    Object.hasOwn(validationKeys, rawScope) || isUuid(rawScope) ?
       rawScope
     : undefined
   const placeId = isUuid(rawPlace) ? rawPlace : undefined

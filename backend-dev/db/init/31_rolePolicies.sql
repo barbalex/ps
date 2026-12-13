@@ -582,7 +582,7 @@ BEGIN
         s.table_name, s.read_expr, s.write_expr ||
           -- The write triggers allow only the review fields to change through
           -- this exception. No additional SELECT, INSERT or DELETE scope.
-          CASE WHEN s.table_name IN ('places', 'checks', 'actions')
+          CASE WHEN s.table_name IN ('places', 'checks', 'actions', 'check_reports', 'action_reports')
                THEN ' OR (user_reads_place(place_id) AND user_can_validate_place(place_id))'
                WHEN s.table_name IN ('projects', 'place_levels') THEN ' OR user_can_configure_validation(project_id)'
                WHEN s.table_name = 'observations' THEN format(' OR (%s AND user_can_validate_observation(observation_import_id))', s.read_expr)

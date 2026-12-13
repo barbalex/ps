@@ -8,7 +8,7 @@ Validation can ensure data quality meets expectations. It is a marker, not a gat
 
 1. To delegate reviews, open **Users** in the project, open the member and turn on **Validator**. Only a project designer or owner can appoint validators. A validator may review records they can already read, including their own. If a reader becomes a validator, they can only validate, not edit contents.
 2. Open **Configure validation** in the project header. Designers, owners and appointed validators can do this without entering design mode. Appointing the first validator offers this dialog if nothing is configured; closing it leaves validation off. Removing the last validator does not erase the settings or pending work.
-3. Choose places, checks or actions at each place level, or select individual table views already enabled at that level. For example, select **Surveys** under level 2 to review only checks matching that view, not every check. A record matching two selected views is reviewed once. Like the tree, the list follows the project's configuration: each level carries its configured name, and only the tables and views enabled there appear. If validation is still on for a table that has since been switched off, it stays visible with a note so you can switch it off. **Validate observations in this project** is a separate, project-wide switch.
+3. Choose places, checks, actions, check reports or action reports at each place level, or select individual table views already enabled at that level. Reports are reviewed as a whole: they have no table views. For example, select **Surveys** under level 2 to review only checks matching that view, not every check. A record matching two selected views is reviewed once. Like the tree, the list follows the project's configuration: each level carries its configured name, and only the tables and views enabled there appear. If validation is still on for a table that has since been switched off, it stays visible with a note so you can switch it off. **Validate observations in this project** is a separate, project-wide switch.
 
 Switching validation on does not send existing records for review. New matching records start **To validate**; an edit that brings a record into a selected view can also mark it. Switching validation off hides the marker and filter without erasing past decisions.
 
@@ -25,7 +25,7 @@ Open the record. A validator, or a designer or owner responsible for it, can:
 - mark it **Validated** when it is ready;
 - **Return** it with a comment explaining what needs to change.
 
-The decision shows who made it and when. If someone who can edit but not validate the record corrects it, a returned or validated record goes back to **To validate**. Quantities, taxa and attached files count as part of their parent record.
+The decision shows who made it and when. If someone who can edit but not validate the record corrects it, a returned or validated record goes back to **To validate**. Quantities, taxa and attached files count as part of their parent record, as do the quantities of a check or action report.
 
 If someone else changed the record – or its quantities, taxa or files – after you looked at it, the server does not accept your decision. This happens mostly when working offline. The app then shows the server's state again and asks you to review the record anew. Another validator deciding in the meantime counts as a change too.
 
@@ -38,19 +38,19 @@ The navigation tree and the lists show what is still open with icons:
 - **Grey clock:** to validate
 - **Orange arrow pointing back:** returned
 
-On a subproject, a place and a folder of checks, actions or table views, a number next to the icon counts the records inside. Hover over an icon to see its text. Navigation does not mark validated records; in the form, the state **Validated** has a **green check mark**.
+On a subproject, a place and a folder of checks, actions, reports or table views, a number next to the icon counts the records inside. Hover over an icon to see its text. Navigation does not mark validated records; in the form, the state **Validated** has a **green check mark**.
 
-Filter by **To validate**, **Validated** or **Returned**. In a check or action list, **Validate all shown** confirms how many pending or returned records you are about to validate; filtered-out records are left alone.
+Filter by **To validate**, **Validated** or **Returned**. In a list of checks, actions or reports, **Validate all shown** confirms how many pending or returned records you are about to validate; filtered-out records are left alone.
 
 ### A view of what is left to validate
 
-Each enabled validation scope automatically gets its own navigation node, including places and individual table views: for example **Populations to validate**, **Checks to validate** or **Surveys to validate**. The same configured name appears in the breadcrumbs and list header. The list includes both **To validate** and **Returned** records, with their return comments. Place lists appear under their subproject or parent place; check and action lists under their place. No separate show/hide switch or duplicate table view is needed. Renaming a scope or changing its filter updates the node and list; disabling it removes the node. **Validate all shown** and next/back navigation work within that scope.
+Each enabled validation scope automatically gets its own navigation node, including places and individual table views: for example **Populations to validate**, **Checks to validate** or **Surveys to validate**. The same configured name appears in the breadcrumbs and list header. The list includes both **To validate** and **Returned** records, with their return comments. Place lists appear under their subproject or parent place; check, action and report lists under their place. No separate show/hide switch or duplicate table view is needed. Renaming a scope or changing its filter updates the node and list; disabling it removes the node. **Validate all shown** and next/back navigation work within that scope.
 
 In the form of a table view, checks and actions can also be filtered by **Validation state**. Such a view is not offered as a validation scope: a new record has no state yet when its scope is decided.
 
 ### Review across places
 
-Open **Validation queue** in the subproject header, or in its navigation tree while reviews are open. It brings together places, checks, actions and observations across the subproject's place levels. Only records in enabled validation scopes appear; overlapping table views do not duplicate a record.
+Open **Validation queue** in the subproject header, or in its navigation tree while reviews are open. It brings together places, checks, actions, their reports and observations across the subproject's place levels. Only records in enabled validation scopes appear; overlapping table views do not duplicate a record.
 
 Filter by **To validate**, **Returned**, or both, choose a table, and search by label or place. Each entry shows its place path and any return comment. **Validate all shown** acts only on the filtered records you may validate; its confirmation gives the count. It also works offline, with the server checking permissions when the decisions sync.
 

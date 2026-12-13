@@ -25,6 +25,13 @@ export const validationScopeTitle = (
             .plural
         : scope.table_name === 'checks' ?
           formatMessage({ id: 'oPMDm+', defaultMessage: 'Kontrollen' })
+        : scope.table_name === 'check_reports' ?
+          formatMessage({ id: 'bCSxTz', defaultMessage: 'Kontroll-Berichte' })
+        : scope.table_name === 'action_reports' ?
+          formatMessage({
+            id: 'mARBts',
+            defaultMessage: 'Massnahmen-Berichte',
+          })
         : formatMessage({ id: 'eJfllL', defaultMessage: 'Massnahmen' })),
     },
   )

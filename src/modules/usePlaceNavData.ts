@@ -47,6 +47,10 @@ type NavData = {
   checks_returned_count: number
   actions_to_validate_count: number
   actions_returned_count: number
+  check_reports_to_validate_count: number
+  check_reports_returned_count: number
+  action_reports_to_validate_count: number
+  action_reports_returned_count: number
   validation_mark: ValidationMark
   observations_count: number
   place_roles_count: number
@@ -122,6 +126,8 @@ export const usePlaceNavData = ({
         actions_count_filtered AS (SELECT count(*) FROM actions WHERE place_id = '${placeId2 ?? placeId}' ${actionsIsFiltered ? ` AND ${actionsFilterString}` : ''}),
         checks_validation_counts AS (${placeValidationCountsSql('checks', placeId2 ?? placeId)}),
         actions_validation_counts AS (${placeValidationCountsSql('actions', placeId2 ?? placeId)}),
+        check_reports_validation_counts AS (${placeValidationCountsSql('check_reports', placeId2 ?? placeId)}),
+        action_reports_validation_counts AS (${placeValidationCountsSql('action_reports', placeId2 ?? placeId)}),
         check_reports_count_unfiltered AS (SELECT count(*) FROM check_reports WHERE place_id = '${placeId2 ?? placeId}'),
         check_reports_count_filtered AS (SELECT count(*) FROM check_reports WHERE place_id = '${placeId2 ?? placeId}' ${checkReportsIsFiltered ? ` AND ${checkReportsFilterString}` : ''}),
         action_reports_count_unfiltered AS (SELECT count(*) FROM action_reports WHERE place_id = '${placeId2 ?? placeId}'),
@@ -145,6 +151,10 @@ export const usePlaceNavData = ({
         checks_validation_counts.returned AS checks_returned_count,
         actions_validation_counts.to_validate AS actions_to_validate_count,
         actions_validation_counts.returned AS actions_returned_count,
+        check_reports_validation_counts.to_validate AS check_reports_to_validate_count,
+        check_reports_validation_counts.returned AS check_reports_returned_count,
+        action_reports_validation_counts.to_validate AS action_reports_to_validate_count,
+        action_reports_validation_counts.returned AS action_reports_returned_count,
         check_reports_count_unfiltered.count AS check_reports_count_unfiltered,
         check_reports_count_filtered.count AS check_reports_count_filtered,
         action_reports_count_unfiltered.count AS action_reports_count_unfiltered,
@@ -166,6 +176,8 @@ export const usePlaceNavData = ({
         actions_count_filtered,
         checks_validation_counts,
         actions_validation_counts,
+        check_reports_validation_counts,
+        action_reports_validation_counts,
         check_reports_count_unfiltered,
         check_reports_count_filtered,
         action_reports_count_unfiltered,
@@ -438,6 +450,10 @@ export const usePlaceNavData = ({
                 defaultMessage: 'Kontroll-Berichte',
               }),
             }),
+            validation_counts: {
+              toValidate: nav?.check_reports_to_validate_count ?? 0,
+              returned: nav?.check_reports_returned_count ?? 0,
+            },
           },
         ]
       : []),
@@ -455,6 +471,10 @@ export const usePlaceNavData = ({
                 defaultMessage: 'Massnahmen-Berichte',
               }),
             }),
+            validation_counts: {
+              toValidate: nav?.action_reports_to_validate_count ?? 0,
+              returned: nav?.action_reports_returned_count ?? 0,
+            },
           },
         ]
       : []),

@@ -1,9 +1,12 @@
 import { useLiveQuery } from '@electric-sql/pglite-react'
 
-import { placeValidationCountsSql } from './validationAccess.ts'
+import {
+  placeValidationCountsSql,
+  type PlaceChildValidationTable,
+} from './validationAccess.ts'
 
 export const usePlaceValidationCounts = (
-  table: 'checks' | 'actions',
+  table: PlaceChildValidationTable,
   placeId: string,
   viewFilter = '',
 ) => {

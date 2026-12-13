@@ -8,6 +8,8 @@ import { useUrlFilter } from './useUrlFilter.ts'
 import { filterStringFromFilter } from './filterStringFromFilter.ts'
 import { buildNavLabel } from './buildNavLabel.ts'
 import { treeOpenNodesSetAtom } from '../store.ts'
+import { usePlaceValidationCounts } from './usePlaceValidationCounts.ts'
+import { type ValidationMark, validationMarkSql } from './validationAccess.ts'
 
 type Props = {
   projectId: string
@@ -19,6 +21,7 @@ type Props = {
 type NavDataOpen = {
   id: string
   label: string
+  validation_mark?: ValidationMark
   count_unfiltered?: number
   count_filtered?: number
 }[]
@@ -64,6 +67,7 @@ export const useActionReportsNavData = ({
       SELECT
         place_action_report_id AS id,
         label,
+        ${validationMarkSql('action_reports')} AS validation_mark,
         count_unfiltered.count AS count_unfiltered,
         count_filtered.count AS count_filtered
       FROM action_reports, count_unfiltered, count_filtered
@@ -84,6 +88,10 @@ export const useActionReportsNavData = ({
   const res = useLiveQuery(sql)
 
   const loading = res === undefined
+  const validationCounts = usePlaceValidationCounts(
+    'action_reports',
+    placeId2 ?? placeId,
+  )
 
   const navs = (res?.rows ?? []) as NavDataOpen | NavDataClosed
   const countUnfiltered = navs[0]?.count_unfiltered ?? 0
@@ -113,6 +121,7 @@ export const useActionReportsNavData = ({
         defaultMessage: 'Massnahmen-Berichte',
       }),
     }),
+    validationCounts,
     nameSingular: formatMessage({
       id: 'YMGqLf',
       defaultMessage: 'Massnahmen-Bericht',

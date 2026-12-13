@@ -15,6 +15,204 @@ test.afterEach(() => {
   )
 })
 
+test('reviews both report types and syncs quantity edits before reviewing again', async ({
+  page,
+}) => {
+  const placeLevelId = randomUUID(),
+    subprojectId = randomUUID(),
+    placeId = randomUUID()
+  const password = 'e2e-test-password-123'
+  const project = `/data/projects/${projectId}`
+  const place = `${project}/subprojects/${subprojectId}/places/${placeId}`
+  await ensureProjectFixture({
+    projectId,
+    placeLevelId,
+    subprojectId,
+    placeId,
+    projectName: 'Report validation fixture',
+    subprojectName: 'Report validation area',
+    placeName: 'Report plot',
+  })
+  const users: Record<string, string> = {}
+  for (const role of ['design', 'write-all', 'read-all']) {
+    const email = `validation-reports-${role}@test.ch`
+    const userId = await ensureUser({ email, password, name: role })
+    users[role] = userId
+    await grantRoles({
+      email,
+      userId,
+      projectId,
+      role,
+      subprojectIds: [subprojectId],
+      placeIds: [placeId],
+    })
+  }
+  psql(`SELECT set_config('request.jwt.claims','{"user_id":"${users.design}"}',false);
+    UPDATE project_users SET is_validator=true
+      WHERE project_id='${projectId}' AND auth_user_id='${users['read-all']}';`)
+  const reports = [
+    {
+      table: 'check_reports',
+      key: 'place_check_report_id',
+      title: 'Check Reports',
+      route: 'check-reports',
+    },
+    {
+      table: 'action_reports',
+      key: 'place_action_report_id',
+      title: 'Action Reports',
+      route: 'action-reports',
+    },
+  ].map((report) => ({
+    ...report,
+    existing: randomUUID(),
+    pending: randomUUID(),
+    quantity: randomUUID(),
+  }))
+  for (const { table, key, existing } of reports) {
+    psql(`SELECT set_config('request.jwt.claims','{"user_id":"${users['write-all']}"}',false);
+      INSERT INTO ${table} (${key},place_id,year) VALUES ('${existing}','${placeId}',2024);`)
+    expect(
+      psql(
+        `SELECT validation_state IS NULL FROM ${table} WHERE ${key}='${existing}'`,
+      ),
+    ).toBe('t')
+  }
+  await page.addInitScript(() => localStorage.setItem('language', '"en"'))
+  await login(page, 'validation-reports-read-all@test.ch', password)
+  await page.goto(`${project}/project?panes=data`)
+  await page
+    .getByRole('button', { name: 'Configure validation' })
+    .click({ timeout: 120_000 })
+  const settings = page.getByRole('dialog', { name: 'Configure validation' })
+  for (const { table, key, title, existing } of reports) {
+    const toggle = settings.getByRole('switch', { name: title, exact: true })
+    await expect(toggle).not.toBeChecked()
+    await toggle.click()
+    await expect
+      .poll(() =>
+        psql(
+          `SELECT validate_${table} FROM place_levels WHERE place_level_id='${placeLevelId}'`,
+        ),
+      )
+      .toBe('t')
+    const enrollment = settings.getByRole('group', {
+      name: new RegExp(`: ${title}$`),
+    })
+    await expect(enrollment).toContainText(
+      'Existing records without a validation state: 1',
+    )
+    page.once('dialog', (dialog) => dialog.accept())
+    await enrollment
+      .getByRole('button', { name: 'Submit for validation', exact: true })
+      .click()
+    await expect
+      .poll(() =>
+        psql(
+          `SELECT validation_state FROM ${table} WHERE ${key}='${existing}'`,
+        ),
+      )
+      .toBe('to_validate')
+  }
+  await settings.getByRole('button', { name: 'Close' }).click()
+
+  for (const {
+    table,
+    key,
+    title,
+    route,
+    existing,
+    pending,
+    quantity,
+  } of reports) {
+    const quantityTable = table.replace('_reports', '_report_quantities')
+    const quantityKey = key.replace('_id', '_quantity_id')
+    psql(`SELECT set_config('request.jwt.claims','{"user_id":"${users['write-all']}"}',false);
+      INSERT INTO ${table} (${key},place_id,year) VALUES ('${pending}','${placeId}',2025);
+      INSERT INTO ${quantityTable} (${quantityKey},${key},quantity_integer) VALUES ('${quantity}','${pending}',3);
+      SELECT set_config('request.jwt.claims','{"user_id":"${users.design}"}',false);
+      UPDATE ${table} SET validation_state='returned',validation_comment='Explain this report' WHERE ${key}='${existing}';`)
+    await page.goto(`${place}/${route}?panes=tree,data`)
+    const list = page.locator('.list-container')
+    await expect(
+      list.getByRole('img', { name: 'To validate', exact: true }),
+    ).toHaveCount(1)
+    await expect(
+      list.getByRole('img', { name: 'Returned', exact: true }),
+    ).toHaveCount(1)
+    await expect(
+      page.getByRole('button', { name: 'Validate all shown (2)' }),
+    ).toBeVisible()
+    const scopeLink = page
+      .locator(`a[class*="contentLink"][href*="/validation/${table}"]`)
+      .first()
+    await expect(scopeLink).toContainText(`${title} to validate (2)`)
+    await scopeLink.click()
+    const queue = page.getByRole('list', {
+      name: `${title} to validate`,
+      exact: true,
+    })
+    await expect(queue.locator('[class*="label"] [title]')).toHaveText([
+      '2024',
+      '2025',
+    ])
+    await expect(queue).toContainText('Explain this report')
+    await queue.locator(`a[href*="${pending}"]`).click()
+    await expect(page).toHaveURL(new RegExp(`/${route}/${pending}`))
+    await page.getByRole('button', { name: 'Validate', exact: true }).click()
+    await expect
+      .poll(() =>
+        psql(`SELECT validation_state FROM ${table} WHERE ${key}='${pending}'`),
+      )
+      .toBe('validated')
+    await page.getByRole('button', { name: 'Next record to validate' }).click()
+    await expect(page).toHaveURL(new RegExp(`/${route}/${existing}`))
+    await page.getByRole('button', { name: 'Back to validation queue' }).click()
+    await expect(
+      page.getByRole('heading', {
+        name: `${title} to validate (1)`,
+        exact: true,
+      }),
+    ).toBeVisible({ timeout: 45_000 })
+    await expect(queue.getByRole('listitem')).toHaveCount(1)
+    page.once('dialog', (dialog) => dialog.accept())
+    await page.getByRole('button', { name: 'Validate all shown (1)' }).click()
+    await expect
+      .poll(() =>
+        psql(
+          `SELECT validation_state FROM ${table} WHERE ${key}='${existing}'`,
+        ),
+      )
+      .toBe('validated')
+    await expect(queue).toHaveCount(0)
+
+    psql(`SELECT set_config('request.jwt.claims','{"user_id":"${users['write-all']}"}',false);
+      UPDATE ${quantityTable} SET quantity_integer=9 WHERE ${quantityKey}='${quantity}';`)
+    await expect(queue.getByRole('listitem')).toHaveCount(1)
+    await expect
+      .poll(() =>
+        page.evaluate(
+          async ({ quantityTable, quantityKey, quantity }) =>
+            (
+              await window.__pglite_db__!.query<{ quantity_integer: number }>(
+                `SELECT quantity_integer FROM ${quantityTable} WHERE ${quantityKey}=$1`,
+                [quantity],
+              )
+            ).rows[0]?.quantity_integer,
+          { quantityTable, quantityKey, quantity },
+        ),
+      )
+      .toBe(9)
+    await queue.getByRole('link').click()
+    await page.getByRole('button', { name: 'Validate', exact: true }).click()
+    await expect
+      .poll(() =>
+        psql(`SELECT validation_state FROM ${table} WHERE ${key}='${pending}'`),
+      )
+      .toBe('validated')
+  }
+})
+
 test('appoint a reader, choose a view, and review matching checks and unassigned observations', async ({
   page,
   browser,
