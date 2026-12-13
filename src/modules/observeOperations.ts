@@ -95,6 +95,11 @@ export const observeOperations = () =>
       if (applyOperationsRpcEnabled()) {
         return await processBatch(operations)
       }
+      // Enrollment needs the RPC's no-existing-state guard, even when the
+      // support switch sends ordinary edits one by one.
+      if (operations.at(-1)?.validationEnrollment) {
+        return await processBatch(operations.slice(-1))
+      }
       return await processOneByOne(operations)
     }) as unknown as Effect,
     store,

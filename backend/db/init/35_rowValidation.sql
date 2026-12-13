@@ -355,6 +355,23 @@ BEGIN
   v_row := to_jsonb(v_new_without_geometry);
   v_old := to_jsonb(v_old_without_geometry);
 
+  v_base := NULLIF(current_setting('ps.validation_base', true), '')::jsonb;
+  IF v_can_validate AND v_base->>'enrollment' = 'true'
+    AND v_base->>'table' = TG_TABLE_NAME
+    AND v_base->>'id' = v_old->>(CASE TG_TABLE_NAME WHEN 'checks' THEN 'check_id'
+      WHEN 'actions' THEN 'action_id' WHEN 'observations' THEN 'observation_id'
+      ELSE 'place_id' END)
+    AND OLD.validation_state IS NOT NULL THEN
+    RAISE EXCEPTION 'This record already has a validation state'
+      USING ERRCODE = 'PSV01',
+            DETAIL = jsonb_build_object(
+              'validation_state', OLD.validation_state,
+              'validation_comment', OLD.validation_comment,
+              'validation_by', OLD.validation_by,
+              'validation_at', OLD.validation_at)::text,
+            HINT = 'Existing validation decisions are not replaced by enrollment';
+  END IF;
+
   v_validation_changed :=
     NEW.validation_state IS DISTINCT FROM OLD.validation_state
     OR NEW.validation_comment IS DISTINCT FROM OLD.validation_comment
@@ -409,7 +426,6 @@ BEGIN
     -- apply_operations hands on what the validator saw (ps.validation_base).
     -- Without it the decision is taken as before: older clients, and the
     -- one-by-one fallback path.
-    v_base := NULLIF(current_setting('ps.validation_base', true), '')::jsonb;
     IF v_base IS NOT NULL
       AND v_base->>'table' = TG_TABLE_NAME
       AND v_base->>'id' = v_old->>(CASE TG_TABLE_NAME WHEN 'checks' THEN 'check_id'

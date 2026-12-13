@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { QueuedOperation } from '../src/store.ts'
 
 // the token fetch needs only the auth server's base url — better-auth's
 // client (and the store it pulls in) stays out of the test
@@ -72,15 +73,30 @@ describe('applyOperations (client)', () => {
     const rpc = vi.fn(() => builder)
 
     store.set(postgrestClientAtom, { rpc } as never)
-    const results = await applyOperations([operation])
+    const enrollment: QueuedOperation = {
+      id: 'enroll-1',
+      time: '2026-12-13T00:00:00Z',
+      table: 'checks',
+      operation: 'update',
+      rowIdName: 'check_id',
+      rowId: '11111111-1111-4111-8111-111111111111',
+      draft: { validation_state: 'to_validate' },
+      validationEnrollment: true,
+      validationBase: {
+        '11111111-1111-4111-8111-111111111111': '2026-12-12T00:00:00Z',
+      },
+    }
+    const results = await applyOperations([enrollment])
 
     expect(fetchMock).toHaveBeenCalledTimes(1)
     expect(rpc).toHaveBeenCalledWith('apply_operations', {
       p_operations: [
         expect.objectContaining({
-          table: 'wfs_services',
-          operation: 'upsert',
-          rowId: '01a20f6a-3f83-71e0-913a-d5fc838ddc1e',
+          table: 'checks',
+          operation: 'update',
+          rowId: enrollment.rowId,
+          validationEnrollment: true,
+          validationBase: enrollment.validationBase,
         }),
       ],
     })

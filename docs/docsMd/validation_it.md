@@ -12,6 +12,12 @@ La validazione può garantire che la qualità dei dati soddisfi le aspettative. 
 
 L’attivazione non contrassegna i dati esistenti. I nuovi dati pertinenti iniziano come **Da validare**; anche una modifica che fa entrare un dato in una vista scelta può contrassegnarlo. La disattivazione nasconde il contrassegno e il filtro senza cancellare le decisioni.
 
+### Includere i dati esistenti
+
+In **Configura la validazione**, ogni tabella/livello attivo e l’impostazione delle osservazioni indicano quanti record esistenti non hanno ancora uno stato di validazione e puoi validare. Scegli **Invia per la validazione** per esaminarli in seguito, oppure **Segna come validati** se ti fidi dei dati esistenti. Conferma il numero e l’ambito prima di qualsiasi modifica. Sono inclusi solo i record corrispondenti già presenti su questo dispositivo, una sola volta anche se più viste si sovrappongono. I record già da validare, validati o restituiti restano invariati.
+
+Ogni record modificato crea una voce nella cronologia. Funziona anche offline: decisioni e diritti vengono verificati nuovamente durante la sincronizzazione. Se un record ha ricevuto uno stato nel frattempo, anche per una tua decisione su un altro dispositivo, questo non viene sostituito. L’app ripristina lo stato del server e ti avvisa. Anche un diritto revocato o un ambito disattivato può impedire la sincronizzazione.
+
 ## Verificare un dato
 
 Apri il dato. Una persona incaricata o che ha il ruolo di designer o proprietario per quel dato può:
@@ -38,7 +44,7 @@ Filtra per **Da validare**, **Validato** o **Restituito**. Nelle liste dei contr
 
 ### Una vista di ciò che resta da validare
 
-Dove i controlli o le misure di un livello vengono validati, **Configura la validazione** propone sotto di essi **Mostra la vista «Da validare» nell’albero**. Un solo interruttore crea una vista di tabella che elenca solo i dati da validare e la attiva a quel livello: sotto ogni luogo, l’albero mostra allora **Da validare** con il loro numero accanto ai controlli o alle misure, e la lista propone **Valida tutti i dati mostrati**. I dati restituiti non vi compaiono: attendono una correzione. Disattivato, l’interruttore nasconde la vista a quel livello senza toccare gli altri livelli. Modifica la configurazione del progetto: lo vede solo chi può scrivere nel progetto, non un validatore che può solo leggere.
+Ogni ambito di validazione attivato riceve automaticamente un proprio nodo, anche i luoghi e le singole viste: per esempio **Popolazioni da validare**, **Controlli da validare** o **Rilievi da validare**. Lo stesso nome configurato appare nel percorso di navigazione e nel titolo della lista. La lista comprende i dati **Da validare** e **Restituiti**, con i loro commenti. Le liste dei luoghi appaiono sotto il sottoprogetto o il luogo padre, quelle dei controlli e delle misure sotto il loro luogo. Non occorrono un interruttore separato o una copia della vista. Le modifiche al nome o al filtro si applicano anche qui; disattivando l’ambito scompare il suo nodo. **Valida tutti i dati mostrati** e la navigazione avanti/indietro restano in questo ambito.
 
 Nel modulo di una vista di tabella, i controlli e le misure si possono anche filtrare per **Stato di validazione**. Una vista del genere non viene proposta come ambito di validazione: un nuovo dato non ha ancora uno stato quando si decide il suo ambito.
 
@@ -50,7 +56,7 @@ Filtra per **Da validare**, **Restituito** o entrambi, scegli una tabella e cerc
 
 Apri un dato nel suo modulo abituale. **Dato successivo da validare** segue la stessa lista filtrata, anche dopo la validazione del dato attuale. Il pulsante non valida nulla e il passaggio al dato successivo non è automatico. **Torna alla lista di validazione** conserva i filtri. Se non rimangono altri dati corrispondenti, il pulsante successivo è disattivato. Chi ha il diritto di scrittura può usare **Restituito** per trovare le correzioni da apportare nei diversi luoghi.
 
-**Osservazioni:** chi ha il diritto di scrittura nel sottoprogetto dell’importazione può validarne le osservazioni anche prima che siano assegnate a un luogo. La decisione non cambia l’assegnazione. Per lavorare solo con osservazioni ritenute attendibili, scegli **Validato** nella lista. Gli altri stati non sono esclusi automaticamente da mappe, esportazioni o rapporti.
+**Osservazioni:** quando la loro validazione è attivata, il sottoprogetto dell’importazione riceve un nodo **Osservazioni da validare**. Chi vi ha il diritto di scrittura può validarne le osservazioni anche prima che siano assegnate a un luogo. La decisione non cambia l’assegnazione. Per lavorare solo con osservazioni ritenute attendibili, scegli **Validato** nella lista. Gli altri stati non sono esclusi automaticamente da mappe, esportazioni o rapporti.
 
 ## Controlli di qualità e validazione
 

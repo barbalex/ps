@@ -52,6 +52,7 @@ const toPayload = (o: QueuedOperation) => ({
   draft: o.draft ? withoutClientOnlyColumns(o.draft) : null,
   time: o.time,
   validationBase: o.validationBase ?? null,
+  validationEnrollment: o.validationEnrollment ?? false,
 })
 
 /**

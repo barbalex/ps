@@ -62,6 +62,8 @@ export interface QueuedOperation {
   // a validation decision: the row versions the validator saw
   // (modules/validationBase.ts)
   validationBase?: Record<string, string>
+  // Enrollment must not replace a state set on another device meanwhile.
+  validationEnrollment?: boolean
 }
 
 export interface AppNotification {

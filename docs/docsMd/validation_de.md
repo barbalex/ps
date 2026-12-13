@@ -12,6 +12,12 @@ Die Validierung kann sicherstellen, dass die Datenqualität den Erwartungen ents
 
 Das Einschalten markiert keine bestehenden Datensätze zur Prüfung. Neue passende Datensätze starten mit **Zu validieren**; auch ein Eintrag, der durch Bearbeiten neu in eine gewählte Ansicht fällt, kann so markiert werden. Ausschalten blendet die Kennzeichnung und den Filter aus; frühere Entscheidungen bleiben erhalten.
 
+### Bestehende Datensätze einbeziehen
+
+Unter **Validierung konfigurieren** steht bei jeder eingeschalteten Tabelle/Stufe und bei den Beobachtungen, wie viele bestehende Datensätze noch keinen Validierungsstand haben und du validieren darfst. Wähle **Zur Validierung vorlegen**, um sie später zu prüfen, oder **Als validiert markieren**, wenn du den vorhandenen Daten vertraust. Vor der Änderung bestätigst du Anzahl und Bereich. Einbezogen werden nur passende Datensätze, die bereits auf diesem Gerät liegen; überlappende Ansichten zählen einen Datensatz einmal. Bereits zu validierende, validierte und zurückgegebene Datensätze bleiben unverändert.
+
+Jeder geänderte Datensatz erhält einen Eintrag in der Historie. Das geht auch offline: Beim Synchronisieren werden Entscheidungen und Berechtigungen erneut geprüft. Hat ein Datensatz inzwischen einen Stand erhalten, auch durch deine eigene Entscheidung auf einem anderen Gerät, wird dieser nicht überschrieben. Die App zeigt wieder den Stand des Servers und informiert dich. Entzogene Rechte oder ein ausgeschalteter Bereich können das Synchronisieren ebenfalls verhindern.
+
 ## Einen Datensatz prüfen
 
 Öffne den Datensatz. Wer als Validator eingesetzt ist oder für den Datensatz Design- oder Eigentumsrechte hat, kann:
@@ -38,7 +44,7 @@ Filtere nach **Zu validieren**, **Validiert** oder **Zurückgegeben**. In Kontro
 
 ### Eine Ansicht dessen, was zu validieren bleibt
 
-Wo Kontrollen oder Massnahmen einer Stufe validiert werden, bietet **Validierung konfigurieren** darunter **Ansicht «Zu validieren» im Baum zeigen** an. Ein Schalter legt eine Tabellenansicht an, die nur zu validierende Datensätze auflistet, und schaltet sie auf dieser Stufe ein: Unter jedem Ort zeigt der Baum dann neben den Kontrollen oder Massnahmen **Zu validieren** mit der Anzahl, und die Liste bietet **Alle angezeigten validieren** an. Zurückgegebene Datensätze erscheinen dort nicht – sie warten auf eine Korrektur. Ausgeschaltet verschwindet die Ansicht auf dieser Stufe; die anderen Stufen bleiben, wie sie sind. Der Schalter ändert die Konfiguration des Projekts. Darum sieht ihn nur, wer im Projekt schreiben darf, nicht ein Validator, der nur liest.
+Jeder eingeschaltete Validierungsbereich erhält automatisch einen eigenen Baumknoten, auch Orte und einzelne Tabellenansichten: etwa **Populationen zu validieren**, **Kontrollen zu validieren** oder **Erhebungen zu validieren**. Derselbe konfigurierte Name steht in der Pfadnavigation und im Listentitel. Die Liste enthält **zu validierende** und **zurückgegebene** Datensätze mit ihren Kommentaren. Ort-Listen stehen beim Teilprojekt oder übergeordneten Ort, Kontroll- und Massnahmenlisten beim Ort. Ein zusätzlicher Schalter oder eine kopierte Tabellenansicht ist nicht nötig. Änderungen am Namen oder Filter gelten sofort auch hier; wird der Bereich ausgeschaltet, verschwindet sein Knoten. **Alle angezeigten validieren** und die Navigation zum nächsten Datensatz und zurück bleiben innerhalb dieses Bereichs.
 
 Im Formular einer Tabellenansicht lassen sich Kontrollen und Massnahmen auch nach **Validierungsstand** filtern. Eine solche Ansicht wird nicht als Validierungsbereich angeboten: Ein neuer Datensatz hat noch keinen Stand, wenn sein Bereich bestimmt wird.
 
@@ -50,7 +56,7 @@ Filtere nach **Zu validieren**, **Zurückgegeben** oder beidem, wähle eine Tabe
 
 Öffne einen Datensatz zum Prüfen im gewohnten Formular. **Nächster Datensatz zur Validierung** folgt derselben gefilterten Liste, auch nachdem du den aktuellen Datensatz validiert hast. Die Schaltfläche validiert nicht selbst und wechselt nicht automatisch. **Zur Validierungsliste** kehrt mit unveränderten Filtern zurück. Gibt es keine weiteren passenden Datensätze, ist die Weiter-Schaltfläche deaktiviert. Schreibberechtigte können mit **Zurückgegeben** ortsübergreifend nach nötigen Korrekturen suchen.
 
-**Beobachtungen:** Wer im Teilprojekt des Imports schreiben darf, kann dessen Beobachtungen auch vor der Zuordnung zu einem Ort validieren. Die Entscheidung ändert die Zuordnung nicht. Willst du nur mit vertrauenswürdigen Beobachtungen arbeiten, wähle **Validiert** in der Beobachtungsliste. Andere Zustände werden nicht automatisch aus Karten, Exporten oder Berichten ausgeschlossen.
+**Beobachtungen:** Ist ihre Validierung eingeschaltet, erhält das Teilprojekt des Imports einen Knoten **Beobachtungen zu validieren**. Wer dort schreiben darf, kann dessen Beobachtungen auch vor der Zuordnung zu einem Ort validieren. Die Entscheidung ändert die Zuordnung nicht. Willst du nur mit vertrauenswürdigen Beobachtungen arbeiten, wähle **Validiert** in der Beobachtungsliste. Andere Zustände werden nicht automatisch aus Karten, Exporten oder Berichten ausgeschlossen.
 
 ## Qualitätskontrollen vs. Validierung
 

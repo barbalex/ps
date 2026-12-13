@@ -13,18 +13,40 @@ import { ValidationRecordsBulkButton } from '../components/shared/ValidationBulk
 import { useValidationQueue } from '../modules/useValidationQueue.ts'
 import { validationRecordUrl } from '../modules/validationQueue.ts'
 import type { ValidationTable } from '../modules/validationAccess.ts'
+import {
+  useValidationScopeNavData,
+  type ValidationScopeParams,
+} from '../modules/useValidationScopeNavs.ts'
 import styles from './validationQueue.module.css'
 
-export const ValidationQueue = () => {
+export const ScopedValidationQueue = () => {
+  const params = useParams({ strict: false }) as ValidationScopeParams
+  const { loading, scope, navData } = useValidationScopeNavData(params)
+  if (loading) return <Loading />
+  if (!scope) return <p role="alert">{navData.label}</p>
+  return <ValidationQueue scope={{ ...params, title: scope.title }} />
+}
+
+export const ValidationQueue = ({
+  scope,
+}: {
+  scope?: ValidationScopeParams & { title: string }
+}) => {
   const { subprojectId } = useParams({ strict: false })
   const { formatMessage } = useIntl()
   const { result, filter, text, setState, setTable, setText } =
-    useValidationQueue(subprojectId)
+    useValidationQueue(
+      subprojectId,
+      scope?.validationScope,
+      scope?.placeId2 ?? scope?.placeId,
+    )
   const rows = result?.rows ?? []
-  const title = formatMessage({
-    id: 'validationQueueTitle',
-    defaultMessage: 'Validierungsliste',
-  })
+  const title =
+    scope?.title ??
+    formatMessage({
+      id: 'validationQueueTitle',
+      defaultMessage: 'Validierungsliste',
+    })
   const tableLabels: Record<ValidationTable, string> = {
     places: formatMessage({
       id: 'validationQueuePlaces',
@@ -57,11 +79,15 @@ export const ValidationQueue = () => {
       <ListHeader
         label={`${title} (${rows.length})`}
         nameSingular={title}
-        description={formatMessage({
-          id: 'validationQueueDescription',
-          defaultMessage:
-            'Offene Validierungen im ganzen Teilprojekt. Die Liste zeigt nur Datensätze in eingeschalteten Validierungsbereichen.',
-        })}
+        description={
+          scope ? undefined : (
+            formatMessage({
+              id: 'validationQueueDescription',
+              defaultMessage:
+                'Offene Validierungen im ganzen Teilprojekt. Die Liste zeigt nur Datensätze in eingeschalteten Validierungsbereichen.',
+            })
+          )
+        }
         menus={
           <ValidationRecordsBulkButton
             records={rows.filter((row) => row.can_validate)}
@@ -101,34 +127,36 @@ export const ValidationQueue = () => {
             </option>
           </Select>
         </Field>
-        <Field
-          className={styles.filter}
-          label={formatMessage({
-            id: 'validationQueueTable',
-            defaultMessage: 'Tabelle',
-          })}
-        >
-          <Select
-            className={styles.control}
-            value={filter.table}
-            onChange={(e) => void setTable(e.target.value)}
+        {!scope && (
+          <Field
+            className={styles.filter}
+            label={formatMessage({
+              id: 'validationQueueTable',
+              defaultMessage: 'Tabelle',
+            })}
           >
-            <option value="">
-              {formatMessage({
-                id: 'validationQueueAllTables',
-                defaultMessage: 'Alle Tabellen',
-              })}
-            </option>
-            {Object.entries(tableLabels).map(([value, label]) => (
-              <option
-                key={value}
-                value={value}
-              >
-                {label}
+            <Select
+              className={styles.control}
+              value={filter.table}
+              onChange={(e) => void setTable(e.target.value)}
+            >
+              <option value="">
+                {formatMessage({
+                  id: 'validationQueueAllTables',
+                  defaultMessage: 'Alle Tabellen',
+                })}
               </option>
-            ))}
-          </Select>
-        </Field>
+              {Object.entries(tableLabels).map(([value, label]) => (
+                <option
+                  key={value}
+                  value={value}
+                >
+                  {label}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        )}
         <Field
           className={styles.filter}
           label={formatMessage({
@@ -187,6 +215,9 @@ export const ValidationQueue = () => {
                     search={(prev) => ({
                       ...prev,
                       validationQueue: subprojectId,
+                      validationQueueScope: scope?.validationScope,
+                      validationQueuePlace: scope?.placeId,
+                      validationQueuePlace2: scope?.placeId2,
                     })}
                   >
                     <span className={styles.label}>

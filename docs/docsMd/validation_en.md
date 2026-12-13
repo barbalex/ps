@@ -12,6 +12,12 @@ Validation can ensure data quality meets expectations. It is a marker, not a gat
 
 Switching validation on does not send existing records for review. New matching records start **To validate**; an edit that brings a record into a selected view can also mark it. Switching validation off hides the marker and filter without erasing past decisions.
 
+### Include existing records
+
+In **Configure validation**, each enabled table/level and the observations switch show how many existing records have no validation state and you may validate. Choose **Submit for validation** to review them later, or **Mark as validated** if you trust the existing data. Confirm the count and scope before anything changes. Only matching records currently on this device are included, once even if several selected views overlap. Existing pending, validated and returned records are left untouched.
+
+Each changed record creates a history entry. This also works offline: decisions and permissions are checked again on synchronization. If a record has acquired a state meanwhile, even through your own decision on another device, enrollment cannot replace it; the app restores the server's state and notifies you. A revoked permission or disabled scope can also prevent synchronization.
+
 ## Review a record
 
 Open the record. A validator, or a designer or owner responsible for it, can:
@@ -38,7 +44,7 @@ Filter by **To validate**, **Validated** or **Returned**. In a check or action l
 
 ### A view of what is left to validate
 
-Where checks or actions of a level are validated, **Configure validation** offers **Show the view «To validate» in the tree** below them. One switch creates a table view that lists only the records to validate and enables it on that level: under each place, the tree then shows **To validate** with its count beside the checks or actions, and the list offers **Validate all shown**. Returned records are not listed there – they wait for a correction. Switching it off hides the view on that level and leaves the other levels alone. The switch changes the project's configuration, so only those who may write the project see it, not a validator who only reads.
+Each enabled validation scope automatically gets its own navigation node, including places and individual table views: for example **Populations to validate**, **Checks to validate** or **Surveys to validate**. The same configured name appears in the breadcrumbs and list header. The list includes both **To validate** and **Returned** records, with their return comments. Place lists appear under their subproject or parent place; check and action lists under their place. No separate show/hide switch or duplicate table view is needed. Renaming a scope or changing its filter updates the node and list; disabling it removes the node. **Validate all shown** and next/back navigation work within that scope.
 
 In the form of a table view, checks and actions can also be filtered by **Validation state**. Such a view is not offered as a validation scope: a new record has no state yet when its scope is decided.
 
@@ -50,7 +56,7 @@ Filter by **To validate**, **Returned**, or both, choose a table, and search by 
 
 Open a record to review it in its usual form. **Next record to validate** follows the same filtered queue, including after you validate the current record. It does not validate or skip over a record automatically. **Back to validation queue** returns with your filters intact. Once no other matching records remain, the next button is disabled. Writers can use the **Returned** filter to find corrections across places.
 
-**Observations:** anyone with write access to the importing subproject may review its observations, even before they are assigned to a place. A decision does not assign an observation or mark it “not to assign”. To work only with observations the team trusts, choose **Validated** in the observation list. Other states are not automatically excluded from maps, exports or reports.
+**Observations:** the importing subproject has an **Observations to validate** node when observation validation is enabled. Anyone with write access to that subproject may review its observations, even before they are assigned to a place. A decision does not assign an observation or mark it “not to assign”. To work only with observations the team trusts, choose **Validated** in the observation list. Other states are not automatically excluded from maps, exports or reports.
 
 ## Quality controls vs Validation
 

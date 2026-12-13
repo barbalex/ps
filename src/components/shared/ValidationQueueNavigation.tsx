@@ -23,7 +23,23 @@ const Navigation = ({
 }) => {
   const { formatMessage } = useIntl()
   const navigate = useNavigate()
-  const { result } = useValidationQueue(subprojectId)
+  const [rawScope] = useStringSearchParam('validationQueueScope')
+  const [rawPlace] = useStringSearchParam('validationQueuePlace')
+  const [rawPlace2] = useStringSearchParam('validationQueuePlace2')
+  const scope =
+    (
+      ['places', 'checks', 'actions', 'observations'].includes(rawScope) ||
+      isUuid(rawScope)
+    ) ?
+      rawScope
+    : undefined
+  const placeId = isUuid(rawPlace) ? rawPlace : undefined
+  const placeId2 = placeId && isUuid(rawPlace2) ? rawPlace2 : undefined
+  const { result } = useValidationQueue(
+    subprojectId,
+    scope,
+    placeId2 ?? placeId,
+  )
   const source = useLiveQuery<{ project_id: string }>(
     `SELECT s.project_id FROM subprojects s
      WHERE s.subproject_id = $1 AND EXISTS (
@@ -39,7 +55,14 @@ const Navigation = ({
     <div className={styles.actions}>
       <Button
         onClick={() =>
-          void navigate({ to: validationQueueUrl(projectId, subprojectId) })
+          void navigate({
+            to: validationQueueUrl(
+              projectId,
+              subprojectId,
+              scope,
+              `${placeId ? `/places/${placeId}` : ''}${placeId2 ? `/places/${placeId2}` : ''}`,
+            ),
+          })
         }
       >
         {formatMessage({

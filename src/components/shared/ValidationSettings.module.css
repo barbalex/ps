@@ -1,0 +1,41 @@
+.levels {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  margin-block: 20px;
+}
+
+.level {
+  min-width: 0;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--colorNeutralStroke1);
+  border-radius: 6px;
+
+  legend {
+    padding-inline: 6px;
+    font-weight: 600;
+  }
+}
+
+.table {
+  padding: 10px;
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: 4px;
+  background: var(--colorNeutralBackground2);
+
+  & + & {
+    margin-top: 14px;
+  }
+}
+
+.view {
+  margin: 8px 0 0 14px;
+  padding: 6px;
+  border-left: 3px solid var(--colorNeutralStroke1);
+  background: var(--colorNeutralBackground1);
+}
+
+.hint {
+  color: var(--colorNeutralForeground2);
+}

@@ -8,6 +8,12 @@ import {
   getPolicyFixture,
 } from './helpers/rolePoliciesFixture.ts'
 import { createTestDb } from './helpers/createTestDb.ts'
+import {
+  applyValidationBatch,
+  validationEnrollmentSql,
+  type ValidationCandidate,
+} from '../src/modules/validationBatch.ts'
+import type { QueuedOperation } from '../src/store.ts'
 import { filterStringFromFilter } from '../backend/auth/rowFilterSql.mjs'
 import { checkWritePermission } from '../src/modules/checkWritePermission.ts'
 import {
@@ -38,6 +44,282 @@ const setUser = async (
 }
 
 describe('row validation', () => {
+  it('enrolls only unstated records in the selected scope, rechecking decisions and roles', async () => {
+    const { db, ids } = await createTestDb()
+    try {
+      await db.exec(
+        readFileSync(
+          new URL(
+            '../backend/db/init/12_writePermissionTriggers.sql',
+            import.meta.url,
+          ),
+          'utf8',
+        ),
+      )
+      await setUser(db, ids.designer)
+      const level1 = randomUUID(),
+        level2 = randomUUID()
+      const view = randomUUID(),
+        overlappingView = randomUUID()
+      const child = randomUUID(),
+        childCheck = randomUUID()
+      const check = randomUUID(),
+        decided = randomUUID(),
+        moved = randomUUID()
+      const outside = randomUUID(),
+        importId = randomUUID(),
+        observation = randomUUID()
+      await db.query(
+        `INSERT INTO places (place_id, subproject_id, parent_id, level) VALUES ($1, $2, $3, 2)`,
+        [child, ids.subproject, ids.place],
+      )
+      await db.query(
+        `INSERT INTO checks (check_id, place_id, data) VALUES
+         ($1, $5, '{"kind":"survey"}'), ($2, $5, '{"kind":"survey"}'),
+         ($3, $5, '{"kind":"survey"}'), ($4, $5, '{"kind":"other"}'), ($6, $7, '{}')`,
+        [check, decided, moved, outside, ids.place, childCheck, child],
+      )
+      await db.query(
+        `INSERT INTO observation_imports (observation_import_id, subproject_id) VALUES ($1, $2)`,
+        [importId, ids.subproject],
+      )
+      await db.query(
+        `INSERT INTO observations (observation_id, observation_import_id) VALUES ($1, $2)`,
+        [observation, importId],
+      )
+      for (const viewId of [view, overlappingView]) {
+        await db.query(
+          `INSERT INTO table_views (table_view_id, project_id, table_name, filter)
+           VALUES ($1, $2, 'checks', '[{"data.kind":{"$eq":"survey"}}]')`,
+          [viewId, ids.project],
+        )
+      }
+      const views = { [view]: true, [overlappingView]: true }
+      await db.query(
+        `INSERT INTO place_levels (place_level_id, project_id, level, validate_places, validate_actions,
+           table_views, validate_table_views) VALUES ($1, $2, 1, true, true, $3, $3)`,
+        [level1, ids.project, views],
+      )
+      await db.query(
+        `INSERT INTO place_levels (place_level_id, project_id, level, validate_checks) VALUES ($1, $2, 2, true)`,
+        [level2, ids.project],
+      )
+      await db.query(
+        'UPDATE projects SET validate_observations = true WHERE project_id = $1',
+        [ids.project],
+      )
+      const candidates = (
+        table: string,
+        levelId: string | null = level1,
+        user = ids.reader,
+      ) =>
+        db.query<ValidationCandidate>(validationEnrollmentSql, [
+          ids.project,
+          user,
+          table,
+          levelId,
+        ])
+      expect((await candidates('checks')).rows).toHaveLength(0)
+      await db.query(
+        `UPDATE project_users SET is_validator = true WHERE project_id = $1 AND email = 'reader@example.com'`,
+        [ids.project],
+      )
+      const pending = (await candidates('checks')).rows
+      expect(pending.map((row) => row.row_id).sort()).toEqual(
+        [check, decided, moved].sort(),
+      )
+      expect(
+        (await candidates('checks', level2)).rows.map((row) => row.row_id),
+      ).toEqual([childCheck])
+      expect((await candidates('places')).rows).toHaveLength(2)
+      expect(
+        (await candidates('actions')).rows.map((row) => row.row_id),
+      ).toEqual([ids.action])
+      expect(
+        (await candidates('observations', null, ids.writer)).rows.map(
+          (row) => row.row_id,
+        ),
+      ).toEqual([observation])
+
+      await db.query(
+        `UPDATE checks SET validation_state='returned', validation_comment='Keep this decision' WHERE check_id=$1`,
+        [decided],
+      )
+      await db.query('UPDATE checks SET place_id=$1 WHERE check_id=$2', [
+        child,
+        moved,
+      ])
+      await setUser(db, ids.reader)
+      const operations: Omit<QueuedOperation, 'id' | 'time'>[] = []
+      const enroll = (
+        rows: ValidationCandidate[],
+        state: 'to_validate' | 'validated',
+      ) =>
+        applyValidationBatch({
+          db,
+          addOperation: async (operation) => {
+            operations.push(operation)
+          },
+          records: rows,
+          userId: ids.reader,
+          choice: {
+            enrollment: true,
+            state,
+            scope: { projectId: ids.project, table: 'checks', levelId: level1 },
+          },
+          onProgress: () => undefined,
+        })
+      expect(await enroll(pending, 'to_validate')).toBe(1)
+      expect(operations).toHaveLength(1)
+      expect(operations[0]).toMatchObject({
+        rowId: check,
+        validationEnrollment: true,
+        validationBase: { [check]: expect.any(String) },
+        prev: { validation_state: null },
+        draft: { validation_state: 'to_validate', validation_comment: null },
+      })
+      expect(await enroll(pending, 'validated')).toBe(0)
+      expect(
+        (
+          await db.query(
+            'SELECT validation_state, validation_comment FROM checks WHERE check_id=$1',
+            [decided],
+          )
+        ).rows[0],
+      ).toEqual({
+        validation_state: 'returned',
+        validation_comment: 'Keep this decision',
+      })
+      expect(
+        (
+          await db.query(
+            'SELECT validation_state FROM checks WHERE check_id=$1',
+            [outside],
+          )
+        ).rows[0].validation_state,
+      ).toBeNull()
+
+      const actions = (await candidates('actions')).rows
+      expect(
+        await applyValidationBatch({
+          db,
+          addOperation: async (operation) => {
+            operations.push(operation)
+          },
+          records: actions,
+          userId: ids.reader,
+          choice: {
+            enrollment: true,
+            state: 'validated',
+            scope: {
+              projectId: ids.project,
+              table: 'actions',
+              levelId: level1,
+            },
+          },
+          onProgress: () => undefined,
+        }),
+      ).toBe(1)
+      expect(
+        (
+          await db.query(
+            'SELECT validation_state, validation_by FROM actions WHERE action_id=$1',
+            [ids.action],
+          )
+        ).rows[0],
+      ).toEqual({
+        validation_state: 'validated',
+        validation_by: 'reader@example.com',
+      })
+      await setUser(db, ids.designer)
+      await db.query(
+        `UPDATE project_users SET is_validator=false WHERE project_id=$1`,
+        [ids.project],
+      )
+      expect(await enroll(pending, 'validated')).toBe(0)
+      expect((await candidates('observations', null)).rows).toHaveLength(0)
+      await db.query(
+        'UPDATE place_levels SET validate_checks=false WHERE place_level_id=$1',
+        [level2],
+      )
+      expect(
+        (await candidates('checks', level2, ids.designer)).rows,
+      ).toHaveLength(0)
+    } finally {
+      await db.close()
+    }
+  })
+
+  it('does not overwrite a decision when an offline enrollment reaches the server later', async () => {
+    const { db, ids } = await createTestDb([
+      '12_writePermissionTriggers.sql',
+      '14_applyOperations.sql',
+    ])
+    try {
+      await setUser(db, ids.designer)
+      const level = randomUUID(),
+        check = randomUUID()
+      await db.query(
+        'INSERT INTO checks (check_id, place_id) VALUES ($1, $2)',
+        [check, ids.place],
+      )
+      await db.query(
+        `INSERT INTO place_levels (place_level_id, project_id, level, validate_checks) VALUES ($1, $2, 1, true)`,
+        [level, ids.project],
+      )
+      const base = await readValidationBase(db, 'checks', check)
+      const operation = {
+        table: 'checks',
+        operation: 'update',
+        rowIdName: 'check_id',
+        rowId: check,
+        draft: { validation_state: 'validated', validation_comment: null },
+        validationBase: base,
+        validationEnrollment: true,
+      }
+      const apply = async (op = operation) =>
+        (
+          await db.query<{ status: string; detail: string }>(
+            'SELECT status, detail FROM apply_operations($1)',
+            [JSON.stringify([op])],
+          )
+        ).rows[0]
+      expect((await apply()).status).toBe('applied')
+      // Even this user's decision on another device is no longer an unstated record.
+      await db.query(
+        `UPDATE checks SET validation_state='returned', validation_comment='Do not replace' WHERE check_id=$1`,
+        [check],
+      )
+      const refused = await apply()
+      expect(refused.status).toBe('stale')
+      expect(JSON.parse(refused.detail)).toMatchObject({
+        validation_state: 'returned',
+        validation_comment: 'Do not replace',
+      })
+      expect(
+        (
+          await apply({
+            ...operation,
+            draft: {
+              validation_state: 'to_validate',
+              validation_comment: null,
+            },
+          })
+        ).status,
+      ).toBe('stale')
+      // Replaying a successful enrollment cannot replace its decision/audit either.
+      await db.query(
+        `UPDATE checks SET validation_state='validated', validation_comment=NULL WHERE check_id=$1`,
+        [check],
+      )
+      expect((await apply()).status).toBe('stale')
+      await setUser(db, ids.reader)
+      expect((await apply()).status).toBe('permission')
+    } finally {
+      await db.close()
+    }
+  })
+
   it('lists scoped work across places once, with live permissions and stable next navigation', async () => {
     const { db, ids } = await createTestDb()
     try {

@@ -1,0 +1,104 @@
+export type ValidationScope = {
+  id: string
+  table_name: 'places' | 'checks' | 'actions' | 'observations'
+  view_id: string | null
+  filter: unknown
+  level: 1 | 2
+  name: string | null
+  project_type: string | null
+}
+
+export const withValidationScopeNavs = <
+  Nav extends { id: string },
+  ScopeNav extends Pick<ValidationScope, 'table_name' | 'view_id'>,
+>(
+  navs: Nav[],
+  scopes: ScopeNav[],
+): (Nav | ScopeNav)[] => {
+  const follows = (scope: ScopeNav) => {
+    // Place scopes list children, not the current place's single-row views.
+    if (scope.table_name === 'places') return 'places'
+    if (scope.view_id) return `table-views/${scope.view_id}/${scope.table_name}`
+    if (scope.table_name === 'observations') return 'observations-not-to-assign'
+    return scope.table_name
+  }
+  return [
+    ...navs.flatMap<Nav | ScopeNav>((nav) => [
+      nav,
+      ...scopes.filter((scope) => follows(scope) === nav.id),
+    ]),
+    ...scopes.filter((scope) => !navs.some((nav) => nav.id === follows(scope))),
+  ]
+}
+
+// The parameters are SQL placeholders, not values from the URL.
+export const validationScopeCtes = (
+  subproject: string,
+  place: string,
+  language: string,
+) => `
+  context AS (
+    SELECT s.project_id, pr.type AS project_type, pr.validate_observations, pr.occurrences,
+      coalesce(p.level, 0) AS level
+    FROM subprojects s JOIN projects pr USING (project_id)
+    LEFT JOIN places p ON p.place_id = ${place}::uuid AND p.subproject_id = s.subproject_id
+    WHERE s.subproject_id = ${subproject} AND (${place}::uuid IS NULL OR p.place_id IS NOT NULL)
+  ),
+  tables AS (
+    SELECT pl.*, context.project_type, k.table_name, k.enabled, k.active
+    FROM context JOIN place_levels pl ON pl.project_id = context.project_id
+    CROSS JOIN LATERAL (VALUES
+      ('places', pl.validate_places, true),
+      ('checks', pl.validate_checks, pl.checks),
+      ('actions', pl.validate_actions, pl.actions)
+    ) k(table_name, enabled, active)
+    WHERE pl.level = context.level + CASE WHEN k.table_name = 'places' THEN 1 ELSE 0 END
+  ),
+  validation_scopes AS (
+    SELECT t.table_name AS id, t.table_name, NULL::uuid AS view_id, NULL::jsonb AS filter,
+      t.level, t.project_type,
+      CASE WHEN t.table_name = 'places'
+        THEN coalesce(to_jsonb(t)->>('name_plural_' || ${language}::text), t.name_plural_de) END AS name,
+      0 AS sort
+    FROM tables t WHERE t.enabled AND t.active
+    UNION ALL
+    SELECT tv.table_view_id::text, t.table_name, tv.table_view_id, tv.filter, t.level, t.project_type,
+      coalesce(to_jsonb(tv)->>('name_plural_' || ${language}::text), tv.name_plural_de,
+        to_jsonb(tv)->>('name_singular_' || ${language}::text), tv.name_singular_de, tv.label),
+      coalesce(tv.sort, 0) + 1
+    FROM tables t JOIN table_views tv ON tv.project_id = t.project_id AND tv.table_name = t.table_name
+    WHERE t.table_views->tv.table_view_id::text = 'true'::jsonb
+      AND (t.enabled OR t.validate_table_views->tv.table_view_id::text = 'true'::jsonb)
+      AND NOT EXISTS (
+        SELECT FROM jsonb_array_elements(coalesce(tv.filter, '[]'::jsonb)) g,
+          jsonb_object_keys(g) k WHERE starts_with(k, 'validation_')
+      )
+    UNION ALL
+    SELECT 'observations', 'observations', NULL::uuid, NULL::jsonb, 1, project_type, NULL::text, 0
+    FROM context WHERE level = 0 AND validate_observations AND occurrences IS DISTINCT FROM false
+  )`
+
+// The callers join the actual row as p/c/a, and its scope record as vr.
+export const validationScopeMatchesSql = (place: string) => `
+  scope.table_name = vr.table_name AND (vr.table_name = 'observations' OR (scope.level = p.level
+  AND CASE WHEN vr.table_name = 'places'
+    THEN p.parent_id IS NOT DISTINCT FROM ${place}::uuid
+    ELSE p.place_id = ${place}::uuid END
+  AND CASE vr.table_name
+    WHEN 'places' THEN ps_validation.matches_row(p, scope.filter)
+    WHEN 'checks' THEN ps_validation.matches_row(c, scope.filter)
+    WHEN 'actions' THEN ps_validation.matches_row(a, scope.filter)
+    ELSE false END))`
+
+// $1 subproject, $2 containing place (null for top-level places), $3 language.
+export const validationScopeNavSql = `
+  WITH ${validationScopeCtes('$1', '$2', '$3')}
+  SELECT scope.*, (
+    SELECT count(*)::int FROM ps_validation.records vr
+    LEFT JOIN places p ON p.place_id = vr.place_id
+    LEFT JOIN checks c ON vr.table_name = 'checks' AND c.check_id = vr.row_id
+    LEFT JOIN actions a ON vr.table_name = 'actions' AND a.action_id = vr.row_id
+    WHERE vr.subproject_id = $1 AND vr.validation_state IN ('to_validate', 'returned')
+      AND ${validationScopeMatchesSql('$2')}
+  ) AS count FROM validation_scopes scope
+  ORDER BY level, table_name, sort, name, id`
