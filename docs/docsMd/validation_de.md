@@ -12,6 +12,12 @@ Die Validierung kann sicherstellen, dass die Datenqualität den Erwartungen ents
 
 Das Einschalten markiert keine bestehenden Datensätze zur Prüfung. Neue passende Datensätze starten mit **Zu validieren**; auch ein Eintrag, der durch Bearbeiten neu in eine gewählte Ansicht fällt, kann so markiert werden. Ausschalten blendet die Kennzeichnung und den Filter aus; frühere Entscheidungen bleiben erhalten.
 
+### Bestehende Datensätze einbeziehen
+
+Unter **Validierung konfigurieren** steht bei jeder eingeschalteten Tabelle/Stufe und bei den Beobachtungen, wie viele bestehende Datensätze noch keinen Validierungsstand haben und du validieren darfst. Wähle **Zur Validierung vorlegen**, um sie später zu prüfen, oder **Als validiert markieren**, wenn du den vorhandenen Daten vertraust. Vor der Änderung bestätigst du Anzahl und Bereich. Einbezogen werden nur passende Datensätze, die bereits auf diesem Gerät liegen; überlappende Ansichten zählen einen Datensatz einmal. Bereits zu validierende, validierte und zurückgegebene Datensätze bleiben unverändert.
+
+Jeder geänderte Datensatz erhält einen Eintrag in der Historie. Das geht auch offline: Beim Synchronisieren werden Entscheidungen und Berechtigungen erneut geprüft. Hat ein Datensatz inzwischen einen Stand erhalten, auch durch deine eigene Entscheidung auf einem anderen Gerät, wird dieser nicht überschrieben. Die App zeigt wieder den Stand des Servers und informiert dich. Entzogene Rechte oder ein ausgeschalteter Bereich können das Synchronisieren ebenfalls verhindern.
+
 ## Einen Datensatz prüfen
 
 Öffne den Datensatz. Wer als Validator eingesetzt ist oder für den Datensatz Design- oder Eigentumsrechte hat, kann:

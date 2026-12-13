@@ -210,7 +210,7 @@ BEGIN
     PERFORM set_config('ps.validation_base',
       CASE WHEN jsonb_typeof(op->'validationBase') = 'object'
         THEN jsonb_build_object('table', v_table, 'id', v_row_id,
-          'rows', op->'validationBase')::text
+          'rows', op->'validationBase', 'enrollment', op->'validationEnrollment')::text
         ELSE '' END,
       true);
     BEGIN

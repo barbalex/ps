@@ -12,6 +12,12 @@ La validazione può garantire che la qualità dei dati soddisfi le aspettative. 
 
 L’attivazione non contrassegna i dati esistenti. I nuovi dati pertinenti iniziano come **Da validare**; anche una modifica che fa entrare un dato in una vista scelta può contrassegnarlo. La disattivazione nasconde il contrassegno e il filtro senza cancellare le decisioni.
 
+### Includere i dati esistenti
+
+In **Configura la validazione**, ogni tabella/livello attivo e l’impostazione delle osservazioni indicano quanti record esistenti non hanno ancora uno stato di validazione e puoi validare. Scegli **Invia per la validazione** per esaminarli in seguito, oppure **Segna come validati** se ti fidi dei dati esistenti. Conferma il numero e l’ambito prima di qualsiasi modifica. Sono inclusi solo i record corrispondenti già presenti su questo dispositivo, una sola volta anche se più viste si sovrappongono. I record già da validare, validati o restituiti restano invariati.
+
+Ogni record modificato crea una voce nella cronologia. Funziona anche offline: decisioni e diritti vengono verificati nuovamente durante la sincronizzazione. Se un record ha ricevuto uno stato nel frattempo, anche per una tua decisione su un altro dispositivo, questo non viene sostituito. L’app ripristina lo stato del server e ti avvisa. Anche un diritto revocato o un ambito disattivato può impedire la sincronizzazione.
+
 ## Verificare un dato
 
 Apri il dato. Una persona incaricata o che ha il ruolo di designer o proprietario per quel dato può:

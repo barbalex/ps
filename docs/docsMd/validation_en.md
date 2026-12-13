@@ -12,6 +12,12 @@ Validation can ensure data quality meets expectations. It is a marker, not a gat
 
 Switching validation on does not send existing records for review. New matching records start **To validate**; an edit that brings a record into a selected view can also mark it. Switching validation off hides the marker and filter without erasing past decisions.
 
+### Include existing records
+
+In **Configure validation**, each enabled table/level and the observations switch show how many existing records have no validation state and you may validate. Choose **Submit for validation** to review them later, or **Mark as validated** if you trust the existing data. Confirm the count and scope before anything changes. Only matching records currently on this device are included, once even if several selected views overlap. Existing pending, validated and returned records are left untouched.
+
+Each changed record creates a history entry. This also works offline: decisions and permissions are checked again on synchronization. If a record has acquired a state meanwhile, even through your own decision on another device, enrollment cannot replace it; the app restores the server's state and notifies you. A revoked permission or disabled scope can also prevent synchronization.
+
 ## Review a record
 
 Open the record. A validator, or a designer or owner responsible for it, can:

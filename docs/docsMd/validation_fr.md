@@ -12,6 +12,12 @@ La validation peut garantir que la qualité des données répond aux attentes. C
 
 L’activation ne marque pas les anciennes fiches. Les nouvelles fiches concernées sont **À valider** ; une modification qui fait entrer une fiche dans une vue choisie peut aussi la marquer. La désactivation masque le repère et le filtre sans effacer les décisions.
 
+### Inclure les fiches existantes
+
+Dans **Configurer la validation**, chaque table/niveau activé et le réglage des observations indiquent combien de fiches existantes n’ont pas encore d’état de validation et que tu peux valider. Choisis **Soumettre à validation** pour les examiner plus tard, ou **Marquer comme validés** si tu fais confiance aux données existantes. Confirme le nombre et le périmètre avant toute modification. Seules les fiches correspondantes déjà présentes sur cet appareil sont incluses, une seule fois même si plusieurs vues se recoupent. Les fiches déjà à valider, validées ou renvoyées restent inchangées.
+
+Chaque fiche modifiée crée une entrée dans l’historique. Cela fonctionne aussi hors ligne : les décisions et les droits sont revérifiés lors de la synchronisation. Si une fiche a reçu un état entre-temps, même par ta propre décision sur un autre appareil, celui-ci n’est pas remplacé. L’app rétablit l’état du serveur et t’en informe. Un droit retiré ou un périmètre désactivé peut aussi empêcher la synchronisation.
+
 ## Vérifier une fiche
 
 Ouvre la fiche. Une personne désignée, ou qui dispose des droits de conception ou de propriété sur la fiche, peut :

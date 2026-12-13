@@ -11,11 +11,13 @@ import {
   userIdAtom,
 } from '../../store.ts'
 import { validationKeys } from '../../modules/validationAccess.ts'
-import { readValidationBase } from '../../modules/validationBase.ts'
+import { type ValidationRecordRef } from '../../modules/validationQueue.ts'
 import {
-  validationQueueAllowedSql,
-  type ValidationRecordRef,
-} from '../../modules/validationQueue.ts'
+  applyValidationBatch,
+  validationCandidatesSql,
+  validationCandidateParams,
+  type ValidationCandidate,
+} from '../../modules/validationBatch.ts'
 
 type Props = {
   table: 'checks' | 'actions'
@@ -50,21 +52,11 @@ export const ValidationRecordsBulkButton = ({
   const setNotification = useSetAtom(addNotificationAtom)
   const userId = useAtomValue(userIdAtom)
   const [busy, setBusy] = useState(false)
-  const eligibleSql = `SELECT vr.table_name, vr.row_id, vr.validation_state
-    FROM ps_validation.records vr
-    JOIN jsonb_to_recordset($1::jsonb) AS shown(table_name text, row_id uuid)
-      USING (table_name, row_id)
-    WHERE vr.validation_state IN ('to_validate', 'returned')
-      AND (${validationQueueAllowedSql('vr', '$2')})`
-  const params = [
-    JSON.stringify(
-      records.map(({ table_name, row_id }) => ({ table_name, row_id })),
-    ),
-    userId,
-  ]
-  type Pending = ValidationRecordRef & { validation_state: string }
-  const rowsRes = useLiveQuery<Pending>(
-    userId && records.length ? eligibleSql : 'SELECT NULL WHERE false',
+  const params = validationCandidateParams(records, userId)
+  const rowsRes = useLiveQuery<ValidationCandidate>(
+    userId && records.length ?
+      validationCandidatesSql
+    : 'SELECT NULL WHERE false',
     userId && records.length ? params : [],
   )
   const count = rowsRes?.rows.length ?? 0
@@ -75,7 +67,11 @@ export const ValidationRecordsBulkButton = ({
     let completed = 0
     let total = 0
     try {
-      const { rows: pending } = await db.query<Pending>(eligibleSql, params)
+      if (!userId) throw new Error('No signed-in user')
+      const { rows: pending } = await db.query<ValidationCandidate>(
+        validationCandidatesSql,
+        params,
+      )
       total = pending.length
       if (!pending.length) return
 
@@ -99,43 +95,16 @@ export const ValidationRecordsBulkButton = ({
       )
       if (!confirm) return
 
-      for (const { table_name: table, row_id: rowId } of pending) {
-        const rowIdName = validationKeys[table]
-        const { rows } = await db.query<Record<string, unknown>>(
-          `SELECT * FROM ${table} WHERE ${rowIdName} = $3
-           AND EXISTS (SELECT FROM (${eligibleSql}) eligible
-             WHERE eligible.table_name = '${table}' AND eligible.row_id = $3)`,
-          [
-            JSON.stringify([{ table_name: table, row_id: rowId }]),
-            userId,
-            rowId,
-          ],
-        )
-        const row = rows[0]
-        if (!row) continue
-        const validationBase = await readValidationBase(db, table, rowId)
-        const updated = await db.query(
-          `UPDATE ${table} SET validation_state = 'validated', validation_comment = NULL WHERE ${rowIdName} = $1 AND validation_state IN ('to_validate', 'returned') RETURNING ${rowIdName}`,
-          [rowId],
-        )
-        if (!updated.rows.length) continue
-        await addOperation({
-          table,
-          rowIdName,
-          rowId,
-          operation: 'update',
-          column: 'validation_state',
-          newValue: 'validated',
-          draft: {
-            validation_state: 'validated',
-            validation_comment: null,
-          },
-          prev: row,
-          separateEdit: true,
-          validationBase,
-        })
-        completed++
-      }
+      await applyValidationBatch({
+        db,
+        addOperation,
+        records: pending,
+        userId,
+        choice: { enrollment: false, state: 'validated' },
+        onProgress: (count) => {
+          completed = count
+        },
+      })
 
       setNotification({
         title: formatMessage({

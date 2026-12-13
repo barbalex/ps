@@ -98,7 +98,7 @@ At each place level, choose all places, checks or actions, or individual **exist
 ## What the switch does, and does not
 
 - **On.** New rows start `to_validate`; the state is drawn in forms and offered in filters.
-- **Existing rows stay `NULL`**, outside validation, until someone decides otherwise. Phase 2 adds one explicit action, *put the existing rows into validation*, to mark them *validated* (you trust what is there) or *to validate* (you want to look). It is explicit because it writes history for every row.
+- **Existing rows stay `NULL`**, outside validation, until someone decides otherwise. **Implemented:** the configuration dialog offers *Submit for validation* and *Mark as validated* per enabled table/level and for observations, with a count and confirmation. Only matching, locally available records the user may validate are included. A record with a state is never enrolled again, including when it received that state on another device while enrollment waited offline. It is explicit because it writes history for every row.
 - **Off.** New rows get `NULL`, and the columns vanish from forms and filters. States already set **stay**, and still protect themselves: editing a validated row still sends it back. Switching on again shows the truth.
 
 ## Making it visible and efficient
@@ -148,7 +148,7 @@ What *accepting recorded data into the dataset* means for **outputs** is a separ
 ## Phases
 
 1. **Core, on places, checks and actions.** Switches with server enforcement; columns, migration and shapes; the triggers (default, transitions, edit and part resets); the form block and filter; the tree count; *Validate all shown*; documents, translations, tests.
-2. **Working efficiently.** The list across places and *next to validate* are implemented. The stale-decision guard and the *To validate* view are implemented. Still ahead: *put the existing rows into validation*; then the report tables, goals and goal reports. Open-state icons in ordinary lists were included in the core.
+2. **Working efficiently.** The list across places and *next to validate* are implemented. The stale-decision guard, the *To validate* view and explicit enrollment of existing records are implemented. Still ahead: the report tables, goals and goal reports. Open-state icons in ordinary lists were included in the core.
 3. **Downstream ideas, not part of this implementation.** Explicit *validated only* output options for exports, OGC, charts and reports. No automatic exclusion or four-eyes requirement.
 
 Not proposed: **notifications** (the count and the filter are the signal) and **locking** (writers can still edit and delete a validated row; an edit sends it back and a deletion shows in the history. A lock would block offline edits for little gain).

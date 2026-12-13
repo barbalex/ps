@@ -3141,6 +3141,22 @@ filter editor offers *Validation state* for checks and actions, its option
 values being the stored filter keys. `tests/toValidateView.test.ts` covers
 the module, the validation e2e the switch and the tree's count.
 
+The fourth increment enrolls existing unstated records explicitly, per enabled
+table/level or for observations in `ValidationSettings`. `validationBatch.ts`
+shares the per-row write path with ordinary bulk validation: scope and permission
+are rechecked, and the base versions are read with the local update in one
+transaction. Enrollment additionally selects only `validation_state IS NULL`.
+Every operation carries `validationEnrollment: true` along with `validationBase`;
+the RPC passes it to `apply_row_validation`, which returns the usual `stale`
+result if the server's record already has a state, even when the same user set it.
+The one-by-one support fallback still sends enrollment through the guarded RPC.
+No column or shape changes. **Before releasing this frontend**, apply the updated
+`35_rowValidation.sql` and `14_applyOperations.sql` to the backend, in that order
+(production requires separate authorization). Older functions ignore the flag
+and cannot guarantee that existing decisions survive offline enrollment. The
+unit and browser tests cover scoped enrollment, preserved decisions, cancellation,
+offline replay and same-user races; user guides explain the history cost.
+
 On an **existing database**, with separate authorization for production,
 apply `35_rowValidation.sql`, `12_writePermissionTriggers.sql` and
 `31_rolePolicies.sql` in that order, in one transaction. Reload the

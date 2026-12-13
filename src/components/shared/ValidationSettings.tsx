@@ -23,6 +23,7 @@ import {
 } from '../../modules/toValidateView.ts'
 import { SwitchField } from './SwitchField.tsx'
 import { Loading } from './Loading.tsx'
+import { ValidationEnrollment } from './ValidationEnrollment.tsx'
 
 type Level = {
   place_level_id: string
@@ -166,6 +167,16 @@ export const ValidationSettings = ({
           }
         />
       )}
+      {!levelId && project.validate_observations && (
+        <ValidationEnrollment
+          projectId={projectId}
+          table="observations"
+          label={formatMessage({
+            id: 'validationObservationsEnabled',
+            defaultMessage: 'Beobachtungen im Projekt validieren',
+          })}
+        />
+      )}
       {levels.rows.map((level) => {
         const levelName =
           level.name ??
@@ -288,6 +299,14 @@ export const ValidationSettings = ({
                         }
                       />
                     )}
+                  {validated && (
+                    <ValidationEnrollment
+                      projectId={projectId}
+                      table={kind}
+                      levelId={level.place_level_id}
+                      label={`${levelName}: ${name}`}
+                    />
+                  )}
                 </div>
               )
             })}

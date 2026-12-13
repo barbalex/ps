@@ -4508,6 +4508,24 @@
   "validationCurrentState": {
     "defaultMessage": "Stand: {state}"
   },
+  "validationEnrollConfirm": {
+    "defaultMessage": "{count} bestehende Datensätze in «{scope}» als «{state}» markieren? Nur Datensätze ohne Validierungsstand, die du validieren darfst, werden einbezogen. Bestehende Entscheidungen bleiben erhalten. Für jeden geänderten Datensatz entsteht ein Eintrag in der Historie."
+  },
+  "validationEnrollCount": {
+    "defaultMessage": "Bestehende Datensätze ohne Validierungsstand: {count}"
+  },
+  "validationEnrollDone": {
+    "defaultMessage": "{completed} von {total} Datensätzen einbezogen. Bereits entschiedene oder nicht mehr berechtigte Datensätze wurden übersprungen. Offline werden die Änderungen beim Synchronisieren geprüft."
+  },
+  "validationEnrollError": {
+    "defaultMessage": "{completed} von {total} Datensätzen einbezogen. {message}"
+  },
+  "validationEnrollPending": {
+    "defaultMessage": "Zur Validierung vorlegen"
+  },
+  "validationEnrollValidated": {
+    "defaultMessage": "Als validiert markieren"
+  },
   "validationInactiveHint": {
     "defaultMessage": "Im Projekt ausgeschaltet. Neue Einträge werden trotzdem vorgemerkt, bis du das hier ausschaltest."
   },

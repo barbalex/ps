@@ -19,7 +19,7 @@ test.afterEach(() => {
 test('appoint a reader, choose a view, and review matching checks and unassigned observations', async ({
   page,
   browser,
-}) => {
+}, testInfo) => {
   const placeLevelId = randomUUID(),
     subprojectId = randomUUID(),
     placeId = randomUUID()
@@ -29,6 +29,8 @@ test('appoint a reader, choose a view, and review matching checks and unassigned
     obsId = randomUUID()
   const match = randomUUID(),
     other = randomUUID()
+  const existingCheck = randomUUID(),
+    decidedWhileOffline = randomUUID()
   const childPlace = randomUUID(),
     returnedCheck = randomUUID()
   const password = 'e2e-test-password-123'
@@ -69,7 +71,10 @@ test('appoint a reader, choose a view, and review matching checks and unassigned
       VALUES ('${viewId}','${projectId}','checks','Surveys','[{"data.kind":{"$eq":"survey"}}]');
     UPDATE place_levels SET table_views='{"${viewId}":true}' WHERE place_level_id='${placeLevelId}';
     INSERT INTO observation_imports(observation_import_id,subproject_id) VALUES ('${importId}','${subprojectId}');
-    INSERT INTO observations(observation_id,observation_import_id,label) VALUES ('${oldId}','${importId}','Earlier observation');`)
+    INSERT INTO observations(observation_id,observation_import_id,label) VALUES ('${oldId}','${importId}','Earlier observation');
+    INSERT INTO checks(check_id,place_id,data) VALUES
+      ('${existingCheck}','${placeId}','{"kind":"survey"}'),
+      ('${decidedWhileOffline}','${placeId}','{"kind":"survey"}');`)
   await page.addInitScript(() => localStorage.setItem('language', '"en"'))
   await login(page, accounts.design, password)
   await page.goto(`${project}/users/${reader}?panes=data`)
@@ -394,9 +399,7 @@ test('appoint a reader, choose a view, and review matching checks and unassigned
         .first(),
     ).toContainText('To validate (1)', { timeout: 60_000 })
 
-    await page.goto(
-      `${project}/table-views/checks/${toValidateId}?panes=data`,
-    )
+    await page.goto(`${project}/table-views/checks/${toValidateId}?panes=data`)
     await expect(
       page.getByRole('combobox', { name: 'Field', exact: true }),
     ).toHaveText('Validation state')
@@ -449,6 +452,126 @@ test('appoint a reader, choose a view, and review matching checks and unassigned
       psql(`SELECT bool_and(table_views->>'${viewId}'='true') FROM place_levels
         WHERE project_id='${projectId}'`),
     ).toBe('t')
+
+    const checksEnrollment = configure.getByRole('group', {
+      name: /: Checks$/,
+      exact: false,
+    })
+    await expect(checksEnrollment).toContainText(
+      'Existing records without a validation state: 2',
+    )
+    const cancelEnrollment = page
+      .waitForEvent('dialog')
+      .then(async (dialog) => {
+        expect(dialog.message()).toContain('Mark 2 existing records')
+        await dialog.dismiss()
+      })
+    await Promise.all([
+      cancelEnrollment,
+      checksEnrollment
+        .getByRole('button', { name: 'Submit for validation', exact: true })
+        .click(),
+    ])
+    await expect(checksEnrollment).toContainText(
+      'Existing records without a validation state: 2',
+    )
+    await expect(
+      checksEnrollment.getByRole('button', {
+        name: 'Submit for validation',
+        exact: true,
+      }),
+    ).toBeEnabled()
+    await page.screenshot({
+      path: testInfo.outputPath('enrollment-desktop.png'),
+      animations: 'disabled',
+    })
+    const enrollmentViewport = page.viewportSize()
+    await page.setViewportSize({ width: 390, height: 844 })
+    await checksEnrollment.scrollIntoViewIfNeeded()
+    await expect
+      .poll(async () => {
+        const box = await checksEnrollment.boundingBox()
+        return !!box && box.x >= 0 && box.x + box.width <= 390
+      })
+      .toBe(true)
+    await page.emulateMedia({ colorScheme: 'dark' })
+    await page.waitForFunction(
+      () => document.documentElement.dataset.theme === 'dark',
+    )
+    await page.screenshot({
+      path: testInfo.outputPath('enrollment-mobile-dark.png'),
+      animations: 'disabled',
+    })
+    await page.emulateMedia({ colorScheme: 'light' })
+    if (enrollmentViewport) await page.setViewportSize(enrollmentViewport)
+
+    await page.context().setOffline(true)
+    // The support fallback must still use the guarded RPC for enrollment.
+    await page.evaluate(() =>
+      localStorage.setItem('ps-apply-operations', 'off'),
+    )
+    page.once('dialog', (dialog) => dialog.accept())
+    await checksEnrollment
+      .getByRole('button', { name: 'Submit for validation', exact: true })
+      .click()
+    await expect(checksEnrollment.getByRole('status')).toContainText(
+      '2 of 2 records included',
+    )
+    expect(
+      psql(
+        `SELECT count(*) FROM checks WHERE check_id IN ('${existingCheck}', '${decidedWhileOffline}') AND validation_state IS NULL`,
+      ),
+    ).toBe('2')
+    psql(`SELECT set_config('request.jwt.claims','{"user_id":"${designer}"}',false);
+      UPDATE checks SET validation_state='returned',validation_comment='Decided on another device'
+        WHERE check_id='${decidedWhileOffline}';`)
+    await page.context().setOffline(false)
+    await expect
+      .poll(() =>
+        psql(
+          `SELECT validation_state FROM checks WHERE check_id='${existingCheck}'`,
+        ),
+      )
+      .toBe('to_validate')
+    await expect(
+      page.getByText(
+        'A record was changed after you looked at it. Please review it again.',
+      ),
+    ).toBeVisible()
+    expect(
+      psql(
+        `SELECT validation_state || ':' || validation_comment FROM checks WHERE check_id='${decidedWhileOffline}'`,
+      ),
+    ).toBe('returned:Decided on another device')
+    await page.evaluate(() => localStorage.removeItem('ps-apply-operations'))
+    const observationsEnrollment = configure.getByRole('group', {
+      name: 'Validate observations in this project',
+      exact: true,
+    })
+    page.once('dialog', (dialog) => dialog.accept())
+    await observationsEnrollment
+      .getByRole('button', { name: 'Mark as validated', exact: true })
+      .click()
+    await expect(observationsEnrollment.getByRole('status')).toContainText(
+      '1 of 1 records included',
+    )
+    await expect
+      .poll(() =>
+        psql(
+          `SELECT validation_state FROM observations WHERE observation_id='${oldId}'`,
+        ),
+      )
+      .toBe('validated')
+    expect(
+      psql(
+        `SELECT validation_state IS NULL FROM checks WHERE check_id='${other}'`,
+      ),
+    ).toBe('t')
+    expect(
+      psql(
+        `SELECT validation_state FROM checks WHERE check_id='${returnedCheck}'`,
+      ),
+    ).toBe('returned')
   } finally {
     await context.close()
   }
