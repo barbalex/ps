@@ -36,6 +36,27 @@ BEGIN
 END
 $$;
 
+DO $$
+DECLARE
+  t text;
+  relation_name text;
+  relation regclass;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['places', 'checks', 'actions', 'check_reports',
+    'action_reports', 'observations', 'goals', 'goal_reports', 'subproject_reports'] LOOP
+    FOREACH relation_name IN ARRAY ARRAY[t, t || '_history',
+      'partman.template_public_' || t || '_history'] LOOP
+      relation := to_regclass(relation_name);
+      IF relation IS NOT NULL THEN
+        EXECUTE format('ALTER TABLE %s
+          ADD COLUMN IF NOT EXISTS validation_discussion jsonb NOT NULL DEFAULT ''[]''::jsonb
+          CHECK (jsonb_typeof(validation_discussion) = ''array'')', relation);
+      END IF;
+    END LOOP;
+  END LOOP;
+END
+$$;
+
 ALTER TABLE place_levels
   ADD COLUMN IF NOT EXISTS validate_table_views jsonb NOT NULL DEFAULT '{}',
   ADD COLUMN IF NOT EXISTS validate_places boolean NOT NULL DEFAULT FALSE,
@@ -383,6 +404,60 @@ LANGUAGE sql STABLE AS $$
   UNION ALL
   SELECT r.subproject_report_id, r.updated_at, r.updated_by, r.validation_by, r.validation_at
   FROM subproject_reports r WHERE p_table = 'subproject_reports' AND r.subproject_report_id = p_id
+  UNION ALL
+  SELECT (d.message->>'validation_message_id')::uuid, (d.message->>'created_at')::timestamptz,
+    d.message->>'author', NULL::text, NULL::timestamptz
+  FROM checks c CROSS JOIN LATERAL
+    jsonb_array_elements(c.validation_discussion) AS d(message)
+  WHERE p_table = 'checks' AND c.check_id = p_id
+  UNION ALL
+  SELECT (d.message->>'validation_message_id')::uuid, (d.message->>'created_at')::timestamptz,
+    d.message->>'author', NULL::text, NULL::timestamptz
+  FROM actions a CROSS JOIN LATERAL
+    jsonb_array_elements(a.validation_discussion) AS d(message)
+  WHERE p_table = 'actions' AND a.action_id = p_id
+  UNION ALL
+  SELECT (d.message->>'validation_message_id')::uuid, (d.message->>'created_at')::timestamptz,
+    d.message->>'author', NULL::text, NULL::timestamptz
+  FROM check_reports r CROSS JOIN LATERAL
+    jsonb_array_elements(r.validation_discussion) AS d(message)
+  WHERE p_table = 'check_reports' AND r.place_check_report_id = p_id
+  UNION ALL
+  SELECT (d.message->>'validation_message_id')::uuid, (d.message->>'created_at')::timestamptz,
+    d.message->>'author', NULL::text, NULL::timestamptz
+  FROM action_reports r CROSS JOIN LATERAL
+    jsonb_array_elements(r.validation_discussion) AS d(message)
+  WHERE p_table = 'action_reports' AND r.place_action_report_id = p_id
+  UNION ALL
+  SELECT (d.message->>'validation_message_id')::uuid, (d.message->>'created_at')::timestamptz,
+    d.message->>'author', NULL::text, NULL::timestamptz
+  FROM places p CROSS JOIN LATERAL
+    jsonb_array_elements(p.validation_discussion) AS d(message)
+  WHERE p_table = 'places' AND p.place_id = p_id
+  UNION ALL
+  SELECT (d.message->>'validation_message_id')::uuid, (d.message->>'created_at')::timestamptz,
+    d.message->>'author', NULL::text, NULL::timestamptz
+  FROM observations o CROSS JOIN LATERAL
+    jsonb_array_elements(o.validation_discussion) AS d(message)
+  WHERE p_table = 'observations' AND o.observation_id = p_id
+  UNION ALL
+  SELECT (d.message->>'validation_message_id')::uuid, (d.message->>'created_at')::timestamptz,
+    d.message->>'author', NULL::text, NULL::timestamptz
+  FROM goals g CROSS JOIN LATERAL
+    jsonb_array_elements(g.validation_discussion) AS d(message)
+  WHERE p_table = 'goals' AND g.goal_id = p_id
+  UNION ALL
+  SELECT (d.message->>'validation_message_id')::uuid, (d.message->>'created_at')::timestamptz,
+    d.message->>'author', NULL::text, NULL::timestamptz
+  FROM goal_reports r CROSS JOIN LATERAL
+    jsonb_array_elements(r.validation_discussion) AS d(message)
+  WHERE p_table = 'goal_reports' AND r.goal_report_id = p_id
+  UNION ALL
+  SELECT (d.message->>'validation_message_id')::uuid, (d.message->>'created_at')::timestamptz,
+    d.message->>'author', NULL::text, NULL::timestamptz
+  FROM subproject_reports r CROSS JOIN LATERAL
+    jsonb_array_elements(r.validation_discussion) AS d(message)
+  WHERE p_table = 'subproject_reports' AND r.subproject_report_id = p_id
 $$;
 
 -- p_base maps row ids to the updated_at the validator saw. Changed means
@@ -397,9 +472,10 @@ RETURNS boolean LANGUAGE sql STABLE AS $$
   )
   SELECT EXISTS (
     SELECT FROM current_rows v
-    WHERE CASE WHEN pg_input_is_valid(p_base->>v.row_id::text, 'timestamptz')
-          THEN (p_base->>v.row_id::text)::timestamptz END
-        IS DISTINCT FROM v.updated_at
+    WHERE date_trunc('milliseconds', CASE
+          WHEN pg_input_is_valid(p_base->>v.row_id::text, 'timestamptz')
+          THEN (p_base->>v.row_id::text)::timestamptz END)
+        IS DISTINCT FROM date_trunc('milliseconds', v.updated_at)
       AND v.updated_by IS DISTINCT FROM p_email
       AND NOT coalesce(v.decided_by = p_email AND v.decided_at = v.updated_at, false)
   ) OR EXISTS (
@@ -426,6 +502,9 @@ DECLARE
   v_validation_changed boolean := false;
   v_content_changed boolean := false;
   v_is_resubmission boolean := false;
+  v_restore_allowed boolean := false;
+  v_message_id uuid;
+  v_message jsonb;
   v_geometry_changed boolean := false;
   v_email text;
   v_base jsonb;
@@ -439,6 +518,32 @@ DECLARE
 BEGIN
   IF COALESCE(NULLIF(current_setting('electric.syncing', true), ''), 'false')::boolean THEN
     RETURN NEW;
+  END IF;
+
+  IF TG_OP = 'INSERT' AND NEW.validation_discussion <> '[]'::jsonb THEN
+    IF to_regclass(format('public.%I_history', TG_TABLE_NAME)) IS NOT NULL THEN
+      EXECUTE format('SELECT EXISTS (SELECT FROM public.%I_history
+        WHERE %I = $1 AND validation_discussion = $2)',
+        TG_TABLE_NAME, v_key)
+        INTO v_restore_allowed
+        USING to_jsonb(NEW)->>v_key, NEW.validation_discussion;
+    END IF;
+    IF NOT v_restore_allowed THEN
+      RAISE EXCEPTION 'A validation discussion can only be restored from record history'
+        USING ERRCODE = '42501';
+    END IF;
+  ELSIF TG_OP = 'UPDATE'
+    AND NEW.validation_discussion IS DISTINCT FROM OLD.validation_discussion THEN
+    IF jsonb_typeof(NEW.validation_discussion) IS DISTINCT FROM 'array'
+      OR jsonb_array_length(NEW.validation_discussion)
+        <> jsonb_array_length(OLD.validation_discussion) + 1
+      OR (NEW.validation_discussion - (jsonb_array_length(NEW.validation_discussion) - 1))
+        IS DISTINCT FROM OLD.validation_discussion
+      OR current_setting('ps.validation_message_id', true)
+        IS DISTINCT FROM (NEW.validation_discussion->-1->>'validation_message_id') THEN
+      RAISE EXCEPTION 'Validation discussions can only be appended by the reply operation'
+        USING ERRCODE = '42501';
+    END IF;
   END IF;
 
   IF TG_TABLE_NAME = 'observations' THEN
@@ -534,11 +639,13 @@ BEGIN
   v_content_changed :=
     (v_row - ARRAY[
       'validation_state', 'validation_comment', 'validation_by', 'validation_at',
+      'validation_discussion',
       'created_at', 'updated_at', 'updated_by', 'sys_period', 'label', 'bbox',
       'search_text'
     ]) IS DISTINCT FROM
     (v_old - ARRAY[
       'validation_state', 'validation_comment', 'validation_by', 'validation_at',
+      'validation_discussion',
       'created_at', 'updated_at', 'updated_by', 'sys_period', 'label', 'bbox',
       'search_text'
     ])
@@ -597,6 +704,23 @@ BEGIN
     END IF;
     NEW.validation_by := v_email;
     NEW.validation_at := now();
+    IF NEW.validation_state = 'returned'
+      AND NULLIF(btrim(NEW.validation_comment), '') IS NOT NULL THEN
+      v_message_id := md5(jsonb_build_array(TG_TABLE_NAME, to_jsonb(NEW)->>v_key,
+        NEW.validation_comment, NEW.validation_by, NEW.validation_at)::text)::uuid;
+      IF NOT NEW.validation_discussion @> jsonb_build_array(
+        jsonb_build_object('validation_message_id', v_message_id)) THEN
+        v_message := jsonb_build_object(
+          'validation_message_id', v_message_id,
+          'body', NEW.validation_comment,
+          'kind', 'comment',
+          'author', NEW.validation_by,
+          'created_at', NEW.validation_at);
+        NEW.validation_discussion := coalesce(OLD.validation_discussion, '[]'::jsonb)
+          || jsonb_build_array(v_message);
+        PERFORM set_config('ps.validation_message_id', v_message_id::text, true);
+      END IF;
+    END IF;
   ELSIF v_is_resubmission THEN
     NULL;
   ELSIF v_content_changed AND v_enabled AND OLD.validation_state IS NULL AND v_project_id IS NOT NULL THEN

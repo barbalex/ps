@@ -41,7 +41,6 @@ export const withValidationScopeNavs = <
       nav,
       ...scopes.filter((scope) => follows(scope) === nav.id),
     ]),
-    ...scopes.filter((scope) => !navs.some((nav) => nav.id === follows(scope))),
   ]
 }
 

@@ -16,7 +16,7 @@ import { readValidationBase } from '../../modules/validationBase.ts'
 import { RadioGroupField } from './RadioGroupField.tsx'
 import { ValidationStateLabel } from './ValidationMarks.tsx'
 import { ValidationQueueNavigation } from './ValidationQueueNavigation.tsx'
-import { TextField } from './TextField.tsx'
+import { ValidationConversation } from './ValidationConversation.tsx'
 import type { FieldChangeHandler } from './fieldChange.ts'
 import type Checks from '../../models/public/Checks.ts'
 import styles from './ValidationPanel.module.css'
@@ -35,7 +35,9 @@ type Props = {
   > &
     Partial<
       Record<
-        (typeof validationKeys)[ValidationTable] | 'subproject_id',
+        (typeof validationKeys)[ValidationTable] |
+          'subproject_id' |
+          'observation_import_id',
         string | null
       >
     >
@@ -60,14 +62,10 @@ export const ValidationPanel = ({
   const [isReturning, setIsReturning] = useState(false)
   const [returnComment, setReturnComment] = useState('')
   const [error, setError] = useState('')
-  const mayResubmit = useMayResubmit(
+  const mayWrite = useMayResubmit(
     table,
     row,
-    enabled &&
-      !readOnly &&
-      !onFilterChange &&
-      !mayValidate &&
-      row.validation_state === 'returned',
+    enabled && !readOnly && !onFilterChange,
   )
   if (!enabled) return null
 
@@ -163,17 +161,6 @@ export const ValidationPanel = ({
                 },
               )}
             </p>
-            {typeof row.validation_comment === 'string' &&
-              row.validation_comment.length > 0 && (
-                <TextField
-                  label={formatMessage({
-                    id: 'validationComment',
-                    defaultMessage: 'Kommentar zur Validierung',
-                  })}
-                  value={row.validation_comment}
-                  disabled
-                />
-              )}
             {typeof row.validation_by === 'string' && (
               <p>
                 {formatMessage(
@@ -235,24 +222,6 @@ export const ValidationPanel = ({
                 )}
               </div>
             )}
-            {mayResubmit && (
-              <Button
-                appearance="primary"
-                onClick={() =>
-                  void saveDecision(
-                    'to_validate',
-                    typeof row.validation_comment === 'string' ?
-                      row.validation_comment
-                    : null,
-                  )
-                }
-              >
-                {formatMessage({
-                  id: 'validationSubmitAgain',
-                  defaultMessage: 'Erneut einreichen',
-                })}
-              </Button>
-            )}
             {!readOnly && mayValidate && isReturning && (
               <>
                 <Field
@@ -299,6 +268,17 @@ export const ValidationPanel = ({
               </>
             )}
             {error && !isReturning && <p role="alert">{error}</p>}
+            {typeof rowId === 'string' && (
+              <ValidationConversation
+                key={`${table}/${rowId}`}
+                table={table}
+                rowId={rowId}
+                mayReply={!readOnly && (mayValidate || mayWrite)}
+                canResubmit={!readOnly && mayWrite}
+                returned={state === 'returned'}
+                comment={row.validation_comment}
+              />
+            )}
           </>
         }
       </div>

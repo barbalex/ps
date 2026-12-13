@@ -13,6 +13,7 @@ export const excludedRestoreFields = new Set([
   'validation_comment',
   'validation_by',
   'validation_at',
+  'validation_discussion',
 ])
 
 export const preferredOrder = ['year', 'data']

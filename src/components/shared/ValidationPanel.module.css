@@ -32,6 +32,50 @@
   gap: 8px;
 }
 
+.conversation {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+
+  h3 {
+    margin: 0;
+    font-size: 1em;
+  }
+}
+
+.messages {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.message,
+.ownMessage {
+  max-width: 90%;
+  padding: 8px 12px;
+  border: 1px solid rgb(178, 214, 174);
+  border-radius: 10px;
+  align-self: flex-start;
+}
+
+.ownMessage {
+  align-self: flex-end;
+  border-inline-start-width: 4px;
+}
+
+.messageBody {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.failedReply {
+  border-inline-start: 3px solid var(--colorPaletteRedBorderActive);
+  padding-inline-start: 10px;
+}
+
 :global(html[data-theme='dark']) .panel {
   border-color: rgba(255, 255, 255, 0.25);
   background-color: #1d261b;

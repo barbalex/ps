@@ -99,6 +99,7 @@ export const TextField = ({
     return probe.validationMessage
   })()
   const commit = (event: React.SyntheticEvent<HTMLInputElement>) => {
+    if (event.currentTarget.value === String(value ?? '')) return
     if (
       !invalidDecimal &&
       !numericError &&

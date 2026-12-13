@@ -19,6 +19,7 @@ const schemaSources = [
   'triggers',
   'projectAreaLayer',
   'writeAccessHelpers',
+  'rowValidation',
   'triggersUpdatedAt',
   'searchText',
   'syncIgnoreDuplicateInsertTriggers',

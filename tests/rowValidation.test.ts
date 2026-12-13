@@ -47,6 +47,23 @@ const setUser = async (
 }
 
 describe('row validation', () => {
+  it('preserves microseconds in validation bases', async () => {
+    const { db, rowId } = await getPolicyFixture()
+    const checkId = rowId('checks', 'own', 'place')
+    await asSuperuser(db)
+    await db.exec('SET electric.syncing = true')
+    await db.query(
+      `UPDATE checks SET updated_at='2026-03-04 05:06:07.123456+00'
+       WHERE check_id=$1`,
+      [checkId],
+    )
+    await db.exec('SET electric.syncing = false')
+
+    const base = await readValidationBase(db, 'checks', checkId)
+
+    expect(base[checkId]).toContain('.123456')
+  })
+
   it('validates goals and subproject reports independently, without giving reviewers content access', async () => {
     const { db, ids, own, other, rowId } = await getPolicyFixture()
     await asSuperuser(db)
@@ -1507,9 +1524,11 @@ describe('row validation', () => {
       await asAppUser(db, ids.writer)
       await db.query(`DELETE FROM ${quantities} WHERE ${key}=$1`, [rowId])
       expect(await stateOf(table, key, rowId)).toBe('to_validate')
-      expect(Object.keys(await readValidationBase(db, table, rowId))).toEqual([
-        rowId,
-      ])
+      const afterDelete = await readValidationBase(db, table, rowId)
+      expect(afterDelete).toHaveProperty(rowId)
+      expect(Object.keys(afterDelete)).toHaveLength(
+        Object.keys(beforeDelete).length - 1,
+      )
       expect(
         await decide(
           ids.reader,

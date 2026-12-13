@@ -31,6 +31,8 @@ export default interface SubprojectReportsHistory {
   validation_by: string | null;
 
   validation_at: Date | null;
+
+  validation_discussion: unknown;
 }
 
 /**
@@ -70,6 +72,9 @@ export interface SubprojectReportsHistoryInitializer {
   validation_by?: string | null;
 
   validation_at?: Date | null;
+
+  /** Default value: '[]'::jsonb */
+  validation_discussion?: unknown;
 }
 
 /**
@@ -105,4 +110,6 @@ export interface SubprojectReportsHistoryMutator {
   validation_by?: string | null;
 
   validation_at?: Date | null;
+
+  validation_discussion?: unknown;
 }

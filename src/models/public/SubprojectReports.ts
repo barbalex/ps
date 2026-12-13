@@ -39,6 +39,8 @@ export default interface SubprojectReports {
   validation_by: string | null;
 
   validation_at: Date | null;
+
+  validation_discussion: unknown;
 }
 
 /**
@@ -80,6 +82,9 @@ export interface SubprojectReportsInitializer {
   validation_by?: string | null;
 
   validation_at?: Date | null;
+
+  /** Default value: '[]'::jsonb */
+  validation_discussion?: unknown;
 }
 
 /**
@@ -115,4 +120,6 @@ export interface SubprojectReportsMutator {
   validation_by?: string | null;
 
   validation_at?: Date | null;
+
+  validation_discussion?: unknown;
 }

@@ -27,6 +27,8 @@ export default interface TemplatePublicGoalsHistory {
   validation_by: string | null;
 
   validation_at: Date | null;
+
+  validation_discussion: unknown;
 }
 
 /** Represents the initializer for the table partman.template_public_goals_history */
@@ -58,6 +60,9 @@ export interface TemplatePublicGoalsHistoryInitializer {
   validation_by?: string | null;
 
   validation_at?: Date | null;
+
+  /** Default value: '[]'::jsonb */
+  validation_discussion?: unknown;
 }
 
 /** Represents the mutator for the table partman.template_public_goals_history */
@@ -89,4 +94,6 @@ export interface TemplatePublicGoalsHistoryMutator {
   validation_by?: string | null;
 
   validation_at?: Date | null;
+
+  validation_discussion?: unknown;
 }

@@ -35,6 +35,8 @@ export default interface TemplatePublicObservationsHistory {
   validation_by: string | null;
 
   validation_at: Date | null;
+
+  validation_discussion: unknown;
 }
 
 /** Represents the initializer for the table partman.template_public_observations_history */
@@ -74,6 +76,9 @@ export interface TemplatePublicObservationsHistoryInitializer {
   validation_by?: string | null;
 
   validation_at?: Date | null;
+
+  /** Default value: '[]'::jsonb */
+  validation_discussion?: unknown;
 }
 
 /** Represents the mutator for the table partman.template_public_observations_history */
@@ -113,4 +118,6 @@ export interface TemplatePublicObservationsHistoryMutator {
   validation_by?: string | null;
 
   validation_at?: Date | null;
+
+  validation_discussion?: unknown;
 }

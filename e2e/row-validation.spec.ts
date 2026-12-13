@@ -15,6 +15,247 @@ test.afterEach(() => {
   )
 })
 
+test('keeps a validation conversation across offline replies, resubmission and later decisions', async ({
+  page: reviewer,
+  browser,
+}) => {
+  test.setTimeout(240_000)
+  const subprojectId = randomUUID(),
+    placeId = randomUUID(),
+    placeLevelId = randomUUID()
+  const checkId = randomUUID()
+  const password = 'e2e-test-password-123'
+  await ensureProjectFixture({
+    projectId,
+    subprojectId,
+    placeId,
+    placeLevelId,
+    projectName: 'Conversation fixture',
+    subprojectName: 'Conversation area',
+    placeName: 'Conversation plot',
+  })
+  const users: Record<string, string> = {}
+  for (const role of ['design', 'write-all', 'read-all']) {
+    const email = `validation-conversation-${role}@test.ch`
+    const userId = await ensureUser({ email, password, name: role })
+    users[role] = userId
+    await grantRoles({
+      email,
+      userId,
+      projectId,
+      role,
+      subprojectIds: [subprojectId],
+      placeIds: [placeId],
+    })
+  }
+  psql(`SELECT set_config('request.jwt.claims','{"user_id":"${users.design}"}',false);
+    UPDATE place_levels SET validate_checks=true WHERE place_level_id='${placeLevelId}';
+    UPDATE project_users SET is_validator=true WHERE project_id='${projectId}' AND auth_user_id='${users['read-all']}';
+    INSERT INTO checks(check_id,place_id,data) VALUES ('${checkId}','${placeId}','{"count":12}');`)
+  const url = `/data/projects/${projectId}/subprojects/${subprojectId}/places/${placeId}/checks/${checkId}?panes=data`
+  const state = () =>
+    psql(`SELECT validation_state FROM checks WHERE check_id='${checkId}'`)
+  const count = (body: string) =>
+    psql(
+      `SELECT count(*) FROM checks c
+       WHERE check_id='${checkId}' AND EXISTS (
+         SELECT FROM jsonb_array_elements(c.validation_discussion) m
+         WHERE m->>'body'='${body}')`,
+    )
+  const writerContext = await browser.newContext({ ignoreHTTPSErrors: true })
+  const writer = await writerContext.newPage()
+  let holdReviewSync = false
+  const { promise: reviewSyncReleased, resolve: releaseReviewSync } =
+    Promise.withResolvers<void>()
+  await reviewer.route('**/v1/shape?**', async (route) => {
+    if (new URL(route.request().url()).searchParams.get('table') !== 'checks') {
+      await route.continue()
+      return
+    }
+    const response = await route.fetch({ timeout: 120_000 })
+    if (holdReviewSync) await reviewSyncReleased
+    await route.fulfill({ response })
+  })
+  try {
+    for (const [page, role] of [
+      [reviewer, 'read-all'],
+      [writer, 'write-all'],
+    ] as const) {
+      await page.addInitScript(() => localStorage.setItem('language', '"en"'))
+      await login(page, `validation-conversation-${role}@test.ch`, password)
+      await page.goto(url)
+      await expect(
+        page.getByRole('textbox', { name: 'Your reply', exact: true }),
+      ).toBeVisible({ timeout: 120_000 })
+    }
+    const discussion = writer.getByRole('region', {
+      name: 'Validation discussion',
+    })
+    await reviewer.getByRole('button', { name: 'Return', exact: true }).click()
+    await reviewer
+      .getByRole('textbox', { name: 'What needs to change?' })
+      .fill('Does this include seedlings?')
+    await reviewer
+      .getByRole('button', { name: 'Return row', exact: true })
+      .click()
+    await expect.poll(state).toBe('returned')
+    await expect(
+      discussion.getByText('Does this include seedlings?', { exact: true }),
+    ).toBeVisible()
+    await expect(
+      writer.getByRole('button', { name: 'Reply and resubmit', exact: true }),
+    ).toBeDisabled()
+    // Reproduce an already-open form after Syncer has gated live notifications.
+    await reviewer.evaluate(async () => {
+      const modulePath = '/src/modules/gateLiveNotifyTriggers.ts'
+      const { gateLiveNotifyTriggers } = await import(modulePath)
+      await gateLiveNotifyTriggers(window.__pglite_db__)
+    })
+    await writerContext.setOffline(true)
+    await writer
+      .getByRole('textbox', { name: 'Your reply', exact: true })
+      .fill('It includes seedlings')
+    await writer.getByRole('button', { name: 'Reply', exact: true }).click()
+    await expect(
+      discussion.getByText('Waiting to sync', { exact: false }),
+    ).toBeVisible()
+    await reviewer
+      .getByRole('textbox', { name: 'Your reply', exact: true })
+      .fill('Please check the photograph too')
+    holdReviewSync = true
+    const replyResponse = reviewer.waitForResponse((response) =>
+      response.url().includes('/rpc/apply_operations'),
+    )
+    await reviewer.getByRole('button', { name: 'Reply', exact: true }).click()
+    expect(await (await replyResponse).json()).toMatchObject([{ status: 'applied' }])
+    await expect.poll(() => count('Please check the photograph too')).toBe('1')
+    const reviewerDiscussion = reviewer.getByRole('region', {
+      name: 'Validation discussion',
+    })
+    await expect.poll(() => reviewer.evaluate(() =>
+      JSON.parse(localStorage.getItem('operationsQueueAtom') ?? '[]').length,
+    )).toBe(0)
+    const replySynced = () => reviewer.evaluate(async (id) => {
+      const result = await window.__pglite_db__!.query<{ present: boolean }>(
+        `SELECT validation_discussion @> '[{"body":"Please check the photograph too"}]'::jsonb
+          AS present FROM checks WHERE check_id=$1`,
+        [id],
+      )
+      return result.rows[0]?.present
+    }, checkId)
+    // The server accepted it, but Electric's echo is deliberately held back.
+    expect(await replySynced()).toBe(false)
+    await expect(
+      reviewerDiscussion.getByText('Please check the photograph too', { exact: true }),
+    ).toBeVisible()
+    await expect(
+      reviewerDiscussion.getByText('Waiting to sync', { exact: false }),
+    ).toBeVisible()
+    holdReviewSync = false
+    releaseReviewSync()
+    await expect.poll(replySynced).toBe(true)
+    await expect(
+      reviewerDiscussion.getByText('Waiting to sync', { exact: false }),
+    ).toHaveCount(0)
+    await expect(
+      reviewerDiscussion.getByText('Please check the photograph too', { exact: true }),
+    ).toHaveCount(1)
+    await writerContext.setOffline(false)
+    await expect
+      .poll(() => count('It includes seedlings'), { timeout: 30_000 })
+      .toBe('1')
+    await expect(
+      discussion.getByText('Please check the photograph too', { exact: true }),
+    ).toBeVisible()
+    expect(state()).toBe('returned')
+    await writer
+      .getByRole('textbox', { name: 'Your reply', exact: true })
+      .fill('The photograph confirms the count')
+    await writer
+      .getByRole('button', { name: 'Reply and resubmit', exact: true })
+      .click()
+    await expect.poll(state).toBe('to_validate')
+    await expect(
+      reviewerDiscussion.getByText('The photograph confirms the count', { exact: true }),
+    ).toBeVisible()
+    await reviewer
+      .getByRole('button', { name: 'Validate', exact: true })
+      .click()
+    await expect.poll(state).toBe('validated')
+    await expect(
+      discussion.getByText('Does this include seedlings?', { exact: true }),
+    ).toBeVisible()
+    await expect(
+      discussion.getByText('The photograph confirms the count', {
+        exact: true,
+      }),
+    ).toBeVisible()
+    expect(
+      psql(`SELECT data->>'count' FROM checks WHERE check_id='${checkId}'`),
+    ).toBe('12')
+
+    await reviewer.getByRole('button', { name: 'Return', exact: true }).click()
+    await reviewer
+      .getByRole('textbox', { name: 'What needs to change?' })
+      .fill('One more question')
+    await reviewer
+      .getByRole('button', { name: 'Return row', exact: true })
+      .click()
+    await expect(
+      discussion.getByText('One more question', { exact: true }),
+    ).toBeVisible()
+    await writerContext.setOffline(true)
+    await writer
+      .getByRole('textbox', { name: 'Your reply', exact: true })
+      .fill('Answer written offline')
+    await writer
+      .getByRole('button', { name: 'Reply and resubmit', exact: true })
+      .click()
+    await expect(
+      discussion.getByText('Waiting to sync', { exact: false }),
+    ).toBeVisible()
+    await reviewer
+      .getByRole('textbox', { name: 'Your reply', exact: true })
+      .fill('New evidence changes the question')
+    await reviewer.getByRole('button', { name: 'Reply', exact: true }).click()
+    await expect
+      .poll(() => count('New evidence changes the question'))
+      .toBe('1')
+    // Reload with the API held offline, but allow Vite to load its modules.
+    await writerContext.route('**/rpc/apply_operations', (route) =>
+      route.abort(),
+    )
+    await writerContext.setOffline(false)
+    await writer.reload()
+    await expect(
+      discussion.getByText('Waiting to sync', { exact: false }),
+    ).toBeVisible({ timeout: 120_000 })
+    await writerContext.unroute('**/rpc/apply_operations')
+    await expect(discussion.getByRole('alert')).toContainText(
+      'The record or discussion changed',
+      { timeout: 30_000 },
+    )
+    expect(state()).toBe('returned')
+    expect(count('Answer written offline')).toBe('0')
+    await writer.reload()
+    await expect(discussion.getByRole('alert')).toContainText(
+      'Answer written offline',
+    )
+    await discussion.getByRole('button', { name: 'Edit reply' }).click()
+    await expect(
+      writer.getByRole('textbox', { name: 'Your reply', exact: true }),
+    ).toHaveValue('Answer written offline')
+    await writer.getByRole('button', { name: 'Reply', exact: true }).click()
+    await expect.poll(() => count('Answer written offline')).toBe('1')
+    await expect(discussion.getByRole('alert')).toHaveCount(0)
+    expect(state()).toBe('returned')
+  } finally {
+    releaseReviewSync()
+    await reviewer.unrouteAll({ behavior: 'ignoreErrors' })
+    await writerContext.close()
+  }
+})
+
 test('reviews goals and inline goal and subproject reports in their own queues', async ({
   page,
   context,

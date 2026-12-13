@@ -27,6 +27,8 @@ export default interface TemplatePublicSubprojectReportsHistory {
   validation_by: string | null;
 
   validation_at: Date | null;
+
+  validation_discussion: unknown;
 }
 
 /** Represents the initializer for the table partman.template_public_subproject_reports_history */
@@ -58,6 +60,9 @@ export interface TemplatePublicSubprojectReportsHistoryInitializer {
   validation_by?: string | null;
 
   validation_at?: Date | null;
+
+  /** Default value: '[]'::jsonb */
+  validation_discussion?: unknown;
 }
 
 /** Represents the mutator for the table partman.template_public_subproject_reports_history */
@@ -89,4 +94,6 @@ export interface TemplatePublicSubprojectReportsHistoryMutator {
   validation_by?: string | null;
 
   validation_at?: Date | null;
+
+  validation_discussion?: unknown;
 }

@@ -21,6 +21,7 @@ const NOT_PUBLISHED_COLUMNS = [
   'bbox',
   'sys_period',
   'search_text',
+  'validation_discussion',
 ]
 
 /** what a list's values are stored in; a field with another type gets no labels */

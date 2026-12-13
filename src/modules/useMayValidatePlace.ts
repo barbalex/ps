@@ -41,23 +41,36 @@ export const useMayResubmit = (
     subproject_id?: string | null
     place_id?: string | null
     goal_id?: string | null
+    observation_import_id?: string | null
   },
   returned: boolean,
 ) => {
-  // Observation writers can already review; every other writer needs the
-  // ordinary write permission for the place or its subproject.
+  const userId = useAtomValue(userIdAtom)
   const subproject = ['places', 'goals', 'subproject_reports'].includes(table)
   const id =
-    subproject ? row.subproject_id
+    table === 'observations' ? row.observation_import_id
+    : subproject ? row.subproject_id
     : table === 'goal_reports' ? row.goal_id
     : row.place_id
-  return useValidationAccess(
-    subproject ? 'SELECT user_can_write_subproject($1, $2) AS allowed'
+  const sql =
+    table === 'observations' ?
+      `SELECT user_can_write_subproject(
+         (SELECT subproject_id FROM observation_imports WHERE observation_import_id=$1), $2)
+       AND ($3::uuid IS NULL OR user_can_write_place($3, $2)) AS allowed`
+    : subproject ? 'SELECT user_can_write_subproject($1, $2) AS allowed'
     : table === 'goal_reports' ?
       'SELECT user_can_write_subproject((SELECT subproject_id FROM goals WHERE goal_id=$1), $2) AS allowed'
-    : 'SELECT user_can_write_place($1, $2) AS allowed',
-    returned && table !== 'observations' && typeof id === 'string' ? id : null,
+    : 'SELECT user_can_write_place($1, $2) AS allowed'
+  const active = returned && !!userId && typeof id === 'string'
+  const result = useLiveQuery<{ allowed: boolean }>(
+    active ? sql : 'SELECT false AS allowed',
+    active ?
+      table === 'observations' ?
+        [id, userId, row.place_id ?? null]
+      : [id, userId]
+    : [],
   )
+  return active && result?.rows[0]?.allowed === true
 }
 
 export const useValidationEnabled = (

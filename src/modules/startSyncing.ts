@@ -21,7 +21,8 @@ import {
 import { dependencyLevels, untilApplied } from './syncStages.ts'
 import { armSyncErrorRecovery, syncRecovered } from './syncErrorRecovery.ts'
 import { buildSyncShapes } from './syncShapes.ts'
-import { stageKey, startMoveOuts } from './syncMoveOuts.ts'
+import { stageKey, startMoveOuts, type SyncHooks } from './syncMoveOuts.ts'
+import { notifyLiveTables } from './gateLiveNotifyTriggers.ts'
 
 /** the aggregate sync object stored in syncObjectAtom */
 export type PsSyncObject = SyncShapesToTablesResult & {
@@ -92,6 +93,15 @@ export const startSyncing = async (userId: string) => {
     // a local database from before them is read anew, as on a first run.
     // The token above was asked for: the stack answered.
     const moveOuts = await startMoveOuts(db as PGlite, shapes)
+    const onApplied: SyncHooks['onApplied'] = async (tx, applied) => {
+      await moveOuts.onApplied(tx, applied)
+      await notifyLiveTables(
+        tx,
+        [...applied]
+          .filter(([, messages]) => messages.length)
+          .map(([table]) => table),
+      )
+    }
 
     // Apply the shapes in FK-safe levels: every table's foreign-key parents
     // are subscribed and up to date before its own level starts. pglite
@@ -242,7 +252,7 @@ export const startSyncing = async (userId: string) => {
         // the repository's patch of the library calls them
         // (scripts/patch-pglite-sync.mjs)
         onMessages: moveOuts.onMessages,
-        onApplied: moveOuts.onApplied,
+        onApplied,
         onInitialSync: async () => {
           if (stopped) return
           stageApplied[index] = true

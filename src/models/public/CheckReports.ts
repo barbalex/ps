@@ -40,6 +40,8 @@ export default interface CheckReports {
 
   /** Time of the most recent validation decision. */
   validation_at: Date | null;
+
+  validation_discussion: unknown;
 }
 
 /**
@@ -83,6 +85,9 @@ export interface CheckReportsInitializer {
 
   /** Time of the most recent validation decision. */
   validation_at?: Date | null;
+
+  /** Default value: '[]'::jsonb */
+  validation_discussion?: unknown;
 }
 
 /**
@@ -120,4 +125,6 @@ export interface CheckReportsMutator {
 
   /** Time of the most recent validation decision. */
   validation_at?: Date | null;
+
+  validation_discussion?: unknown;
 }

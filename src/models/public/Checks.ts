@@ -48,6 +48,8 @@ export default interface Checks {
 
   /** Time of the most recent validation decision. */
   validation_at: Date | null;
+
+  validation_discussion: unknown;
 }
 
 /**
@@ -99,6 +101,9 @@ export interface ChecksInitializer {
 
   /** Time of the most recent validation decision. */
   validation_at?: Date | null;
+
+  /** Default value: '[]'::jsonb */
+  validation_discussion?: unknown;
 }
 
 /**
@@ -144,4 +149,6 @@ export interface ChecksMutator {
 
   /** Time of the most recent validation decision. */
   validation_at?: Date | null;
+
+  validation_discussion?: unknown;
 }

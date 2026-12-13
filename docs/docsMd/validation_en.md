@@ -35,7 +35,15 @@ The decision shows who made it and when. If someone who can edit but not validat
 
 If someone else changed the record – or its quantities, taxa or files – after you looked at it, the server does not accept your decision. This happens mostly when working offline. The app then shows the server's state again and asks you to review the record anew. Another validator deciding in the meantime counts as a change too.
 
-A writer can also resubmit a returned record without changing its contents. Currently, this keeps the validator's comment but does not let the writer add a reply.
+### Reply and resubmit
+
+The **Validation discussion** keeps return comments and replies, with their authors and dates. Writers and validators can **Reply** without changing the record's state. Ordinary readers can read the discussion but cannot reply.
+
+On a returned record, write your explanation and choose **Reply and resubmit** to request another review without changing the contents. The server saves the reply and changes the state to **To validate** together, or neither. For example: “The count includes seedlings; the photograph confirms it.”
+
+Offline replies appear as **Waiting to sync** and survive a reload. The state changes only after the server accepts the resubmission. If the record, decision or discussion changed meanwhile, the app keeps your unsent reply with an explanation: read the latest version, then edit and send your reply again. New replies also invalidate an older offline validation decision.
+
+Messages cannot be edited or deleted once sent. They remain after validation and follow the record's read permissions; deleting the record deletes its discussion. Existing comments are retained, including those available in its history.
 
 ## Find records awaiting validation
 
