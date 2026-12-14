@@ -221,6 +221,31 @@ since the lists exist (31 October), next to listed siblings such as
   own: it syncs with a narrower list for `checks`, loads the real one, and
   the column arrives while the check's files stay.
 
+### A shape's `where`
+
+The auth check lets a request through only with the `where` its definition
+names, character for character, and the caller as its one parameter.
+Narrowing a `where` therefore refuses every browser and companion still
+asking for the old clause, and a companion answers a 403 with "Update
+needed" and stops for good. So the old clause goes into the definition's
+`legacyWheres` for a transition: the check accepts it, with the same caller
+parameter, besides `where`. Clients ask for `where` only.
+
+- Rollout: backend first — the auth server with both clauses, and
+  `31_rolePolicies.sql` applied where the policies follow the shape — then
+  the frontend. A browser reads the table anew on its next load
+  (`must-refetch`, as for a changed column list); an old browser or companion
+  keeps its old shape.
+- Remove the old clause once no client asks for it: after a companion release
+  that carries the new `where`, and once the owner considers the companions
+  in the field updated. Companions older than that then end at "Update
+  needed".
+- `tests/shapeAuthorization.test.ts` holds which shapes accept which old
+  clause.
+- In transition since 14 December 2026: `qc_assignments`,
+  `export_assignments` and `project_export_assignments` (chapter 19, "Rules
+  for changes").
+
 ### A row that leaves a shape
 
 A row deleted on the server, moved out of the user's reach, or losing a role
@@ -1240,6 +1265,14 @@ ID; a place recipe with no output falls back to the existing project rule.
   The unrelated data and role fingerprints were unchanged, and production's
   catalog matched the rehearsal. All 106 stored export and QC queries ran
   successfully in a read-only transaction.
+- The narrowed qc and export assignment shapes and the new
+  `project_qc_assignments` shape (chapter 19, "Rules for changes"): apply
+  `31_rolePolicies.sql` (idempotent, see chapter 19) and deploy the auth
+  server — it accepts the old clause of the three older shapes, so browsers
+  and companions from before keep syncing — then the frontend. No data
+  changes. A companion syncs the new and narrowed shapes from the release
+  that carries them; until then it keeps the old ones. Applied to the dev
+  database on 14 December 2026.
 - The apflora split ("Two projects", above) is not applied to an existing
   database: the example project's row ids became derived, so both stacks were
   rebuilt from scratch (`cd backend-dev && docker compose down -v && docker
@@ -3000,8 +3033,8 @@ as `check_taxa` also had no write check (section 6, item 15 knew).
 ## What it does
 
 `backend/db/init/31_rolePolicies.sql` enables row-level security on every
-table a shape scopes, on `project_qc_assignments`, and on their `*_history`
-tables, with four policies for `app_user` on each:
+table a shape scopes and on their `*_history` tables, with four policies for
+`app_user` on each:
 
 | Policy            | Says                                                                                                                                                                   |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -3077,11 +3110,21 @@ by replication and sees no policy.
   signed-in user, as before. `qcs_name_update_qc_assignments_label_trigger`
   and `exports_name_update_export_assignments_label_trigger` propagate a
   renamed row's label only into projects the caller can read.
-- The four qc and export assignment tables are read by `project_id`, as their
-  shapes deliver them, the rows of a subproject too: `38_assignmentProjectId.sql`
-  fills it from the subproject, whatever the client sent. Before 14 December
-  2026 the clients wrote a subproject's assignments without it, and no one
-  received them or could change them through the API. With `project_id` on
+- The four qc and export assignment tables are read as their shapes deliver
+  them: a project's row (`subproject_id` NULL) with its project, a
+  subproject's with its subproject (`user_reads_scoped(project_id,
+  subproject_id, NULL)`, the shapes' `assignmentScope`). Until 14 December
+  2026 both read a subproject's row by its project: a member of the project
+  without that subproject received an assignment whose subproject never
+  arrived, and the browser parked it and dropped it five seconds later
+  (`syncParkOrphanedRows`). `project_qc_assignments` had no shape at all
+  until then: no device but the writer's saw a project QC's assignments. The
+  three older shapes still accept their old clause for clients from before
+  (chapter 2, "A shape's `where`"). `38_assignmentProjectId.sql` fills
+  `project_id` from the subproject, whatever the client sent. Before 14
+  December 2026 the clients wrote a subproject's assignments without it, and
+  no one received them or could change them through the API. With
+  `project_id` on
   every row, `project_qc_assignments` and `project_export_assignments` are no
   longer unique by `(project_id, x)`: the server keeps the project level
   unique with a partial index (`WHERE subproject_id IS NULL`), the shared

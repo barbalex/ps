@@ -125,6 +125,32 @@ describe('authorizeShapeRequest', () => {
     expect(result.ok).toBe(false)
   })
 
+  it('accepts the clause the assignment shapes had before their narrowing, from the caller, for those three only', () => {
+    // what browsers and companions from before 14 December 2026 ask for
+    const before = shapeDefinitions.project_qcs!.where!
+    const asks = (table: string, caller: string) =>
+      authorizeShapeRequest({
+        method: 'GET',
+        forwardedUri: shapeUri({
+          table,
+          where: before,
+          params: { '1': caller },
+        }),
+        userId,
+      }).ok
+    for (const table of [
+      'qc_assignments',
+      'export_assignments',
+      'project_export_assignments',
+    ]) {
+      expect(shapeDefinitions[table]!.where, table).not.toBe(before)
+      expect(asks(table, userId), table).toBe(true)
+      expect(asks(table, otherUserId), table).toBe(false)
+    }
+    // synced only since the narrowing: no client ever asked for it so
+    expect(asks('project_qc_assignments', userId)).toBe(false)
+  })
+
   it('rejects tables outside the shape definitions', () => {
     for (const table of ['auth_verifications', 'users_history', 'pg_shadow']) {
       expect(

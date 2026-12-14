@@ -45,10 +45,7 @@ const shapedTables = Object.keys(shapeDefinitions).filter((table) => {
 const keysByShape = async (table: string, userId: string, history: boolean) => {
   await asSuperuser(f.db)
   const definition = shapeDefinitions[table as keyof typeof shapeDefinitions]
-  // project_qc_assignments has no shape: it is scoped like the project tables
-  const where = (
-    definition?.where ?? shapeDefinitions.projects.where
-  ).replaceAll('$1', `'${userId}'::uuid`)
+  const where = definition.where!.replaceAll('$1', `'${userId}'::uuid`)
   const relation = history ? `${table}_history` : table
   return (
     await f.db.query(
@@ -94,13 +91,32 @@ describe('role policies deliver what the sync shapes deliver', () => {
           }
         })
       }
-      it('project_qc_assignments, scoped like the project tables', async () => {
-        expect(
-          await keysByPolicy('project_qc_assignments', userId, false),
-        ).toEqual(await keysByShape('project_qc_assignments', userId, false))
-      })
     })
   }
+
+  it('and the assignments are not compared vacuously: a subproject’s go with the subproject, not with its project', async () => {
+    for (const [table, id] of Object.entries(f.sibling.assignments)) {
+      const key = primaryKeyOf(table)
+      for (const [userId, expected] of [
+        [ids.reader, [id]],
+        [extra.pinned, []],
+      ] as const) {
+        expect(
+          (await keysByShape(table, userId, false)).filter((k) => k === id),
+          `${table}, shape`,
+        ).toEqual(expected)
+        await asAppUser(f.db, userId)
+        expect(
+          (
+            await f.db.query(`SELECT 1 FROM "${table}" WHERE "${key}" = $1`, [
+              id,
+            ])
+          ).rows.length,
+          `${table}, policy`,
+        ).toBe(expected.length)
+      }
+    }
+  })
 
   it('and the comparison is not vacuous: a reader sees every seeded row of the fixture project and none of the other project', async () => {
     await asAppUser(f.db, f.ids.reader)
