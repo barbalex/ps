@@ -9,17 +9,36 @@ type Queryable = Pick<PGlite | Transaction, 'query'>
  * form shows (ps_validation.record_versions). Sent with a decision, the
  * server refuses the decision when someone else changed one of them since.
  * Read before the local UPDATE, which bumps the record's updated_at. The
- * timestamps are cast to text before JSON aggregation: JavaScript Date drops
- * the microseconds and a valid decision would otherwise be rejected as stale.
+ * timestamps are cast to text before JSON aggregation: JavaScript Date
+ * drops the microseconds and a valid decision would otherwise be rejected
+ * as stale.
+ *
+ * A row this device changed and has not had back from the sync counts with
+ * the server's version before the change, and a row it inserted not at all
+ * (validationUnsyncedVersions.sql): its local updated_at is the device's
+ * clock, a version the server never had, after which an edit by someone
+ * else would pass as seen. Where the markers are missing (a database of a
+ * test) the local versions count.
  */
 export const readValidationBase = async (
   db: Queryable,
   table: ValidationTable,
   rowId: string,
 ): Promise<Record<string, string>> => {
+  const { rows: marked } = await db.query<{ exists: boolean }>(
+    `SELECT to_regclass('ps_validation.unsynced_versions') IS NOT NULL AS exists`,
+  )
   const { rows } = await db.query<{ base: Record<string, string> | null }>(
-    `SELECT jsonb_object_agg(row_id, updated_at::text) AS base
-     FROM ps_validation.record_versions($1, $2::uuid)`,
+    marked[0]?.exists ?
+      `SELECT jsonb_object_agg(v.row_id,
+           coalesce(m.server_updated_at, v.updated_at)::text)
+         FILTER (WHERE m.row_id IS NULL OR m.server_updated_at IS NOT NULL)
+         AS base
+       FROM ps_validation.record_versions($1, $2::uuid) v
+       LEFT JOIN ps_validation.unsynced_versions m
+         ON m.row_id = v.row_id AND m.local_updated_at = v.updated_at`
+    : `SELECT jsonb_object_agg(row_id, updated_at::text) AS base
+       FROM ps_validation.record_versions($1, $2::uuid)`,
     [table, rowId],
   )
   return rows[0]?.base ?? {}
@@ -47,9 +66,8 @@ const parseServerValidation = (detail: string | null) => {
  * server refused as stale. Written like a sync apply: the local updated_at
  * keeps the version the validator saw, so a new decision is refused until
  * the sync brings what changed — and accepted once it did. A revert would
- * bump updated_at to the device's clock and refuse every decision until the
- * record changed again on the server. Returns false when the detail cannot
- * be read; the caller reverts then.
+ * stamp the device's clock on the row, a version the server never had.
+ * Returns false when the detail cannot be read; the caller reverts then.
  */
 export const restoreServerValidation = async (
   db: Pick<PGlite, 'transaction'>,

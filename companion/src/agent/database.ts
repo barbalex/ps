@@ -35,6 +35,7 @@ export const firstRunSql: readonly string[] = [
   'writeAccessHelpers.sql',
   'triggersUpdatedAt.sql',
   'searchText.sql',
+  'validationUnsyncedVersions.sql',
   'syncIgnoreDuplicateInsertTriggers.sql',
   'syncReplaceStaleUniqueRows.sql',
   'syncParkOrphanedRows.sql',
@@ -97,6 +98,10 @@ export const setupSchema = async (
     await db.exec(readFileSync(join(sharedDir, 'sql', 'placeRoleInheritance.sql'), 'utf8'))
     await db.exec(readFileSync(join(sharedDir, 'sql', 'rowOrder.sql'), 'utf8'))
     await db.exec(readFileSync(join(sharedDir, 'sql', 'rowValidation.sql'), 'utf8'))
+    await db.exec(
+      readFileSync(join(sharedDir, 'sql', 'validationUnsyncedVersions.sql'), 'utf8'),
+    )
+    await db.query(`SELECT ps_validation.prune_unsynced_versions()`)
     await db.exec(droppedKeysSql)
     await db.exec(
       readFileSync(join(sharedDir, 'sql', 'syncReplaceStaleUniqueRows.sql'), 'utf8'),

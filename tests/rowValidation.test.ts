@@ -1293,6 +1293,223 @@ describe('row validation', () => {
     await asSuperuser(db)
   })
 
+  it('refuses a decision when an edit by someone else hides behind the validator’s own later one', async () => {
+    const { db, ids, own } = await getPolicyFixture()
+    await asSuperuser(db)
+    await db.exec(
+      readFileSync(
+        new URL('../backend/db/init/14_applyOperations.sql', import.meta.url),
+        'utf8',
+      ),
+    )
+    await asAppUser(db, ids.designer)
+    await db.query(
+      'UPDATE place_levels SET validate_checks = true WHERE project_id = $1 AND level = 1',
+      [own.project],
+    )
+    // apply_operations stamps every write with the writer's email
+    const emailOf: Record<string, string> = {
+      [ids.writer]: 'writer@example.com',
+      [ids.designer]: 'designer@example.com',
+    }
+    const checkId = randomUUID()
+    const quantityId = randomUUID()
+    await asAppUser(db, ids.writer)
+    await db.query(
+      'INSERT INTO checks (check_id, place_id, updated_by) VALUES ($1, $2, $3)',
+      [checkId, own.place, emailOf[ids.writer]],
+    )
+    await db.query(
+      'INSERT INTO check_quantities (check_quantity_id, check_id, updated_by) VALUES ($1, $2, $3)',
+      [quantityId, checkId, emailOf[ids.writer]],
+    )
+    const seen = async () => {
+      await asSuperuser(db)
+      return readValidationBase(db, 'checks', checkId)
+    }
+    // the fixture has no versioning trigger: archive the version a write
+    // replaces as the server's does. Versions are told apart by millisecond
+    const write = async (
+      user: string,
+      table: 'checks' | 'check_quantities',
+      set: string,
+    ) => {
+      const key = table === 'checks' ? 'check_id' : 'check_quantity_id'
+      const id = table === 'checks' ? checkId : quantityId
+      await asSuperuser(db)
+      await db.query('SELECT pg_sleep(0.002)')
+      await db.query(
+        `INSERT INTO ${table}_history SELECT * FROM ${table} WHERE ${key} = $1`,
+        [id],
+      )
+      await asAppUser(db, user)
+      await db.query(
+        `UPDATE ${table} SET ${set}, updated_by = $2 WHERE ${key} = $1`,
+        [id, emailOf[user]],
+      )
+    }
+    const decide = async (
+      validation_state: string,
+      validationBase: Record<string, string>,
+    ) => {
+      await asAppUser(db, ids.designer)
+      const { rows } = await db.query<{ status: string }>(
+        'SELECT status FROM apply_operations($1)',
+        [
+          JSON.stringify([
+            {
+              table: 'checks',
+              operation: 'update',
+              rowIdName: 'check_id',
+              rowId: checkId,
+              draft: {
+                validation_state,
+                validation_comment:
+                  validation_state === 'returned' ? 'Why?' : null,
+              },
+              validationBase,
+            },
+          ]),
+        ],
+      )
+      return rows[0].status
+    }
+
+    // the writer's edit is no longer current: the validator wrote over it
+    let base = await seen()
+    await write(ids.writer, 'check_quantities', 'quantity_integer = 1')
+    await write(ids.designer, 'check_quantities', 'quantity_integer = 2')
+    expect(await decide('validated', base)).toBe('stale')
+    base = await seen()
+    expect(await decide('validated', base)).toBe('applied')
+    // the validator's own versions and decisions do not count
+    await write(ids.designer, 'check_quantities', 'quantity_integer = 3')
+    await write(ids.designer, 'check_quantities', 'quantity_integer = 4')
+    expect(await decide('returned', base)).toBe('applied')
+    await write(ids.designer, 'checks', `data = '{"changed": 1}'`)
+    expect(await decide('validated', base)).toBe('applied')
+    // nor versions of a row that is gone
+    const goneId = randomUUID()
+    await asAppUser(db, ids.writer)
+    await db.query(
+      'INSERT INTO check_quantities (check_quantity_id, check_id, updated_by) VALUES ($1, $2, $3)',
+      [goneId, checkId, emailOf[ids.writer]],
+    )
+    await asSuperuser(db)
+    await db.query(
+      'INSERT INTO check_quantities_history SELECT * FROM check_quantities WHERE check_quantity_id = $1',
+      [goneId],
+    )
+    await asAppUser(db, ids.writer)
+    await db.query(
+      'DELETE FROM check_quantities WHERE check_quantity_id = $1',
+      [goneId],
+    )
+    base = await seen()
+    expect(await decide('returned', base)).toBe('applied')
+    await asSuperuser(db)
+  })
+
+  it('bases a decision on the server’s versions of rows this device changed or inserted', async () => {
+    const { db, ids } = await createTestDb()
+    await db.exec(
+      readFileSync(
+        new URL('../src/sql/validationUnsyncedVersions.sql', import.meta.url),
+        'utf8',
+      ),
+    )
+    const checkId = randomUUID()
+    const quantityId = randomUUID()
+    const asText = async (time: string) =>
+      (
+        await db.query<{ t: string }>('SELECT $1::timestamptz::text AS t', [
+          time,
+        ])
+      ).rows[0].t
+    const synced = async (sql: string, params: unknown[]) =>
+      db.transaction(async (tx) => {
+        await tx.exec('SET LOCAL electric.syncing = true')
+        await tx.query(sql, params)
+      })
+    const markers = async () =>
+      (
+        await db.query<{ n: number }>(
+          'SELECT count(*)::int AS n FROM ps_validation.unsynced_versions',
+        )
+      ).rows[0].n
+    const checkVersion = '2026-01-01 09:00:00.111111+00'
+    const quantityVersion = '2026-01-01 10:00:00.123456+00'
+    await synced(
+      'INSERT INTO checks (check_id, place_id, updated_at) VALUES ($1, $2, $3)',
+      [checkId, ids.place, checkVersion],
+    )
+    await synced(
+      'INSERT INTO check_quantities (check_quantity_id, check_id, updated_at) VALUES ($1, $2, $3)',
+      [quantityId, checkId, quantityVersion],
+    )
+    expect(await markers()).toBe(0)
+
+    // edited twice here: the version the server sent; inserted here: left out
+    for (const value of [3, 4]) {
+      await db.query(
+        'UPDATE check_quantities SET quantity_integer = $1 WHERE check_quantity_id = $2',
+        [value, quantityId],
+      )
+    }
+    const taxonId = randomUUID()
+    await db.query(
+      'INSERT INTO check_taxa (check_taxon_id, check_id) VALUES ($1, $2)',
+      [taxonId, checkId],
+    )
+    await db.query(
+      'UPDATE check_taxa SET updated_at = now() + interval $$1 second$$ WHERE check_taxon_id = $1',
+      [taxonId],
+    )
+    expect(await readValidationBase(db, 'checks', checkId)).toEqual({
+      [checkId]: await asText(checkVersion),
+      [quantityId]: await asText(quantityVersion),
+    })
+
+    // the sync brings both back: their versions count, the markers lapse
+    const echo = '2026-01-01 11:00:00.654321+00'
+    await synced(
+      'UPDATE check_quantities SET updated_at = $1 WHERE check_quantity_id = $2',
+      [echo, quantityId],
+    )
+    await synced(
+      'UPDATE check_taxa SET updated_at = $1 WHERE check_taxon_id = $2',
+      [echo, taxonId],
+    )
+    expect(await readValidationBase(db, 'checks', checkId)).toEqual({
+      [checkId]: await asText(checkVersion),
+      [quantityId]: await asText(echo),
+      [taxonId]: await asText(echo),
+    })
+    expect(
+      (
+        await db.query<{ n: number }>(
+          'SELECT ps_validation.prune_unsynced_versions() AS n',
+        )
+      ).rows[0].n,
+    ).toBe(2)
+    expect(await markers()).toBe(0)
+    // a new edit is based on what the sync brought
+    await db.query(
+      'UPDATE check_quantities SET quantity_integer = 5 WHERE check_quantity_id = $1',
+      [quantityId],
+    )
+    expect((await readValidationBase(db, 'checks', checkId))[quantityId]).toBe(
+      await asText(echo),
+    )
+    expect(
+      (
+        await db.query<{ n: number }>(
+          'SELECT ps_validation.prune_unsynced_versions() AS n',
+        )
+      ).rows[0].n,
+    ).toBe(0)
+  })
+
   it('validates place reports, reopening them when a quantity changes', async () => {
     const { db, ids, own } = await getPolicyFixture()
     await asSuperuser(db)
