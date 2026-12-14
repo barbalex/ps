@@ -43,8 +43,6 @@
 
 ---
 
-Two tables are never synced to the browser: project_qc_assignments (which project quality control runs on which subproject) and action_report_quantities. Rows written on another device never arrive, so they are missing from the export too. This looks like a bug in its own right; I left it alone because it changes sync.
-
 ---
 
 Map templates (map_preferences.*) are server-only and not in the export. Minor.
