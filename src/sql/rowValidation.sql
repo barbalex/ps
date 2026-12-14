@@ -485,24 +485,88 @@ $$;
 -- someone else wrote a row since, added one or deleted one. The validator's
 -- own writes do not count, nor their own decisions: a reader's decision
 -- keeps the record's updated_by and sets validation_at to its updated_at.
+--
+-- The current rows alone miss a write the validator never saw when they
+-- wrote the same row after it: the row is theirs then. So the versions in
+-- between count too, where the server keeps them (05_createHistoryTables.sql):
+-- a version of a current row that someone else wrote after the one the
+-- validator saw. For a row the validator changed and has not had back, the
+-- browser sends the version before its own change
+-- (validationUnsyncedVersions.sql). PGlite has no history tables.
 CREATE OR REPLACE FUNCTION ps_validation.changed_since(
   p_table text, p_id uuid, p_base jsonb, p_email text)
-RETURNS boolean LANGUAGE sql STABLE AS $$
-  WITH current_rows AS (
-    SELECT * FROM ps_validation.record_versions(p_table, p_id)
-  )
-  SELECT EXISTS (
-    SELECT FROM current_rows v
-    WHERE date_trunc('milliseconds', CASE
+RETURNS boolean LANGUAGE plpgsql STABLE AS $$
+DECLARE
+  v_ids uuid[];
+  v_changed boolean;
+  v_source record;
+BEGIN
+  SELECT coalesce(array_agg(v.row_id), '{}'), coalesce(bool_or(
+      date_trunc('milliseconds', CASE
           WHEN pg_input_is_valid(p_base->>v.row_id::text, 'timestamptz')
           THEN (p_base->>v.row_id::text)::timestamptz END)
         IS DISTINCT FROM date_trunc('milliseconds', v.updated_at)
       AND v.updated_by IS DISTINCT FROM p_email
-      AND NOT coalesce(v.decided_by = p_email AND v.decided_at = v.updated_at, false)
-  ) OR EXISTS (
-    SELECT FROM jsonb_object_keys(p_base) k
-    WHERE NOT EXISTS (SELECT FROM current_rows v WHERE v.row_id::text = k)
-  )
+      AND NOT coalesce(v.decided_by = p_email AND v.decided_at = v.updated_at, false)),
+    false)
+  INTO v_ids, v_changed
+  FROM ps_validation.record_versions(p_table, p_id) v;
+
+  IF v_changed OR EXISTS (
+    SELECT FROM jsonb_object_keys(p_base) k WHERE NOT k = ANY (v_ids::text[])
+  ) THEN
+    RETURN true;
+  END IF;
+
+  -- the tables of record_versions; decidable rows carry validation_by
+  FOR v_source IN
+    SELECT s.history, s.key, s.decidable
+    FROM (VALUES
+      ('checks', 'checks_history', 'check_id', true),
+      ('checks', 'check_quantities_history', 'check_quantity_id', false),
+      ('checks', 'check_taxa_history', 'check_taxon_id', false),
+      ('checks', 'files_history', 'file_id', false),
+      ('actions', 'actions_history', 'action_id', true),
+      ('actions', 'action_quantities_history', 'action_quantity_id', false),
+      ('actions', 'action_taxa_history', 'action_taxon_id', false),
+      ('actions', 'files_history', 'file_id', false),
+      ('check_reports', 'check_reports_history', 'place_check_report_id', true),
+      ('check_reports', 'check_report_quantities_history',
+        'place_check_report_quantity_id', false),
+      ('action_reports', 'action_reports_history', 'place_action_report_id', true),
+      ('action_reports', 'action_report_quantities_history',
+        'place_action_report_quantity_id', false),
+      ('places', 'places_history', 'place_id', true),
+      ('places', 'files_history', 'file_id', false),
+      ('observations', 'observations_history', 'observation_id', true),
+      ('goals', 'goals_history', 'goal_id', true),
+      ('goal_reports', 'goal_reports_history', 'goal_report_id', true),
+      ('subproject_reports', 'subproject_reports_history', 'subproject_report_id', true)
+    ) AS s(record_table, history, key, decidable)
+    WHERE s.record_table = p_table
+      AND to_regclass(format('public.%I', s.history)) IS NOT NULL
+  LOOP
+    -- a row the validator had no version of: any version by someone else
+    EXECUTE format(
+      'SELECT EXISTS (SELECT FROM public.%1$I h
+         WHERE h.%2$I = ANY ($1)
+           AND h.updated_by IS DISTINCT FROM $3
+           %3$s
+           AND CASE WHEN pg_input_is_valid($2->>h.%2$I::text, ''timestamptz'')
+             THEN date_trunc(''milliseconds'', h.updated_at)
+               > date_trunc(''milliseconds'', ($2->>h.%2$I::text)::timestamptz)
+             ELSE true END)',
+      v_source.history, v_source.key,
+      CASE WHEN v_source.decidable THEN
+        'AND NOT coalesce(h.validation_by = $3 AND h.validation_at = h.updated_at, false)'
+        ELSE '' END)
+    INTO v_changed USING v_ids, p_base, p_email;
+    IF v_changed THEN
+      RETURN true;
+    END IF;
+  END LOOP;
+  RETURN false;
+END;
 $$;
 
 CREATE OR REPLACE FUNCTION apply_row_validation()
