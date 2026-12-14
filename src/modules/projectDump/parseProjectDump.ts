@@ -1,4 +1,6 @@
 import { projectTables } from '../../../scripts/project-dump-tables.mjs'
+import { mapView, type ProjectMapView } from '../projectMapTemplate.ts'
+import type { ExportedMapPreferences } from '../mapPreferencesExport.ts'
 import { DUMP_TAG } from './exportProjectDump.ts'
 
 /** parsing of the dump format written by exportProjectDump.ts; no app deps */
@@ -15,6 +17,7 @@ export type ParsedDump = {
   statements: DumpStatement[]
   projectId: string
   projectName: string | null
+  mapPreferences?: ExportedMapPreferences
 }
 
 export class ProjectDumpError extends Error {
@@ -32,11 +35,73 @@ const statementPattern = new RegExp(
   `^INSERT INTO "([a-z_]+)" \\(([^)]+)\\) SELECT [^$]+ FROM jsonb_populate_recordset\\(NULL::"\\1", ${escapedTag}(.*)${escapedTag}::jsonb\\)`,
 )
 
+const uuid = '[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}'
+const mapTemplatePattern = new RegExp(
+  `^INSERT INTO map_preferences\\.templates \\(project_id, view\\) VALUES \\('(${uuid})', '((?:''|[^'])*)'::jsonb\\) ON CONFLICT \\(project_id\\) DO UPDATE SET view = EXCLUDED\\.view;$`,
+  'i',
+)
+const mapStartingViewPattern = new RegExp(
+  `^INSERT INTO map_preferences\\.starting_views \\(project_user_id, project_id, view\\) VALUES \\('(${uuid})', '(${uuid})', '((?:''|[^'])*)'::jsonb\\) ON CONFLICT \\(project_user_id\\) DO UPDATE SET project_id = EXCLUDED\\.project_id, view = EXCLUDED\\.view;$`,
+  'i',
+)
+
+const parseMapView = (value: string, table: string): ProjectMapView => {
+  try {
+    return mapView.assert(JSON.parse(value.replaceAll("''", "'")))
+  } catch {
+    throw new ProjectDumpError('invalid', `invalid map preferences in ${table}`)
+  }
+}
+
 export const parseProjectDump = (text: string): ParsedDump => {
   const statements: DumpStatement[] = []
+  let mapPreferences: ExportedMapPreferences | undefined
   for (const line of text.split('\n')) {
     const trimmed = line.trim()
     if (!trimmed || trimmed.startsWith('--')) continue
+    const templateMatch = mapTemplatePattern.exec(trimmed)
+    if (templateMatch) {
+      if (mapPreferences?.current) {
+        throw new ProjectDumpError('invalid', 'duplicate map template')
+      }
+      const [, projectId, view] = templateMatch
+      if (mapPreferences && mapPreferences.projectId !== projectId) {
+        throw new ProjectDumpError(
+          'invalid',
+          'map preferences refer to different projects',
+        )
+      }
+      mapPreferences = {
+        projectId: projectId!,
+        current: parseMapView(view!, 'map_preferences.templates'),
+        initial: mapPreferences?.initial ?? null,
+        membership: mapPreferences?.membership ?? null,
+      }
+      continue
+    }
+    const startingViewMatch = mapStartingViewPattern.exec(trimmed)
+    if (startingViewMatch) {
+      if (mapPreferences?.initial) {
+        throw new ProjectDumpError('invalid', 'duplicate initial map view')
+      }
+      const [, membership, projectId, view] = startingViewMatch
+      if (mapPreferences && mapPreferences.projectId !== projectId) {
+        throw new ProjectDumpError(
+          'invalid',
+          'map preferences refer to different projects',
+        )
+      }
+      mapPreferences = {
+        projectId: projectId!,
+        current: mapPreferences?.current ?? null,
+        initial: parseMapView(view!, 'map_preferences.starting_views'),
+        membership: membership!,
+      }
+      continue
+    }
+    if (trimmed.startsWith('INSERT INTO map_preferences.')) {
+      throw new ProjectDumpError('invalid', 'invalid map preferences statement')
+    }
     const match = statementPattern.exec(trimmed)
     if (!match) {
       throw new ProjectDumpError(
@@ -75,9 +140,17 @@ export const parseProjectDump = (text: string): ParsedDump => {
       'the dump must contain exactly one project',
     )
   }
+  const projectId = String(projectRows[0]!.project_id)
+  if (mapPreferences && mapPreferences.projectId !== projectId) {
+    throw new ProjectDumpError(
+      'invalid',
+      'map preferences belong to another project',
+    )
+  }
   return {
     statements,
-    projectId: String(projectRows[0]!.project_id),
+    projectId,
     projectName: (projectRows[0]!.name as string | null) ?? null,
+    mapPreferences,
   }
 }

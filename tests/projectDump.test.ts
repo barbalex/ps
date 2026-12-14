@@ -11,6 +11,7 @@ import {
   parseProjectDump,
   ProjectDumpError,
 } from '../src/modules/projectDump/parseProjectDump.ts'
+import type { ExportedMapPreferences } from '../src/modules/mapPreferencesExport.ts'
 
 // the snapshot locates sql.js' wasm through Vite's ?url import (a browser
 // build); in Node that is the file's path
@@ -25,10 +26,37 @@ const openSnapshot = async (blob: Blob): Promise<Database> => {
 
 let source: TestFixture
 let target: TestFixture
+let exporterMembership: string
+
+const mapPreferences = (): ExportedMapPreferences[] => [
+  {
+    projectId: source.ids.project,
+    current: {
+      layers: [],
+      filter: [{ name: "O'Brien" }],
+      area: 'all',
+      bounds: [45, 5, 48, 9],
+    },
+    initial: {
+      layers: [],
+      filter: [],
+      area: 'inside',
+      bounds: [45, 5, 48, 9],
+    },
+    membership: exporterMembership,
+  },
+]
 
 beforeAll(async () => {
   source = await createTestDb()
   target = await createTestDb()
+  exporterMembership = (
+    await source.db.query<{ project_user_id: string }>(
+      `SELECT project_user_id FROM project_users
+       WHERE project_id = $1 AND email = 'writer@example.com'`,
+      [source.ids.project],
+    )
+  ).rows[0]!.project_user_id
   // some data the simple fixture lacks: a geometry, jsonb data, a check
   await source.db.exec(`
     UPDATE places SET
@@ -78,7 +106,25 @@ describe('project dump export', () => {
   })
 
   it('restores verbatim through psql-style execution (the SQL path)', async () => {
-    const { parts } = await buildProjectDump(source.db, source.ids.project)
+    const preferences = mapPreferences()
+    const baseline = await buildProjectDump(source.db, source.ids.project)
+    const { parts, rowCount, tableCount } = await buildProjectDump(
+      source.db,
+      source.ids.project,
+      undefined,
+      preferences,
+    )
+    expect(rowCount).toBe(baseline.rowCount + 2)
+    expect(tableCount).toBe(baseline.tableCount + 2)
+    await target.db.exec(`
+      CREATE SCHEMA map_preferences;
+      CREATE TABLE map_preferences.templates (
+        project_id uuid PRIMARY KEY, view jsonb NOT NULL
+      );
+      CREATE TABLE map_preferences.starting_views (
+        project_user_id uuid PRIMARY KEY, project_id uuid NOT NULL, view jsonb NOT NULL
+      );
+    `)
     // the same users exist in the target (global catalog); the project does not
     await target.db.exec(
       `DELETE FROM projects WHERE project_id = '${source.ids.project}'`,
@@ -96,6 +142,22 @@ describe('project dump export', () => {
     expect(byTable.places).toBe(2)
     expect(byTable.checks).toBe(1)
     expect(byTable.roles).toBe(3)
+    const savedMap = await target.db.query<{
+      current: unknown
+      initial: unknown
+      membership: string
+    }>(
+      `SELECT t.view AS current, s.view AS initial, s.project_user_id AS membership
+       FROM map_preferences.templates t
+       JOIN map_preferences.starting_views s USING (project_id)
+       WHERE t.project_id = $1`,
+      [source.ids.project],
+    )
+    expect(savedMap.rows[0]).toEqual({
+      current: preferences[0]!.current,
+      initial: preferences[0]!.initial,
+      membership: exporterMembership,
+    })
     const geom = await target.db.query<{ srid: number; x: number }>(
       `SELECT ST_SRID(geometry) srid, ST_X(ST_GeometryN(geometry, 1)) x FROM places WHERE place_id = '${source.ids.place}'`,
     )
@@ -114,7 +176,13 @@ describe('project dump export', () => {
 
 describe('project SQLite snapshot', () => {
   it('is a SQLite database of the project: every table, foreign keys declared', async () => {
-    const snapshot = await buildProjectSqlite(source.db, source.ids.project)
+    const preferences = mapPreferences()
+    const snapshot = await buildProjectSqlite(
+      source.db,
+      source.ids.project,
+      'sqlite',
+      preferences,
+    )
     expect(snapshot.projectName).toBe('Test Project')
     expect(snapshot.missingReferences).toBe(0)
     expect(snapshot.blob.type).toBe('application/vnd.sqlite3')
@@ -128,12 +196,22 @@ describe('project SQLite snapshot', () => {
       for (const table of ['projects', 'subprojects', 'places', 'checks']) {
         expect(tables).toContain(table)
       }
+      expect(tables).toContain('map_preferences_templates')
+      expect(tables).toContain('map_preferences_starting_views')
       expect(tables).not.toContain('users')
       expect(tables).not.toContain('accounts')
 
       const rows = (sql: string) => sqlite.exec(sql)[0]?.values ?? []
       expect(rows('SELECT count(*) FROM places')).toEqual([[2]])
       expect(rows('SELECT name FROM projects')).toEqual([['Test Project']])
+      expect(rows('SELECT view FROM map_preferences_templates')).toEqual([
+        [JSON.stringify(preferences[0]!.current)],
+      ])
+      expect(
+        rows(
+          'SELECT project_user_id, view FROM map_preferences_starting_views',
+        ),
+      ).toEqual([[exporterMembership, JSON.stringify(preferences[0]!.initial)]])
       expect(
         rows(`SELECT "table" FROM pragma_foreign_key_list('subprojects')`),
       ).toEqual([['projects']])

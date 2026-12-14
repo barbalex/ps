@@ -2,11 +2,13 @@ import type { PGlite } from '@electric-sql/pglite'
 import { validate as isUuid } from 'uuid'
 
 import {
+  addMapPreferencesToSqlite,
   copyTablesToSqlite,
   missingSqliteReferences,
   openSqlite,
   sqliteBlob,
 } from '../projectDump/exportProjectSqlite.ts'
+import type { ExportedMapPreferences } from '../mapPreferencesExport.ts'
 import { exportableTables, pruneToOwnedData } from './ownedData.ts'
 
 /**
@@ -20,6 +22,7 @@ import { exportableTables, pruneToOwnedData } from './ownedData.ts'
 export async function buildUserSqlite(
   db: Pick<PGlite, 'transaction'>,
   userId: string,
+  mapPreferences: ExportedMapPreferences[] = [],
 ) {
   if (!isUuid(userId)) throw new Error('Invalid user UUID')
   const sqlite = await openSqlite()
@@ -32,8 +35,12 @@ export async function buildUserSqlite(
         tx,
         tables.map((table) => ({ table, where: 'TRUE' })),
       )
+      const preferenceRows = addMapPreferencesToSqlite(sqlite, mapPreferences)
       await tx.rollback()
-      return copied
+      return {
+        tableCount: copied.tableCount + 2,
+        rowCount: copied.rowCount + preferenceRows,
+      }
     })
     return {
       ...copied,

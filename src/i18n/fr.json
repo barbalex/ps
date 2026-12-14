@@ -41,6 +41,7 @@
   "pdFormatMenu": "Exporter le projet",
   "pdExportTo": "Exporter vers:",
   "pdMissingReferences": "{count} références pointent vers des enregistrements absents de cet export local.",
+  "pdMapPreferencesOmitted": "L’export a été créé hors ligne; les préférences cartographiques réservées au serveur n’ont pas été incluses.",
   "geometryExport": "Exporter les géométries",
   "geometryExportEmpty": "Les objets correspondants ne contiennent aucune géométrie.",
   "childGeometryTools": "Importer ou exporter les géométries des tables enfants",
