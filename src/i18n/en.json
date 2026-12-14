@@ -39,6 +39,7 @@
   "pdFormatMenu": "Export project",
   "pdExportTo": "Export to:",
   "pdMissingReferences": "{count} references point to records outside this local export.",
+  "pdMapPreferencesOmitted": "The export was created offline; server-only map preferences were not included.",
   "geometryExport": "Export geometries",
   "geometryExportEmpty": "The matching objects have no geometries.",
   "childGeometryTools": "Import or export child table geometries",

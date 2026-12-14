@@ -41,6 +41,7 @@
   "pdFormatMenu": "Esporta progetto",
   "pdExportTo": "Esporta in:",
   "pdMissingReferences": "{count} riferimenti puntano a record non inclusi in questa esportazione locale.",
+  "pdMapPreferencesOmitted": "L’esportazione è stata creata offline; le preferenze della mappa disponibili solo sul server non sono state incluse.",
   "geometryExport": "Esporta geometrie",
   "geometryExportEmpty": "Gli oggetti corrispondenti non contengono geometrie.",
   "childGeometryTools": "Importa o esporta le geometrie delle tabelle figlie",

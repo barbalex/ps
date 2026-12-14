@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useSetAtom } from 'jotai'
+import { useAtomValue, useSetAtom } from 'jotai'
 import * as fluentUiReactComponents from '@fluentui/react-components'
 const {
   Button,
@@ -15,7 +15,12 @@ import { MdFileDownload } from 'react-icons/md'
 import { usePGlite } from '@electric-sql/pglite-react'
 import { useIntl } from 'react-intl'
 
-import { addNotificationAtom } from '../../store.ts'
+import {
+  addNotificationAtom,
+  onlineAtom,
+  postgrestClientAtom,
+} from '../../store.ts'
+import { readOwnedMapPreferencesForExport } from '../../modules/mapPreferencesExport.ts'
 import { dumpOwnedDataSql } from '../../modules/userDump/exportUserSql.ts'
 
 type Props = {
@@ -40,6 +45,8 @@ const downloadFile = (blob: Blob, filename: string) => {
 export const DbDump = ({ activeUserId, viewedUserId }: Props) => {
   const db = usePGlite()
   const { formatMessage } = useIntl()
+  const client = useAtomValue(postgrestClientAtom)
+  const online = useAtomValue(onlineAtom)
   const addNotification = useSetAtom(addNotificationAtom)
 
   const [exporting, setExporting] = useState(false)
@@ -52,10 +59,14 @@ export const DbDump = ({ activeUserId, viewedUserId }: Props) => {
     if (!isOwnProfile || !activeUserId) return
     setExporting(true)
     try {
+      const mapPreferences =
+        online ?
+          await readOwnedMapPreferencesForExport(db, client, activeUserId)
+        : []
       if (format === 'sqlite') {
         const { buildUserSqlite } =
           await import('../../modules/userDump/exportUserSqlite.ts')
-        const snapshot = await buildUserSqlite(db, activeUserId)
+        const snapshot = await buildUserSqlite(db, activeUserId, mapPreferences)
         downloadFile(snapshot.blob, 'arten-foerdern-owned.sqlite')
         if (snapshot.missingReferences)
           addNotification({
@@ -74,11 +85,25 @@ export const DbDump = ({ activeUserId, viewedUserId }: Props) => {
             ),
           })
       } else {
-        const sql = await dumpOwnedDataSql(db, activeUserId)
+        const sql = await dumpOwnedDataSql(db, activeUserId, mapPreferences)
         downloadFile(
           new Blob([sql], { type: 'application/sql' }),
           'arten-foerdern-owned.sql',
         )
+      }
+      if (!online) {
+        addNotification({
+          title: formatMessage({
+            id: 'dbDump.download',
+            defaultMessage: 'Download all data',
+          }),
+          body: formatMessage({
+            id: 'pdMapPreferencesOmitted',
+            defaultMessage:
+              'The export was created offline; server-only map preferences were not included.',
+          }),
+          intent: 'warning',
+        })
       }
     } catch (error) {
       addNotification({

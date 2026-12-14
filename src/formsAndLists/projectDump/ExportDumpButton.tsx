@@ -11,12 +11,18 @@ const {
   Spinner,
 } = fluentUiReactComponents
 import { MdFileDownload } from 'react-icons/md'
-import { useSetAtom } from 'jotai'
+import { useAtomValue, useSetAtom } from 'jotai'
 import { usePGlite } from '@electric-sql/pglite-react'
 import { useIntl } from 'react-intl'
 import { saveAs } from 'file-saver'
 
-import { addNotificationAtom } from '../../store.ts'
+import {
+  addNotificationAtom,
+  onlineAtom,
+  postgrestClientAtom,
+  userIdAtom,
+} from '../../store.ts'
+import { readMapPreferencesForExport } from '../../modules/mapPreferencesExport.ts'
 import {
   buildProjectDump,
   safeFileName,
@@ -28,6 +34,9 @@ type Props = { projectId: string }
 export const ExportDumpButton = ({ projectId }: Props) => {
   const { formatMessage } = useIntl()
   const db = usePGlite()
+  const userId = useAtomValue(userIdAtom)
+  const client = useAtomValue(postgrestClientAtom)
+  const online = useAtomValue(onlineAtom)
   const addNotification = useSetAtom(addNotificationAtom)
   const [exporting, setExporting] = useState(false)
 
@@ -43,11 +52,21 @@ export const ExportDumpButton = ({ projectId }: Props) => {
   const onClick = async (format: 'sql' | 'sqlite' | 'gpkg') => {
     setExporting(true)
     try {
+      if (online && !userId) throw new Error('No signed-in user for map export')
+      const mapPreferences =
+        online && userId ?
+          await readMapPreferencesForExport(client, userId, [projectId])
+        : []
       let result: { rowCount: number; tableCount: number }
       if (format !== 'sql') {
         const { buildProjectSqlite } =
           await import('../../modules/projectDump/exportProjectSqlite.ts')
-        const snapshot = await buildProjectSqlite(db, projectId, format)
+        const snapshot = await buildProjectSqlite(
+          db,
+          projectId,
+          format,
+          mapPreferences,
+        )
         saveAs(
           snapshot.blob,
           `${safeFileName(snapshot.projectName ?? 'project')}_${new Date().toISOString().slice(0, 10)}.${format}`,
@@ -67,9 +86,25 @@ export const ExportDumpButton = ({ projectId }: Props) => {
           })
         result = snapshot
       } else {
-        const dump = await buildProjectDump(db, projectId)
+        const dump = await buildProjectDump(
+          db,
+          projectId,
+          undefined,
+          mapPreferences,
+        )
         if (!(await saveProjectDump(dump.parts, dump.projectName))) return
         result = dump
+      }
+      if (!online) {
+        addNotification({
+          title,
+          body: formatMessage({
+            id: 'pdMapPreferencesOmitted',
+            defaultMessage:
+              'The export was created offline; server-only map preferences were not included.',
+          }),
+          intent: 'warning',
+        })
       }
       addNotification({
         title,

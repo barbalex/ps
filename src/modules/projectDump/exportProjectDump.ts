@@ -4,6 +4,10 @@ import {
   projectTables,
   projectTableWhere,
 } from '../../../scripts/project-dump-tables.mjs'
+import {
+  mapPreferencesInsertStatements,
+  type ExportedMapPreferences,
+} from '../mapPreferencesExport.ts'
 
 /**
  * Project dump format (v1): plain SQL, one INSERT statement per line, the
@@ -116,7 +120,11 @@ export const buildProjectDump = async (
   db: Pick<PGlite, 'query'>,
   projectId: string,
   onProgress?: (progress: DumpProgress) => void,
+  mapPreferences: ExportedMapPreferences[] = [],
 ) => {
+  if (mapPreferences.some((preference) => preference.projectId !== projectId)) {
+    throw new Error('Project dump contains map preferences for another project')
+  }
   const projectRes = await db.query<{ name: string | null }>(
     `SELECT name FROM projects WHERE project_id = $1`,
     [projectId],
@@ -150,8 +158,21 @@ export const buildProjectDump = async (
     tableCount += 1
     onProgress?.({ table, rows: rowCount })
   }
+  const mapPreferenceStatements = mapPreferencesInsertStatements(mapPreferences)
+  parts.push(...mapPreferenceStatements)
+  const mapPreferenceTables = new Set(
+    mapPreferences.flatMap(({ current, initial, membership }) => [
+      ...(current ? ['templates'] : []),
+      ...(initial && membership ? ['starting_views'] : []),
+    ]),
+  )
 
-  return { parts, rowCount, tableCount, projectName }
+  return {
+    parts,
+    rowCount: rowCount + mapPreferenceStatements.length,
+    tableCount: tableCount + mapPreferenceTables.size,
+    projectName,
+  }
 }
 
 export const safeFileName = (name: string) =>

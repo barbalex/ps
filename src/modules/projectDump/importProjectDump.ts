@@ -9,6 +9,7 @@ import {
 import { applyOperations } from '../applyOperations.ts'
 import { tableColumns } from './exportProjectDump.ts'
 import { ProjectDumpError, type ParsedDump } from './parseProjectDump.ts'
+import type { ExportedMapPreferences } from '../mapPreferencesExport.ts'
 
 export { parseProjectDump, ProjectDumpError } from './parseProjectDump.ts'
 export type { ParsedDump, DumpStatement } from './parseProjectDump.ts'
@@ -50,9 +51,7 @@ export const countArrivedRows = async (
 ) => {
   const tables = [
     ...new Set(
-      dump.statements
-        .map((s) => s.table)
-        .filter((t) => !ACCESS_TABLES.has(t)),
+      dump.statements.map((s) => s.table).filter((t) => !ACCESS_TABLES.has(t)),
     ),
   ]
   const res = await db.query<{ n: number }>(
@@ -87,6 +86,10 @@ type ImportOptions = {
   dump: ParsedDump
   accountId: string
   onProgress?: (progress: ImportProgress) => void
+  restoreMapPreferences?: (
+    projectId: string,
+    preferences: Pick<ExportedMapPreferences, 'current' | 'initial'>,
+  ) => Promise<void>
 }
 
 type Row = Record<string, unknown>
@@ -125,7 +128,8 @@ export const readPendingImport = (): PendingImport | null => {
 
 const writePendingImport = (pending: PendingImport | null) => {
   try {
-    if (pending) localStorage.setItem(PENDING_IMPORT_KEY, JSON.stringify(pending))
+    if (pending)
+      localStorage.setItem(PENDING_IMPORT_KEY, JSON.stringify(pending))
     else localStorage.removeItem(PENDING_IMPORT_KEY)
   } catch {
     // without storage the cleanup simply cannot run after a reload
@@ -216,6 +220,7 @@ export const importProjectDump = async ({
   dump,
   accountId,
   onProgress,
+  restoreMapPreferences,
 }: ImportOptions) => {
   if (!navigator.onLine) {
     throw new ProjectDumpError('offline', 'import needs a server connection')
@@ -257,9 +262,9 @@ export const importProjectDump = async ({
 
   const operations: QueuedOperation[] = []
   const deferredUpdates: QueuedOperation[] = []
-  const includesAreaLayer = rowsByTable.get('vector_layers')?.some(
-    (row) => row.own_table === 'current_project_area',
-  )
+  const includesAreaLayer = rowsByTable
+    .get('vector_layers')
+    ?.some((row) => row.own_table === 'current_project_area')
   let total = 0
   for (const { table } of projectTables) {
     let rows = rowsByTable.get(table)
@@ -296,7 +301,8 @@ export const importProjectDump = async ({
     // The area presentation is the only one provisioned by current triggers.
     // The seeded map providers go whatever the dump holds: the dump's own
     // services replace them
-    const areaTable = table === 'vector_layers' || table === 'layer_presentations'
+    const areaTable =
+      table === 'vector_layers' || table === 'layer_presentations'
     if (
       TRIGGER_DERIVED_TABLES.has(table) &&
       (!areaTable || includesAreaLayer || table === 'vector_layers')
@@ -309,7 +315,13 @@ export const importProjectDump = async ({
         filter: { column: 'project_id', function: 'eq', value: dump.projectId },
         ...(!includesAreaLayer &&
           table === 'vector_layers' && {
-            filters: [{ column: 'own_table', function: 'neq', value: 'current_project_area' }],
+            filters: [
+              {
+                column: 'own_table',
+                function: 'neq',
+                value: 'current_project_area',
+              },
+            ],
           }),
       })
     }
@@ -318,7 +330,9 @@ export const importProjectDump = async ({
       for (const row of rows) row.account_id = accountId
       // a plain insert: the server's owner trigger needs the project row
       // committed before anything else — it is the first operation
-      operations.push(...rows.map((row) => operation('projects', 'insert', row)))
+      operations.push(
+        ...rows.map((row) => operation('projects', 'insert', row)),
+      )
     } else {
       for (let i = 0; i < rows.length; i += ROWS_PER_OPERATION) {
         operations.push(
@@ -374,6 +388,17 @@ export const importProjectDump = async ({
       done += batch.reduce((sum, op) => sum + rowsOf(op), 0)
       onProgress?.({ table: batch.at(-1)?.table ?? '', rows: done, total })
     }
+    if (dump.mapPreferences) {
+      if (!restoreMapPreferences) {
+        throw new ProjectDumpError(
+          'server',
+          'map preferences cannot be restored by this importer',
+          dump.projectName,
+        )
+      }
+      const { current, initial } = dump.mapPreferences
+      await restoreMapPreferences(dump.projectId, { current, initial })
+    }
     writePendingImport(null)
   } catch (error) {
     // no half-imported project: the cascade removes what already landed —
@@ -391,5 +416,9 @@ export const importProjectDump = async ({
     )
   }
 
-  return { projectId: dump.projectId, projectName: dump.projectName, rowCount: total }
+  return {
+    projectId: dump.projectId,
+    projectName: dump.projectName,
+    rowCount: total,
+  }
 }

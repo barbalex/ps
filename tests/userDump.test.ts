@@ -31,6 +31,26 @@ const foreign = {
   subproject: '20000000-0000-7000-8000-000000000003',
   place: '30000000-0000-7000-8000-000000000005',
 }
+let ownMembership: string
+
+const ownMapPreferences = () => [
+  {
+    projectId: own.project,
+    current: {
+      layers: [],
+      filter: [{ name: "O'Brien" }],
+      area: 'all' as const,
+      bounds: [45, 5, 48, 9] as [number, number, number, number],
+    },
+    initial: {
+      layers: [],
+      filter: [],
+      area: 'inside' as const,
+      bounds: [45, 5, 48, 9] as [number, number, number, number],
+    },
+    membership: ownMembership,
+  },
+]
 
 let source: TestFixture
 let me: string
@@ -100,6 +120,13 @@ beforeAll(async () => {
     INSERT INTO places (place_id, subproject_id, level)
       VALUES ('${foreign.place}', '${foreign.subproject}', 1);
   `)
+  ownMembership = (
+    await source.db.query<{ project_user_id: string }>(
+      `SELECT project_user_id FROM project_users
+       WHERE project_id = $1 AND email = 'writer@example.com'`,
+      [own.project],
+    )
+  ).rows[0]!.project_user_id
 }, 120_000)
 
 afterAll(async () => {
@@ -169,7 +196,8 @@ describe('owned data of a user', () => {
 describe('user data export', () => {
   it('is a SQLite database of the owned data, parents before children', async () => {
     const before = await rowCounts(source.db)
-    const snapshot = await buildUserSqlite(source.db, me)
+    const preferences = ownMapPreferences()
+    const snapshot = await buildUserSqlite(source.db, me, preferences)
     expect(await rowCounts(source.db)).toBe(before)
     expect(snapshot.missingReferences).toBe(0)
 
@@ -180,7 +208,14 @@ describe('user data export', () => {
           `SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY rowid`,
         )[0]
         .values.map(([name]) => name as string)
-      for (const table of ['users', 'accounts', 'projects', 'places']) {
+      for (const table of [
+        'users',
+        'accounts',
+        'projects',
+        'places',
+        'map_preferences_templates',
+        'map_preferences_starting_views',
+      ]) {
         expect(tables).toContain(table)
       }
       // parents before children
@@ -207,6 +242,16 @@ describe('user data export', () => {
         ['writer@example.com'],
       ])
       expect(rows('SELECT place_id FROM places')).toEqual([[own.place]])
+      expect(
+        rows('SELECT project_id, view FROM map_preferences_templates'),
+      ).toEqual([[own.project, JSON.stringify(preferences[0]!.current)]])
+      expect(
+        rows(
+          'SELECT project_user_id, project_id, view FROM map_preferences_starting_views',
+        ),
+      ).toEqual([
+        [ownMembership, own.project, JSON.stringify(preferences[0]!.initial)],
+      ])
       // foreign keys between the tables are declared
       expect(
         rows(`SELECT "table" FROM pragma_foreign_key_list('places')`),
@@ -229,7 +274,8 @@ describe('user data export', () => {
 
   it('is an SQL file: the schema of a new database, then the owned rows', async () => {
     const before = await rowCounts(source.db)
-    const sql = await dumpOwnedDataSql(source.db, me)
+    const preferences = ownMapPreferences()
+    const sql = await dumpOwnedDataSql(source.db, me, preferences)
     expect(await rowCounts(source.db)).toBe(before)
 
     expect(sql.startsWith(DUMP_FORMAT_LINE)).toBe(true)
@@ -240,6 +286,10 @@ describe('user data export', () => {
     expect(sql).toContain('"email":"writer@example.com"')
     expect(sql).toContain('INSERT INTO "projects" (')
     expect(sql).toContain('Owned Project')
+    expect(sql).toContain('CREATE SCHEMA IF NOT EXISTS map_preferences;')
+    expect(sql).toContain('INSERT INTO map_preferences.templates')
+    expect(sql).toContain('INSERT INTO map_preferences.starting_views')
+    expect(sql).toContain("O''Brien")
     for (const other of [
       'reader@example.com',
       'designer@example.com',
@@ -254,7 +304,8 @@ describe('user data export', () => {
   })
 
   it('restores into an empty database with one run: the schema, then exactly the owned rows', async () => {
-    const sql = await dumpOwnedDataSql(source.db, me)
+    const preferences = ownMapPreferences()
+    const sql = await dumpOwnedDataSql(source.db, me, preferences)
     const target = await PGlite.create({
       extensions: { postgis, unaccent, pg_trgm },
     })
@@ -273,6 +324,25 @@ describe('user data export', () => {
       expect(
         await column(target, 'SELECT email AS v FROM project_users'),
       ).toEqual(['writer@example.com'])
+      expect(
+        (
+          await target.query(
+            'SELECT view FROM map_preferences.templates WHERE project_id = $1',
+            [own.project],
+          )
+        ).rows[0]?.view,
+      ).toEqual(preferences[0]!.current)
+      expect(
+        (
+          await target.query(
+            'SELECT project_user_id, view FROM map_preferences.starting_views WHERE project_id = $1',
+            [own.project],
+          )
+        ).rows[0],
+      ).toEqual({
+        project_user_id: ownMembership,
+        view: preferences[0]!.initial,
+      })
       // the geometry kept its SRID, the generated label is back
       const geom = await target.query(
         `SELECT ST_SRID(geometry)::int AS srid,

@@ -2,6 +2,11 @@ import type { PGlite } from '@electric-sql/pglite'
 import { validate as isUuid } from 'uuid'
 
 import { tableDump } from '../projectDump/exportProjectDump.ts'
+import {
+  mapPreferencesInsertStatements,
+  mapPreferencesSchema,
+  type ExportedMapPreferences,
+} from '../mapPreferencesExport.ts'
 import { exportableTables, pruneToOwnedData } from './ownedData.ts'
 
 export const DUMP_FORMAT_LINE = '-- arten-fördern.app user data dump v1'
@@ -48,6 +53,7 @@ const schema = async () => {
 export async function dumpOwnedDataSql(
   db: Pick<PGlite, 'transaction'>,
   userId: string,
+  mapPreferences: ExportedMapPreferences[] = [],
 ) {
   if (!isUuid(userId)) throw new Error('Invalid user UUID')
   return [
@@ -67,7 +73,8 @@ export async function dumpOwnedDataSql(
     `\n`,
     `-- the schema of a new database\n`,
     await schema(),
-    await ownedDataDump(db, userId),
+    mapPreferencesSchema,
+    await ownedDataDump(db, userId, mapPreferences),
   ].join('')
 }
 
@@ -86,6 +93,7 @@ export async function dumpOwnedDataSql(
 export async function ownedDataDump(
   db: Pick<PGlite, 'transaction'>,
   userId: string,
+  mapPreferences: ExportedMapPreferences[] = [],
 ) {
   if (!isUuid(userId)) throw new Error('Invalid user UUID')
   const parts = await db.transaction(async (tx) => {
@@ -94,6 +102,7 @@ export async function ownedDataDump(
     for (const table of await exportableTables(tx)) {
       parts.push(...((await tableDump(tx, table, 'TRUE'))?.parts ?? []))
     }
+    parts.push(...mapPreferencesInsertStatements(mapPreferences))
     await tx.rollback()
     return parts
   })
