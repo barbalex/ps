@@ -40,7 +40,7 @@ ORDER BY label', 'query of all subprojects with all columns'),
   (SELECT count(*) FROM goals g WHERE g.subproject_id = s.subproject_id) AS goals,
   (SELECT count(*) FROM subproject_reports sr WHERE sr.subproject_id = s.subproject_id) AS reports,
   (SELECT count(*) FROM subproject_taxa st WHERE st.subproject_id = s.subproject_id) AS taxa,
-  (SELECT count(*) FROM subproject_users su WHERE su.subproject_id = s.subproject_id) AS users,
+  (SELECT count(*) FROM subproject_roles sr WHERE sr.subproject_id = s.subproject_id) AS users,
   (SELECT count(*) FROM files f WHERE f.subproject_id = s.subproject_id) AS files,
   (SELECT count(*) FROM observation_imports oi WHERE oi.subproject_id = s.subproject_id) AS observation_imports,
   (SELECT count(*) FROM observations o JOIN observation_imports oi ON oi.observation_import_id = o.observation_import_id WHERE oi.subproject_id = s.subproject_id) AS observations,
@@ -64,7 +64,7 @@ ORDER BY s.label', 'subproject_id, label, counts of: goals, reports, taxa, users
   (SELECT count(*) FROM actions a WHERE a.place_id = p.place_id) AS actions,
   (SELECT count(*) FROM action_reports ar WHERE ar.place_id = p.place_id) AS action_reports,
   (SELECT count(*) FROM observations o WHERE o.place_id = p.place_id) AS observations_assigned,
-  (SELECT count(*) FROM place_users pu WHERE pu.place_id = p.place_id) AS users,
+  (SELECT count(*) FROM place_roles pr WHERE pr.place_id = p.place_id) AS users,
   (SELECT count(*) FROM files f WHERE f.place_id = p.place_id) AS files,
   (SELECT count(*) FROM places p2 WHERE p2.parent_id = p.place_id) AS places_level_2
 FROM places p

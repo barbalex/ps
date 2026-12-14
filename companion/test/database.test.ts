@@ -51,6 +51,41 @@ describe('the local database', () => {
     await db.close()
   })
 
+  it('forgets the project-level assignment keys an older database holds, in its sync guard too', async () => {
+    const db = await openDatabase()
+    expect(await setupSchema(db)).toBe('created')
+    // a database of a companion before 14 December 2026: the key, and the
+    // stale-unique guard made from it
+    await db.exec(`
+      ALTER TABLE project_qc_assignments
+        ADD CONSTRAINT project_qc_assignments_project_id_project_qc_id_key
+        UNIQUE (project_id, project_qc_id);
+    `)
+    await db.exec(
+      readFileSync(join(sharedDir, 'sql', 'syncReplaceStaleUniqueRows.sql'), 'utf8'),
+    )
+
+    expect(await setupSchema(db)).toBe('exists')
+    const project = '10000000-0000-7000-8000-000000000003'
+    const qc = '12000000-0000-7000-8000-000000000001'
+    const first = '11000000-0000-7000-8000-000000000001'
+    const second = '11000000-0000-7000-8000-000000000002'
+    // as the sync delivers them: one project qc assigned to two subprojects
+    await db.exec(`
+      SET electric.syncing TO 'true';
+      INSERT INTO projects (project_id, name) VALUES ('${project}', 'p');
+      INSERT INTO subprojects (subproject_id, project_id, name) VALUES
+        ('${first}', '${project}', 'a'), ('${second}', '${project}', 'b');
+      INSERT INTO project_qcs (project_qc_id, project_id, name_de)
+        VALUES ('${qc}', '${project}', 'q');
+      INSERT INTO project_qc_assignments (project_id, subproject_id, project_qc_id) VALUES
+        ('${project}', '${first}', '${qc}'), ('${project}', '${second}', '${qc}');
+    `)
+    const kept = await db.query(`SELECT 1 FROM project_qc_assignments`)
+    expect(kept.rows).toHaveLength(2)
+    await db.close()
+  })
+
   it('names files that the mirror delivered, in the browser database', () => {
     const files = firstRunSql.filter((entry) => entry !== 'postgis extension')
     expect(files.length).toBeGreaterThan(10)

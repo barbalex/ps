@@ -76,6 +76,19 @@ export const hasSchema = async (db: Pick<PGlite, 'query'>) => {
   return rows[0]?.oid != null
 }
 
+/**
+ * Keys the server's schema has since dropped. The stale-unique guard is made
+ * from the table's keys when it is installed, so it is made anew after them:
+ * left, its old key deleted a subproject's assignment whenever another
+ * subproject of the project synced one of the same project qc or export.
+ */
+const droppedKeysSql = `
+  ALTER TABLE IF EXISTS project_qc_assignments
+    DROP CONSTRAINT IF EXISTS project_qc_assignments_project_id_project_qc_id_key;
+  ALTER TABLE IF EXISTS project_export_assignments
+    DROP CONSTRAINT IF EXISTS project_export_assignments_project_id_project_exports_id_key;
+`
+
 /** Sets up a new database or adds columns required by newer sync shapes. */
 export const setupSchema = async (
   db: Pick<PGlite, 'query' | 'exec'>,
@@ -84,6 +97,10 @@ export const setupSchema = async (
     await db.exec(readFileSync(join(sharedDir, 'sql', 'placeRoleInheritance.sql'), 'utf8'))
     await db.exec(readFileSync(join(sharedDir, 'sql', 'rowOrder.sql'), 'utf8'))
     await db.exec(readFileSync(join(sharedDir, 'sql', 'rowValidation.sql'), 'utf8'))
+    await db.exec(droppedKeysSql)
+    await db.exec(
+      readFileSync(join(sharedDir, 'sql', 'syncReplaceStaleUniqueRows.sql'), 'utf8'),
+    )
     return 'exists'
   }
   for (const entry of firstRunSql) {
