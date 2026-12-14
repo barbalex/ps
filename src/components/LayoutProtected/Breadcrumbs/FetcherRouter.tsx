@@ -44,6 +44,7 @@ import { TableCheckFetcher } from './TableCheckFetcher.tsx'
 import { TableActionsFetcher } from './TableActionsFetcher.tsx'
 import { TableActionFetcher } from './TableActionFetcher.tsx'
 import { PlaceTableViewFetcher } from './PlaceTableViewFetcher.tsx'
+import { ValidationScopeFetcher } from './ValidationScopeFetcher.tsx'
 import { CheckQuantitiesFetcher } from './CheckQuantitiesFetcher.tsx'
 import { CheckQuantityFetcher } from './CheckQuantityFetcher.tsx'
 import { CheckTaxaFetcher } from './CheckTaxaFetcher.tsx'
@@ -179,6 +180,10 @@ export const FetcherRouter = ({ fetcherName, params, ...other }: Props) => {
   const paramsExact = params as never
 
   switch (fetcherName) {
+    case 'useValidationScopeNavData': {
+      const p = params as Parameters<typeof ValidationScopeFetcher>[0]['params']
+      return <ValidationScopeFetcher params={p} {...other} />
+    }
     case 'useDataBreadcrumbData': {
       return <DataFetcher {...other} />
     }

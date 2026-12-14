@@ -1,15 +1,14 @@
 import type { ProjectsProjectId as public_ProjectsProjectId } from '../public/Projects.ts';
-import type { TableViewsTableViewId as public_TableViewsTableViewId } from '../public/TableViews.ts';
 
 /** Represents the view ps_validation.scopes */
 export default interface Scopes {
-  project_id: public_ProjectsProjectId | null;
+  project_id: public_ProjectsProjectId;
 
-  level: number | null;
+  level: number;
 
-  table_name: string | null;
+  table_name: unknown;
 
-  view_id: public_TableViewsTableViewId;
+  view_id: string;
 
-  filter: unknown | null;
+  filter: unknown;
 }

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Fragment, useId, useState, type ReactNode } from 'react'
 import { usePGlite } from '@electric-sql/pglite-react'
 import { useSetAtom } from 'jotai'
 import { useIntl } from 'react-intl'
@@ -16,7 +16,7 @@ import { readValidationBase } from '../../modules/validationBase.ts'
 import { RadioGroupField } from './RadioGroupField.tsx'
 import { ValidationStateLabel } from './ValidationMarks.tsx'
 import { ValidationQueueNavigation } from './ValidationQueueNavigation.tsx'
-import { TextField } from './TextField.tsx'
+import { ValidationConversation } from './ValidationConversation.tsx'
 import type { FieldChangeHandler } from './fieldChange.ts'
 import type Checks from '../../models/public/Checks.ts'
 import styles from './ValidationPanel.module.css'
@@ -24,6 +24,7 @@ import styles from './ValidationPanel.module.css'
 const { Button, Field, Textarea } = fluentUiReactComponents
 
 type Props = {
+  children: ReactNode
   row: Partial<
     Pick<
       Checks,
@@ -35,7 +36,9 @@ type Props = {
   > &
     Partial<
       Record<
-        (typeof validationKeys)[ValidationTable] | 'subproject_id',
+        | (typeof validationKeys)[ValidationTable]
+        | 'subproject_id'
+        | 'observation_import_id',
         string | null
       >
     >
@@ -47,6 +50,7 @@ type Props = {
 }
 
 export const ValidationPanel = ({
+  children,
   row,
   table,
   enabled,
@@ -60,17 +64,16 @@ export const ValidationPanel = ({
   const [isReturning, setIsReturning] = useState(false)
   const [returnComment, setReturnComment] = useState('')
   const [error, setError] = useState('')
-  const mayResubmit = useMayResubmit(
+  const [expanded, setExpanded] = useState(false)
+  const bodyId = useId()
+  const completed =
+    enabled && !onFilterChange && row.validation_state === 'validated'
+  if (!completed && expanded) setExpanded(false)
+  const mayWrite = useMayResubmit(
     table,
     row,
-    enabled &&
-      !readOnly &&
-      !onFilterChange &&
-      !mayValidate &&
-      row.validation_state === 'returned',
+    enabled && !readOnly && !onFilterChange,
   )
-  if (!enabled) return null
-
   const stateLabelMap = Object.fromEntries(
     validationStates.map((value) => [
       value,
@@ -118,21 +121,41 @@ export const ValidationPanel = ({
     }
   }
 
-  // a framed box of its own, so that it visibly ends where the form begins
-  return (
-    <section className={styles.panel}>
+  const navigation = !readOnly &&
+    !onFilterChange &&
+    typeof rowId === 'string' && (
+      <ValidationQueueNavigation
+        current={{ table_name: table, row_id: rowId }}
+      />
+    )
+  const title = formatMessage({
+    id: 'validationTitle',
+    defaultMessage: 'Validierung',
+  })
+  const panel = enabled && (
+    <section
+      key="validation"
+      className={styles.panel}
+    >
       <h2 className={styles.title}>
-        {formatMessage({
-          id: 'validationTitle',
-          defaultMessage: 'Validierung',
-        })}
+        {completed ?
+          <button
+            type="button"
+            className={styles.disclosure}
+            aria-expanded={expanded}
+            aria-controls={bodyId}
+            onClick={() => setExpanded(!expanded)}
+          >
+            <ValidationStateLabel state="validated" />
+          </button>
+        : title}
       </h2>
-      <div className={styles.body}>
-        {!readOnly && !onFilterChange && typeof rowId === 'string' && (
-          <ValidationQueueNavigation
-            current={{ table_name: table, row_id: rowId }}
-          />
-        )}
+      <div
+        id={bodyId}
+        className={styles.body}
+        hidden={completed && !expanded}
+      >
+        {!completed && navigation}
         {onFilterChange ?
           <RadioGroupField
             label={formatMessage({
@@ -146,34 +169,25 @@ export const ValidationPanel = ({
             onChange={onFilterChange}
           />
         : <>
-            <p>
-              {formatMessage(
-                {
-                  id: 'validationCurrentState',
-                  defaultMessage: 'Stand: {state}',
-                },
-                {
-                  state:
-                    state ?
-                      <ValidationStateLabel state={state} />
-                    : formatMessage({
-                        id: 'validationNotIncluded',
-                        defaultMessage: 'Nicht in Validierung',
-                      }),
-                },
-              )}
-            </p>
-            {typeof row.validation_comment === 'string' &&
-              row.validation_comment.length > 0 && (
-                <TextField
-                  label={formatMessage({
-                    id: 'validationComment',
-                    defaultMessage: 'Kommentar zur Validierung',
-                  })}
-                  value={row.validation_comment}
-                  disabled
-                />
-              )}
+            {!completed && (
+              <p>
+                {formatMessage(
+                  {
+                    id: 'validationCurrentState',
+                    defaultMessage: 'Stand: {state}',
+                  },
+                  {
+                    state:
+                      state ?
+                        <ValidationStateLabel state={state} />
+                      : formatMessage({
+                          id: 'validationNotIncluded',
+                          defaultMessage: 'Nicht in Validierung',
+                        }),
+                  },
+                )}
+              </p>
+            )}
             {typeof row.validation_by === 'string' && (
               <p>
                 {formatMessage(
@@ -235,24 +249,6 @@ export const ValidationPanel = ({
                 )}
               </div>
             )}
-            {mayResubmit && (
-              <Button
-                appearance="primary"
-                onClick={() =>
-                  void saveDecision(
-                    'to_validate',
-                    typeof row.validation_comment === 'string' ?
-                      row.validation_comment
-                    : null,
-                  )
-                }
-              >
-                {formatMessage({
-                  id: 'validationSubmitAgain',
-                  defaultMessage: 'Erneut einreichen',
-                })}
-              </Button>
-            )}
             {!readOnly && mayValidate && isReturning && (
               <>
                 <Field
@@ -299,9 +295,27 @@ export const ValidationPanel = ({
               </>
             )}
             {error && !isReturning && <p role="alert">{error}</p>}
+            {typeof rowId === 'string' && (
+              <ValidationConversation
+                key={`${table}/${rowId}`}
+                table={table}
+                rowId={rowId}
+                mayReply={!readOnly && (mayValidate || mayWrite)}
+                canResubmit={!readOnly && mayWrite}
+                returned={state === 'returned'}
+                comment={row.validation_comment}
+              />
+            )}
           </>
         }
       </div>
     </section>
+  )
+  const fields = <Fragment key="fields">{children}</Fragment>
+  return (
+    <>
+      {completed && navigation}
+      {completed ? [fields, panel] : [panel, fields]}
+    </>
   )
 }

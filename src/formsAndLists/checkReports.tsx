@@ -5,6 +5,8 @@ import { useRequestRowDelete } from '../modules/deleteRow.ts'
 import { ListHeader } from '../components/ListHeader.tsx'
 import { Row } from '../components/shared/Row.tsx'
 import { FilterButton } from '../components/shared/FilterButton.tsx'
+import { ValidationBulkButton } from '../components/shared/ValidationBulkButton.tsx'
+import type { ValidationMark } from '../modules/validationAccess.ts'
 import { Loading } from '../components/shared/Loading.tsx'
 import { useCheckReportsNavData } from '../modules/useCheckReportsNavData.ts'
 import { useRowSelection } from '../modules/useRowSelection.ts'
@@ -54,17 +56,32 @@ export const CheckReports = (_: { from?: string }) => {
         nameSingular={nameSingular}
         addRow={add}
         selection={selection}
-        menus={<FilterButton isFiltered={isFiltered} />}
+        menus={
+          <>
+            <ValidationBulkButton
+              table="check_reports"
+              placeId={(placeId2 ?? placeId)!}
+              shown={(navs as { id: string }[]).map((row) => row.id)}
+            />
+            <FilterButton isFiltered={isFiltered} />
+          </>
+        }
       />
       <div className="list-container">
-        {loading ? (
+        {loading ?
           <Loading />
-        ) : (
-          navs.map(({ id, label }) => (
+        : (
+            navs as {
+              id: string
+              label: string | null
+              validation_mark?: ValidationMark
+            }[]
+          ).map(({ id, label, validation_mark }) => (
             <Row
               key={id}
               to={id}
               label={label ?? id}
+              validationMark={validation_mark}
               onDelete={() =>
                 requestDelete({
                   table: 'check_reports',
@@ -77,7 +94,7 @@ export const CheckReports = (_: { from?: string }) => {
               isSelectionDeleting={selection.isDeleting}
             />
           ))
-        )}
+        }
       </div>
     </div>
   )

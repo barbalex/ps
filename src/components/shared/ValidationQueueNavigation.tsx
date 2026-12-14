@@ -5,6 +5,7 @@ import { useIntl } from 'react-intl'
 import { validate as isUuid } from 'uuid'
 
 import { useStringSearchParam } from '../../modules/useUrlSearchParam.ts'
+import { validationKeys } from '../../modules/validationAccess.ts'
 import { useValidationQueue } from '../../modules/useValidationQueue.ts'
 import {
   nextValidationRecord,
@@ -23,7 +24,23 @@ const Navigation = ({
 }) => {
   const { formatMessage } = useIntl()
   const navigate = useNavigate()
-  const { result } = useValidationQueue(subprojectId)
+  const [rawScope] = useStringSearchParam('validationQueueScope')
+  const [rawPlace] = useStringSearchParam('validationQueuePlace')
+  const [rawPlace2] = useStringSearchParam('validationQueuePlace2')
+  const [rawGoal] = useStringSearchParam('validationQueueGoal')
+  const scope =
+    Object.hasOwn(validationKeys, rawScope) || isUuid(rawScope) ?
+      rawScope
+    : undefined
+  const placeId = isUuid(rawPlace) ? rawPlace : undefined
+  const placeId2 = placeId && isUuid(rawPlace2) ? rawPlace2 : undefined
+  const goalId = isUuid(rawGoal) ? rawGoal : undefined
+  const { result } = useValidationQueue(
+    subprojectId,
+    scope,
+    goalId ?? placeId2 ?? placeId,
+    current,
+  )
   const source = useLiveQuery<{ project_id: string }>(
     `SELECT s.project_id FROM subprojects s
      WHERE s.subproject_id = $1 AND EXISTS (
@@ -39,7 +56,16 @@ const Navigation = ({
     <div className={styles.actions}>
       <Button
         onClick={() =>
-          void navigate({ to: validationQueueUrl(projectId, subprojectId) })
+          void navigate({
+            to: validationQueueUrl(
+              projectId,
+              subprojectId,
+              scope,
+              goalId ?
+                `/goals/${goalId}`
+              : `${placeId ? `/places/${placeId}` : ''}${placeId2 ? `/places/${placeId2}` : ''}`,
+            ),
+          })
         }
       >
         {formatMessage({

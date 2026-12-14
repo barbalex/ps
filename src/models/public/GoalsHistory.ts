@@ -23,6 +23,16 @@ export default interface GoalsHistory {
   updated_at: Date;
 
   updated_by: string | null;
+
+  validation_state: string | null;
+
+  validation_comment: string | null;
+
+  validation_by: string | null;
+
+  validation_at: Date | null;
+
+  validation_discussion: unknown;
 }
 
 /**
@@ -54,6 +64,17 @@ export interface GoalsHistoryInitializer {
   updated_at?: Date;
 
   updated_by?: string | null;
+
+  validation_state?: string | null;
+
+  validation_comment?: string | null;
+
+  validation_by?: string | null;
+
+  validation_at?: Date | null;
+
+  /** Default value: '[]'::jsonb */
+  validation_discussion?: unknown;
 }
 
 /**
@@ -81,4 +102,14 @@ export interface GoalsHistoryMutator {
   updated_at?: Date;
 
   updated_by?: string | null;
+
+  validation_state?: string | null;
+
+  validation_comment?: string | null;
+
+  validation_by?: string | null;
+
+  validation_at?: Date | null;
+
+  validation_discussion?: unknown;
 }

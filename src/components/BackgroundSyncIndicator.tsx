@@ -65,8 +65,8 @@ export const BackgroundSyncIndicator = () => {
 
       if (!backgroundSyncing) {
         // a SUSTAINED sync just settled: fire one notification round so live
-        // queries mounted mid-sync pick up the applied data — sync applies
-        // themselves no longer notify (gateLiveNotifyTriggers). Only on the
+        // queries mounted mid-sync pick up the applied data. This supplements
+        // the per-table notifications of each committed apply. Only on the
         // sustained transition: isUpToDate oscillates on every live long-poll
         // cycle, and a kick re-runs EVERY mounted live query.
         const db = store.get(pgliteDbAtom)

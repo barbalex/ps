@@ -141,6 +141,10 @@ export default interface PlaceLevels {
   validate_checks: boolean;
 
   validate_actions: boolean;
+
+  validate_check_reports: boolean;
+
+  validate_action_reports: boolean;
 }
 
 /**
@@ -362,6 +366,12 @@ export interface PlaceLevelsInitializer {
 
   /** Default value: false */
   validate_actions?: boolean;
+
+  /** Default value: false */
+  validate_check_reports?: boolean;
+
+  /** Default value: false */
+  validate_action_reports?: boolean;
 }
 
 /**
@@ -500,4 +510,8 @@ export interface PlaceLevelsMutator {
   validate_checks?: boolean;
 
   validate_actions?: boolean;
+
+  validate_check_reports?: boolean;
+
+  validate_action_reports?: boolean;
 }

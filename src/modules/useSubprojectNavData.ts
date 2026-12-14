@@ -14,6 +14,9 @@ import { useNavRollups } from './navRollupsContext.ts'
 import { buildNavLabel } from './buildNavLabel.ts'
 import { filterStringFromFilter } from './filterStringFromFilter.ts'
 import { getPlaceFallbackNames } from './placeNameFallback.ts'
+import { useValidationScopeNavs } from './useValidationScopeNavs.ts'
+import { withValidationScopeNavs } from './validationScopes.ts'
+import { useSubprojectValidationCounts } from './useSubprojectValidationCounts.ts'
 
 type Props = {
   projectId: string
@@ -31,6 +34,15 @@ export const useSubprojectNavData = ({ projectId, subprojectId }: Props) => {
   const designing = useAtomValue(isDesigningAtom(projectId))
   const [placesFilter] = useUrlFilter('places1')
   const [language] = useAtom(languageAtom)
+  const validationScopes = useValidationScopeNavs(subprojectId)
+  const goalValidationCounts = useSubprojectValidationCounts(
+    'goals',
+    subprojectId,
+  )
+  const reportValidationCounts = useSubprojectValidationCounts(
+    'subproject_reports',
+    subprojectId,
+  )
 
   const placesFilterString = filterStringFromFilter(
     placesFilter as Record<string, unknown> & typeof placesFilter,
@@ -190,6 +202,7 @@ export const useSubprojectNavData = ({ projectId, subprojectId }: Props) => {
             [
               {
                 id: 'reports',
+                validation_counts: reportValidationCounts,
                 label: buildNavLabel({
                   loading,
                   isFiltered: subprojectReportsIsFiltered,
@@ -209,6 +222,7 @@ export const useSubprojectNavData = ({ projectId, subprojectId }: Props) => {
         [
           {
             id: 'goals',
+            validation_counts: goalValidationCounts,
             label: buildNavLabel({
               loading,
               isFiltered: goalsIsFiltered,
@@ -399,5 +413,11 @@ export const useSubprojectNavData = ({ projectId, subprojectId }: Props) => {
     ],
   }
 
-  return { navData, loading }
+  return {
+    navData: {
+      ...navData,
+      navs: withValidationScopeNavs(navData.navs, validationScopes.navs),
+    },
+    loading,
+  }
 }

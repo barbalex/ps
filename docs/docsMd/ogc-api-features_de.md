@@ -1,6 +1,6 @@
 # Ebenen für ein GIS publizieren
 
-_Zuletzt aktualisiert am 08.12.2026_
+_Zuletzt aktualisiert am 13.12.2026_
 
 ---
 
@@ -20,7 +20,7 @@ Eine Ebene kann mehrmals publiziert werden. Jede Publikation ist eine eigene Sam
 
 ## Was eine Publikation enthält
 
-- **Zeilen:** welche Zeilen die Sammlung liefert. Mit **Aktuellen Filter anwenden** übernimmst du den Filter, den du gerade auf der Liste dieser Tabelle hast. Der Filter gilt für das ganze Projekt, für alle Teilprojekte. Ohne Filter werden alle Zeilen geliefert.
+- **Zeilen:** welche Zeilen die Sammlung liefert. Mit **Aktuellen Filter anwenden** übernimmst du den Filter, den du gerade auf der Liste dieser Tabelle hast. Der Filter gilt für das ganze Projekt, für alle Teilprojekte. Ohne Filter werden alle Zeilen geliefert. In einem Projekt, das Datensätze validiert, lässt **Nur validierte Datensätze** Zeilen weg, die noch zu validieren oder zurückgegeben sind, jede Zeile nach ihrem eigenen Status (siehe [Validierung](/docs/validation)).
 - **Eigenschaften:** was die Sammlung an jedem Objekt liefert. Am Anfang ist alles angewählt. Eine Eigenschaft, die die Ebene später dazubekommt, wird erst publiziert, wenn du sie hier anwählst.
 
 ## Gut zu wissen

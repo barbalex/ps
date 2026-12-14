@@ -16,6 +16,7 @@ import { createGoalReport } from '../../modules/createRows.ts'
 import { Header } from './Header.tsx'
 import { GoalForm as Form } from './Form.tsx'
 import { GoalReports } from '../goalReports.tsx'
+import { InlineValidationQueue } from '../validationQueue.tsx'
 import { Loading } from '../../components/shared/Loading.tsx'
 import { NotFound } from '../../components/NotFound.tsx'
 import { Section } from '../../components/shared/Section.tsx'
@@ -80,21 +81,22 @@ export const GoalWithReports = ({ from }: { from: string }) => {
   }
 
   const reportHeaderActions =
-    goalReportsInGoal && isReportsList ? (
+    goalReportsInGoal && isReportsList ?
       <Button
         size="medium"
         title={formatMessage({ id: 'Yt5rMs', defaultMessage: 'neu' })}
         icon={<FaPlus />}
         onClick={onClickAddGoalReport}
       />
-    ) : undefined
+    : undefined
 
   const onChange = async (
     e: React.ChangeEvent<HTMLElement>,
     data?: FieldChangeData,
   ) => {
     const { name, value } = getValueFromChange(e, data)
-    if ((row as unknown as Record<string, unknown>)[name] === value) return
+    const previous = row?.[name as keyof Goals]
+    if (previous === value || (previous == null && value === '')) return
 
     try {
       await db.query(`UPDATE goals SET ${name} = $1 WHERE goal_id = $2`, [
@@ -128,7 +130,12 @@ export const GoalWithReports = ({ from }: { from: string }) => {
   if (!res) return <Loading />
 
   if (!row) {
-    return <NotFound table="Goal" id={goalId} />
+    return (
+      <NotFound
+        table="Goal"
+        id={goalId}
+      />
+    )
   }
 
   return (
@@ -142,7 +149,7 @@ export const GoalWithReports = ({ from }: { from: string }) => {
           from={from}
           validations={validations}
         />
-        {goalReportsInGoal ? (
+        {goalReportsInGoal ?
           <Section
             title={`${formatMessage({ id: 'SmwFfB', defaultMessage: 'Ziel-Berichte' })} (${reportsCount})`}
             parentUrl={goalUrl}
@@ -155,8 +162,17 @@ export const GoalWithReports = ({ from }: { from: string }) => {
             {isReportsOpen &&
               (isReportsList ? <GoalReports hideHeader /> : <Outlet />)}
           </Section>
-        ) : (
-          isReportsOpen && <Outlet />
+        : isReportsOpen && <Outlet />}
+        {goalReportsInGoal && (
+          <InlineValidationQueue
+            parentUrl={goalUrl}
+            params={{
+              projectId: projectId!,
+              subprojectId: subprojectId!,
+              goalId,
+              validationScope: 'goal_reports',
+            }}
+          />
         )}
       </div>
     </div>

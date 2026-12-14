@@ -8,15 +8,19 @@ import { useIntl } from 'react-intl'
 import { filterStringFromFilter } from './filterStringFromFilter.ts'
 import { buildNavLabel } from './buildNavLabel.ts'
 import { treeOpenNodesSetAtom } from '../store.ts'
+import { validationMarkSql, type ValidationMark } from './validationAccess.ts'
+import { useSubprojectValidationCounts } from './useSubprojectValidationCounts.ts'
 
 type Props = {
   projectId: string
   subprojectId: string
+  forceRows?: boolean
 }
 
 type NavDataOpen = {
   id: string
   label: string
+  validation_mark?: ValidationMark
   count_unfiltered: number
   count_filtered: number
 }
@@ -29,10 +33,15 @@ type NavDataClosed = {
 export const useSubprojectReportsNavData = ({
   projectId,
   subprojectId,
+  forceRows = false,
 }: Props) => {
   const [openNodesSet] = useAtom(treeOpenNodesSetAtom)
   const location = useLocation()
   const { formatMessage } = useIntl()
+  const validationCounts = useSubprojectValidationCounts(
+    'subproject_reports',
+    subprojectId,
+  )
 
   const parentArray = [
     'data',
@@ -53,7 +62,7 @@ export const useSubprojectReportsNavData = ({
   const isFiltered = !!filterString
 
   const sql =
-    isOpen ?
+    isOpen || forceRows ?
       `
       WITH
         count_unfiltered AS (SELECT count(*) FROM subproject_reports WHERE subproject_id = '${subprojectId}'),
@@ -61,6 +70,7 @@ export const useSubprojectReportsNavData = ({
       SELECT
         subproject_report_id AS id,
         label,
+        ${validationMarkSql('subproject_reports')} AS validation_mark,
         count_unfiltered.count AS count_unfiltered,
         count_filtered.count AS count_filtered
       FROM subproject_reports, count_unfiltered, count_filtered
@@ -112,6 +122,7 @@ export const useSubprojectReportsNavData = ({
       defaultMessage: 'Teilprojekt-Bericht',
     }),
     navs,
+    validation_counts: validationCounts,
   }
 
   return { loading, navData, isFiltered }

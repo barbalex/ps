@@ -321,11 +321,15 @@ const FieldGroupEditor = ({
 }
 
 /**
- * Edits the first condition of the view's filter:
- * one data field (from the fields table for the view's table) and its value.
- * Stored as [{ "data.<name>": { "$eq": "<value>" } }] — the same format as
- * user table row filters.
+ * Edits the first condition of the view's filter: one data field (from the
+ * fields table for the view's table) and its value, stored as
+ * [{ "data.<name>": { "$eq": "<value>" } }] — the same format as user table
+ * row filters. On checks and actions the validation state is offered too,
+ * stored as the column itself: [{ "validation_state": { "$eq": "…" } }].
  */
+const validationStateKey = 'validation_state'
+const validationStates = ['to_validate', 'validated', 'returned'] as const
+
 const FilterEditor = ({
   row,
   onChange,
@@ -336,6 +340,8 @@ const FilterEditor = ({
   const { formatMessage } = useIntl()
   const projectId = row.project_id as string | null
   const tableName = (row.table_name ?? 'checks') as string
+  const offersValidationState =
+    tableName === 'checks' || tableName === 'actions'
 
   const resFields = useLiveQuery(
     `SELECT name, field_label, list_id FROM fields WHERE project_id = $1 AND table_name = $2 ORDER BY field_label`,
@@ -350,13 +356,41 @@ const FilterEditor = ({
       list_id: string | null
     }[],
   )
+  const validationStateLabel = formatMessage({
+    id: 'validationState',
+    defaultMessage: 'Validierungsstand',
+  })
+  const stateLabels: Record<(typeof validationStates)[number], string> = {
+    to_validate: formatMessage({
+      id: 'validationToValidate',
+      defaultMessage: 'Zu validieren',
+    }),
+    validated: formatMessage({
+      id: 'validationValidated',
+      defaultMessage: 'Validiert',
+    }),
+    returned: formatMessage({
+      id: 'validationReturned',
+      defaultMessage: 'Zurückgegeben',
+    }),
+  }
+  // option value = the key the filter stores
+  const fieldOptions = [
+    ...(offersValidationState ?
+      [{ key: validationStateKey, label: validationStateLabel }]
+    : []),
+    ...fields.map((f) => ({
+      key: `data.${f.name}`,
+      label: f.field_label ?? f.name,
+    })),
+  ]
 
-  // current filter -> field name, operator and value
-  const { fieldName, operator, value } = useMemo(() => {
+  // current filter -> key, operator and value
+  const { fieldKey, operator, value } = useMemo(() => {
     const filter = (row.filter ?? []) as TableRowFilter[]
     const firstOrCondition = filter[0] ?? {}
     const entry = Object.entries(firstOrCondition)[0]
-    if (!entry) return { fieldName: '', operator: '$eq', value: '' }
+    if (!entry) return { fieldKey: '', operator: '$eq', value: '' }
     const [key, wrappedValue] = entry
     const isOperatorObject =
       wrappedValue !== null &&
@@ -368,13 +402,17 @@ const FilterEditor = ({
       ? (wrappedValue as Record<string, unknown>)[rawOperator]
       : wrappedValue
     return {
-      fieldName: key.startsWith('data.') ? key.substring(5) : key,
+      fieldKey: key,
       operator: rawOperator,
       value: rawValue == null ? '' : String(rawValue),
     }
   }, [row.filter])
 
-  const selectedField = fields.find((f) => f.name === fieldName)
+  const isValidationState = fieldKey === validationStateKey
+  const selectedField = fields.find((f) => `data.${f.name}` === fieldKey)
+  const fieldLabel =
+    fieldOptions.find((option) => option.key === fieldKey)?.label ??
+    (fieldKey.startsWith('data.') ? fieldKey.substring(5) : fieldKey)
 
   const resListValues = useLiveQuery(
     selectedField?.list_id
@@ -387,12 +425,12 @@ const FilterEditor = ({
   }[]
 
   const setFilter = (
-    newFieldName: string,
+    newFieldKey: string,
     newValue: string,
     newOperator: string = operator,
   ) => {
-    const newFilter: TableRowFilter[] = newFieldName
-      ? [{ [`data.${newFieldName}`]: { [newOperator]: newValue } }]
+    const newFilter: TableRowFilter[] = newFieldKey
+      ? [{ [newFieldKey]: { [newOperator]: newValue } }]
       : []
     onChange({ target: { name: 'filter', type: 'change' } } as never, {
       value: newFilter,
@@ -408,17 +446,17 @@ const FilterEditor = ({
         })}
       >
         <Dropdown
-          value={fieldName}
+          value={fieldKey ? fieldLabel : ''}
           onOptionSelect={(_e, data) => {
-            const newFieldName = (data.optionValue ?? '') as string
+            const newFieldKey = (data.optionValue ?? '') as string
             // keep the value when the field stays the same
-            setFilter(newFieldName, newFieldName === fieldName ? value : '')
+            setFilter(newFieldKey, newFieldKey === fieldKey ? value : '')
           }}
-          selectedOptions={fieldName ? [fieldName] : []}
+          selectedOptions={fieldKey ? [fieldKey] : []}
         >
-          {fields.map((f) => (
-            <Option key={f.name} value={f.name} text={f.field_label ?? f.name}>
-              {f.field_label ?? f.name}
+          {fieldOptions.map((option) => (
+            <Option key={option.key} value={option.key} text={option.label}>
+              {option.label}
             </Option>
           ))}
         </Dropdown>
@@ -436,10 +474,10 @@ const FilterEditor = ({
               : formatMessage({ id: '9jY0wL', defaultMessage: 'ist' })
           }
           onOptionSelect={(_e, data) => {
-            setFilter(fieldName, value, (data.optionValue ?? '$eq') as string)
+            setFilter(fieldKey, value, (data.optionValue ?? '$eq') as string)
           }}
           selectedOptions={[operator]}
-          disabled={!fieldName}
+          disabled={!fieldKey}
         >
           <Option value="$eq" text="ist">
             {formatMessage({ id: '9jY0wL', defaultMessage: 'ist' })}
@@ -449,7 +487,30 @@ const FilterEditor = ({
           </Option>
         </Dropdown>
       </Field>
-      {selectedField?.list_id ? (
+      {isValidationState ? (
+        <Field
+          label={formatMessage({
+            id: '5fU6wI',
+            defaultMessage: 'Wert',
+          })}
+        >
+          <Dropdown
+            value={
+              stateLabels[value as (typeof validationStates)[number]] ?? value
+            }
+            onOptionSelect={(_e, data) => {
+              setFilter(fieldKey, (data.optionValue ?? '') as string)
+            }}
+            selectedOptions={value ? [value] : []}
+          >
+            {validationStates.map((state) => (
+              <Option key={state} value={state} text={stateLabels[state]}>
+                {stateLabels[state]}
+              </Option>
+            ))}
+          </Dropdown>
+        </Field>
+      ) : selectedField?.list_id ? (
         <Field
           label={formatMessage({
             id: '5fU6wI',
@@ -459,7 +520,7 @@ const FilterEditor = ({
           <Dropdown
             value={value}
             onOptionSelect={(_e, data) => {
-              setFilter(fieldName, (data.optionValue ?? '') as string)
+              setFilter(fieldKey, (data.optionValue ?? '') as string)
             }}
             selectedOptions={value ? [value] : []}
           >
@@ -483,8 +544,8 @@ const FilterEditor = ({
         >
           <Input
             value={value}
-            onChange={(e) => setFilter(fieldName, e.target.value)}
-            disabled={!fieldName}
+            onChange={(e) => setFilter(fieldKey, e.target.value)}
+            disabled={!fieldKey}
           />
         </Field>
       )}

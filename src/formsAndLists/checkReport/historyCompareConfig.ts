@@ -8,6 +8,11 @@ export const excludedRestoreFields = new Set([
   'created_at',
   'updated_at',
   'updated_by',
+  'validation_state',
+  'validation_comment',
+  'validation_by',
+  'validation_at',
+  'validation_discussion',
   'deleted',
 ])
 

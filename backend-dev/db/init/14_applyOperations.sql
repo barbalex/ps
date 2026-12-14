@@ -176,6 +176,7 @@ BEGIN
   END IF;
 
   FOR i IN 0 .. jsonb_array_length(p_operations) - 1 LOOP
+    PERFORM set_config('ps.validation_message_id', '', true);
     op := p_operations->i;
     v_table := op->>'table';
     v_kind := op->>'operation';
@@ -190,7 +191,7 @@ BEGIN
       op_index := i; status := 'rejected'; detail := 'unknown table';
       RETURN NEXT; CONTINUE;
     END IF;
-    IF v_kind NOT IN ('update', 'upsert', 'upsertMany', 'insert', 'insertMany', 'delete', 'deleteAll') THEN
+    IF v_kind NOT IN ('update', 'upsert', 'upsertMany', 'insert', 'insertMany', 'delete', 'deleteAll', 'validationReply') THEN
       op_index := i; status := 'rejected'; detail := 'unknown operation';
       RETURN NEXT; CONTINUE;
     END IF;
@@ -210,11 +211,17 @@ BEGIN
     PERFORM set_config('ps.validation_base',
       CASE WHEN jsonb_typeof(op->'validationBase') = 'object'
         THEN jsonb_build_object('table', v_table, 'id', v_row_id,
-          'rows', op->'validationBase')::text
+          'rows', op->'validationBase', 'enrollment', op->'validationEnrollment')::text
         ELSE '' END,
       true);
     BEGIN
-      IF v_kind IN ('insert', 'insertMany', 'upsert', 'upsertMany') THEN
+      IF v_kind = 'validationReply' THEN
+        PERFORM ps_validation.reply(v_table, v_row_id::uuid,
+          (v_draft->>'validation_message_id')::uuid, v_draft->>'body',
+          (v_draft->>'resubmit')::boolean, v_draft->'decision', op->'validationBase');
+        op_index := i; status := 'applied'; detail := '1 message';
+        RETURN NEXT;
+      ELSIF v_kind IN ('insert', 'insertMany', 'upsert', 'upsertMany') THEN
         IF v_kind IN ('insertMany', 'upsertMany') THEN
           v_rows := CASE WHEN jsonb_typeof(v_draft) = 'array' THEN v_draft ELSE '[]'::jsonb END;
         ELSE

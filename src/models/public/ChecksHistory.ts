@@ -37,6 +37,8 @@ export default interface ChecksHistory {
   validation_by: string | null;
 
   validation_at: Date | null;
+
+  validation_discussion: unknown;
 }
 
 /**
@@ -84,6 +86,9 @@ export interface ChecksHistoryInitializer {
   validation_by?: string | null;
 
   validation_at?: Date | null;
+
+  /** Default value: '[]'::jsonb */
+  validation_discussion?: unknown;
 }
 
 /**
@@ -125,4 +130,6 @@ export interface ChecksHistoryMutator {
   validation_by?: string | null;
 
   validation_at?: Date | null;
+
+  validation_discussion?: unknown;
 }

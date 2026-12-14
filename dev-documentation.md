@@ -349,6 +349,13 @@ If commit fails on SQL sync check:
 
 - `backend/db/init/09_seedQcs.sql`
   Regenerate with: `node backend/db/generate_qcs_sql.mjs`
+- `backend/db/init/13_seedExports.sql`
+  Regenerate with: `npm run exports:generate`
+
+Both upsert by `name_de` and never overwrite an existing row's `sql`, which
+users may have edited: a corrected query reaches an existing database only
+through a fix file of its own (as `37_fixSeededUserQueries.sql`).
+`tests/seededQueries.test.ts` runs every seeded query against the schema.
 - `backend/db/init/11a_seedApfloraTaxonomies.sql`
   Regenerate with: `node backend/db/generate_apflora_seed_sql.mjs`
 - `backend/db/init/11b_seedApfloraExampleData.sql`
@@ -832,6 +839,7 @@ The map uses the server's `user_can_write_subproject` and `user_can_write_place`
 - The three role forms (project/subproject/place) edit `*_roles` rows; operations queue/revert targets their PKs.
 - The `users` route/list shrinks to account/auth concerns (own user, own accounts).
 - Role options: all six roles remain visible (Owner renders for owner rows); only triggers can set `own`.
+- The seeded exports and quality controls still named the old tables until 14 December 2026 (an export failed with `relation "place_users" does not exist`). They now count `subproject_roles` and `place_roles`; "Projekt-Benutzer ohne Anmeldung" lists the directory entries nobody has claimed (`auth_user_id IS NULL`), "Projekt-Benutzer ohne Rolle" those without a `project_roles` row, and the subproject and place user checks are gone. The seeds never overwrite a stored query, so an existing database needs `37_fixSeededUserQueries.sql` once ("Deploying to an existing database"). `tests/seededQueries.test.ts` runs every seeded query against the schema.
 
 ### Concept mapping (old -> new)
 
@@ -1206,6 +1214,32 @@ ID; a place recipe with no output falls back to the existing project rule.
 - Client (PGlite): `SqlInitializer.tsx` runs the mirrored `ownVectorLayers.sql`
   on existing databases, before the sync guards — which it feeds a new
   foreign key: it adds the column and drops the two old triggers.
+- Seeded exports and quality controls of the old user model (section 6,
+  "App-side consequences"): apply `37_fixSeededUserQueries.sql` once. It
+  rewrites the two exports and two project QCs and removes the four
+  subproject and place user QCs, each only where the row still holds the old
+  seed's text; a second run changes nothing. The clients get the rows through
+  the sync. Applied to the dev database on 14 December 2026.
+- A subproject's qc and export assignments without their project (chapter 19,
+  "Rules for changes"): apply `38_assignmentProjectId.sql` once, then
+  `NOTIFY pgrst, 'reload schema';`. It drops the two `(project_id, x)` keys
+  for partial indexes, installs the trigger that fills `project_id` from the
+  subproject, and backfills the rows written without it — which the sync then
+  delivers. A second run changes nothing. Browsers drop the old keys and make
+  their sync guard anew on the next load (`SqlInitializer.tsx`); the
+  companion does on its next start, from the release that carries
+  `droppedKeysSql` (`companion/src/agent/database.ts`) — until then its guard
+  may drop one of two subprojects' assignments of the same project qc or
+  export from its local copy. Applied to the dev database on 14 December 2026
+  (50 qc assignments, 1 export assignment).
+- **Production, 14 December 2026:** applied both repairs together with the
+  pending validation increments (section 19), after the private server-side
+  backup `/root/ps-release-20261214-validation/before-live.dump` and a
+  rehearsal on a restored copy. Two export queries and two project QCs were
+  corrected, four obsolete QCs removed; no assignment needed backfilling.
+  The unrelated data and role fingerprints were unchanged, and production's
+  catalog matched the rehearsal. All 106 stored export and QC queries ran
+  successfully in a read-only transaction.
 - The apflora split ("Two projects", above) is not applied to an existing
   database: the example project's row ids became derived, so both stacks were
   rebuilt from scratch (`cd backend-dev && docker compose down -v && docker
@@ -3043,6 +3077,16 @@ by replication and sees no policy.
   signed-in user, as before. `qcs_name_update_qc_assignments_label_trigger`
   and `exports_name_update_export_assignments_label_trigger` propagate a
   renamed row's label only into projects the caller can read.
+- The four qc and export assignment tables are read by `project_id`, as their
+  shapes deliver them, the rows of a subproject too: `38_assignmentProjectId.sql`
+  fills it from the subproject, whatever the client sent. Before 14 December
+  2026 the clients wrote a subproject's assignments without it, and no one
+  received them or could change them through the API. With `project_id` on
+  every row, `project_qc_assignments` and `project_export_assignments` are no
+  longer unique by `(project_id, x)`: the server keeps the project level
+  unique with a partial index (`WHERE subproject_id IS NULL`), the shared
+  schema only by `(subproject_id, x)` — the clients' stale-unique sync guard
+  knows constraints, not partial indexes, and receives no duplicates.
 - The OGC API – Features role `oapif_reader` gets `USING (true)` on the six
   tables it reads (section 18).
 
@@ -3113,6 +3157,227 @@ earlier unseen change of that part by someone else. A designer's change of
 a label configuration rewrites labels and so refuses pending decisions once.
 No schema or shape change: apply `35_rowValidation.sql` and
 `14_applyOperations.sql` on an existing database before the frontend ships.
+**Applied to production on 12 December 2026**, after a dump
+(`/root/ps-backup-20261212-2302-before-validation-stale-guard.dump`): only
+the four functions the increment changes (`record_versions`,
+`changed_since`, `apply_row_validation`, `apply_operations`), in one
+transaction. Before, production's two existing functions had the previous
+release's `md5(pg_get_functiondef(…))`; a rehearsal in a rolled-back
+transaction and the commit both gave the dev database's. Then frontend
+0.1.208.
+
+The third increment's optional generated *To validate* views are superseded
+by automatic scope nodes (owner's choice, 13 December 2026), still frontend-only.
+`validationScopes.ts` derives active scopes from the level configuration and
+current table views; `useValidationScopeNavs` supplies tree and breadcrumb labels.
+The navigation interleaves each scope immediately after its table or view,
+preserving the configured view order. Child-place view scopes stay with the
+places collection; observation scopes follow the observation folders.
+Places use their containing subproject or parent place; checks/actions use their
+place; observations use their importing subproject. Each `validation/<table-or-view-id>` route uses the existing queue with a
+scope constraint, including pending and returned rows. View-specific links keep
+the selected view even when scopes overlap. Next/back navigation retains the
+scope and place in URL search parameters. No duplicate table views are written.
+Scoped queues use the source list's row order too: labels for ordinary
+checks/actions/observations, the level's order (or legacy project fallback) for
+places, and the view's label and configured order for check/action views. The
+shared row-order compilers build both lists. A source row's position is retained
+after validation so *Next* continues in that order even when it leaves the queue.
+Old switch-generated views stay in the database for saved links, but are hidden
+from ordinary tree children; their list hooks recognize the exact original names
+and filter, include returned rows, and prefix the table name. Custom views keep
+their names and exact filters. `tests/toValidateView.test.ts` and the validation
+e2e cover the scope nodes, counts, labels, navigation and configuration layout.
+A view whose filter reads a `validation_*` column is not offered as a new
+validation scope: a new row has no state when its scope is decided. The view
+form's filter editor still offers *Validation state* for checks and actions.
+
+The fourth increment enrolls existing unstated records explicitly, per enabled
+table/level or for observations in `ValidationSettings`. `validationBatch.ts`
+shares the per-row write path with ordinary bulk validation: scope and permission
+are rechecked, and the base versions are read with the local update in one
+transaction. Enrollment additionally selects only `validation_state IS NULL`.
+Every operation carries `validationEnrollment: true` along with `validationBase`;
+the RPC passes it to `apply_row_validation`, which returns the usual `stale`
+result if the server's record already has a state, even when the same user set it.
+The one-by-one support fallback still sends enrollment through the guarded RPC.
+No column or shape changes. **Before releasing this frontend**, apply the updated
+`35_rowValidation.sql` and `14_applyOperations.sql` to the backend, in that order
+(production requires separate authorization). Older functions ignore the flag
+and cannot guarantee that existing decisions survive offline enrollment. The
+unit and browser tests cover scoped enrollment, preserved decisions, cancellation,
+offline replay and same-user races; user guides explain the history cost.
+
+The fifth increment validates place reports. `check_reports` and
+`action_reports` get the four validation columns, and `place_levels` gets
+`validate_check_reports` and `validate_action_reports`. These scopes are whole
+tables only, because reports have no table views. A report's quantities are its
+parts:
+- `record_versions` includes them in the stale guard.
+- A quantity insert, update or delete by someone who cannot validate reopens the
+  report (`reset_parent_validation_after_child_change`).
+
+The validator-only update exception in `12_writePermissionTriggers.sql` and
+`31_rolePolicies.sql` now covers both report tables. Reports use hyphenated
+navigation segments (`check-reports`), so `validationScopes.ts` and
+`validationRecordUrl` translate table names.
+
+The report shapes deliver the new columns, and `place_levels` delivers the two
+switches. A new `action_report_quantities` shape also closes an old gap:
+browsers never synced that table. The stages derive it from the foreign keys.
+The auth server accepts a subset of a shape's columns, so older frontends and
+companions keep syncing after the backend ships. The new frontend needs the
+backend first.
+
+On an existing database, apply `35_rowValidation.sql`,
+`12_writePermissionTriggers.sql`, `31_rolePolicies.sql` and
+`14_applyOperations.sql` in that order, in one transaction (production needs
+separate authorization). The last file also installs the preceding increment's
+enrollment guard if it has not shipped yet. Then release the backend, then the
+frontend. `tests/rowValidation.test.ts` covers enrollment, the
+scope and queue listing, reader-validator decisions, the stale guard and the
+reopening by quantity inserts, edits and deletions for both report tables.
+`e2e/row-validation.spec.ts` keeps a browser regression for both: configuring
+scopes as a reader-validator, enrolling existing reports, marks and scoped
+queues, single and bulk decisions, and a quantity edited on the server syncing
+before a fresh review. The action-report quantity must reach the browser too:
+without its new shape, the stale guard would refuse every such decision.
+
+The sixth increment adds goals, goal reports and subproject reports. Each has its
+own project switch (`validate_goals`, `validate_goal_reports`,
+`validate_subproject_reports`) and the four validation columns on live rows,
+history and partman templates. Their scope level is `0` (not a place level).
+`user_can_validate_subproject` requires ordinary subproject access plus an
+appointment, or design/ownership of that scope. `user_can_validate_goal` resolves
+a goal report's parent. The UPDATE exceptions never permit content, parent or
+identity changes by readers, nor INSERT/DELETE. The source subproject is checked
+as well as the destination when moving a record.
+
+Goals and their reports are independent records, not each other's parts. The
+stale base includes the stored row only, not generated report output or the
+changing data it displays. Unlike the other two labels, a goal report's `label`
+is stored rather than generated, so changing it counts as content. Merely
+blurring a goal's empty name must not write an empty string over NULL: that
+changed the local version just before a reader's decision and made it stale.
+
+Settings offer enrollment for all three types. Source lists and tree nodes show
+open marks/counts; inline report lists also offer bulk validation. Goal and
+subproject-report scopes live under the subproject, goal-report scopes under
+each goal, including with inline reports. The scope query's parent parameter
+may be a place or goal ID; `validationQueueGoal` retains the latter for
+next/back links. Scoped order is the source list's `label` order. The global
+queue includes all three. History restore excludes validation columns and the
+discussion, so reverting content never removes a newer reply.
+
+**Rollout:** apply the same four SQL files as the fifth increment, without a
+reset; release the backend and matching frontend **and companion** together.
+This increment changes the no-column-list shapes `projects` and `goal_reports`,
+so unlike adding columns to a listed shape it does affect old clients: they
+cannot apply new columns until they reload/update. The mirrored SQL upgrades
+existing browser and companion databases before syncing. Production migration
+and companion release still require the owner's authorization. The focused
+unit and browser tests cover subproject permissions, enrollment, independent
+states, stale decisions, inline lists, scoped order, offline decisions and
+next/back navigation.
+
+The reply-and-resubmit conversation is stored in a `validation_discussion`
+JSONB array on each of the nine reviewed record types, their history tables and
+partition templates. This keeps messages inside the parent's existing read and
+sync scope, preserves them in history, and lets Undo restore an older record
+without replacing a newer discussion. Do not replace the array from a client:
+`36_validationConversation.sql` defines `ps_validation.reply`, which locks the
+parent row and appends one message server-side. Concurrent replies serialize on
+that row instead of overwriting one another. Each message has a stable UUID, so
+retries are idempotent.
+
+The reply function checks the parent's read scope, enabled validation scope and
+writer/reviewer authority. A resubmission also checks the exact decision
+(including its microsecond timestamp) and the reviewed versions before changing
+`returned` to `to_validate` in the same transaction. The `validationReply`
+operation always uses `apply_operations`, including when its one-by-one support
+switch is on. Return comments from older clients and direct API decisions are
+appended by the row-validation trigger. The one-time migration folds in
+available legacy message-table rows and current/history decision comments,
+preserving their attribution; the four existing validation columns remain the
+latest decision for filters and older clients, not the discussion.
+
+`ValidationConversation` shows synced messages and locally queued replies.
+Replies do not optimistically change the parent: “Waiting to sync” stays visible
+until the local live query renders the server's message. A server-accepted reply
+leaves the upload queue but stays in the tab's `acceptedValidationRepliesAtom`
+until then, including across form navigation; logout clears it. Sync's `onApplied`
+notifies only the tables changed in that commit, so the gated statement triggers
+do not leave small live updates invisible until reload. Rejected/stale replies go to persisted
+`failedValidationReplies` drafts, with an explicit error and edit/discard
+controls; logout clears them along with queued edits. Message UUIDs and
+timestamps are included in `record_versions`, so another person's reply also
+invalidates an older offline decision.
+
+**Conversation rollout:** on an existing database apply
+`35_rowValidation.sql`, `12_writePermissionTriggers.sql`,
+`31_rolePolicies.sql`, `36_validationConversation.sql` and
+`14_applyOperations.sql`, in that order, without resetting or reseeding.
+`31_rolePolicies.sql` and `14_applyOperations.sql` contain their own
+transactions; do not wrap either in a second `BEGIN`/`COMMIT`. Reload the
+PostgREST schema and deploy the auth shape before clients. Existing browser and
+companion databases add the JSONB column before syncing it; no separate message
+shape or table is required. Production migration and companion release remain
+separately authorized. `tests/validationConversation.test.ts` covers
+permissions, all nine parent scopes, append-only enforcement, migration,
+retries and atomic stale rejection. `e2e/row-validation.spec.ts` exercises two
+users, offline replies, resubmission, retained discussion and an unsent reply
+surviving reload.
+
+Phase 3 lets outputs leave out records waiting for a decision. One condition
+serves all of them: `coalesce(validation_state, 'validated') = 'validated'`, so
+`to_validate` and `returned` drop out and records outside validation stay
+(`src/modules/validatedOnly.ts`, `validatedCondition`). Each record counts by its
+own state; a table that only qualifies other rows (a place whose checks are
+counted) is not filtered, and quantities, taxa and files follow their check or
+action.
+
+- **Exports:** a per-run checkbox. `exportSql` shadows every validatable table
+  the SQL names, and its parts and files, with a filtered CTE of the same name
+  (`keepCondition`), so a join to a pending parent also drops its validated
+  children. The SQL is free; a qualifying
+  table cannot be told apart from a counted one.
+- **Charts:** `charts.validated_only`, read by `buildData`.
+- **Reports:** a Puck root prop of the design (`validatedOnlyRoot.tsx`, read by
+  `designValidatedOnly`), shown by `PuckPropsPanel` while no block is
+  selected. The report contexts pass it to their blocks; a project report
+  hands it to the subproject reports it contains. A chart's own setting still
+  applies (`validatedOnly || chart.validated_only`).
+- **OGC:** `vector_layer_publications.validated_only`; `sourceOf`
+  (`backend/auth/oapifCore.mjs`) adds the condition to the scope of places,
+  checks and actions. The extent cache is keyed by collection, so a toggle may
+  show the old extent for up to ten minutes, like a filter change.
+
+The options show only where `useProjectValidates` finds an enabled scope, and
+stay visible while on. `tests/validatedOnly.test.ts` covers the conditions and
+the export shadowing on the real schema; `tests/oapif.test.ts` a publication
+with and without the column. Both new columns are in listed shapes, so older
+clients keep syncing. **Rollout:** apply the outputs block of
+`35_rowValidation.sql` (it adds the column to the live, history and partman
+template tables) **before** the backend: the OGC server selects
+`p.validated_only`. Then the backend, with the shapes, then the frontend.
+Production needs separate authorization.
+
+**Production rollout, 14 December 2026:** after the owner authorized the
+migration and all three releases, applied `35_rowValidation.sql`,
+`12_writePermissionTriggers.sql`, `31_rolePolicies.sql`,
+`36_validationConversation.sql`, `14_applyOperations.sql`,
+`37_fixSeededUserQueries.sql` and `38_assignmentProjectId.sql` in that order.
+The bundle removed the files' top-level transaction wrappers and used one
+transaction with a five-second lock timeout and a two-minute statement
+timeout. A fresh backup stayed on the server at
+`/root/ps-release-20261214-validation/before-live.dump`; its restored
+rehearsal changed 145 catalog objects, all matching the tested dev schema.
+Repeating the migration changed no rows or catalog objects. The live
+catalog matched the rehearsal exactly and unrelated data and roles were
+preserved. PostgREST was notified, then backend run `49186588425` succeeded.
+Companion `0.1.8` carries the updated shapes, validation schema and
+assignment-key healing; existing browsers need to reload and companions
+need to update for the no-column-list shapes.
 
 On an **existing database**, with separate authorization for production,
 apply `35_rowValidation.sql`, `12_writePermissionTriggers.sql` and

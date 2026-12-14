@@ -28,6 +28,20 @@ export default interface ActionReports {
   updated_at: Date;
 
   updated_by: string | null;
+
+  /** NULL when validation is off; otherwise to_validate, validated or returned. */
+  validation_state: string | null;
+
+  /** Comment from the most recent validation decision. */
+  validation_comment: string | null;
+
+  /** Email of the user who made the most recent validation decision. */
+  validation_by: string | null;
+
+  /** Time of the most recent validation decision. */
+  validation_at: Date | null;
+
+  validation_discussion: unknown;
 }
 
 /**
@@ -59,6 +73,21 @@ export interface ActionReportsInitializer {
   updated_at?: Date;
 
   updated_by?: string | null;
+
+  /** NULL when validation is off; otherwise to_validate, validated or returned. */
+  validation_state?: string | null;
+
+  /** Comment from the most recent validation decision. */
+  validation_comment?: string | null;
+
+  /** Email of the user who made the most recent validation decision. */
+  validation_by?: string | null;
+
+  /** Time of the most recent validation decision. */
+  validation_at?: Date | null;
+
+  /** Default value: '[]'::jsonb */
+  validation_discussion?: unknown;
 }
 
 /**
@@ -84,4 +113,18 @@ export interface ActionReportsMutator {
   updated_at?: Date;
 
   updated_by?: string | null;
+
+  /** NULL when validation is off; otherwise to_validate, validated or returned. */
+  validation_state?: string | null;
+
+  /** Comment from the most recent validation decision. */
+  validation_comment?: string | null;
+
+  /** Email of the user who made the most recent validation decision. */
+  validation_by?: string | null;
+
+  /** Time of the most recent validation decision. */
+  validation_at?: Date | null;
+
+  validation_discussion?: unknown;
 }

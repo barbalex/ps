@@ -38,6 +38,7 @@ export type OperationKind =
   | 'insertMany'
   | 'delete'
   | 'deleteAll'
+  | 'validationReply'
 
 export interface OperationFilter {
   function: 'eq' | 'neq' | 'in'
@@ -62,7 +63,25 @@ export interface QueuedOperation {
   // a validation decision: the row versions the validator saw
   // (modules/validationBase.ts)
   validationBase?: Record<string, string>
+  // Enrollment must not replace a state set on another device meanwhile.
+  validationEnrollment?: boolean
 }
+
+export type FailedValidationReply = {
+  id: string
+  table: string
+  rowId: string
+  body: string
+  resubmit: boolean
+  error: string
+}
+
+export const failedValidationRepliesAtom = atomWithStorage<FailedValidationReply[]>(
+  'failedValidationReplies', [],
+)
+
+// Accepted by the server, but kept on screen until the local live query sees them.
+export const acceptedValidationRepliesAtom = atom<QueuedOperation[]>([])
 
 export interface AppNotification {
   id: string
@@ -636,6 +655,7 @@ export const operationsQueueAtom = atomWithStorage<QueuedOperation[]>(
 
 // Inline revert so store.ts doesn't need to import revertOperation.ts (which imports store.ts — circular)
 async function revertOperationInPlace(db: PGlite, operation: QueuedOperation) {
+  if (operation.operation === 'validationReply') return
   const { table, rowIdName, rowId, operation: op, draft, prev } = operation
   // draft is only an array for *Many operations, which never reach the revert
   // paths below; both branches work with the object shape

@@ -23,6 +23,21 @@ export const validatePlaceAllowedSql = (placeId: string, userId: string) => `
 
 export const validatePlaceSql = `SELECT ${validatePlaceAllowedSql('$1', '$2')} AS allowed`
 
+export const validateSubprojectAllowedSql = (
+  subprojectId: string,
+  userId: string,
+) => `
+  EXISTS (
+    SELECT FROM subprojects s JOIN project_users pu USING (project_id)
+    LEFT JOIN project_roles pr USING (project_id, project_user_id)
+    LEFT JOIN subproject_roles sr USING (subproject_id, project_user_id)
+    WHERE s.subproject_id = ${subprojectId} AND ${member(userId)}
+      AND (pr.role >= 'design' OR sr.role >= 'design'
+        OR (pu.is_validator AND pr.role IS NOT NULL AND sr.role IS NOT NULL))
+  )`
+export const validateSubprojectSql = `SELECT ${validateSubprojectAllowedSql('$1', '$2')} AS allowed`
+export const validateGoalSql = `SELECT ${validateSubprojectAllowedSql('(SELECT subproject_id FROM goals WHERE goal_id = $1)', '$2')} AS allowed`
+
 export const validateObservationAllowedSql = (
   observationId: string,
   userId: string,
@@ -44,9 +59,19 @@ export const validationSettings = [
   'validate_places',
   'validate_checks',
   'validate_actions',
+  'validate_check_reports',
+  'validate_action_reports',
   'validate_table_views',
 ] as const
 export type ValidationSetting = (typeof validationSettings)[number]
+export const projectValidationSettings = [
+  'validate_observations',
+  'validate_goals',
+  'validate_goal_reports',
+  'validate_subproject_reports',
+] as const
+export type ProjectValidationSetting =
+  (typeof projectValidationSettings)[number]
 
 export const offerValidationSetupSql = `
   SELECT (SELECT count(*) FROM project_users WHERE project_id = $1 AND is_validator) = 1
@@ -58,6 +83,11 @@ export const validationKeys = {
   places: 'place_id',
   checks: 'check_id',
   actions: 'action_id',
+  check_reports: 'place_check_report_id',
+  action_reports: 'place_action_report_id',
+  goals: 'goal_id',
+  goal_reports: 'goal_report_id',
+  subproject_reports: 'subproject_report_id',
   observations: 'observation_id',
 } as const
 export type ValidationTable = keyof typeof validationKeys
@@ -81,10 +111,16 @@ export const validationMarkSql = (
      WHERE vr.table_name = '${table}' AND vr.row_id = ${alias}.${validationKeys[table]})
    THEN ${alias}.validation_state END`
 
-// A place's checks or actions awaiting validation or returned, optionally
-// only those of a view. Like a folder's other counts they ignore user filters.
+export type SubprojectValidationTable =
+  'goals' | 'goal_reports' | 'subproject_reports'
+export type PlaceChildValidationTable =
+  'checks' | 'actions' | 'check_reports' | 'action_reports'
+
+// A place's checks, actions or reports awaiting validation or returned,
+// optionally only those of a view. Like a folder's other counts they ignore
+// user filters.
 export const placeValidationCountsSql = (
-  table: 'checks' | 'actions',
+  table: PlaceChildValidationTable,
   placeId: string | undefined,
   viewFilter = '',
 ) =>

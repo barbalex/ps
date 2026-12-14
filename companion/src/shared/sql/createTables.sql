@@ -262,6 +262,9 @@ CREATE TABLE IF NOT EXISTS projects(
   subproject_reports_in_subproject boolean DEFAULT TRUE,
   goal_reports_in_goal boolean DEFAULT TRUE,
   goals boolean DEFAULT TRUE,
+  validate_goals boolean NOT NULL DEFAULT false,
+  validate_goal_reports boolean NOT NULL DEFAULT false,
+  validate_subproject_reports boolean NOT NULL DEFAULT false,
   occurrences boolean DEFAULT TRUE,
   taxa boolean DEFAULT TRUE,
   charts boolean DEFAULT TRUE,
@@ -399,6 +402,8 @@ CREATE TABLE IF NOT EXISTS place_levels(
   check_files_in_check boolean DEFAULT TRUE,
   check_files_offline boolean DEFAULT FALSE,
   validate_checks boolean NOT NULL DEFAULT FALSE,
+  validate_check_reports boolean NOT NULL DEFAULT FALSE,
+  validate_action_reports boolean NOT NULL DEFAULT FALSE,
   -- label depends on language, thus generated in app code
   label text GENERATED ALWAYS AS (
     CASE
@@ -489,6 +494,8 @@ COMMENT ON COLUMN place_levels.check_files_offline IS 'Mark all files of checks 
 COMMENT ON COLUMN place_levels.validate_places IS 'Whether new places on this level require validation. Preset: false.';
 COMMENT ON COLUMN place_levels.validate_actions IS 'Whether new actions on this level require validation. Preset: false.';
 COMMENT ON COLUMN place_levels.validate_checks IS 'Whether new checks on this level require validation. Preset: false.';
+COMMENT ON COLUMN place_levels.validate_check_reports IS 'Whether new check reports on this level require validation. Preset: false.';
+COMMENT ON COLUMN place_levels.validate_action_reports IS 'Whether new action reports on this level require validation. Preset: false.';
 COMMENT ON TABLE place_levels IS 'Goal: manage place levels. Enable working with one or two levels. Organize what features are used on which level.';
 
 --------------------------------------------------------------
@@ -1034,6 +1041,10 @@ CREATE TABLE IF NOT EXISTS check_reports(
   place_id uuid DEFAULT NULL REFERENCES places(place_id) ON DELETE CASCADE ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
   year integer DEFAULT DATE_PART('year', now()::date),
   data jsonb DEFAULT NULL,
+  validation_state text DEFAULT NULL CHECK (validation_state IN ('to_validate', 'validated', 'returned')),
+  validation_comment text DEFAULT NULL,
+  validation_by text DEFAULT NULL,
+  validation_at timestamptz DEFAULT NULL,
   label text GENERATED ALWAYS AS (coalesce(year::text, place_check_report_id::text)) STORED,
   sys_period tstzrange DEFAULT NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
@@ -1086,6 +1097,10 @@ CREATE TABLE IF NOT EXISTS action_reports(
   place_id uuid DEFAULT NULL REFERENCES places(place_id) ON DELETE CASCADE ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
   year integer DEFAULT DATE_PART('year', now()::date),
   data jsonb DEFAULT NULL,
+  validation_state text DEFAULT NULL CHECK (validation_state IN ('to_validate', 'validated', 'returned')),
+  validation_comment text DEFAULT NULL,
+  validation_by text DEFAULT NULL,
+  validation_at timestamptz DEFAULT NULL,
   label text GENERATED ALWAYS AS (coalesce(year::text, place_action_report_id::text)) STORED,
   sys_period tstzrange DEFAULT NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
@@ -1199,6 +1214,10 @@ CREATE TABLE IF NOT EXISTS goals(
   year integer DEFAULT DATE_PART('year', now()::date),
   name text DEFAULT NULL,
   data jsonb DEFAULT NULL,
+  validation_state text DEFAULT NULL CHECK (validation_state IN ('to_validate', 'validated', 'returned')),
+  validation_comment text DEFAULT NULL,
+  validation_by text DEFAULT NULL,
+  validation_at timestamptz DEFAULT NULL,
   label text GENERATED ALWAYS AS (
     CASE 
       WHEN year is null then goal_id::text 
@@ -1226,6 +1245,10 @@ CREATE TABLE IF NOT EXISTS goal_reports(
   goal_id uuid DEFAULT NULL REFERENCES goals(goal_id) ON DELETE CASCADE ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
   year integer DEFAULT DATE_PART('year', now()::date),
   data jsonb DEFAULT NULL,
+  validation_state text DEFAULT NULL CHECK (validation_state IN ('to_validate', 'validated', 'returned')),
+  validation_comment text DEFAULT NULL,
+  validation_by text DEFAULT NULL,
+  validation_at timestamptz DEFAULT NULL,
   label text DEFAULT NULL,
   sys_period tstzrange DEFAULT NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
@@ -1250,6 +1273,10 @@ CREATE TABLE IF NOT EXISTS subproject_reports(
   subproject_report_design_id uuid DEFAULT NULL, -- FK added after subproject_report_designs exists
   year integer DEFAULT DATE_PART('year', now()::date),
   data jsonb DEFAULT NULL,
+  validation_state text DEFAULT NULL CHECK (validation_state IN ('to_validate', 'validated', 'returned')),
+  validation_comment text DEFAULT NULL,
+  validation_by text DEFAULT NULL,
+  validation_at timestamptz DEFAULT NULL,
   label text GENERATED ALWAYS AS (coalesce(year::text, subproject_report_id::text)) STORED,
   sys_period tstzrange DEFAULT NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
@@ -2100,6 +2127,7 @@ CREATE TABLE IF NOT EXISTS vector_layer_publications(
   description text DEFAULT NULL,
   filter jsonb DEFAULT NULL, -- TableRowFilter[] in the format of the list view filters (see table_views.filter). Null or empty = all rows of the project
   properties jsonb DEFAULT NULL, -- array of the names of the published properties, in order. A property that appears later is published once it is added here
+  validated_only boolean NOT NULL DEFAULT FALSE, -- leave out rows to validate and returned rows (35_rowValidation.sql)
   label text GENERATED ALWAYS AS (coalesce(nullif(label_de, ''), vector_layer_publication_id::text)) STORED,
   sys_period tstzrange DEFAULT NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
@@ -2114,6 +2142,7 @@ CREATE INDEX IF NOT EXISTS vector_layer_publications_label_idx ON vector_layer_p
 
 COMMENT ON TABLE vector_layer_publications IS 'One row per collection served by the OGC API – Features service. Its id is the collection id, so consumers can address it from the moment the row exists';
 COMMENT ON COLUMN vector_layer_publications.filter IS 'Which rows the collection serves: a table row filter in the format of the list views (see table_views.filter), as it was when the designer published. Null or empty = all rows of the project';
+COMMENT ON COLUMN vector_layer_publications.validated_only IS 'Serve only rows that are not waiting for a validation decision: rows to validate and returned rows are left out, rows outside validation are served';
 COMMENT ON COLUMN vector_layer_publications.properties IS 'The names of the published properties, in the order consumers get them. A property the layer gains later is published once it is added here; one that no longer exists is served as null';
 
 --------------------------------------------------------------
@@ -2219,6 +2248,7 @@ CREATE TABLE IF NOT EXISTS charts(
   subjects_single boolean DEFAULT FALSE,
   percent boolean DEFAULT FALSE,
   for_subprojects boolean NOT NULL DEFAULT FALSE,
+  validated_only boolean NOT NULL DEFAULT FALSE,
   label text GENERATED ALWAYS AS (COALESCE(NULLIF(name, ''), chart_id::text)) STORED,
   sys_period tstzrange DEFAULT NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
@@ -2237,6 +2267,7 @@ CREATE INDEX IF NOT EXISTS charts_label_idx ON charts USING btree(label);
 COMMENT ON TABLE charts IS 'Charts for projects, subprojects or places.';
 COMMENT ON COLUMN charts.percent IS 'If has value: multiple subjects are shown as percentage instead of absolute values';
 COMMENT ON COLUMN charts.for_subprojects IS 'Project-level charts with this flag are templates: they are offered in every subproject of the project (and its subproject reports), always computed against the subproject they are viewed in';
+COMMENT ON COLUMN charts.validated_only IS 'Count only records that are not waiting for a validation decision: records to validate and returned records are left out, records outside validation count. Quantities and taxa follow their check, action or report';
 COMMENT ON COLUMN charts.years_current IS 'If has value: the chart shows only data of the current year';
 COMMENT ON COLUMN charts.years_previous IS 'If has value: the chart shows data of the previous year';
 COMMENT ON COLUMN charts.years_specific IS 'If has value: the chart shows data of the specific year';
@@ -2433,7 +2464,11 @@ CREATE TABLE IF NOT EXISTS project_qc_assignments(
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
   updated_by text DEFAULT NULL,
-  UNIQUE (project_id, project_qc_id),
+  -- a subproject's row carries its project too (the shapes and the role
+  -- policies reach assignments by project_id), so project_id alone is no
+  -- key: the server keeps the project level unique with a partial index
+  -- (38_assignmentProjectId.sql). Not here: the client's stale-unique sync
+  -- guard (syncReplaceStaleUniqueRows.sql) knows constraints only
   UNIQUE (subproject_id, project_qc_id)
 );
 
@@ -2544,7 +2579,7 @@ CREATE TABLE IF NOT EXISTS project_export_assignments(
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
   updated_by text DEFAULT NULL,
-  UNIQUE (project_id, project_exports_id),
+  -- project level kept unique by the server alone: see project_qc_assignments
   UNIQUE (subproject_id, project_exports_id)
 );
 

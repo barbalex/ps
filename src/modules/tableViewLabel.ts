@@ -30,6 +30,7 @@ export const legacyTableViewRecipe = (labelBy: unknown) => {
 export const tableViewLabel = (
   table: 'checks' | 'actions',
   view: ViewLabelConfig | undefined,
+  firstParam = 1,
 ) => {
   const fields = Array.isArray(view?.label_by) ? view.label_by : []
   const year = `coalesce(lpad(extract(year from ${table}.date)::text, 4, '0'), '(kein Jahr)')`
@@ -44,7 +45,7 @@ export const tableViewLabel = (
     .join('')}`
   if (view?.label_recipe != null) {
     return {
-      sql: `coalesce(ps_label_from_recipe($1::jsonb, jsonb_build_object(
+      sql: `coalesce(ps_label_from_recipe($${firstParam}::jsonb, jsonb_build_object(
         'date', ${table}.date::text,
         'year', lpad(extract(year from ${table}.date)::text, 4, '0'),
         'data', ${table}.data

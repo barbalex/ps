@@ -79,7 +79,10 @@ export const useListNavData = ({ projectId, listId }: Props) => {
         label: buildNavLabel({
           loading,
           countFiltered: nav?.list_values_count_unfiltered ?? 0,
-          namePlural: formatMessage({ id: 'zQfsm1', defaultMessage: 'Werte' }),
+          namePlural: formatMessage({
+            id: 'eDeRVI',
+            defaultMessage: 'Listen-Werte',
+          }),
         }),
       },
     ],

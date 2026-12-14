@@ -101,16 +101,15 @@ export const ActionForm = ({
   }
 
   return (
-    <>
-      <ValidationPanel
-        key={row.action_id}
-        row={row}
-        table="actions"
-        enabled={validationEnabled}
-        readOnly={pathname.includes('/histories')}
-        mayValidate={mayValidate}
-        onFilterChange={isFilter ? onChange : undefined}
-      />
+    <ValidationPanel
+      key={row.action_id}
+      row={row}
+      table="actions"
+      enabled={validationEnabled}
+      readOnly={pathname.includes('/histories')}
+      mayValidate={mayValidate}
+      onFilterChange={isFilter ? onChange : undefined}
+    >
       <WithFormDesign
         table="actions"
         idField="action_id"
@@ -134,6 +133,6 @@ export const ActionForm = ({
           fieldIds={fieldIds}
         />
       </WithFormDesign>
-    </>
+    </ValidationPanel>
   )
 }

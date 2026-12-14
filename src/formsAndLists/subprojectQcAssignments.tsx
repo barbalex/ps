@@ -147,6 +147,7 @@ export const SubprojectQcAssignments = (_: { from: string }) => {
             prev: {
               qc_assignment_id: entry.qc_assignment_id,
               qc_id: item.id,
+              project_id: projectId,
               subproject_id: subprojectId,
             },
           })
@@ -155,6 +156,7 @@ export const SubprojectQcAssignments = (_: { from: string }) => {
         }
       } else {
         await createSubprojectQc({
+          projectId: projectId!,
           subprojectId: subprojectId!,
           qcId: item.id,
         })
@@ -178,6 +180,7 @@ export const SubprojectQcAssignments = (_: { from: string }) => {
             prev: {
               project_qc_assignment_id: entry.project_qc_assignment_id,
               project_qc_id: item.id,
+              project_id: projectId,
               subproject_id: subprojectId,
             },
           })
@@ -186,6 +189,7 @@ export const SubprojectQcAssignments = (_: { from: string }) => {
         }
       } else {
         await createProjectQcAssignmentsForProjectQc({
+          projectId,
           subprojectId,
           projectQcId: item.id,
         })
@@ -197,11 +201,13 @@ export const SubprojectQcAssignments = (_: { from: string }) => {
     for (const item of filteredItems.filter((i) => !isActive(i))) {
       if (item.source === 'qcs') {
         await createSubprojectQc({
+          projectId: projectId!,
           subprojectId: subprojectId!,
           qcId: item.id,
         })
       } else {
         await createProjectQcAssignmentsForProjectQc({
+          projectId,
           subprojectId,
           projectQcId: item.id,
         })
@@ -227,6 +233,7 @@ export const SubprojectQcAssignments = (_: { from: string }) => {
             prev: {
               qc_assignment_id: entry.qc_assignment_id,
               qc_id: item.id,
+              project_id: projectId,
               subproject_id: subprojectId,
             },
           })
@@ -251,6 +258,7 @@ export const SubprojectQcAssignments = (_: { from: string }) => {
             prev: {
               project_qc_assignment_id: entry.project_qc_assignment_id,
               project_qc_id: item.id,
+              project_id: projectId,
               subproject_id: subprojectId,
             },
           })

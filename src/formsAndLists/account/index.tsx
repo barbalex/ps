@@ -220,7 +220,7 @@ export const Account = () => {
         />
         {projectFieldsInAccount ?
           <Section
-            title={`${formatMessage({ id: 'field.projectFieldsPlural', defaultMessage: 'Project Fields' })} (${fieldsCount})`}
+            title={`${formatMessage({ id: 'field.projectFieldsPlural', defaultMessage: 'Projekt-Felder' })} (${fieldsCount})`}
             parentUrl={accountUrl}
             listUrl={fieldsUrl}
             isOpen={isFieldsOpen}

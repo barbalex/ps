@@ -339,16 +339,19 @@ FROM list_values lv
 WHERE lv.list_id = l.list_id)
 ORDER BY l.label";
 
-Projekt-Benutzer ohne Benutzer;Project users without user;Utilisateurs de projet sans utilisateur;Utenti di progetto senza utente;project;false;"SELECT pu.label, '/data/projects/' || pu.project_id || '/users/' || pu.project_user_id || '/' AS url
+Projekt-Benutzer ohne Anmeldung;Project users not signed in yet;Utilisateurs de projet pas encore connectés;Utenti di progetto non ancora connessi;project;false;"SELECT pu.label, '/data/projects/' || pu.project_id || '/users/' || pu.project_user_id || '/' AS url
 FROM project_users pu
 WHERE pu.project_id = $1
-  AND pu.user_id IS NULL
+  AND pu.auth_user_id IS NULL
 ORDER BY pu.label";
 
 Projekt-Benutzer ohne Rolle;Project users without role;Utilisateurs de projet sans rôle;Utenti di progetto senza ruolo;project;false;"SELECT pu.label, '/data/projects/' || pu.project_id || '/users/' || pu.project_user_id || '/' AS url
 FROM project_users pu
 WHERE pu.project_id = $1
-  AND pu.role IS NULL
+  AND NOT EXISTS (SELECT 1
+FROM project_roles pr
+WHERE pr.project_user_id = pu.project_user_id
+  AND pr.project_id = pu.project_id)
 ORDER BY pu.label";
 
 Projekt-Berichte ohne Jahr;Project reports without year;Rapports de projet sans année;Rapporti di progetto senza anno;project;false;"SELECT pr.label, '/data/projects/' || pr.project_id || '/reports/' || pr.project_report_id || '/' AS url
@@ -397,20 +400,6 @@ JOIN subprojects sp ON sp.project_id = srd.project_id
 WHERE sp.subproject_id = $1
   AND srd.design IS NULL
 ORDER BY srd.label";
-
-Teil-Projekt-Benutzer ohne Benutzer;Subproject users without user;Utilisateurs de sous-projet sans utilisateur;Utenti di sottoprogetto senza utente;subproject;false;"SELECT su.label, '/data/projects/' || sp.project_id || '/subprojects/' || su.subproject_id || '/users/' || su.subproject_user_id || '/' AS url
-FROM subproject_users su
-JOIN subprojects sp ON sp.subproject_id = su.subproject_id
-WHERE su.subproject_id = $1
-  AND su.user_id IS NULL
-ORDER BY su.label";
-
-Teil-Projekt-Benutzer ohne Rolle;Subproject users without role;Utilisateurs de sous-projet sans rôle;Utenti di sottoprogetto senza ruolo;subproject;false;"SELECT su.label, '/data/projects/' || sp.project_id || '/subprojects/' || su.subproject_id || '/users/' || su.subproject_user_id || '/' AS url
-FROM subproject_users su
-JOIN subprojects sp ON sp.subproject_id = su.subproject_id
-WHERE su.subproject_id = $1
-  AND su.role IS NULL
-ORDER BY su.label";
 
 Teil-Projekt-Taxa ohne Taxon;Subproject taxa without taxon;Taxons de sous-projet sans taxon;Taxa di sottoprogetto senza taxon;subproject;false;"SELECT st.label, '/data/projects/' || sp.project_id || '/subprojects/' || st.subproject_id || '/taxa/' || st.subproject_taxon_id || '/' AS url
 FROM subproject_taxa st
@@ -654,22 +643,6 @@ FROM action_reports par
 WHERE par.place_id = p.place_id
   AND par.year = $2)
 ORDER BY p.label";
-
-Ort-Benutzer ohne Benutzer;Place users without user;Utilisateurs de lieu sans utilisateur;Utenti di luogo senza utente;subproject;false;"SELECT pu.label, '/data/projects/' || sp.project_id || '/subprojects/' || p.subproject_id || '/places/' || pu.place_id || '/users/' || pu.place_user_id || '/' AS url
-FROM place_users pu
-JOIN places p ON p.place_id = pu.place_id
-JOIN subprojects sp ON sp.subproject_id = p.subproject_id
-WHERE p.subproject_id = $1
-  AND pu.user_id IS NULL
-ORDER BY pu.label";
-
-Ort-Benutzer ohne Rolle;Place users without role;Utilisateurs de lieu sans rôle;Utenti di luogo senza ruolo;subproject;false;"SELECT pu.label, '/data/projects/' || sp.project_id || '/subprojects/' || p.subproject_id || '/places/' || pu.place_id || '/users/' || pu.place_user_id || '/' AS url
-FROM place_users pu
-JOIN places p ON p.place_id = pu.place_id
-JOIN subprojects sp ON sp.subproject_id = p.subproject_id
-WHERE p.subproject_id = $1
-  AND pu.role IS NULL
-ORDER BY pu.label";
 
 Kontrollen (relevante) ohne Datum;Checks (relevant) without date;Contrôles (pertinents) sans date;Controlli (rilevanti) senza data;subproject;false;"SELECT c.label, '/data/projects/' || sp.project_id || '/subprojects/' || p.subproject_id || '/places/' || c.place_id || '/checks/' || c.check_id || '/check' AS url
 FROM checks c

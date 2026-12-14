@@ -1,19 +1,19 @@
-import type { PGlite } from '@electric-sql/pglite'
+import type { PGlite, Transaction } from '@electric-sql/pglite'
 
 type DbWithExec = Pick<PGlite, 'exec'> | { exec: (sql: string) => unknown }
 
 /**
  * Replaces the live extension's per-table notify functions with a
- * syncing-aware body: pg_notify only fires for real user writes, never
- * during Electric sync applies (`electric.syncing` is set per apply
- * transaction).
+ * syncing-aware body: statement triggers notify for user writes only.
+ * Sync applies instead notify once per changed table in onApplied, in the
+ * committing transaction, including small live updates.
  *
  * Why: pglite's live extension (<= 0.5.11) creates statement-level notify
  * triggers without an electric.syncing gate. Every apply statement of a
  * large sync or a 409 re-snapshot therefore re-runs every mounted live
  * query — through the same single serialized queue the applies run in,
- * which multiplies sync time and memory. Gating the notify keeps live
- * queries idle until the sync has actually settled.
+ * which multiplies sync time and memory. Gating the statement triggers
+ * leaves notification of a completed batch to startSyncing.
  *
  * The extension creates these functions lazily when a table gets its first
  * live query, so this needs to run repeatedly (Syncer calls it on an
@@ -61,12 +61,24 @@ export const gateLiveNotifyTriggers = (db: DbWithExec): Promise<unknown> =>
   `),
   )
 
+/** Called inside the apply transaction: delivery follows commit, never rollback. */
+export const notifyLiveTables = async (
+  tx: Pick<Transaction, 'query'>,
+  tables: string[],
+) => {
+  if (!tables.length) return
+  await tx.query(
+    `SELECT pg_notify('table_change__' || relnamespace::text || '__' || oid::text, '')
+     FROM pg_class
+     WHERE relnamespace = 'public'::regnamespace AND relname = ANY($1::text[])`,
+    [tables],
+  )
+}
+
 /**
  * Fires one pg_notify on every live-notify channel, re-running all mounted
- * live queries once. Called when a sync settles: with the notify functions
- * gated against electric.syncing, queries mounted mid-sync (e.g. after the
- * boot fallback released the UI, or during a 409 re-snapshot) would
- * otherwise keep stale results until the next real write.
+ * live queries once. A catch-up sweep when a sustained sync settles, also
+ * used after scope reconciliation outside the sync's apply transactions.
  */
 export const notifyAllLiveTables = (db: DbWithExec): Promise<unknown> =>
   Promise.resolve(

@@ -10,6 +10,7 @@ import { countPlacesPerYear } from './countPlacesRows.ts'
 import type Charts from '../../../../models/public/Charts.ts'
 import type ChartSubjects from '../../../../models/public/ChartSubjects.ts'
 import type Places from '../../../../models/public/Places.ts'
+import { andValidated } from '../../../../modules/validatedOnly.ts'
 
 export type ChartSeries = {
   /** key of this series' values within the returned data rows */
@@ -70,6 +71,13 @@ type Props = {
    * current year, if it is the report year (the live rows cover it).
    */
   reportYear?: number | null
+  /**
+   * Count validated records only (a report's setting); the chart's own
+   * validated_only asks for the same. Each record counts by its own state —
+   * places that only qualify another record (a pop for its tpops, a tpop for
+   * its reports) are not filtered.
+   */
+  validatedOnly?: boolean
 }
 
 /** label for a series that comes from a single subject (not auto-split) */
@@ -166,10 +174,16 @@ const countPlaceVersionsPerYear = (
   rows: VersionedRow[],
   maxYear = new Date().getFullYear(),
   level?: string | null,
+  // places not to count (pending validation); they still qualify others
+  excluded?: Set<string>,
 ): Record<number, number> => {
   const data: Record<number, number> = {}
   for (let year = minVersionYear(rows); year <= maxYear; year++) {
-    data[year] = qualifyingRowsOfYear(rows, year, level ?? null).length
+    const counted = qualifyingRowsOfYear(rows, year, level ?? null)
+    data[year] =
+      excluded?.size ?
+        counted.filter((row) => !excluded.has(row.place_id as string)).length
+      : counted.length
   }
   return data
 }
@@ -251,6 +265,8 @@ const popStatusSeriesPerYear = (
   places: VersionedRow[],
   subprojects: VersionedRow[],
   reportYear: number,
+  // pops not to count (pending validation); tpops still qualify their pop
+  excluded?: Set<string>,
 ): { name: string; values: Record<number, number>; color: string }[] => {
   const groups = POP_STATUS_SERIES.map(({ label, color }) => ({
     name: label,
@@ -281,6 +297,7 @@ const popStatusSeriesPerYear = (
     )
     for (const pop of yearRows) {
       if (pop.parent_id != null) continue
+      if (excluded?.has(pop.place_id as string)) continue
       const since = pop.since as number | null | undefined
       if (since == null || since > year) continue
       if (!parentsWithRelevantTpop.has(pop.place_id as string)) continue
@@ -372,6 +389,7 @@ const popMengeSeriesPerYear = async (
   // the caller resolves this: the subproject's zielrelevant unit, falling
   // back to the chart subject's value_unit
   effectiveUnit: string | null | undefined,
+  validatedOnly = false,
 ): Promise<PopMengeGroup[]> => {
   if (!effectiveUnit) return []
   const zaehlRes = await db.query(
@@ -381,7 +399,7 @@ const popMengeSeriesPerYear = async (
        JOIN places p ON c.place_id = p.place_id
      WHERE p.subproject_id = $1 AND ct.unit_id = $2
        AND ct.quantity_numeric IS NOT NULL
-       AND COALESCE(c.data ->> 'apber_nicht_relevant', 'false') <> 'true'
+       AND COALESCE(c.data ->> 'apber_nicht_relevant', 'false') <> 'true'${andValidated(validatedOnly, 'c')}
      GROUP BY 1, 2`,
     [subproject_id, effectiveUnit],
   )
@@ -393,7 +411,7 @@ const popMengeSeriesPerYear = async (
      WHERE p.subproject_id = $1
        AND a.data ->> 'typ' IN ('Ansiedlung: Anpflanzung', 'Ansiedlung: Ansaat und Auspflanzung')
        AND a.data ->> 'zieleinheit_einheit' = (SELECT name FROM units WHERE unit_id = $2)
-       AND a.data ->> 'zieleinheit_anzahl' IS NOT NULL
+       AND a.data ->> 'zieleinheit_anzahl' IS NOT NULL${andValidated(validatedOnly, 'a')}
      GROUP BY 1, 2`,
     [subproject_id, effectiveUnit],
   )
@@ -525,8 +543,28 @@ export const buildData = async ({
   placesVersions,
   subprojectsVersions,
   reportYear,
+  validatedOnly: validatedOnlyProp = false,
 }: Props): Promise<ChartData> => {
   if (!subproject_id) return { data: [], years: [], series: [] }
+  const validatedOnly = validatedOnlyProp || !!chart?.validated_only
+
+  // the historized place versions are counted by the places' current state
+  let pendingPlaces: Set<string> | undefined
+  const pendingPlaceIds = async () => {
+    if (!validatedOnly) return undefined
+    if (!pendingPlaces) {
+      const res = await db.query(
+        `SELECT place_id FROM places
+         WHERE subproject_id = $1
+           AND validation_state IN ('to_validate', 'returned')`,
+        [subproject_id],
+      )
+      pendingPlaces = new Set(
+        ((res?.rows ?? []) as { place_id: string }[]).map((row) => row.place_id),
+      )
+    }
+    return pendingPlaces
+  }
 
   const series: ChartSeries[] = []
   // first resolved unit wins — the y-axis label follows the first series
@@ -576,12 +614,13 @@ export const buildData = async ({
                   placesVersions,
                   reportYear ?? undefined,
                   subject.table_level,
+                  await pendingPlaceIds(),
                 ),
               )
               break
             }
             const res = await db.query(
-              `SELECT * FROM places p WHERE p.subproject_id = $1 AND ${placeLevelFilter(subject.table_level)}`,
+              `SELECT * FROM places p WHERE p.subproject_id = $1 AND ${placeLevelFilter(subject.table_level)}${andValidated(validatedOnly, 'p')}`,
               [subproject_id],
             )
             const places = res?.rows as unknown as Places[]
@@ -601,7 +640,7 @@ export const buildData = async ({
                   count(DISTINCT t.place_id)::int AS count
                 FROM ${subject.table_name} t
                   INNER JOIN places p ON t.place_id = p.place_id
-                WHERE p.subproject_id = $1 AND ${placeLevelFilter(subject.table_level)}
+                WHERE p.subproject_id = $1 AND ${placeLevelFilter(subject.table_level)}${andValidated(validatedOnly, 't')}
                 GROUP BY 1
               `,
               [subproject_id],
@@ -620,7 +659,7 @@ export const buildData = async ({
             const res = await db.query(
               `SELECT r.place_id, r.year FROM check_reports r
                  INNER JOIN places p ON r.place_id = p.place_id
-               WHERE p.subproject_id = $1`,
+               WHERE p.subproject_id = $1${andValidated(validatedOnly, 'r')}`,
               [subproject_id],
             )
             const berRows = (res?.rows ?? []) as {
@@ -680,6 +719,7 @@ export const buildData = async ({
                 placesVersions,
                 subprojectsVersions,
                 reportYear,
+                await pendingPlaceIds(),
               )) {
                 addSeries(
                   `${subject.chart_subject_id}:${group.name}`,
@@ -692,7 +732,12 @@ export const buildData = async ({
               break
             }
             if (placesVersions) {
-              const rows = placesVersions.filter(versionLevelFilter(subject.table_level))
+              const excluded = await pendingPlaceIds()
+              const rows = placesVersions.filter(
+                (row) =>
+                  versionLevelFilter(subject.table_level)(row) &&
+                  !excluded?.has(row.place_id as string),
+              )
               addSplitSeries(
                 subject,
                 countPlaceVersionsByFieldPerYear(rows, field, reportYear ?? undefined),
@@ -700,7 +745,7 @@ export const buildData = async ({
               break
             }
             const res = await db.query(
-              `SELECT p.data ->> $2 AS value, p.since, p.until FROM places p WHERE p.subproject_id = $1 AND ${placeLevelFilter(subject.table_level)}`,
+              `SELECT p.data ->> $2 AS value, p.since, p.until FROM places p WHERE p.subproject_id = $1 AND ${placeLevelFilter(subject.table_level)}${andValidated(validatedOnly, 'p')}`,
               [subproject_id, field],
             )
             const rows = res?.rows as unknown as ( {
@@ -730,7 +775,7 @@ export const buildData = async ({
                   count(DISTINCT t.place_id)::int AS count
                 FROM ${subject.table_name} t
                   INNER JOIN places p ON t.place_id = p.place_id
-                WHERE p.subproject_id = $1 AND ${placeLevelFilter(subject.table_level)}
+                WHERE p.subproject_id = $1 AND ${placeLevelFilter(subject.table_level)}${andValidated(validatedOnly, 't')}
                 GROUP BY 1, 2
               `,
               [subproject_id, field],
@@ -793,6 +838,7 @@ export const buildData = async ({
                 placesVersions,
                 reportYear,
                 effectiveUnit,
+                validatedOnly,
               )) {
                 addSeries(
                   `${subject.chart_subject_id}:${group.name}`,
@@ -843,7 +889,7 @@ export const buildData = async ({
                   INNER JOIN ${eventTable} t ON q.${eventId} = t.${eventId}
                   INNER JOIN places p ON t.place_id = p.place_id
                   ${groupJoin}
-                WHERE p.subproject_id = $1 ${unitFilter}
+                WHERE p.subproject_id = $1 ${unitFilter}${andValidated(validatedOnly, 't')}
                 GROUP BY 1${groupBy}
               `,
               params,

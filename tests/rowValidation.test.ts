@@ -8,6 +8,12 @@ import {
   getPolicyFixture,
 } from './helpers/rolePoliciesFixture.ts'
 import { createTestDb } from './helpers/createTestDb.ts'
+import {
+  applyValidationBatch,
+  validationEnrollmentSql,
+  type ValidationCandidate,
+} from '../src/modules/validationBatch.ts'
+import type { QueuedOperation } from '../src/store.ts'
 import { filterStringFromFilter } from '../backend/auth/rowFilterSql.mjs'
 import { checkWritePermission } from '../src/modules/checkWritePermission.ts'
 import {
@@ -15,6 +21,8 @@ import {
   validatePlaceSql,
   validateObservationSql,
   offerValidationSetupSql,
+  validationKeys,
+  validateSubprojectSql,
 } from '../src/modules/validationAccess.ts'
 import {
   validationQueueSql,
@@ -23,6 +31,7 @@ import {
   validationQueueFilter,
   type ValidationQueueRow,
 } from '../src/modules/validationQueue.ts'
+import { validationScopeNavSql } from '../src/modules/validationScopes.ts'
 import {
   readValidationBase,
   restoreServerValidation,
@@ -38,6 +47,533 @@ const setUser = async (
 }
 
 describe('row validation', () => {
+  it('preserves microseconds in validation bases', async () => {
+    const { db, rowId } = await getPolicyFixture()
+    const checkId = rowId('checks', 'own', 'place')
+    await asSuperuser(db)
+    await db.exec('SET electric.syncing = true')
+    await db.query(
+      `UPDATE checks SET updated_at='2026-03-04 05:06:07.123456+00'
+       WHERE check_id=$1`,
+      [checkId],
+    )
+    await db.exec('SET electric.syncing = false')
+
+    const base = await readValidationBase(db, 'checks', checkId)
+
+    expect(base[checkId]).toContain('.123456')
+  })
+
+  it('validates goals and subproject reports independently, without giving reviewers content access', async () => {
+    const { db, ids, own, other, rowId } = await getPolicyFixture()
+    await asSuperuser(db)
+    await db.exec(
+      readFileSync(
+        new URL('../backend/db/init/14_applyOperations.sql', import.meta.url),
+        'utf8',
+      ),
+    )
+    const goal = randomUUID()
+    const report = randomUUID()
+    const subreport = randomUUID()
+    await asAppUser(db, ids.writer)
+    await db.query(
+      'INSERT INTO goals (goal_id, subproject_id, name) VALUES ($1,$2,$3)',
+      [goal, own.subproject, 'Review goal'],
+    )
+    await db.query(
+      'INSERT INTO goal_reports (goal_report_id, goal_id, label) VALUES ($1,$2,$3)',
+      [report, goal, 'Review report'],
+    )
+    await db.query(
+      'INSERT INTO subproject_reports (subproject_report_id, subproject_id) VALUES ($1,$2)',
+      [subreport, own.subproject],
+    )
+    const refs = [
+      { table_name: 'goals', row_id: goal },
+      { table_name: 'goal_reports', row_id: report },
+      { table_name: 'subproject_reports', row_id: subreport },
+    ] as const
+    const decide = async (
+      user: string,
+      ref: (typeof refs)[number],
+      draft: Record<string, unknown>,
+      base?: Record<string, string>,
+    ) => {
+      await asAppUser(db, user)
+      return (
+        await db.query<{ status: string }>(
+          'SELECT status FROM apply_operations($1)',
+          [
+            JSON.stringify([
+              {
+                table: ref.table_name,
+                rowIdName: validationKeys[ref.table_name],
+                rowId: ref.row_id,
+                operation: 'update',
+                draft,
+                ...(base ? { validationBase: base } : {}),
+              },
+            ]),
+          ],
+        )
+      ).rows[0].status
+    }
+    const state = async (ref: (typeof refs)[number]) => {
+      await asSuperuser(db)
+      return (
+        await db.query<{ validation_state: string | null }>(
+          `SELECT validation_state FROM ${ref.table_name} WHERE ${validationKeys[ref.table_name]} = $1`,
+          [ref.row_id],
+        )
+      ).rows[0].validation_state
+    }
+    for (const ref of refs) expect(await state(ref)).toBeNull()
+    await asAppUser(db, ids.writer)
+    await expect(
+      db.query('UPDATE projects SET validate_goals=true WHERE project_id=$1', [
+        own.project,
+      ]),
+    ).rejects.toMatchObject({ code: '42501' })
+    await asAppUser(db, ids.designer)
+    await db.query(
+      "UPDATE project_users SET is_validator=true WHERE project_id=$1 AND email='reader@example.com'",
+      [own.project],
+    )
+    await asAppUser(db, ids.reader)
+    await db.query(
+      'UPDATE projects SET validate_goals=true, validate_goal_reports=true, validate_subproject_reports=true WHERE project_id=$1',
+      [own.project],
+    )
+    for (const ref of refs) {
+      expect(await state(ref)).toBeNull()
+      const candidates = await db.query<ValidationCandidate>(
+        validationEnrollmentSql,
+        [own.project, ids.reader, ref.table_name, null],
+      )
+      expect(candidates.rows.map((r) => r.row_id)).toContain(ref.row_id)
+      const row = (
+        await db.query(
+          `SELECT * FROM ${ref.table_name} WHERE ${validationKeys[ref.table_name]}=$1`,
+          [ref.row_id],
+        )
+      ).rows[0]
+      expect(
+        (
+          await checkWritePermission(
+            db,
+            ids.reader,
+            ref.table_name,
+            row,
+            'update',
+            { validation_state: 'validated' },
+          )
+        ).allowed,
+      ).toBe(true)
+      expect(
+        await decide(ids.writer, ref, { validation_state: 'validated' }),
+      ).toBe('permission')
+      expect(
+        await decide(ids.reader, ref, {
+          validation_state: 'validated',
+          data: { changed: true },
+        }),
+      ).toBe('permission')
+      expect(
+        await decide(ids.reader, ref, {
+          validation_state: 'returned',
+          validation_comment: '',
+        }),
+      ).not.toBe('applied')
+      expect(
+        await decide(ids.reader, ref, {
+          validation_state: 'returned',
+          validation_comment: 'Explain this',
+        }),
+      ).toBe('applied')
+      expect(await state(ref)).toBe('returned')
+      await asAppUser(db, ids.reader)
+      await expect(
+        db.query(
+          `DELETE FROM ${ref.table_name} WHERE ${validationKeys[ref.table_name]}=$1`,
+          [ref.row_id],
+        ),
+      ).rejects.toMatchObject({ code: '42501' })
+      expect(
+        await decide(ids.writer, ref, { validation_state: 'to_validate' }),
+      ).toBe('applied')
+      await asSuperuser(db)
+      const base = await readValidationBase(db, ref.table_name, ref.row_id)
+      expect(
+        await decide(
+          ids.reader,
+          ref,
+          { validation_state: 'validated', validation_comment: null },
+          base,
+        ),
+      ).toBe('applied')
+      await asAppUser(db, ids.writer)
+      await db.query(
+        `UPDATE ${ref.table_name} SET data='{"edited":true}' WHERE ${validationKeys[ref.table_name]}=$1`,
+        [ref.row_id],
+      )
+      expect(await state(ref)).toBe('to_validate')
+      expect(
+        await decide(ids.reader, ref, { validation_state: 'validated' }, base),
+      ).toBe('stale')
+    }
+    // The report's stored label is content, unlike the two generated labels.
+    expect(
+      await decide(ids.reader, refs[1], {
+        validation_state: 'validated',
+        label: 'changed',
+      }),
+    ).toBe('permission')
+    expect(
+      await decide(ids.reader, refs[1], { validation_state: 'validated' }),
+    ).toBe('applied')
+    await asAppUser(db, ids.writer)
+    await db.query(
+      "UPDATE goal_reports SET label='New label' WHERE goal_report_id=$1",
+      [report],
+    )
+    expect(await state(refs[1])).toBe('to_validate')
+    expect(
+      await decide(ids.reader, refs[0], { validation_state: 'validated' }),
+    ).toBe('applied')
+    await asAppUser(db, ids.writer)
+    await db.query(
+      'UPDATE goal_reports SET year=2027 WHERE goal_report_id=$1',
+      [report],
+    )
+    expect(await state(refs[0])).toBe('validated')
+    const fresh = randomUUID()
+    await asAppUser(db, ids.writer)
+    await db.query('INSERT INTO goals(goal_id,subproject_id) VALUES($1,$2)', [
+      fresh,
+      own.subproject,
+    ])
+    expect(
+      (
+        await db.query<{ validation_state: string }>(
+          'SELECT validation_state FROM goals WHERE goal_id=$1',
+          [fresh],
+        )
+      ).rows[0].validation_state,
+    ).toBe('to_validate')
+    await asSuperuser(db)
+    expect(
+      (
+        await db.query<{ allowed: boolean }>(validateSubprojectSql, [
+          other.subproject,
+          ids.reader,
+        ])
+      ).rows[0].allowed,
+    ).toBe(false)
+    expect(
+      await decide(ids.reader, refs[0], { subproject_id: other.subproject }),
+    ).toBe('permission')
+    expect(
+      await decide(ids.reader, refs[1], {
+        goal_id: rowId('goals', 'other', 'subproject'),
+      }),
+    ).toBe('permission')
+    await asAppUser(db, ids.reader)
+    expect(
+      (
+        await db.query('SELECT * FROM goals WHERE subproject_id=$1', [
+          other.subproject,
+        ])
+      ).rows,
+    ).toHaveLength(0)
+    await asAppUser(db, ids.designer)
+    await db.query(
+      'UPDATE projects SET validate_goals=false, validate_goal_reports=false, validate_subproject_reports=false WHERE project_id=$1',
+      [own.project],
+    )
+    await db.query(
+      "UPDATE project_users SET is_validator=false WHERE project_id=$1 AND email='reader@example.com'",
+      [own.project],
+    )
+    await asSuperuser(db)
+  })
+
+  it('enrolls only unstated records in the selected scope, rechecking decisions and roles', async () => {
+    const { db, ids } = await createTestDb()
+    try {
+      await db.exec(
+        readFileSync(
+          new URL(
+            '../backend/db/init/12_writePermissionTriggers.sql',
+            import.meta.url,
+          ),
+          'utf8',
+        ),
+      )
+      await setUser(db, ids.designer)
+      const level1 = randomUUID(),
+        level2 = randomUUID()
+      const view = randomUUID(),
+        overlappingView = randomUUID()
+      const child = randomUUID(),
+        childCheck = randomUUID()
+      const check = randomUUID(),
+        decided = randomUUID(),
+        moved = randomUUID()
+      const outside = randomUUID(),
+        importId = randomUUID(),
+        observation = randomUUID()
+      await db.query(
+        `INSERT INTO places (place_id, subproject_id, parent_id, level) VALUES ($1, $2, $3, 2)`,
+        [child, ids.subproject, ids.place],
+      )
+      await db.query(
+        `INSERT INTO checks (check_id, place_id, data) VALUES
+         ($1, $5, '{"kind":"survey"}'), ($2, $5, '{"kind":"survey"}'),
+         ($3, $5, '{"kind":"survey"}'), ($4, $5, '{"kind":"other"}'), ($6, $7, '{}')`,
+        [check, decided, moved, outside, ids.place, childCheck, child],
+      )
+      await db.query(
+        `INSERT INTO observation_imports (observation_import_id, subproject_id) VALUES ($1, $2)`,
+        [importId, ids.subproject],
+      )
+      await db.query(
+        `INSERT INTO observations (observation_id, observation_import_id) VALUES ($1, $2)`,
+        [observation, importId],
+      )
+      for (const viewId of [view, overlappingView]) {
+        await db.query(
+          `INSERT INTO table_views (table_view_id, project_id, table_name, filter)
+           VALUES ($1, $2, 'checks', '[{"data.kind":{"$eq":"survey"}}]')`,
+          [viewId, ids.project],
+        )
+      }
+      const views = { [view]: true, [overlappingView]: true }
+      await db.query(
+        `INSERT INTO place_levels (place_level_id, project_id, level, validate_places, validate_actions,
+           table_views, validate_table_views) VALUES ($1, $2, 1, true, true, $3, $3)`,
+        [level1, ids.project, views],
+      )
+      await db.query(
+        `INSERT INTO place_levels (place_level_id, project_id, level, validate_checks) VALUES ($1, $2, 2, true)`,
+        [level2, ids.project],
+      )
+      await db.query(
+        'UPDATE projects SET validate_observations = true WHERE project_id = $1',
+        [ids.project],
+      )
+      const candidates = (
+        table: string,
+        levelId: string | null = level1,
+        user = ids.reader,
+      ) =>
+        db.query<ValidationCandidate>(validationEnrollmentSql, [
+          ids.project,
+          user,
+          table,
+          levelId,
+        ])
+      expect((await candidates('checks')).rows).toHaveLength(0)
+      await db.query(
+        `UPDATE project_users SET is_validator = true WHERE project_id = $1 AND email = 'reader@example.com'`,
+        [ids.project],
+      )
+      const pending = (await candidates('checks')).rows
+      expect(pending.map((row) => row.row_id).sort()).toEqual(
+        [check, decided, moved].sort(),
+      )
+      expect(
+        (await candidates('checks', level2)).rows.map((row) => row.row_id),
+      ).toEqual([childCheck])
+      expect((await candidates('places')).rows).toHaveLength(2)
+      expect(
+        (await candidates('actions')).rows.map((row) => row.row_id),
+      ).toEqual([ids.action])
+      expect(
+        (await candidates('observations', null, ids.writer)).rows.map(
+          (row) => row.row_id,
+        ),
+      ).toEqual([observation])
+
+      await db.query(
+        `UPDATE checks SET validation_state='returned', validation_comment='Keep this decision' WHERE check_id=$1`,
+        [decided],
+      )
+      await db.query('UPDATE checks SET place_id=$1 WHERE check_id=$2', [
+        child,
+        moved,
+      ])
+      await setUser(db, ids.reader)
+      const operations: Omit<QueuedOperation, 'id' | 'time'>[] = []
+      const enroll = (
+        rows: ValidationCandidate[],
+        state: 'to_validate' | 'validated',
+      ) =>
+        applyValidationBatch({
+          db,
+          addOperation: async (operation) => {
+            operations.push(operation)
+          },
+          records: rows,
+          userId: ids.reader,
+          choice: {
+            enrollment: true,
+            state,
+            scope: { projectId: ids.project, table: 'checks', levelId: level1 },
+          },
+          onProgress: () => undefined,
+        })
+      expect(await enroll(pending, 'to_validate')).toBe(1)
+      expect(operations).toHaveLength(1)
+      expect(operations[0]).toMatchObject({
+        rowId: check,
+        validationEnrollment: true,
+        validationBase: { [check]: expect.any(String) },
+        prev: { validation_state: null },
+        draft: { validation_state: 'to_validate', validation_comment: null },
+      })
+      expect(await enroll(pending, 'validated')).toBe(0)
+      expect(
+        (
+          await db.query(
+            'SELECT validation_state, validation_comment FROM checks WHERE check_id=$1',
+            [decided],
+          )
+        ).rows[0],
+      ).toEqual({
+        validation_state: 'returned',
+        validation_comment: 'Keep this decision',
+      })
+      expect(
+        (
+          await db.query(
+            'SELECT validation_state FROM checks WHERE check_id=$1',
+            [outside],
+          )
+        ).rows[0].validation_state,
+      ).toBeNull()
+
+      const actions = (await candidates('actions')).rows
+      expect(
+        await applyValidationBatch({
+          db,
+          addOperation: async (operation) => {
+            operations.push(operation)
+          },
+          records: actions,
+          userId: ids.reader,
+          choice: {
+            enrollment: true,
+            state: 'validated',
+            scope: {
+              projectId: ids.project,
+              table: 'actions',
+              levelId: level1,
+            },
+          },
+          onProgress: () => undefined,
+        }),
+      ).toBe(1)
+      expect(
+        (
+          await db.query(
+            'SELECT validation_state, validation_by FROM actions WHERE action_id=$1',
+            [ids.action],
+          )
+        ).rows[0],
+      ).toEqual({
+        validation_state: 'validated',
+        validation_by: 'reader@example.com',
+      })
+      await setUser(db, ids.designer)
+      await db.query(
+        `UPDATE project_users SET is_validator=false WHERE project_id=$1`,
+        [ids.project],
+      )
+      expect(await enroll(pending, 'validated')).toBe(0)
+      expect((await candidates('observations', null)).rows).toHaveLength(0)
+      await db.query(
+        'UPDATE place_levels SET validate_checks=false WHERE place_level_id=$1',
+        [level2],
+      )
+      expect(
+        (await candidates('checks', level2, ids.designer)).rows,
+      ).toHaveLength(0)
+    } finally {
+      await db.close()
+    }
+  })
+
+  it('does not overwrite a decision when an offline enrollment reaches the server later', async () => {
+    const { db, ids } = await createTestDb([
+      '12_writePermissionTriggers.sql',
+      '14_applyOperations.sql',
+    ])
+    try {
+      await setUser(db, ids.designer)
+      const level = randomUUID(),
+        check = randomUUID()
+      await db.query(
+        'INSERT INTO checks (check_id, place_id) VALUES ($1, $2)',
+        [check, ids.place],
+      )
+      await db.query(
+        `INSERT INTO place_levels (place_level_id, project_id, level, validate_checks) VALUES ($1, $2, 1, true)`,
+        [level, ids.project],
+      )
+      const base = await readValidationBase(db, 'checks', check)
+      const operation = {
+        table: 'checks',
+        operation: 'update',
+        rowIdName: 'check_id',
+        rowId: check,
+        draft: { validation_state: 'validated', validation_comment: null },
+        validationBase: base,
+        validationEnrollment: true,
+      }
+      const apply = async (op = operation) =>
+        (
+          await db.query<{ status: string; detail: string }>(
+            'SELECT status, detail FROM apply_operations($1)',
+            [JSON.stringify([op])],
+          )
+        ).rows[0]
+      expect((await apply()).status).toBe('applied')
+      // Even this user's decision on another device is no longer an unstated record.
+      await db.query(
+        `UPDATE checks SET validation_state='returned', validation_comment='Do not replace' WHERE check_id=$1`,
+        [check],
+      )
+      const refused = await apply()
+      expect(refused.status).toBe('stale')
+      expect(JSON.parse(refused.detail)).toMatchObject({
+        validation_state: 'returned',
+        validation_comment: 'Do not replace',
+      })
+      expect(
+        (
+          await apply({
+            ...operation,
+            draft: {
+              validation_state: 'to_validate',
+              validation_comment: null,
+            },
+          })
+        ).status,
+      ).toBe('stale')
+      // Replaying a successful enrollment cannot replace its decision/audit either.
+      await db.query(
+        `UPDATE checks SET validation_state='validated', validation_comment=NULL WHERE check_id=$1`,
+        [check],
+      )
+      expect((await apply()).status).toBe('stale')
+      await setUser(db, ids.reader)
+      expect((await apply()).status).toBe('permission')
+    } finally {
+      await db.close()
+    }
+  })
+
   it('lists scoped work across places once, with live permissions and stable next navigation', async () => {
     const { db, ids } = await createTestDb()
     try {
@@ -633,42 +1169,43 @@ describe('row validation', () => {
       'INSERT INTO check_quantities (check_quantity_id, check_id) VALUES ($1, $2)',
       [quantityId, checkId],
     )
-    expect((await decide(ids.reader, decision('validated', base)))[0].status).toBe(
-      'stale',
-    )
+    expect(
+      (await decide(ids.reader, decision('validated', base)))[0].status,
+    ).toBe('stale')
     base = await seen()
     expect(Object.keys(base)).toContain(quantityId)
     await asWriter(
       'UPDATE check_quantities SET quantity_integer = 3 WHERE check_quantity_id = $1',
       [quantityId],
     )
-    expect((await decide(ids.reader, decision('validated', base)))[0].status).toBe(
-      'stale',
-    )
+    expect(
+      (await decide(ids.reader, decision('validated', base)))[0].status,
+    ).toBe('stale')
     base = await seen()
-    await asWriter('DELETE FROM check_quantities WHERE check_quantity_id = $1', [
-      quantityId,
-    ])
-    expect((await decide(ids.reader, decision('validated', base)))[0].status).toBe(
-      'stale',
+    await asWriter(
+      'DELETE FROM check_quantities WHERE check_quantity_id = $1',
+      [quantityId],
     )
+    expect(
+      (await decide(ids.reader, decision('validated', base)))[0].status,
+    ).toBe('stale')
     base = await seen()
     await asWriter(
       'INSERT INTO files (file_id, project_id, subproject_id, place_id, check_id, name) VALUES ($1, $2, $3, $4, $5, $6)',
       [randomUUID(), own.project, own.subproject, own.place, checkId, 'a.jpg'],
     )
-    expect((await decide(ids.reader, decision('validated', base)))[0].status).toBe(
-      'stale',
-    )
+    expect(
+      (await decide(ids.reader, decision('validated', base)))[0].status,
+    ).toBe('stale')
 
     // another validator decided meanwhile
     base = await seen()
     expect(
       (await decide(ids.designer, decision('validated', base)))[0].status,
     ).toBe('applied')
-    expect((await decide(ids.reader, decision('returned', base)))[0].status).toBe(
-      'stale',
-    )
+    expect(
+      (await decide(ids.reader, decision('returned', base)))[0].status,
+    ).toBe('stale')
     expect(await stateOf()).toEqual({
       validation_state: 'validated',
       validation_by: 'designer@example.com',
@@ -740,10 +1277,279 @@ describe('row validation', () => {
       false,
     )
     expect(
-      await restoreServerValidation(db, 'users', checkId, JSON.stringify(server)),
+      await restoreServerValidation(
+        db,
+        'users',
+        checkId,
+        JSON.stringify(server),
+      ),
     ).toBe(false)
     // the fixture is shared: leave the reader as the next test expects
     await asAppUser(db, ids.designer)
+    await db.query(
+      `UPDATE project_users SET is_validator = false WHERE project_id = $1 AND email = 'reader@example.com'`,
+      [own.project],
+    )
+    await asSuperuser(db)
+  })
+
+  it('validates place reports, reopening them when a quantity changes', async () => {
+    const { db, ids, own } = await getPolicyFixture()
+    await asSuperuser(db)
+    await db.exec(
+      readFileSync(
+        new URL('../backend/db/init/14_applyOperations.sql', import.meta.url),
+        'utf8',
+      ),
+    )
+    const stateOf = async (table: string, key: string, id: string) => {
+      await asSuperuser(db)
+      return (
+        await db.query<{ validation_state: string | null }>(
+          `SELECT validation_state FROM ${table} WHERE ${key} = $1`,
+          [id],
+        )
+      ).rows[0].validation_state
+    }
+    const insertReports = async () => {
+      const ids2 = { check: randomUUID(), action: randomUUID() }
+      await asAppUser(db, ids.writer)
+      await db.query(
+        'INSERT INTO check_reports (place_check_report_id, place_id) VALUES ($1, $2)',
+        [ids2.check, own.place],
+      )
+      await db.query(
+        'INSERT INTO action_reports (place_action_report_id, place_id) VALUES ($1, $2)',
+        [ids2.action, own.place],
+      )
+      return ids2
+    }
+    const decide = async (
+      user: string,
+      table: 'check_reports' | 'action_reports',
+      rowId: string,
+      draft: Record<string, unknown>,
+      validationBase?: Record<string, string>,
+    ) => {
+      await asAppUser(db, user)
+      return (
+        await db.query<{ status: string }>(
+          'SELECT status FROM apply_operations($1)',
+          [
+            JSON.stringify([
+              {
+                table,
+                operation: 'update',
+                rowIdName:
+                  table === 'check_reports' ?
+                    'place_check_report_id'
+                  : 'place_action_report_id',
+                rowId,
+                draft,
+                ...(validationBase ? { validationBase } : {}),
+              },
+            ]),
+          ],
+        )
+      ).rows[0].status
+    }
+
+    // off by default: nothing is enrolled
+    const off = await insertReports()
+    expect(
+      await stateOf('check_reports', 'place_check_report_id', off.check),
+    ).toBeNull()
+
+    await asAppUser(db, ids.designer)
+    await db.query(
+      `UPDATE project_users SET is_validator = true WHERE project_id = $1 AND email = 'reader@example.com'`,
+      [own.project],
+    )
+    await asAppUser(db, ids.reader)
+    await db.query(
+      `UPDATE place_levels SET validate_check_reports = true, validate_action_reports = true
+       WHERE project_id = $1 AND level = 1`,
+      [own.project],
+    )
+    const report = await insertReports()
+    expect(
+      await stateOf('check_reports', 'place_check_report_id', report.check),
+    ).toBe('to_validate')
+    expect(
+      await stateOf('action_reports', 'place_action_report_id', report.action),
+    ).toBe('to_validate')
+
+    // listed under the place, linked to the report's own form
+    const { rows: scopes } = await db.query<{ id: string; count: number }>(
+      validationScopeNavSql,
+      [own.subproject, own.place, 'en'],
+    )
+    expect(scopes.filter((scope) => scope.id.endsWith('_reports'))).toEqual([
+      expect.objectContaining({ id: 'action_reports', count: 1 }),
+      expect.objectContaining({ id: 'check_reports', count: 1 }),
+    ])
+    const queued = (
+      await db.query<ValidationQueueRow>(validationQueueSql, [
+        own.subproject,
+        ids.reader,
+        'en',
+        'open',
+        'check_reports',
+        '',
+      ])
+    ).rows
+    expect(queued.map((row) => [row.row_id, row.can_validate])).toEqual([
+      [report.check, true],
+    ])
+    expect(validationRecordUrl(queued[0])).toMatch(
+      new RegExp(`/places/${own.place}/check-reports/${report.check}$`),
+    )
+
+    // a validator who only reads decides, but cannot edit the contents
+    expect(
+      await decide(ids.reader, 'check_reports', report.check, {
+        validation_state: 'validated',
+        data: { changed: true },
+      }),
+    ).toBe('permission')
+    await asSuperuser(db)
+    const base = await readValidationBase(db, 'check_reports', report.check)
+    expect(
+      await decide(
+        ids.reader,
+        'check_reports',
+        report.check,
+        { validation_state: 'validated', validation_comment: null },
+        base,
+      ),
+    ).toBe('applied')
+    expect(
+      await stateOf('check_reports', 'place_check_report_id', report.check),
+    ).toBe('validated')
+
+    // a quantity is part of its report: what the validator saw is stale,
+    // and the validated report is reopened
+    const quantityId = randomUUID()
+    await asAppUser(db, ids.writer)
+    await db.query(
+      'INSERT INTO check_report_quantities (place_check_report_quantity_id, place_check_report_id, quantity_integer) VALUES ($1, $2, 1)',
+      [quantityId, report.check],
+    )
+    expect(
+      await stateOf('check_reports', 'place_check_report_id', report.check),
+    ).toBe('to_validate')
+    expect(
+      await decide(
+        ids.reader,
+        'check_reports',
+        report.check,
+        { validation_state: 'validated', validation_comment: null },
+        base,
+      ),
+    ).toBe('stale')
+    await asSuperuser(db)
+    expect(
+      Object.keys(await readValidationBase(db, 'check_reports', report.check)),
+    ).toContain(quantityId)
+
+    expect(
+      await decide(ids.reader, 'action_reports', report.action, {
+        validation_state: 'validated',
+        validation_comment: null,
+      }),
+    ).toBe('applied')
+    await asAppUser(db, ids.writer)
+    await db.query(
+      'INSERT INTO action_report_quantities (place_action_report_id, quantity_integer) VALUES ($1, 2)',
+      [report.action],
+    )
+    expect(
+      await stateOf('action_reports', 'place_action_report_id', report.action),
+    ).toBe('to_validate')
+
+    for (const [table, key, rowId, quantities] of [
+      [
+        'check_reports',
+        'place_check_report_id',
+        report.check,
+        'check_report_quantities',
+      ],
+      [
+        'action_reports',
+        'place_action_report_id',
+        report.action,
+        'action_report_quantities',
+      ],
+    ] as const) {
+      expect(
+        await decide(ids.writer, table, rowId, {
+          validation_state: 'validated',
+        }),
+      ).toBe('permission')
+      expect(
+        await decide(ids.reader, table, rowId, {
+          validation_state: 'returned',
+          validation_comment: 'Explain the quantity',
+        }),
+      ).toBe('applied')
+      await asSuperuser(db)
+      const beforeEdit = await readValidationBase(db, table, rowId)
+      await asAppUser(db, ids.writer)
+      await db.query(
+        `UPDATE ${quantities} SET quantity_integer=5 WHERE ${key}=$1`,
+        [rowId],
+      )
+      expect(await stateOf(table, key, rowId)).toBe('to_validate')
+      expect(
+        await decide(
+          ids.reader,
+          table,
+          rowId,
+          {
+            validation_state: 'validated',
+            validation_comment: null,
+          },
+          beforeEdit,
+        ),
+      ).toBe('stale')
+
+      expect(
+        await decide(ids.reader, table, rowId, {
+          validation_state: 'validated',
+          validation_comment: null,
+        }),
+      ).toBe('applied')
+      await asSuperuser(db)
+      const beforeDelete = await readValidationBase(db, table, rowId)
+      await asAppUser(db, ids.writer)
+      await db.query(`DELETE FROM ${quantities} WHERE ${key}=$1`, [rowId])
+      expect(await stateOf(table, key, rowId)).toBe('to_validate')
+      const afterDelete = await readValidationBase(db, table, rowId)
+      expect(afterDelete).toHaveProperty(rowId)
+      expect(Object.keys(afterDelete)).toHaveLength(
+        Object.keys(beforeDelete).length - 1,
+      )
+      expect(
+        await decide(
+          ids.reader,
+          table,
+          rowId,
+          {
+            validation_state: 'validated',
+            validation_comment: null,
+          },
+          beforeDelete,
+        ),
+      ).toBe('stale')
+    }
+
+    // the fixture is shared: leave it as the next test expects
+    await asAppUser(db, ids.designer)
+    await db.query(
+      `UPDATE place_levels SET validate_check_reports = false, validate_action_reports = false
+       WHERE project_id = $1 AND level = 1`,
+      [own.project],
+    )
     await db.query(
       `UPDATE project_users SET is_validator = false WHERE project_id = $1 AND email = 'reader@example.com'`,
       [own.project],

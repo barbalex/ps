@@ -204,7 +204,7 @@ export const useFieldsNavData = ({ projectId, accountId, userId }: Props) => {
         accountId ?
           formatMessage({
             id: 'field.projectFieldsPlural',
-            defaultMessage: 'Project Fields',
+            defaultMessage: 'Projekt-Felder',
           })
         : formatMessage({ id: 'I+dTZE', defaultMessage: 'Felder' }),
     }),

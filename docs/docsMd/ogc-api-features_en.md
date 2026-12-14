@@ -1,6 +1,6 @@
 # Publishing layers for a GIS
 
-_Last updated: 8 December 2026_
+_Last updated: 13 December 2026_
 
 ---
 
@@ -20,7 +20,7 @@ One layer can be published several times. Each publication is its own collection
 
 ## What a publication contains
 
-- **Rows:** which rows the collection serves. With **Apply current filter** you take over the filter you currently have on that table's list. The filter holds for the whole project, for every subproject. Without a filter, all rows are served.
+- **Rows:** which rows the collection serves. With **Apply current filter** you take over the filter you currently have on that table's list. The filter holds for the whole project, for every subproject. Without a filter, all rows are served. In a project that validates records, **Validated records only** leaves out rows still to validate or returned, each row by its own state (see [Validation](/docs/validation)).
 - **Properties:** what the collection gives with every feature. Everything is selected at first. A property that the layer gains later is published only once you select it here.
 
 ## Good to know

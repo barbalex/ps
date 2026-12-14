@@ -340,10 +340,31 @@ SET search_path = public, pg_temp AS $$
       OR user_can_write_place(p_place_id, get_jwt_user_id()))
 $$;
 
+CREATE OR REPLACE FUNCTION user_reads_validation_record(p_table text, p_id uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = public, pg_temp AS $$
+  SELECT coalesce(CASE
+    WHEN p_table = 'places' THEN user_reads_place(p_id)
+    WHEN p_table IN ('checks', 'actions', 'check_reports', 'action_reports', 'goals')
+      THEN user_reads_parent(p_table, p_id)
+    WHEN p_table = 'goal_reports' THEN user_reads_parent('goals', (
+      SELECT goal_id FROM goal_reports WHERE goal_report_id = p_id))
+    WHEN p_table = 'subproject_reports' THEN user_reads_subproject((
+      SELECT subproject_id FROM subproject_reports WHERE subproject_report_id = p_id))
+    WHEN p_table = 'observations' THEN (
+      SELECT user_reads_observation_import(observation_import_id)
+        AND (place_id IS NULL OR user_reads_place(place_id))
+      FROM observations WHERE observation_id = p_id)
+    ELSE false END, false)
+$$;
+
 -- the probes the policies call
 REVOKE EXECUTE ON FUNCTION
+  user_reads_validation_record(text, uuid),
   user_can_configure_validation(uuid),
   user_can_validate_place(uuid),
+  user_can_validate_subproject(uuid),
+  user_can_validate_goal(uuid),
   user_can_validate_observation(uuid),
   is_app_admin(),
   jwt_project_user_ids(),
@@ -372,8 +393,11 @@ REVOKE EXECUTE ON FUNCTION
   user_can_manage_place_roles(uuid, uuid)
 FROM PUBLIC, web_anon;
 GRANT EXECUTE ON FUNCTION
+  user_reads_validation_record(text, uuid),
   user_can_configure_validation(uuid),
   user_can_validate_place(uuid),
+  user_can_validate_subproject(uuid),
+  user_can_validate_goal(uuid),
   user_can_validate_observation(uuid),
   is_app_admin(),
   jwt_project_user_ids(),
@@ -582,8 +606,12 @@ BEGIN
         s.table_name, s.read_expr, s.write_expr ||
           -- The write triggers allow only the review fields to change through
           -- this exception. No additional SELECT, INSERT or DELETE scope.
-          CASE WHEN s.table_name IN ('places', 'checks', 'actions')
+          CASE WHEN s.table_name IN ('places', 'checks', 'actions', 'check_reports', 'action_reports')
                THEN ' OR (user_reads_place(place_id) AND user_can_validate_place(place_id))'
+               WHEN s.table_name IN ('goals', 'subproject_reports')
+               THEN ' OR (user_reads_subproject(subproject_id) AND user_can_validate_subproject(subproject_id))'
+               WHEN s.table_name = 'goal_reports'
+               THEN ' OR (user_reads_parent(''goals'', goal_id) AND user_can_validate_goal(goal_id))'
                WHEN s.table_name IN ('projects', 'place_levels') THEN ' OR user_can_configure_validation(project_id)'
                WHEN s.table_name = 'observations' THEN format(' OR (%s AND user_can_validate_observation(observation_import_id))', s.read_expr)
                ELSE '' END);

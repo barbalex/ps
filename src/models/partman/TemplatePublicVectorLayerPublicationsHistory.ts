@@ -27,6 +27,8 @@ export default interface TemplatePublicVectorLayerPublicationsHistory {
   updated_at: Date;
 
   updated_by: string | null;
+
+  validated_only: boolean;
 }
 
 /** Represents the initializer for the table partman.template_public_vector_layer_publications_history */
@@ -58,6 +60,9 @@ export interface TemplatePublicVectorLayerPublicationsHistoryInitializer {
   updated_at: Date;
 
   updated_by?: string | null;
+
+  /** Default value: false */
+  validated_only?: boolean;
 }
 
 /** Represents the mutator for the table partman.template_public_vector_layer_publications_history */
@@ -89,4 +94,6 @@ export interface TemplatePublicVectorLayerPublicationsHistoryMutator {
   updated_at?: Date;
 
   updated_by?: string | null;
+
+  validated_only?: boolean;
 }

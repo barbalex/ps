@@ -11,6 +11,8 @@ import {
   pgliteDbAtom,
   intlAtom,
   store,
+  failedValidationRepliesAtom,
+  acceptedValidationRepliesAtom,
 } from '../store.ts'
 import type { QueuedOperation } from '../store.ts'
 import { executeOperation } from './executeOperation.ts'
@@ -95,6 +97,11 @@ export const observeOperations = () =>
       if (applyOperationsRpcEnabled()) {
         return await processBatch(operations)
       }
+      // Enrollment needs the RPC's no-existing-state guard, even when the
+      // support switch sends ordinary edits one by one.
+      if (operations.at(-1)?.validationEnrollment || operations.at(-1)?.operation === 'validationReply') {
+        return await processBatch(operations.slice(-1))
+      }
       return await processOneByOne(operations)
     }) as unknown as Effect,
     store,
@@ -147,9 +154,46 @@ const processBatch = async (operations: QueuedOperation[]) => {
   for (let index = 0; index < batch.length; index++) {
     const operation = batch[index]!
     const result = results[index]!
+    if (
+      operation.operation === 'validationReply' &&
+      (['permission', 'stale', 'rejected', 'no-row'].includes(result.status) ||
+        (result.status === 'error' && /^(22|23)/.test(result.detail ?? '')))
+    ) {
+      const draft = operation.draft
+      if (draft && !Array.isArray(draft) && typeof draft.body === 'string') {
+        const intl = store.get(intlAtom)
+        const error = result.status === 'stale' ?
+          intl?.formatMessage({
+            id: 'validationReplyStale',
+            defaultMessage: 'Der Datensatz oder die Diskussion wurde geändert. Lies ihn erneut, bevor du deine Antwort einreichst.',
+          }) ?? 'The record or discussion changed. Read it again before sending your reply.'
+          : result.detail ?? result.status
+        store.set(failedValidationRepliesAtom, [
+          ...store.get(failedValidationRepliesAtom),
+          { id: operation.id, table: operation.table, rowId: String(operation.rowId),
+            body: draft.body, resubmit: draft.resubmit === true, error },
+        ])
+        store.set(addNotificationAtom, {
+          intent: 'warning',
+          title: intl?.formatMessage({
+            id: 'validationReplyNotSent',
+            defaultMessage: 'Antwort nicht gesendet',
+          }) ?? 'Reply not sent',
+          body: error,
+        })
+      }
+      finishOperation(operation)
+      continue
+    }
     switch (result.status) {
       case 'applied':
       case 'duplicate':
+        if (operation.operation === 'validationReply') {
+          store.set(acceptedValidationRepliesAtom, (replies) => [
+            ...replies.filter((reply) => reply.id !== operation.id),
+            operation,
+          ])
+        }
         // duplicate: the row is already present on the server, so the
         // operation is effectively done
         finishOperation(operation)

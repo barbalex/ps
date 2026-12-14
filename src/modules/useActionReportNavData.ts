@@ -5,6 +5,7 @@ import { useIntl } from 'react-intl'
 
 import { treeOpenNodesSetAtom, isDesigningAtom } from '../store.ts'
 import { buildNavLabel } from './buildNavLabel.ts'
+import { type ValidationMark, validationMarkSql } from './validationAccess.ts'
 
 type Props = {
   projectId: string
@@ -17,6 +18,7 @@ type Props = {
 type NavData = {
   id: string
   label: string | null
+  validation_mark: ValidationMark
   place_action_report_quantities_count: number
 }
 
@@ -37,6 +39,7 @@ export const useActionReportNavData = ({
       SELECT
         place_action_report_id AS id,
         label,
+        ${validationMarkSql('action_reports')} AS validation_mark,
         place_action_report_quantities_count.count AS place_action_report_quantities_count
       FROM 
         action_reports,
@@ -89,6 +92,7 @@ export const useActionReportNavData = ({
     urlPath,
     ownUrl,
     label,
+    validationMark: nav?.validation_mark ?? null,
     notFound,
     navs:
       placeLevel?.action_report_quantities_in_report === false ?

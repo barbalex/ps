@@ -1,6 +1,6 @@
 # Proposal: validate recorded rows
 
-**Status: core implemented; phase 2 started.** The phase-2 increments so far are the subproject-wide review queue, with filters, permission-aware bulk validation and next-record navigation, and the guard against decisions on stale copies. Projects opt in to reviewing recorded data. New matching rows start **to validate**; a reviewer **validates** them or **returns** them with a comment. Validation is a **marker, not a gate**: it changes neither access nor the ability to save, including offline. See the [user guide](../docs/docsMd/validation_en.md) for what is available now.
+**Status: core, phase 2, the reply-and-resubmit conversation and phase 3 implemented.** The phase-2 increments are the subproject-wide review queue, with filters, permission-aware bulk validation and next-record navigation, the guard against decisions on stale copies, automatic *To validate* nodes for configured tables and views, enrollment of existing records, check and action reports, goals, goal reports and subproject reports. Projects opt in to reviewing recorded data. New matching rows start **to validate**; a reviewer **validates** them or **returns** them with a comment. Validation is a **marker, not a gate**: it changes neither access nor the ability to save, including offline. See the [user guide](../docs/docsMd/validation_en.md) for what is available now.
 
 ## What this could feel like
 
@@ -43,8 +43,8 @@ Validation belongs to **recorded data**: what people enter in the field and in t
 |---|---|---|
 | Places, on each level | yes | `validate_places` on the place level |
 | Checks, actions | yes | `validate_checks`, `validate_actions` on the place level |
-| Check reports, action reports | yes, phase 2 | `validate_check_reports`, `validate_action_reports` on the place level |
-| Goals, goal reports, subproject reports | yes, phase 2 | `validate_goals`, `validate_goal_reports`, `validate_subproject_reports` on the project |
+| Check reports, action reports | yes, phase 2 (implemented; quantities are part of their report) | `validate_check_reports`, `validate_action_reports` on the place level |
+| Goals, goal reports, subproject reports | yes, phase 2 (implemented; independently reviewed) | `validate_goals`, `validate_goal_reports`, `validate_subproject_reports` on the project |
 | Quantities, taxa and files of a row above | **part of that row** | follows the row |
 | Observations | yes | `validate_observations` on the project; review is independent of assessing and assigning an observation |
 | The subproject itself | no | only designers create it |
@@ -98,7 +98,7 @@ At each place level, choose all places, checks or actions, or individual **exist
 ## What the switch does, and does not
 
 - **On.** New rows start `to_validate`; the state is drawn in forms and offered in filters.
-- **Existing rows stay `NULL`**, outside validation, until someone decides otherwise. Phase 2 adds one explicit action, *put the existing rows into validation*, to mark them *validated* (you trust what is there) or *to validate* (you want to look). It is explicit because it writes history for every row.
+- **Existing rows stay `NULL`**, outside validation, until someone decides otherwise. **Implemented:** the configuration dialog offers *Submit for validation* and *Mark as validated* per enabled table/level and for observations, with a count and confirmation. Only matching, locally available records the user may validate are included. A record with a state is never enrolled again, including when it received that state on another device while enrollment waited offline. It is explicit because it writes history for every row.
 - **Off.** New rows get `NULL`, and the columns vanish from forms and filters. States already set **stay**, and still protect themselves: editing a validated row still sends it back. Switching on again shows the truth.
 
 ## Making it visible and efficient
@@ -113,19 +113,27 @@ Phase 1:
 Phase 2:
 
 - **Implemented: one list across places** at the subproject's `validation` route, reachable from its header and, while work is open, its tree. Places, checks, actions and observations share one list, using `ps_validation.records` so overlapping scopes produce one entry. Filters cover pending/returned, table and label/place text. Labels show the place path and configured view or place-level name. Bulk validation rechecks scope and the user's permission per row; filtered-out rows stay untouched. Form links preserve the queue's filters and offer *next to validate* and *back to validation queue*. The next cursor uses table and row ID, remaining stable when the current record leaves the queue after a decision. Writers can filter the visible returned records; there is no claim that `updated_by` identifies an assignee.
-- **State icons in lists** were included in the core. Still ahead: a *To validate* table view offered with one click. A designer can already make one by filtering on the state; its count then shows under each place.
+- **State icons in lists** were included in the core.
+- **Implemented: automatic *To validate* nodes** for every enabled table or view, including places at both levels. They use the scope's current name and filter, include returned rows, and share the scoped queue's bulk review and next/back navigation. The owner chose automatic nodes instead of separate visibility switches on 13 December 2026. The view form's filter editor also offers the validation state. A view filtering on the state is not offered as a validation scope: a new row has no state when its scope is decided.
 
 ## Readers and outputs
 
 **First version: a marker, not a gate.** Rows to validate are visible to everyone who can read the table today, and they sync as today. The alternative, hiding unvalidated rows from readers, would put the state into the sync shapes' `where`: every decision would move a row in or out of each reader's data. That is the most delicate part of the app to change, and it is not needed for a lead to look at what came in.
 
-What *accepting recorded data into the dataset* means for **outputs** is a separate step, phase 3: **validated only** for exports, OGC collections, charts and reports. The state is a column, so a designer can already filter on it in an export or a view. At Info Flora the validators have the last word on whether a record is used, and unvalidated records can be left out of maps, exports and analyses; the same idea fits here, as an output filter, not an access barrier.
+**Implemented: *validated only* outputs.** Exports, OGC collections, charts and reports show every record by default. Each can leave out records still *to validate* or *returned*, as an output filter rather than an access barrier; records outside validation count as validated. The owner first declined this phase, then decided on 13 December 2026 to build it as follows:
+
+- **Exports:** a checkbox per run. The export's SQL reads every validatable table it names already filtered, so a join to a pending parent also leaves out the parent's validated children: the SQL is free, and a table that only qualifies others cannot be told apart.
+- **Charts:** a saved `validated_only` column on the chart.
+- **Reports:** a root setting of the report design (Puck), for its tables, lists and charts. A project report applies it to the subproject reports it contains; a chart or subproject report design with its own setting on keeps applying it.
+- **OGC:** a `validated_only` column on the publication, for places, checks and actions.
+
+Each record counts by its own state. A place that only qualifies other records still qualifies them; it is left out only where places are counted. Quantities, taxa and files follow their check or action. The options appear only in projects that validate something, and stay visible while turned on. No output excludes automatically.
 
 ## Sync, history and rollout
 
 - **Columns.** Four per table above and the switches, added to the live table, the history table and the partman template, as [`08_rowOrder.sql`](../backend/db/init/08_rowOrder.sql) did. A from-scratch build takes them from `04_createTables.sql`.
 - **Shapes.** Tables whose [shape](../backend/auth/shapeDefinitions.mjs) lists its columns (checks, actions, place levels and the report tables) get the new ones in the same change. `tests/shapeScopeIntegrity.test.ts` fails by name if one is missing.
-- **Order of release: backend first, then the frontend.** The server accepts a narrower column list than it defines, so older browsers and companions keep syncing. A new browser asking for columns an old server lacks gets a 403. Each client downloads a changed table once.
+- **Order of release: backend first, then the frontend and companion.** A narrower column list remains accepted, but shapes with no column list (`projects`, `places`, `observations`, `goal_reports`) deliver new columns to old clients too. Those clients need updating before they can apply those messages. Coordinate migrations and client releases; a new browser asking for columns an old server lacks gets a 403. Each client downloads a changed table once.
 - **Companion.** Nothing to change in phase 1. A geometry edit of a validated row in a GIS sends it back, like any other edit.
 - **History.** Decisions and state changes show in the time machine. Restoring an old version never restores a state: the columns go on `excludedRestoreFields`, and the restore counts as an edit.
 - **Production.** Migrated by hand, with the owner's separate go-ahead, as with the role and map-template changes.
@@ -147,12 +155,12 @@ What *accepting recorded data into the dataset* means for **outputs** is a separ
 ## Phases
 
 1. **Core, on places, checks and actions.** Switches with server enforcement; columns, migration and shapes; the triggers (default, transitions, edit and part resets); the form block and filter; the tree count; *Validate all shown*; documents, translations, tests.
-2. **Working efficiently.** The list across places and *next to validate* are implemented. The stale-decision guard is implemented. Still ahead: the *To validate* view, *put the existing rows into validation*; then the report tables, goals and goal reports. Open-state icons in ordinary lists were included in the core.
-3. **Downstream ideas, not part of this implementation.** Explicit *validated only* output options for exports, OGC, charts and reports. No automatic exclusion or four-eyes requirement.
+2. **Working efficiently.** The list across places and *next to validate* are implemented. The stale-decision guard, the *To validate* view, explicit enrollment of existing records, check and action reports, goals, goal reports and subproject reports are implemented. Open-state icons in ordinary lists were included in the core. The conversation extension below is implemented.
+3. **Implemented.** Explicit *validated only* output options for exports, OGC, charts and reports (see *Readers and outputs*). There is no automatic exclusion and no four-eyes requirement.
 
 Not proposed: **notifications** (the count and the filter are the signal) and **locking** (writers can still edit and delete a validated row; an edit sends it back and a deletion shows in the history. A lock would block offline edits for little gain).
 
-**Additional phase-2 proposal, not implemented:** a conversation for returned records, with one separate, append-only record per message rather than a JSON array on the data row. A writer could explain why the data is correct with *Reply and resubmit*, storing the reply and transition atomically; *Reply* alone would leave the state unchanged. Messages would follow the underlying record's read scope, retain their authors and timestamps, and remain after validation. Permissions, offline concurrent replies, migration of existing comments and stale decisions need their own implementation and tests.
+**Additional phase-2 extension, implemented:** a conversation stored as a JSONB array on each reviewed record, not in a separate table or as a client-replaced array. Writers and validators can use *Reply* without changing the state, or *Reply and resubmit* on returned records, storing the reply and transition atomically. The server locks the parent and appends each message, so concurrent replies do not overwrite one another; stable message IDs make retries idempotent. The discussion follows the record's existing read and sync scope, is retained in history, and is not overwritten by restoring an older version. Existing comments are migrated from the record, available history and the prototype message table. A stale resubmission changes neither the state nor the thread and retains the unsent reply for editing. A new reply by someone else also invalidates an older offline decision.
 
 A pilot first: one project, checks only, one place level, one validator, a few weeks of real recording. Count how many rows come back and why, and how long a validator needs per row. If it works for checks, switch on actions and places.
 

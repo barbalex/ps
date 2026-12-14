@@ -6,6 +6,7 @@ import { inferPkColumn } from './inferPkColumn.ts'
 // reverts an optimistic operation (change in PGlite) after writing to the server fails
 export const revertOperation = async (o: QueuedOperation) => {
   if (!o) return
+  if (o.operation === 'validationReply') return
 
   // draft is only an array for *Many operations, which never reach the revert
   // paths below; both branches work with the object shape (see revertOperationInPlace)

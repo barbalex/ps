@@ -53,7 +53,14 @@ Map templates (map_preferences.*) are server-only and not in the export. Minor.
 
 ---
 
----
+normal ordering of dates: down, thus newest above? Would be helpful once only 'last x' are shown
+I guess we should have the ability to design ordering.
+
+Places where this is relevant:
+
+- goals
+- observations (to assess, not to assign, assigned)
+- action reports
 
 ---
 
@@ -61,9 +68,13 @@ Map templates (map_preferences.*) are server-only and not in the export. Minor.
 
 ---
 
-DOING:
+---
 
-**Validation**: continue with phase 2
+---
+
+---
+
+---
 
 ---
 

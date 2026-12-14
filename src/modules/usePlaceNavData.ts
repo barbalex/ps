@@ -12,6 +12,9 @@ import { buildNavLabel } from './buildNavLabel.ts'
 import { filterStringFromFilter } from './filterStringFromFilter.ts'
 import { getPlaceFallbackNames } from './placeNameFallback.ts'
 import { filesScopeWhere } from './filesScopeWhere.ts'
+import { useValidationScopeNavs } from './useValidationScopeNavs.ts'
+import { withValidationScopeNavs } from './validationScopes.ts'
+import { isLegacyToValidateView } from './toValidateView.ts'
 import {
   type ValidationMark,
   placeValidationCountsSql,
@@ -44,6 +47,10 @@ type NavData = {
   checks_returned_count: number
   actions_to_validate_count: number
   actions_returned_count: number
+  check_reports_to_validate_count: number
+  check_reports_returned_count: number
+  action_reports_to_validate_count: number
+  action_reports_returned_count: number
   validation_mark: ValidationMark
   observations_count: number
   place_roles_count: number
@@ -60,6 +67,10 @@ export const usePlaceNavData = ({
   const [openNodesSet] = useAtom(treeOpenNodesSetAtom)
   const [language] = useAtom(languageAtom)
   const { formatMessage } = useIntl()
+  const validationScopes = useValidationScopeNavs(
+    subprojectId,
+    placeId2 ?? placeId,
+  )
 
   const area = useProjectAreaFilter(projectId)
   const [placesFilter] = useUrlFilter('places2')
@@ -115,6 +126,8 @@ export const usePlaceNavData = ({
         actions_count_filtered AS (SELECT count(*) FROM actions WHERE place_id = '${placeId2 ?? placeId}' ${actionsIsFiltered ? ` AND ${actionsFilterString}` : ''}),
         checks_validation_counts AS (${placeValidationCountsSql('checks', placeId2 ?? placeId)}),
         actions_validation_counts AS (${placeValidationCountsSql('actions', placeId2 ?? placeId)}),
+        check_reports_validation_counts AS (${placeValidationCountsSql('check_reports', placeId2 ?? placeId)}),
+        action_reports_validation_counts AS (${placeValidationCountsSql('action_reports', placeId2 ?? placeId)}),
         check_reports_count_unfiltered AS (SELECT count(*) FROM check_reports WHERE place_id = '${placeId2 ?? placeId}'),
         check_reports_count_filtered AS (SELECT count(*) FROM check_reports WHERE place_id = '${placeId2 ?? placeId}' ${checkReportsIsFiltered ? ` AND ${checkReportsFilterString}` : ''}),
         action_reports_count_unfiltered AS (SELECT count(*) FROM action_reports WHERE place_id = '${placeId2 ?? placeId}'),
@@ -138,6 +151,10 @@ export const usePlaceNavData = ({
         checks_validation_counts.returned AS checks_returned_count,
         actions_validation_counts.to_validate AS actions_to_validate_count,
         actions_validation_counts.returned AS actions_returned_count,
+        check_reports_validation_counts.to_validate AS check_reports_to_validate_count,
+        check_reports_validation_counts.returned AS check_reports_returned_count,
+        action_reports_validation_counts.to_validate AS action_reports_to_validate_count,
+        action_reports_validation_counts.returned AS action_reports_returned_count,
         check_reports_count_unfiltered.count AS check_reports_count_unfiltered,
         check_reports_count_filtered.count AS check_reports_count_filtered,
         action_reports_count_unfiltered.count AS action_reports_count_unfiltered,
@@ -159,6 +176,8 @@ export const usePlaceNavData = ({
         actions_count_filtered,
         checks_validation_counts,
         actions_validation_counts,
+        check_reports_validation_counts,
+        action_reports_validation_counts,
         check_reports_count_unfiltered,
         check_reports_count_filtered,
         action_reports_count_unfiltered,
@@ -218,7 +237,9 @@ export const usePlaceNavData = ({
     boolean | null
   >
   const enabledTableViews = tableViews.filter(
-    (view) => tableViewsMap[view.table_view_id] === true,
+    (view) =>
+      tableViewsMap[view.table_view_id] === true &&
+      !isLegacyToValidateView(view),
   )
   const enabledTableViewsWithCounts = enabledTableViews.filter(
     (view) => view.table_name === 'checks' || view.table_name === 'actions',
@@ -425,10 +446,14 @@ export const usePlaceNavData = ({
               countFiltered: nav?.check_reports_count_filtered ?? 0,
               countUnfiltered: nav?.check_reports_count_unfiltered ?? 0,
               namePlural: formatMessage({
-                id: 'CiJ0SG',
+                id: 'bCSxTz',
                 defaultMessage: 'Kontroll-Berichte',
               }),
             }),
+            validation_counts: {
+              toValidate: nav?.check_reports_to_validate_count ?? 0,
+              returned: nav?.check_reports_returned_count ?? 0,
+            },
           },
         ]
       : []),
@@ -446,6 +471,10 @@ export const usePlaceNavData = ({
                 defaultMessage: 'Massnahmen-Berichte',
               }),
             }),
+            validation_counts: {
+              toValidate: nav?.action_reports_to_validate_count ?? 0,
+              returned: nav?.action_reports_returned_count ?? 0,
+            },
           },
         ]
       : []),
@@ -499,5 +528,11 @@ export const usePlaceNavData = ({
     ],
   }
 
-  return { navData, loading }
+  return {
+    navData: {
+      ...navData,
+      navs: withValidationScopeNavs(navData.navs, validationScopes.navs),
+    },
+    loading,
+  }
 }

@@ -1,6 +1,6 @@
 # Exports
 
-_Last updated: 27 November 2026_
+_Last updated: 13 December 2026_
 
 ---
 
@@ -20,6 +20,8 @@ Users with the role "Owner" or "Designer" can choose which of the prepared expor
 Exports are available at the project and sub-project level (species/biotope).
 
 Want to filter the export? You can set any filter on the base table in the filter form and then apply it when running the export.
+
+In a project that validates records, you can also tick **Validated records only**: that run leaves out records still to validate or returned (see [Validation](/docs/validation)).
 
 ## Open a project in QGIS
 

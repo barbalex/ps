@@ -3,7 +3,11 @@ import {
   configureValidationSql,
   validatePlaceSql,
   validateObservationSql,
+  validationKeys,
   validationSettings,
+  projectValidationSettings,
+  validateSubprojectSql,
+  validateGoalSql,
 } from './validationAccess.ts'
 
 type RowData = Record<string, unknown>
@@ -244,13 +248,30 @@ export async function checkWritePermission(
   operation?: string,
   draft?: RowData,
 ): Promise<{ allowed: boolean; userRole?: string }> {
+  if (operation === 'validationReply') {
+    if (!Object.hasOwn(validationKeys, table)) return { allowed: false }
+    const writer =
+      table === 'observations' ?
+        await db.query<{ allowed: boolean }>(
+          `SELECT user_can_write_subproject(
+             (SELECT subproject_id FROM observation_imports WHERE observation_import_id=$1), $2)
+           AND ($3::uuid IS NULL OR user_can_write_place($3, $2)) AS allowed`,
+          [row.observation_import_id, userId, row.place_id ?? null],
+        ).then(({ rows }) => ({ allowed: rows[0]?.allowed === true }))
+      : await checkWritePermission(db, userId, table, row, 'update')
+    if (writer.allowed || draft?.resubmit === true) return writer
+    return checkWritePermission(db, userId, table, row, 'update', {
+      validation_state: 'returned',
+      validation_comment: null,
+    })
+  }
   if (SKIP_TABLES.has(table)) return { allowed: true }
 
   if (operation === 'update' && draft) {
     const keys = Object.keys(draft)
     const settingsKeys: readonly string[] =
       table === 'place_levels' ? validationSettings
-      : table === 'projects' ? ['validate_observations']
+      : table === 'projects' ? projectValidationSettings
       : []
     if (settingsKeys.some((key) => key in draft)) {
       const { rows } = await db.query<{ allowed: boolean }>(
@@ -262,13 +283,24 @@ export async function checkWritePermission(
       }
     }
     if (
-      ['places', 'checks', 'actions', 'observations'].includes(table) &&
+      Object.hasOwn(validationKeys, table) &&
       'validation_state' in draft &&
       keys.every((k) => k === 'validation_state' || k === 'validation_comment')
     ) {
       const { rows } = await db.query<{ allowed: boolean }>(
-        table === 'observations' ? validateObservationSql : validatePlaceSql,
-        [table === 'observations' ? row.observation_id : row.place_id, userId],
+        table === 'observations' ? validateObservationSql
+        : table === 'goal_reports' ? validateGoalSql
+        : table === 'goals' || table === 'subproject_reports' ?
+          validateSubprojectSql
+        : validatePlaceSql,
+        [
+          table === 'observations' ? row.observation_id
+          : table === 'goal_reports' ? row.goal_id
+          : table === 'goals' || table === 'subproject_reports' ?
+            row.subproject_id
+          : row.place_id,
+          userId,
+        ],
       )
       // Writers can also resubmit a returned row under their ordinary role.
       if (

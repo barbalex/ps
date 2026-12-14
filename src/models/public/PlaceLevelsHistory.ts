@@ -103,6 +103,10 @@ export default interface PlaceLevelsHistory {
   validate_checks: boolean;
 
   validate_actions: boolean;
+
+  validate_check_reports: boolean;
+
+  validate_action_reports: boolean;
 }
 
 /**
@@ -245,6 +249,12 @@ export interface PlaceLevelsHistoryInitializer {
 
   /** Default value: false */
   validate_actions?: boolean;
+
+  /** Default value: false */
+  validate_check_reports?: boolean;
+
+  /** Default value: false */
+  validate_action_reports?: boolean;
 }
 
 /**
@@ -352,4 +362,8 @@ export interface PlaceLevelsHistoryMutator {
   validate_checks?: boolean;
 
   validate_actions?: boolean;
+
+  validate_check_reports?: boolean;
+
+  validate_action_reports?: boolean;
 }

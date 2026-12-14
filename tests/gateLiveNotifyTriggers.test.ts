@@ -1,7 +1,10 @@
 import { PGlite } from '@electric-sql/pglite'
 import { expect, it, vi } from 'vitest'
 
-import { gateLiveNotifyTriggers } from '../src/modules/gateLiveNotifyTriggers.ts'
+import {
+  gateLiveNotifyTriggers,
+  notifyLiveTables,
+} from '../src/modules/gateLiveNotifyTriggers.ts'
 
 it('gates new or changed notify functions without rewriting an unchanged one', async () => {
   const db = await PGlite.create()
@@ -47,6 +50,35 @@ it('gates new or changed notify functions without rewriting an unchanged one', a
     await gateLiveNotifyTriggers(db)
     await db.exec('INSERT INTO sample VALUES (4)')
     await vi.waitFor(() => expect(onNotify).toHaveBeenCalledTimes(3))
+  } finally {
+    await db.close()
+  }
+})
+
+it('notifies just the changed table on commit, never on rollback', async () => {
+  const db = await PGlite.create()
+  try {
+    await db.exec('CREATE TABLE checks (id int); CREATE TABLE actions (id int)')
+    const { rows } = await db.query<{ table_name: string; channel: string }>(`
+      SELECT relname AS table_name,
+        'table_change__' || relnamespace::text || '__' || oid::text AS channel
+      FROM pg_class WHERE oid IN ('checks'::regclass, 'actions'::regclass)
+    `)
+    const checks = vi.fn(), actions = vi.fn()
+    for (const row of rows) {
+      await db.listen(row.channel, row.table_name === 'checks' ? checks : actions)
+    }
+    await db.transaction(async (tx) => {
+      await notifyLiveTables(tx, ['checks', 'checks'])
+      expect(checks).not.toHaveBeenCalled()
+    })
+    await vi.waitFor(() => expect(checks).toHaveBeenCalledTimes(1))
+    await db.transaction(async (tx) => {
+      await notifyLiveTables(tx, ['checks', 'actions'])
+      await tx.rollback()
+    })
+    expect(checks).toHaveBeenCalledTimes(1)
+    expect(actions).not.toHaveBeenCalled()
   } finally {
     await db.close()
   }
