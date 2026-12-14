@@ -17,7 +17,8 @@ import { Dismiss16Regular } from '@fluentui/react-icons'
 import { MdMenuBook } from 'react-icons/md'
 import { useProjectExportsRunNavData } from '../modules/useProjectExportsRunNavData.ts'
 import { filterStringFromFilter } from '../modules/filterStringFromFilter.ts'
-import { exportSql, namesValidatedRecords } from '../modules/validatedOnly.ts'
+import { namesValidatedRecords, queryExport } from '../modules/validatedOnly.ts'
+import { useNotifyExportError } from '../modules/useNotifyExportError.ts'
 import { useProjectValidates } from '../modules/useProjectValidates.ts'
 import styles from './projectExportsRun.module.css'
 
@@ -104,16 +105,15 @@ async function runAndDownload({
   const XLSX = await import('@e965/xlsx')
 
   // tables are shadowed by filtered CTEs: the export's SQL reads only the
-  // rows of the current app filter and, if asked, validated records
-  const effectiveSql = exportSql({
+  // rows of the current app filter and, if asked, validated records — and
+  // is refused where it reads a narrowed table around them
+  const rows = await queryExport(db, {
     sql,
+    params,
     baseTable,
     filterString,
     validatedOnly,
   })
-
-  const result = await db.query(effectiveSql, params)
-  const rows = result.rows as Record<string, unknown>[]
 
   if (rows.length === 0) return
 
@@ -149,6 +149,7 @@ export const ProjectExportsRun = (_: { from: string }) => {
   const [labelFilter, setLabelFilter] = useStringSearchParam('projectExportsRunLabel')
   const setFilteredCount = useSetAtom(projectExportsRunFilteredCountAtom)
   const db = usePGlite()
+  const notifyExportError = useNotifyExportError()
 
   const currentYear = new Date().getFullYear().toString()
   const [year, setYear] = useState(currentYear)
@@ -255,7 +256,7 @@ export const ProjectExportsRun = (_: { from: string }) => {
         validatedOnly: validatedOnly[e.exports_id] ?? false,
       })
     } catch (error) {
-      console.error('Error running export:', error)
+      notifyExportError(error)
     }
   }
 

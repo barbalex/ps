@@ -23,6 +23,8 @@ Vuoi filtrare l'esportazione? Puoi impostare qualsiasi filtro sulla tabella di b
 
 In un progetto che valida dati, puoi anche selezionare **Solo dati validati**: quell'esecuzione tralascia i dati ancora da validare o restituiti (vedi [Validazione](/docs/validation)).
 
+Se scrivi un SQL di esportazione tuo, indica le tabelle senza schema (`checks`, non `public.checks`) e non tramite una vista. Solo così il filtro e **Solo dati validati** hanno effetto. Altrimenti l’esportazione non viene eseguita e un messaggio indica le tabelle.
+
 ## Aprire un progetto in QGIS
 
 Per creare una mappa, apri il progetto e scegli **Esporta progetto → GeoPackage (.gpkg)** nell’intestazione. Trascina il file scaricato in QGIS e seleziona i layer desiderati. Un GeoPackage è un database SQLite che indica a QGIS le colonne geometriche e il loro sistema di coordinate. Non serve un’esportazione SpatiaLite separata.

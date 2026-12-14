@@ -23,6 +23,8 @@ Want to filter the export? You can set any filter on the base table in the filte
 
 In a project that validates records, you can also tick **Validated records only**: that run leaves out records still to validate or returned (see [Validation](/docs/validation)).
 
+If you write your own export SQL, name the tables without a schema (`checks`, not `public.checks`) and not through a view. Only then can the filter and **Validated records only** apply. Otherwise the export does not run, and a message names the tables.
+
 ## Open a project in QGIS
 
 For a map, open the project and choose **Export project → GeoPackage (.gpkg)** in its header. Drag the downloaded file into QGIS and select the layers you want. GeoPackage is a SQLite database that tells QGIS which columns contain geometry and which coordinate system they use. No separate SpatiaLite export is needed.

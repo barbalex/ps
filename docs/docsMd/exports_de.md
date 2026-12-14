@@ -23,6 +23,8 @@ Willst du den Export filtern? Du kannst auf der Basis-Tabelle im Filter-Formular
 
 In einem Projekt, das Datensätze validiert, kannst du ausserdem **Nur validierte Datensätze** wählen: Dieser Lauf lässt Datensätze weg, die noch zu validieren oder zurückgegeben sind (siehe [Validierung](/docs/validation)).
 
+Schreibst du eigenes Export-SQL, nenne die Tabellen ohne Schema (`checks`, nicht `public.checks`) und nicht über eine View. Nur so greifen der Filter und **Nur validierte Datensätze**. Sonst wird der Export nicht ausgeführt, und eine Meldung nennt die Tabellen.
+
 ## Ein Projekt in QGIS öffnen
 
 Für eine Karte öffnest du das Projekt und wählst in der Kopfzeile **Projekt exportieren → GeoPackage (.gpkg)**. Ziehe die heruntergeladene Datei in QGIS und wähle die gewünschten Layer. Ein GeoPackage ist eine SQLite-Datenbank, in der QGIS die Geometriespalten und ihr Koordinatensystem erkennt. Ein separater SpatiaLite-Export ist nicht nötig.

@@ -3,7 +3,11 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import type { PGlite } from '@electric-sql/pglite'
 
 import { createTestDb, type TestFixture } from './helpers/createTestDb.ts'
-import { exportSql } from '../src/modules/validatedOnly.ts'
+import {
+  ExportBypassError,
+  exportSql,
+  queryExport,
+} from '../src/modules/validatedOnly.ts'
 
 describe('validated records only in exports', () => {
   let db: PGlite
@@ -110,5 +114,71 @@ describe('validated records only in exports', () => {
     expect(rows.map((row) => row.check_id)).toEqual(
       [checks.validated, checks.outside].sort().reverse(),
     )
+  })
+
+  describe('reading a narrowed table around the narrowing', () => {
+    const refusal = (sql: string, options = {}) =>
+      queryExport(db, { sql, validatedOnly: true, ...options }).then(
+        () => null,
+        (error: unknown) => error,
+      )
+
+    it('refuses a qualified name, a view and a subquery', async () => {
+      await db.exec('CREATE VIEW checks_view AS SELECT * FROM checks')
+      for (const sql of [
+        'SELECT check_id FROM public.checks',
+        'SELECT check_id FROM checks_view',
+        `SELECT c.check_id FROM checks c
+         WHERE (SELECT count(*) FROM "public"."places") > 0`,
+      ]) {
+        const error = await refusal(sql)
+        expect(error, sql).toBeInstanceOf(ExportBypassError)
+      }
+      expect(
+        ((await refusal('SELECT * FROM public.places')) as ExportBypassError)
+          .tables,
+      ).toEqual(['places'])
+    })
+
+    it('refuses the base table read around the app’s filter', async () => {
+      const options = {
+        validatedOnly: false,
+        baseTable: 'places',
+        filterString: 'level = 1',
+      }
+      expect(
+        await refusal('SELECT place_id FROM public.places', options),
+      ).toBeInstanceOf(ExportBypassError)
+      expect(
+        await queryExport(db, {
+          sql: 'SELECT check_id FROM public.checks',
+          ...options,
+        }),
+      ).toHaveLength(4)
+    })
+
+    it('runs names the narrowing reaches, own CTEs and parameters', async () => {
+      const rows = await queryExport(db, {
+        sql: `SELECT c.check_id FROM checks c
+              JOIN check_quantities USING (check_id)
+              LEFT JOIN files f USING (check_id)
+              WHERE c.check_id <> $1`,
+        params: [checks.outside],
+        validatedOnly: true,
+      })
+      expect(rows).toEqual([{ check_id: checks.validated }])
+      expect(
+        await queryExport(db, {
+          sql: 'WITH checks AS (SELECT 1 AS one) SELECT one FROM checks',
+          validatedOnly: true,
+        }),
+      ).toEqual([{ one: 1 }])
+    })
+
+    it('checks nothing without options', async () => {
+      expect(
+        await queryExport(db, { sql: 'SELECT check_id FROM public.checks' }),
+      ).toHaveLength(4)
+    })
   })
 })
