@@ -776,6 +776,21 @@ apply keeps no offset, so nothing is lost: 0.1.7 resumes. What was read:
 - Not run: the shell's check (`npm run test:desktop`), for the shell is
   unchanged since 0.1.6.
 
+The ninth is `companion-v0.1.8`, of 14 December 2026: the report and goal
+validation columns, JSONB discussions and validated-only output settings,
+with the matching sync shapes. Existing databases also drop the obsolete
+project-level assignment keys and regenerate the stale-unique guard, so
+two subprojects' assignments of the same project QC or export both survive
+sync. Update with the backend: the no-column-list shapes carry the new
+columns to older companions too.
+
+Before release, a persistent scratch database created by `0.1.7` was opened
+by the new `setupSchema`: the existing project stayed, the new columns were
+present and both obsolete keys were gone. The companion's 539 unit tests,
+type checks and shell build passed; the app's 1,498 tests and three
+offline-sync/changed-shape browser tests passed. The shell itself is
+unchanged; its desktop suite was not run.
+
 **Not signed.** Windows shows SmartScreen's "unrecognized app" (More info →
 Run anyway); macOS Gatekeeper refuses at first — System Settings → Privacy &
 Security → Open Anyway is the way — and may ask for the keychain's password
