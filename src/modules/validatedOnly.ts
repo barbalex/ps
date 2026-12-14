@@ -7,6 +7,7 @@
  * validate counts. Parts without a state of their own — quantities, taxa,
  * files — follow the record they belong to.
  */
+import type { PGliteInterface } from '@electric-sql/pglite'
 
 /** the tables whose rows carry a validation state */
 export const VALIDATABLE_TABLES = [
@@ -66,8 +67,13 @@ export const designValidatedOnly = (design: unknown): boolean =>
   (design as { root?: { props?: { validatedOnly?: unknown } } } | null)?.root
     ?.props?.validatedOnly === true
 
+// the aliases the app's own reads of a narrowed table carry: an export's
+// plan may read such a table under them only (bypassedTables)
+const SHADOWED_ALIAS = 'ps_shadowed'
+const PENDING_RECORD_ALIAS = 'ps_pending_record'
+
 const recordNotPending = (record: string, column: string, alias: string) =>
-  `NOT EXISTS (SELECT 1 FROM public.${record} AS pending_record WHERE pending_record.${column} = ${alias}.${column} AND pending_record.validation_state IN ('to_validate', 'returned'))`
+  `NOT EXISTS (SELECT 1 FROM public.${record} AS ${PENDING_RECORD_ALIAS} WHERE ${PENDING_RECORD_ALIAS}.${column} = ${alias}.${column} AND ${PENDING_RECORD_ALIAS}.validation_state IN ('to_validate', 'returned'))`
 
 /**
  * SQL keeping a row of the table when validated records only are asked for,
@@ -129,13 +135,21 @@ const startsWithWith = (sql: string) =>
 const withoutTrailingSemicolon = (sql: string) =>
   sql.replace(/;(?:\s|--[^\n]*(?:\n|$))*$/, '')
 
+type ExportOptions = {
+  sql: string
+  baseTable?: string | null
+  filterString?: string | null
+  validatedOnly?: boolean
+}
+
 /**
  * The SQL an export runs: tables are shadowed by CTEs of the same name, so
  * that the export's own SQL reads filtered rows without knowing it.
  * - filterString narrows the base table to the app's current filter
  * - validatedOnly leaves out pending records (and the parts that follow them)
  *   of every validatable table the SQL names
- * Only unqualified table names are shadowed: `public.places` reads all rows.
+ * Only unqualified table names are shadowed: `public.places` reads all rows,
+ * and so does a view. queryExport refuses such an export rather than run it.
  * SQL that starts with its own WITH is wrapped as a subquery, so that its
  * CTEs may use any name.
  */
@@ -144,12 +158,7 @@ export const exportSql = ({
   baseTable,
   filterString,
   validatedOnly,
-}: {
-  sql: string
-  baseTable?: string | null
-  filterString?: string | null
-  validatedOnly?: boolean
-}): string => {
+}: ExportOptions): string => {
   const conditions = new Map<string, string[]>()
   const add = (table: string, condition: string) =>
     conditions.set(table, [...(conditions.get(table) ?? []), condition])
@@ -158,7 +167,7 @@ export const exportSql = ({
   if (validatedOnly) {
     for (const table of SHADOWED_TABLES) {
       if (!new RegExp(`\\b${table}\\b`, 'i').test(sql)) continue
-      const condition = keepCondition(table, 'shadowed')
+      const condition = keepCondition(table, SHADOWED_ALIAS)
       if (condition) add(table, condition)
     }
   }
@@ -167,7 +176,7 @@ export const exportSql = ({
   const ctes = [...conditions]
     .map(
       ([table, tableConditions]) =>
-        `"${table}" AS (\n  SELECT * FROM public."${table}" AS shadowed\n  WHERE ${tableConditions.join('\n    AND ')}\n)`,
+        `"${table}" AS (\n  SELECT * FROM public."${table}" AS ${SHADOWED_ALIAS}\n  WHERE ${tableConditions.join('\n    AND ')}\n)`,
     )
     .join(',\n')
 
@@ -175,4 +184,89 @@ export const exportSql = ({
     return `WITH ${ctes}\nSELECT * FROM (\n${withoutTrailingSemicolon(sql)}\n) AS export_rows`
   }
   return `WITH ${ctes}\n${sql}`
+}
+
+/** the tables an export's options narrow, whether its SQL names them or not */
+const narrowedTables = ({
+  baseTable,
+  filterString,
+  validatedOnly,
+}: ExportOptions) => {
+  const tables = new Set<string>()
+  if (filterString && baseTable) tables.add(baseTable)
+  if (validatedOnly) SHADOWED_TABLES.forEach((table) => tables.add(table))
+  return tables
+}
+
+const OWN_ALIAS = new RegExp(
+  `^(?:${SHADOWED_ALIAS}|${PENDING_RECORD_ALIAS})(?:_\\d+)?$`,
+)
+
+/**
+ * The narrowed tables a query plan (EXPLAIN (FORMAT JSON)) reads other than
+ * through the shadowing CTEs and the lookups of a part's record: by a
+ * qualified name, through a view or an inlined SQL function. The planner
+ * numbers repeated aliases (`ps_shadowed_1`). A table read inside a function
+ * the planner does not inline is not in the plan.
+ */
+export const bypassedTables = (
+  plan: unknown,
+  tables: Iterable<string>,
+): string[] => {
+  const narrowed = new Set(tables)
+  const found = new Set<string>()
+  const visit = (node: unknown) => {
+    if (Array.isArray(node)) return node.forEach(visit)
+    if (!node || typeof node !== 'object') return
+    const { 'Relation Name': relation, Alias: alias } = node as Record<
+      string,
+      unknown
+    >
+    if (
+      typeof relation === 'string' &&
+      narrowed.has(relation) &&
+      !OWN_ALIAS.test(String(alias ?? ''))
+    ) {
+      found.add(relation)
+    }
+    Object.values(node).forEach(visit)
+  }
+  visit(typeof plan === 'string' ? JSON.parse(plan) : plan)
+  return [...found].sort()
+}
+
+/** an export read a narrowed table around the narrowing: it is not run */
+export class ExportBypassError extends Error {
+  tables: string[]
+  constructor(tables: string[]) {
+    super(`The export reads ${tables.join(', ')} around its narrowing`)
+    this.name = 'ExportBypassError'
+    this.tables = tables
+  }
+}
+
+type Queryable = Pick<PGliteInterface, 'query'>
+
+/**
+ * Runs an export (exportSql) and returns its rows. When its options narrow
+ * anything, its plan is read first: an export that reads a narrowed table
+ * around the narrowing would deliver the rows the options leave out, and
+ * throws ExportBypassError instead of running.
+ */
+export const queryExport = async (
+  db: Queryable,
+  { params = [], ...options }: ExportOptions & { params?: unknown[] },
+): Promise<Record<string, unknown>[]> => {
+  const sql = exportSql(options)
+  const tables = narrowedTables(options)
+  if (tables.size) {
+    const explained = await db.query<Record<string, unknown>>(
+      `EXPLAIN (FORMAT JSON) ${sql}`,
+      params,
+    )
+    const plans = explained.rows.map((row) => Object.values(row)[0])
+    const bypassed = bypassedTables(plans, tables)
+    if (bypassed.length) throw new ExportBypassError(bypassed)
+  }
+  return (await db.query<Record<string, unknown>>(sql, params)).rows
 }
