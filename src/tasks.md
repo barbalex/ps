@@ -41,7 +41,7 @@
 
 ---
 
-downloading all own data: files are not. their links go to uploadcare. how to deal with this?
+downloading all own data: files are not. their links go to uploadcare. how to deal with this when user deletes account?
 
 ---
 
