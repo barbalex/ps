@@ -664,6 +664,7 @@ export const SqlInitializer = () => {
           syncParkOrphanedRowsSql,
           triggersUpdatedAtSql,
           searchTextSql,
+          validationUnsyncedVersionsSql,
           immutableDateSql,
           createTablesSql,
           numericFieldSettingsSql,
@@ -694,6 +695,9 @@ export const SqlInitializer = () => {
           import(`../sql/syncParkOrphanedRows.sql?raw`).then((m) => m.default),
           import(`../sql/triggersUpdatedAt.sql?raw`).then((m) => m.default),
           import(`../sql/searchText.sql?raw`).then((m) => m.default),
+          import(`../sql/validationUnsyncedVersions.sql?raw`).then(
+            (m) => m.default,
+          ),
           import(`../sql/immutableDate.sql?raw`).then((m) => m.default),
           import(`../sql/createTables.sql?raw`).then((m) => m.default),
           import(`../sql/numericFieldSettings.sql?raw`).then((m) => m.default),
@@ -726,6 +730,7 @@ export const SqlInitializer = () => {
             syncParkOrphanedRowsSql,
             triggersUpdatedAtSql,
             searchTextSql,
+            validationUnsyncedVersionsSql,
             immutableDateSql,
             createTablesSql,
             numericFieldSettingsSql,
@@ -762,6 +767,19 @@ export const SqlInitializer = () => {
             console.error('offline maps: the WFS features table failed', error)
           }
         }
+        // the markers of local versions the sync has since brought back
+        // stay out of every validation base anyway: dropped at each way out
+        // so the table does not grow
+        const pruneUnsyncedVersions = async () => {
+          try {
+            await db.query(`SELECT ps_validation.prune_unsynced_versions()`)
+          } catch (error) {
+            console.error(
+              'validation: pruning the version markers failed',
+              error,
+            )
+          }
+        }
         // Earlier existing-db upgrades stored the current stamp without
         // installing these helpers. Check their signatures before skipping.
         const stampRes = await db.query<{ value: string | null }>(
@@ -772,6 +790,7 @@ export const SqlInitializer = () => {
         )
         if (stampRes?.rows?.[0]?.value === sourcesHash) {
           await ensureOfflineWfs()
+          await pruneUnsyncedVersions()
           setSqlInitializing(false)
           return
         }
@@ -878,6 +897,10 @@ export const SqlInitializer = () => {
           // puts back. It also fills search_text on rows that were already
           // local, and is a no-op for those when nothing is missing.
           await exec(searchTextSql, 'searchText.sql (global search)')
+          await exec(
+            validationUnsyncedVersionsSql,
+            'validationUnsyncedVersions.sql (validation base of local edits)',
+          )
 
           // flatten nested GeometryCollections created by older versions of
           // the draw control — ST_AsGeoJSON fails on them
@@ -893,6 +916,7 @@ export const SqlInitializer = () => {
 
           await stamp()
           await ensureOfflineWfs()
+          await pruneUnsyncedVersions()
           setSqlInitializing(false)
           return
         }
@@ -926,6 +950,10 @@ export const SqlInitializer = () => {
         // after triggersUpdatedAt.sql, see the existing-db branch above
         await exec(searchTextSql, 'searchText.sql (global search)')
         await exec(
+          validationUnsyncedVersionsSql,
+          'validationUnsyncedVersions.sql (validation base of local edits)',
+        )
+        await exec(
           syncIgnoreDuplicateInsertTriggersSql,
           'syncIgnoreDuplicateInsertTriggersSql',
         )
@@ -940,6 +968,7 @@ export const SqlInitializer = () => {
 
         await stamp()
         await ensureOfflineWfs()
+        await pruneUnsyncedVersions()
         setSqlInitializing(false)
       } catch (error) {
         // A rejected query or a failed sql-file import must never leave the

@@ -3149,12 +3149,10 @@ own decisions: a reader's decision keeps the record's `updated_by` and sets
 `validation_at` to its `updated_at`. The status is `stale`, its detail the
 server's validation columns: `observeOperations` writes those back under
 `electric.syncing`, so the local `updated_at` keeps the version the
-validator saw — a revert would stamp the device's clock and refuse every
-later decision — and warns once per batch. Operations without a base (older
-clients, the one-by-one fallback) are taken as before. A blind spot: the
-validator's own later edit of a part sets its `updated_by` and so masks an
-earlier unseen change of that part by someone else. A designer's change of
-a label configuration rewrites labels and so refuses pending decisions once.
+validator saw — a revert would stamp the device's clock — and warns once per
+batch. Operations without a base (older clients, the one-by-one fallback)
+are taken as before. A designer's change of a label configuration rewrites
+labels and so refuses pending decisions once.
 No schema or shape change: apply `35_rowValidation.sql` and
 `14_applyOperations.sql` on an existing database before the frontend ships.
 **Applied to production on 12 December 2026**, after a dump
@@ -3165,6 +3163,28 @@ transaction. Before, production's two existing functions had the previous
 release's `md5(pg_get_functiondef(…))`; a rehearsal in a rolled-back
 transaction and the commit both gave the dev database's. Then frontend
 0.1.208.
+
+The current rows alone miss a change the validator never saw when they
+wrote the same row after it: the row is theirs then (the loophole, closed on
+14 December 2026). So `changed_since` also reads the server's history tables
+(`05_createHistoryTables.sql`, indexed by row and `updated_at`): a version of
+a current row that someone else wrote after the one in the base counts too,
+except the validator's own decisions. PGlite has no history tables; versions
+within one millisecond, or replaced inside one transaction, are not told
+apart. This needs a base the server had, and a local edit stamps the
+device's clock. `src/sql/validationUnsyncedVersions.sql` (client only, in the
+browser and the companion) keeps in `ps_validation.unsynced_versions`, for
+each row of the 16 tables of `record_versions` this device changed and has
+not had back from the sync, the server's version before the change — `NULL`
+for a row it inserted. `readValidationBase` sends that version, and leaves a
+row the device inserted out. A marker holds while the row's local
+`updated_at` is the one it recorded; what the sync brings carries the
+server's, so it lapses by itself, and the startup prunes it (`SqlInitializer`,
+the companion's `setupSchema`). Sync applies run under `electric.syncing` and
+set none. `tests/rowValidation.test.ts` reproduces the loophole and checks
+the markers. Only `changed_since` changes on the server: apply it on an
+existing database. Either side may ship first — an older client's base still
+works, without the protection.
 
 The third increment's optional generated *To validate* views are superseded
 by automatic scope nodes (owner's choice, 13 December 2026), still frontend-only.
