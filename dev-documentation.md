@@ -1232,6 +1232,14 @@ ID; a place recipe with no output falls back to the existing project rule.
   may drop one of two subprojects' assignments of the same project qc or
   export from its local copy. Applied to the dev database on 14 December 2026
   (50 qc assignments, 1 export assignment).
+- **Production, 14 December 2026:** applied both repairs together with the
+  pending validation increments (section 19), after the private server-side
+  backup `/root/ps-release-20261214-validation/before-live.dump` and a
+  rehearsal on a restored copy. Two export queries and two project QCs were
+  corrected, four obsolete QCs removed; no assignment needed backfilling.
+  The unrelated data and role fingerprints were unchanged, and production's
+  catalog matched the rehearsal. All 106 stored export and QC queries ran
+  successfully in a read-only transaction.
 - The apflora split ("Two projects", above) is not applied to an existing
   database: the example project's row ids became derived, so both stacks were
   rebuilt from scratch (`cd backend-dev && docker compose down -v && docker
@@ -3353,6 +3361,23 @@ clients keep syncing. **Rollout:** apply the outputs block of
 template tables) **before** the backend: the OGC server selects
 `p.validated_only`. Then the backend, with the shapes, then the frontend.
 Production needs separate authorization.
+
+**Production rollout, 14 December 2026:** after the owner authorized the
+migration and all three releases, applied `35_rowValidation.sql`,
+`12_writePermissionTriggers.sql`, `31_rolePolicies.sql`,
+`36_validationConversation.sql`, `14_applyOperations.sql`,
+`37_fixSeededUserQueries.sql` and `38_assignmentProjectId.sql` in that order.
+The bundle removed the files' top-level transaction wrappers and used one
+transaction with a five-second lock timeout and a two-minute statement
+timeout. A fresh backup stayed on the server at
+`/root/ps-release-20261214-validation/before-live.dump`; its restored
+rehearsal changed 145 catalog objects, all matching the tested dev schema.
+Repeating the migration changed no rows or catalog objects. The live
+catalog matched the rehearsal exactly and unrelated data and roles were
+preserved. PostgREST was notified, then backend run `49186588425` succeeded.
+Companion `0.1.8` carries the updated shapes, validation schema and
+assignment-key healing; existing browsers need to reload and companions
+need to update for the no-column-list shapes.
 
 On an **existing database**, with separate authorization for production,
 apply `35_rowValidation.sql`, `12_writePermissionTriggers.sql` and
