@@ -122,7 +122,7 @@ Phase 2:
 
 **Implemented: *validated only* outputs.** Exports, OGC collections, charts and reports show every record by default. Each can leave out records still *to validate* or *returned*, as an output filter rather than an access barrier; records outside validation count as validated. The owner first declined this phase, then decided on 13 December 2026 to build it as follows:
 
-- **Exports:** a checkbox per run. The export's SQL reads every validatable table it names already filtered, so a join to a pending parent also leaves out the parent's validated children: the SQL is free, and a table that only qualifies others cannot be told apart.
+- **Exports:** a checkbox per run. The export's SQL reads every validatable table it names already filtered, so a join to a pending parent also leaves out the parent's validated children: the SQL is free, and a table that only qualifies others cannot be told apart. An export that reads a narrowed table around that filter — by its schema name (`public.checks`) or through a view — is refused with a message instead of delivering the records it should leave out; the app's current filter is held to the same rule.
 - **Charts:** a saved `validated_only` column on the chart.
 - **Reports:** a root setting of the report design (Puck), for its tables, lists and charts. A project report applies it to the subproject reports it contains; a chart or subproject report design with its own setting on keeps applying it.
 - **OGC:** a `validated_only` column on the publication, for places, checks and actions.

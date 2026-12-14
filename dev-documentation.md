@@ -3360,7 +3360,20 @@ action.
   the SQL names, and its parts and files, with a filtered CTE of the same name
   (`keepCondition`), so a join to a pending parent also drops its validated
   children. The SQL is free; a qualifying
-  table cannot be told apart from a counted one.
+  table cannot be told apart from a counted one. Only unqualified names are
+  shadowed, so `queryExport` reads the plan first (`EXPLAIN (FORMAT JSON)`,
+  same parameters) whenever the checkbox or the app filter narrows anything.
+  A plan that scans a narrowed table under any alias but the app's own
+  (`ps_shadowed`, `ps_pending_record`, numbered by the planner when repeated)
+  reads around the narrowing — `public.checks`, a view, an inlined SQL
+  function — and the export is refused with `ExportBypassError`, which the
+  runners show as a notification naming the tables (`useNotifyExportError`,
+  which also shows any other failure). With validated only, every validatable
+  table, part and `files` counts as narrowed, named in the SQL or not; with
+  the filter, the base table. The SQL is not rewritten: an export's own CTE
+  may carry a table's name. Not seen: a table read inside a function the
+  planner does not inline (plpgsql). A self-join on the key that PostgreSQL
+  eliminates leaves one, narrowed scan and passes.
 - **Charts:** `charts.validated_only`, read by `buildData`.
 - **Reports:** a Puck root prop of the design (`validatedOnlyRoot.tsx`, read by
   `designValidatedOnly`), shown by `PuckPropsPanel` while no block is
@@ -3373,8 +3386,9 @@ action.
   show the old extent for up to ten minutes, like a filter change.
 
 The options show only where `useProjectValidates` finds an enabled scope, and
-stay visible while on. `tests/validatedOnly.test.ts` covers the conditions and
-the export shadowing on the real schema; `tests/oapif.test.ts` a publication
+stay visible while on. `tests/validatedOnly.test.ts` covers the conditions,
+the export shadowing and the refusal of a read around it on the real schema;
+`tests/oapif.test.ts` a publication
 with and without the column. Both new columns are in listed shapes, so older
 clients keep syncing. **Rollout:** apply the outputs block of
 `35_rowValidation.sql` (it adds the column to the live, history and partman

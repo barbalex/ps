@@ -23,6 +23,8 @@ Tu veux filtrer l'export? Tu peux définir un filtre quelconque sur la table de 
 
 Dans un projet qui valide des fiches, tu peux aussi cocher **Uniquement les fiches validées**: cette exécution laisse de côté les fiches encore à valider ou renvoyées (voir [Validation](/docs/validation)).
 
+Si tu écris ton propre SQL d’export, nomme les tables sans schéma (`checks`, pas `public.checks`) et pas par une vue. Ce n’est qu’ainsi que le filtre et **Uniquement les fiches validées** s’appliquent. Sinon, l’export ne s’exécute pas et un message nomme les tables.
+
 ## Ouvrir un projet dans QGIS
 
 Pour créer une carte, ouvre le projet et choisis **Exporter le projet → GeoPackage (.gpkg)** dans son en-tête. Glisse le fichier téléchargé dans QGIS et sélectionne les couches voulues. Un GeoPackage est une base SQLite qui indique à QGIS les colonnes géométriques et leur système de coordonnées. Aucun export SpatiaLite supplémentaire n’est nécessaire.
