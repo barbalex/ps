@@ -61,6 +61,11 @@ it('snapshots an invitation, not its first login, and leaves existing members al
         }
       }>('SELECT project_map_template($1) AS state', [project])
     ).rows[0].state
+  const exportPreferences = (projectIds: string[]) =>
+    db.query<{ preferences: Record<string, unknown> }>(
+      'SELECT project_map_preferences_for_export($1::uuid[]) AS preferences',
+      [projectIds],
+    )
   const membership = randomUUID()
   const member = randomUUID()
   const ack = () =>
@@ -110,6 +115,70 @@ it('snapshots an invitation, not its first login, and leaves existing members al
   )
   await asAppUser(db, member)
   expect(await read()).toEqual({ current: b, initial: a, membership })
+  expect((await exportPreferences([ids.project])).rows[0]?.preferences).toEqual(
+    {
+      [ids.project]: { current: b, initial: a, membership },
+    },
+  )
   await ack()
   expect(await read()).toEqual({ current: b, initial: null, membership: null })
+  await asAppUser(db, ids.reader)
+  expect((await exportPreferences([ids.project])).rows[0]?.preferences).toEqual(
+    {
+      [ids.project]: { current: b, initial: null, membership: null },
+    },
+  )
+  await expect(exportPreferences([other.project])).rejects.toMatchObject({
+    code: '42501',
+  })
+})
+
+it('restores a project template and only the importing member’s initial view', async () => {
+  const { db, ids, other } = await getPolicyFixture()
+  await asSuperuser(db)
+  await db.exec(
+    readFileSync(
+      new URL('../backend/db/init/34_projectMapTemplates.sql', import.meta.url),
+      'utf8',
+    ),
+  )
+  const current = {
+    layers: [],
+    filter: [],
+    bounds: [45, 5, 48, 9],
+    area: 'all',
+  }
+  const initial = { ...current, area: 'inside' }
+  const restore = (
+    project: string,
+    template: object | null,
+    seed: object | null,
+  ) =>
+    db.query('SELECT restore_project_map_preferences($1, $2, $3)', [
+      project,
+      template ? JSON.stringify(template) : null,
+      seed ? JSON.stringify(seed) : null,
+    ])
+  const read = () =>
+    db.query<{
+      state: { current: unknown; initial: unknown; membership: string | null }
+    }>('SELECT project_map_template($1) AS state', [ids.project])
+
+  await asAppUser(db, ids.designer)
+  await restore(ids.project, current, initial)
+  expect((await read()).rows[0]?.state).toMatchObject({
+    current,
+    initial,
+    membership: expect.any(String),
+  })
+  await expect(restore(ids.project, current, {})).rejects.toMatchObject({
+    code: '22023',
+  })
+  await asAppUser(db, ids.reader)
+  await expect(restore(ids.project, current, initial)).rejects.toMatchObject({
+    code: '42501',
+  })
+  await expect(restore(other.project, current, initial)).rejects.toMatchObject({
+    code: '42501',
+  })
 })

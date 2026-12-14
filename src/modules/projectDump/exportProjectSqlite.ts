@@ -8,6 +8,7 @@ import {
   projectTables,
   projectTableWhere,
 } from '../../../scripts/project-dump-tables.mjs'
+import type { ExportedMapPreferences } from '../mapPreferencesExport.ts'
 import { quoteIdent, tableColumns } from './exportProjectDump.ts'
 import {
   collectionLayers,
@@ -212,12 +213,68 @@ export const sqliteBlob = (sqlite: Database, format: SqliteFormat) =>
       : 'application/vnd.sqlite3',
   })
 
+export const addMapPreferencesToSqlite = (
+  sqlite: Database,
+  preferences: ExportedMapPreferences[],
+) => {
+  sqlite.run(`
+    CREATE TABLE map_preferences_templates (
+      project_id TEXT PRIMARY KEY REFERENCES projects(project_id),
+      view TEXT NOT NULL
+    );
+    CREATE TABLE map_preferences_starting_views (
+      project_user_id TEXT PRIMARY KEY REFERENCES project_users(project_user_id),
+      project_id TEXT NOT NULL REFERENCES projects(project_id),
+      view TEXT NOT NULL
+    );
+    BEGIN;
+  `)
+  const template = sqlite.prepare(
+    'INSERT INTO map_preferences_templates (project_id, view) VALUES (?, ?)',
+  )
+  const initial = sqlite.prepare(
+    'INSERT INTO map_preferences_starting_views (project_user_id, project_id, view) VALUES (?, ?, ?)',
+  )
+  let rowCount = 0
+  try {
+    for (const {
+      projectId,
+      current,
+      initial: starting,
+      membership,
+    } of preferences) {
+      if (current) {
+        template.run([projectId, JSON.stringify(current)])
+        rowCount++
+      }
+      if (starting && membership) {
+        initial.run([membership, projectId, JSON.stringify(starting)])
+        rowCount++
+      }
+    }
+    sqlite.run('COMMIT;')
+    return rowCount
+  } catch (error) {
+    sqlite.run('ROLLBACK;')
+    throw error
+  } finally {
+    template.free()
+    initial.free()
+  }
+}
+
 export async function buildProjectSqlite(
   db: Pick<PGlite, 'transaction'>,
   projectId: string,
   format: SqliteFormat = 'sqlite',
+  mapPreferences: ExportedMapPreferences[] = [],
 ) {
   if (!isUuid(projectId)) throw new Error('Invalid project UUID')
+  if (mapPreferences.some((preference) => preference.projectId !== projectId)) {
+    throw new Error(
+      'Project export contains map preferences for another project',
+    )
+  }
   const sqlite = await openSqlite()
   try {
     return await db.transaction(async (tx) => {
@@ -237,13 +294,14 @@ export async function buildProjectSqlite(
         })),
         format,
       )
+      const preferenceRows = addMapPreferencesToSqlite(sqlite, mapPreferences)
       // Partial role-based sync can leave an internal reference outside this snapshot.
       // Keep the original UUID rather than inventing a parent or dropping the child.
       return {
         blob: sqliteBlob(sqlite, format),
         projectName: project.name,
-        tableCount,
-        rowCount,
+        tableCount: tableCount + 2,
+        rowCount: rowCount + preferenceRows,
         missingReferences: missingSqliteReferences(sqlite),
       }
     })

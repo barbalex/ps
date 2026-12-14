@@ -8,10 +8,12 @@ import {
   addNotificationAtom,
   chooseAccountForProjectAtom,
   operationsQueueAtom,
+  postgrestClientAtom,
   store,
   syncPausedAtom,
 } from '../../store.ts'
 import { backgroundTasks } from '../../modules/backgroundTasks.ts'
+import { requirePostgrestToken } from '../../modules/fetchPostgrestToken.ts'
 import { flushAggregatedUpdates } from '../../modules/operationAggregation.ts'
 import {
   countArrivedRows,
@@ -39,6 +41,7 @@ export const useImportProjectDump = () => {
   const db = usePGlite()
   const navigate = useNavigate()
   const userId = useAtomValue(userIdAtom)
+  const postgrestClient = useAtomValue(postgrestClientAtom)
   const addNotification = useSetAtom(addNotificationAtom)
   const setChooseAccount = useSetAtom(chooseAccountForProjectAtom)
   const setSyncPaused = useSetAtom(syncPausedAtom)
@@ -176,6 +179,22 @@ export const useImportProjectDump = () => {
           db,
           dump,
           accountId,
+          restoreMapPreferences: async (projectId, preferences) => {
+            if (!postgrestClient || !userId) {
+              throw new Error(
+                'Cannot restore map preferences without a session',
+              )
+            }
+            const token = await requirePostgrestToken(userId)
+            const { error } = await postgrestClient
+              .rpc('restore_project_map_preferences', {
+                p_project_id: projectId,
+                p_current: preferences.current,
+                p_initial: preferences.initial,
+              })
+              .setHeader('Authorization', `Bearer ${token}`)
+            if (error) throw new Error(error.message)
+          },
           onProgress: ({ rows }) =>
             backgroundTasks.updateProgress(taskId, rows),
         })

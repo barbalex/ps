@@ -4,6 +4,7 @@ import type { PGlite } from '@electric-sql/pglite'
 import { createTestDb, type TestFixture } from './helpers/createTestDb.ts'
 import { buildProjectDump } from '../src/modules/projectDump/exportProjectDump.ts'
 import { parseProjectDump } from '../src/modules/projectDump/parseProjectDump.ts'
+import type { ExportedMapPreferences } from '../src/modules/mapPreferencesExport.ts'
 
 /**
  * The in-app import against the real server function: every batch goes
@@ -17,22 +18,45 @@ const WRITER = '00000000-0000-7000-8000-000000000002' // owns the fixture accoun
 const target = vi.hoisted(() => ({ db: null as PGlite | null, calls: 0 }))
 
 vi.mock('../src/modules/applyOperations.ts', () => ({
-  applyOperations: async (ops: { table: string; operation: string; rowIdName?: string; rowId?: unknown; draft?: unknown; time: string }[]) => {
+  applyOperations: async (
+    ops: {
+      table: string
+      operation: string
+      rowIdName?: string
+      rowId?: unknown
+      draft?: unknown
+      time: string
+    }[],
+  ) => {
     target.calls += 1
-    const res = await target.db!.query<{ op_index: number; status: string; detail: string | null }>(
-      `SELECT * FROM apply_operations($1::jsonb)`,
-      [JSON.stringify(ops.map((o) => ({ ...o, rowId: o.rowId == null ? null : String(o.rowId) })))],
+    const res = await target.db!.query<{
+      op_index: number
+      status: string
+      detail: string | null
+    }>(`SELECT * FROM apply_operations($1::jsonb)`, [
+      JSON.stringify(
+        ops.map((o) => ({
+          ...o,
+          rowId: o.rowId == null ? null : String(o.rowId),
+        })),
+      ),
+    ])
+    return ops.map(
+      (_, index) =>
+        res.rows.find((r) => r.op_index === index) ?? {
+          op_index: index,
+          status: 'error',
+          detail: 'missing result',
+        },
     )
-    return ops.map((_, index) => res.rows.find((r) => r.op_index === index) ?? { op_index: index, status: 'error', detail: 'missing result' })
   },
 }))
 
 // the module under test reads navigator.onLine
 vi.stubGlobal('navigator', { onLine: true })
 
-const { importProjectDump } = await import(
-  '../src/modules/projectDump/importProjectDump.ts'
-)
+const { importProjectDump } =
+  await import('../src/modules/projectDump/importProjectDump.ts')
 
 let source: TestFixture
 let server: TestFixture
@@ -122,21 +146,92 @@ describe('project dump import through apply_operations', () => {
     ).rejects.toMatchObject({ reason: 'exists' })
   })
 
+  it('restores the exporter’s map views through the importing member callback', async () => {
+    const membership = (
+      await source.db.query<{ project_user_id: string }>(
+        `SELECT project_user_id FROM project_users
+         WHERE project_id = $1 AND email = 'writer@example.com'`,
+        [source.ids.project],
+      )
+    ).rows[0]!.project_user_id
+    const preferences: ExportedMapPreferences[] = [
+      {
+        projectId: source.ids.project,
+        current: {
+          layers: [],
+          filter: [],
+          area: 'all',
+          bounds: [45, 5, 48, 9],
+        },
+        initial: {
+          layers: [],
+          filter: [{ name: "O'Brien" }],
+          area: 'inside',
+          bounds: [45, 5, 48, 9],
+        },
+        membership,
+      },
+    ]
+    const { parts } = await buildProjectDump(
+      source.db,
+      source.ids.project,
+      undefined,
+      preferences,
+    )
+    const dump = parseProjectDump(parts.join(''))
+    await server.db.query('DELETE FROM projects WHERE project_id = $1', [
+      source.ids.project,
+    ])
+    let restored:
+      | {
+          projectId: string
+          preferences: Pick<ExportedMapPreferences, 'current' | 'initial'>
+        }
+      | undefined
+
+    await importProjectDump({
+      db: server.db,
+      dump,
+      accountId: source.ids.account,
+      restoreMapPreferences: async (projectId, views) => {
+        restored = { projectId, preferences: views }
+      },
+    })
+
+    expect(restored).toEqual({
+      projectId: source.ids.project,
+      preferences: {
+        current: preferences[0]!.current,
+        initial: preferences[0]!.initial,
+      },
+    })
+  })
+
   it('keeps the provisioned area layer when restoring a pre-boundary dump', async () => {
     const project = source.ids.project
-    await source.db.query(`DELETE FROM vector_layers WHERE project_id = $1 AND own_table = 'current_project_area'`, [project])
-    await server.db.query('DELETE FROM projects WHERE project_id = $1', [project])
+    await source.db.query(
+      `DELETE FROM vector_layers WHERE project_id = $1 AND own_table = 'current_project_area'`,
+      [project],
+    )
+    await server.db.query('DELETE FROM projects WHERE project_id = $1', [
+      project,
+    ])
     const { parts } = await buildProjectDump(source.db, project)
     await importProjectDump({
       db: server.db,
       dump: parseProjectDump(parts.join('')),
       accountId: source.ids.account,
     })
-    expect((await server.db.query(
-      `SELECT active FROM vector_layers JOIN vector_layer_displays USING (vector_layer_id)
+    expect(
+      (
+        await server.db.query(
+          `SELECT active FROM vector_layers JOIN vector_layer_displays USING (vector_layer_id)
        JOIN layer_presentations USING (project_id, vector_layer_id)
-       WHERE project_id = $1 AND own_table = 'current_project_area'`, [project],
-    )).rows).toEqual([{ active: true }])
+       WHERE project_id = $1 AND own_table = 'current_project_area'`,
+          [project],
+        )
+      ).rows,
+    ).toEqual([{ active: true }])
   })
 
   it('lets the dump’s map providers replace the ones the new project was seeded with', async () => {
@@ -149,7 +244,9 @@ describe('project dump import through apply_operations', () => {
         VALUES ('81000000-0000-7000-8000-000000000001', '${project}', 'https://example.org/wfs');
       SET electric.syncing TO DEFAULT;
     `)
-    await server.db.query('DELETE FROM projects WHERE project_id = $1', [project])
+    await server.db.query('DELETE FROM projects WHERE project_id = $1', [
+      project,
+    ])
 
     // inserting the project makes the server's trigger seed the services
     // under their derived ids — the same the dump carries for the ones it has
