@@ -45,8 +45,6 @@
 
 ---
 
-Map templates (map_preferences.*) are server-only and not in the export. Minor.
-
 ---
 
 normal ordering of dates: down, thus newest above? Would be helpful once only 'last x' are shown
