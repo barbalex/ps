@@ -2200,24 +2200,33 @@ export const createQc = async () => {
   return qcs_id
 }
 
+// a subproject's assignment carries its project too: the shapes and the
+// role policies reach assignments by project_id
 export const createSubprojectQc = async ({
+  projectId,
   subprojectId,
   qcId,
 }: {
+  projectId: string
   subprojectId: string
   qcId: string
 }) => {
   const db = store.get(pgliteDbAtom)!
   const qc_assignment_id = uuidv7()
   await db.query(
-    `insert into qc_assignments (qc_assignment_id, subproject_id, qc_id) values ($1, $2, $3)`,
-    [qc_assignment_id, subprojectId, qcId],
+    `insert into qc_assignments (qc_assignment_id, project_id, subproject_id, qc_id) values ($1, $2, $3, $4)`,
+    [qc_assignment_id, projectId, subprojectId, qcId],
   )
 
   store.set(addOperationAtom, {
     table: 'qc_assignments',
     operation: 'insert',
-    draft: { qc_assignment_id, subproject_id: subprojectId, qc_id: qcId },
+    draft: {
+      qc_assignment_id,
+      project_id: projectId,
+      subproject_id: subprojectId,
+      qc_id: qcId,
+    },
   })
 
   return qc_assignment_id
@@ -2347,17 +2356,19 @@ export const createProjectExportAssignment = async ({
 }
 
 export const createSubprojectExportAssignment = async ({
+  projectId,
   subprojectId,
   exportsId,
 }: {
+  projectId: string
   subprojectId: string
   exportsId: string
 }) => {
   const db = store.get(pgliteDbAtom)!
   const export_assignment_id = uuidv7()
   await db.query(
-    `insert into export_assignments (export_assignment_id, subproject_id, exports_id) values ($1, $2, $3)`,
-    [export_assignment_id, subprojectId, exportsId],
+    `insert into export_assignments (export_assignment_id, project_id, subproject_id, exports_id) values ($1, $2, $3, $4)`,
+    [export_assignment_id, projectId, subprojectId, exportsId],
   )
 
   store.set(addOperationAtom, {
@@ -2365,6 +2376,7 @@ export const createSubprojectExportAssignment = async ({
     operation: 'insert',
     draft: {
       export_assignment_id,
+      project_id: projectId,
       subproject_id: subprojectId,
       exports_id: exportsId,
     },

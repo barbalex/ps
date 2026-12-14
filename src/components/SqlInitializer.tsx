@@ -195,6 +195,12 @@ const healExistingDbSql = `
             -- databases get them from createTables.sql
             CREATE INDEX IF NOT EXISTS place_levels_project_id_level_idx ON place_levels USING btree(project_id, level);
             CREATE INDEX IF NOT EXISTS charts_project_id_for_subprojects_idx ON charts USING btree(project_id, for_subprojects);
+            -- a subproject's assignments carry their project (2026-12), so
+            -- a project qc or export assigned to two subprojects shares one
+            -- (project_id, x): the old key would refuse the second. Before
+            -- syncReplaceStaleUniqueRows below, which then forgets the key
+            ALTER TABLE IF EXISTS project_qc_assignments DROP CONSTRAINT IF EXISTS project_qc_assignments_project_id_project_qc_id_key;
+            ALTER TABLE IF EXISTS project_export_assignments DROP CONSTRAINT IF EXISTS project_export_assignments_project_id_project_exports_id_key;
             ALTER TABLE IF EXISTS places ADD COLUMN IF NOT EXISTS name text DEFAULT NULL;
             ALTER TABLE IF EXISTS places ADD COLUMN IF NOT EXISTS gps_accuracy_m double precision;
             ALTER TABLE IF EXISTS checks ADD COLUMN IF NOT EXISTS gps_accuracy_m double precision;

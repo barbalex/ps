@@ -2464,7 +2464,11 @@ CREATE TABLE IF NOT EXISTS project_qc_assignments(
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
   updated_by text DEFAULT NULL,
-  UNIQUE (project_id, project_qc_id),
+  -- a subproject's row carries its project too (the shapes and the role
+  -- policies reach assignments by project_id), so project_id alone is no
+  -- key: the server keeps the project level unique with a partial index
+  -- (38_assignmentProjectId.sql). Not here: the client's stale-unique sync
+  -- guard (syncReplaceStaleUniqueRows.sql) knows constraints only
   UNIQUE (subproject_id, project_qc_id)
 );
 
@@ -2575,7 +2579,7 @@ CREATE TABLE IF NOT EXISTS project_export_assignments(
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
   updated_by text DEFAULT NULL,
-  UNIQUE (project_id, project_exports_id),
+  -- project level kept unique by the server alone: see project_qc_assignments
   UNIQUE (subproject_id, project_exports_id)
 );
 

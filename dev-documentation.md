@@ -349,6 +349,13 @@ If commit fails on SQL sync check:
 
 - `backend/db/init/09_seedQcs.sql`
   Regenerate with: `node backend/db/generate_qcs_sql.mjs`
+- `backend/db/init/13_seedExports.sql`
+  Regenerate with: `npm run exports:generate`
+
+Both upsert by `name_de` and never overwrite an existing row's `sql`, which
+users may have edited: a corrected query reaches an existing database only
+through a fix file of its own (as `37_fixSeededUserQueries.sql`).
+`tests/seededQueries.test.ts` runs every seeded query against the schema.
 - `backend/db/init/11a_seedApfloraTaxonomies.sql`
   Regenerate with: `node backend/db/generate_apflora_seed_sql.mjs`
 - `backend/db/init/11b_seedApfloraExampleData.sql`
@@ -832,6 +839,7 @@ The map uses the server's `user_can_write_subproject` and `user_can_write_place`
 - The three role forms (project/subproject/place) edit `*_roles` rows; operations queue/revert targets their PKs.
 - The `users` route/list shrinks to account/auth concerns (own user, own accounts).
 - Role options: all six roles remain visible (Owner renders for owner rows); only triggers can set `own`.
+- The seeded exports and quality controls still named the old tables until 14 December 2026 (an export failed with `relation "place_users" does not exist`). They now count `subproject_roles` and `place_roles`; "Projekt-Benutzer ohne Anmeldung" lists the directory entries nobody has claimed (`auth_user_id IS NULL`), "Projekt-Benutzer ohne Rolle" those without a `project_roles` row, and the subproject and place user checks are gone. The seeds never overwrite a stored query, so an existing database needs `37_fixSeededUserQueries.sql` once ("Deploying to an existing database"). `tests/seededQueries.test.ts` runs every seeded query against the schema.
 
 ### Concept mapping (old -> new)
 
@@ -1206,6 +1214,24 @@ ID; a place recipe with no output falls back to the existing project rule.
 - Client (PGlite): `SqlInitializer.tsx` runs the mirrored `ownVectorLayers.sql`
   on existing databases, before the sync guards — which it feeds a new
   foreign key: it adds the column and drops the two old triggers.
+- Seeded exports and quality controls of the old user model (section 6,
+  "App-side consequences"): apply `37_fixSeededUserQueries.sql` once. It
+  rewrites the two exports and two project QCs and removes the four
+  subproject and place user QCs, each only where the row still holds the old
+  seed's text; a second run changes nothing. The clients get the rows through
+  the sync. Applied to the dev database on 14 December 2026.
+- A subproject's qc and export assignments without their project (chapter 19,
+  "Rules for changes"): apply `38_assignmentProjectId.sql` once, then
+  `NOTIFY pgrst, 'reload schema';`. It drops the two `(project_id, x)` keys
+  for partial indexes, installs the trigger that fills `project_id` from the
+  subproject, and backfills the rows written without it — which the sync then
+  delivers. A second run changes nothing. Browsers drop the old keys and make
+  their sync guard anew on the next load (`SqlInitializer.tsx`); the
+  companion does on its next start, from the release that carries
+  `droppedKeysSql` (`companion/src/agent/database.ts`) — until then its guard
+  may drop one of two subprojects' assignments of the same project qc or
+  export from its local copy. Applied to the dev database on 14 December 2026
+  (50 qc assignments, 1 export assignment).
 - The apflora split ("Two projects", above) is not applied to an existing
   database: the example project's row ids became derived, so both stacks were
   rebuilt from scratch (`cd backend-dev && docker compose down -v && docker
@@ -3043,6 +3069,16 @@ by replication and sees no policy.
   signed-in user, as before. `qcs_name_update_qc_assignments_label_trigger`
   and `exports_name_update_export_assignments_label_trigger` propagate a
   renamed row's label only into projects the caller can read.
+- The four qc and export assignment tables are read by `project_id`, as their
+  shapes deliver them, the rows of a subproject too: `38_assignmentProjectId.sql`
+  fills it from the subproject, whatever the client sent. Before 14 December
+  2026 the clients wrote a subproject's assignments without it, and no one
+  received them or could change them through the API. With `project_id` on
+  every row, `project_qc_assignments` and `project_export_assignments` are no
+  longer unique by `(project_id, x)`: the server keeps the project level
+  unique with a partial index (`WHERE subproject_id IS NULL`), the shared
+  schema only by `(subproject_id, x)` — the clients' stale-unique sync guard
+  knows constraints, not partial indexes, and receives no duplicates.
 - The OGC API – Features role `oapif_reader` gets `USING (true)` on the six
   tables it reads (section 18).
 

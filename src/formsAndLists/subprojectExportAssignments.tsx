@@ -150,6 +150,7 @@ export const SubprojectExportAssignments = (_: Props) => {
             prev: {
               export_assignment_id: entry.export_assignment_id,
               exports_id: item.id,
+              project_id: projectId,
               subproject_id: subprojectId,
             },
           })
@@ -158,6 +159,7 @@ export const SubprojectExportAssignments = (_: Props) => {
         }
       } else {
         await createSubprojectExportAssignment({
+          projectId: projectId!,
           subprojectId: subprojectId!,
           exportsId: item.id,
         })
@@ -181,6 +183,7 @@ export const SubprojectExportAssignments = (_: Props) => {
             prev: {
               project_export_assignment_id: entry.project_export_assignment_id,
               project_exports_id: item.id,
+              project_id: projectId,
               subproject_id: subprojectId,
             },
           })
@@ -189,6 +192,7 @@ export const SubprojectExportAssignments = (_: Props) => {
         }
       } else {
         await createProjectExportAssignmentForProjectExport({
+          projectId,
           subprojectId,
           projectExportsId: item.id,
         })
@@ -200,11 +204,13 @@ export const SubprojectExportAssignments = (_: Props) => {
     for (const item of filteredItems.filter((i) => !isActive(i))) {
       if (item.source === 'exports') {
         await createSubprojectExportAssignment({
+          projectId: projectId!,
           subprojectId: subprojectId!,
           exportsId: item.id,
         })
       } else {
         await createProjectExportAssignmentForProjectExport({
+          projectId,
           subprojectId,
           projectExportsId: item.id,
         })
@@ -230,6 +236,7 @@ export const SubprojectExportAssignments = (_: Props) => {
             prev: {
               export_assignment_id: entry.export_assignment_id,
               exports_id: item.id,
+              project_id: projectId,
               subproject_id: subprojectId,
             },
           })
@@ -254,6 +261,7 @@ export const SubprojectExportAssignments = (_: Props) => {
             prev: {
               project_export_assignment_id: entry.project_export_assignment_id,
               project_exports_id: item.id,
+              project_id: projectId,
               subproject_id: subprojectId,
             },
           })
