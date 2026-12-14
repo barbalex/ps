@@ -471,7 +471,7 @@ BEGIN
       s.table_name,
       CASE s.level
         WHEN 'project' THEN 'user_reads_project(project_id)'
-        WHEN 'project_sub' THEN 'user_reads_project(project_id)'
+        WHEN 'project_sub' THEN 'user_reads_scoped(project_id, subproject_id, NULL)'
         WHEN 'subproject' THEN 'user_reads_subproject(subproject_id)'
         WHEN 'place' THEN 'user_reads_place(place_id)'
         WHEN 'multilevel' THEN 'user_reads_scoped(project_id, subproject_id, place_id)'

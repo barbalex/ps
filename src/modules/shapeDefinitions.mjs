@@ -34,6 +34,17 @@ const placeIdsOfUser = `SELECT place_id FROM places WHERE subproject_id IN (${su
 // exactly one of them): the parent on each level must itself be in scope
 const multilevelScope = `project_id IN (${projectIdsOfUser}) AND (subproject_id IS NULL OR subproject_id IN (${subprojectIdsOfUser})) AND (place_id IS NULL OR place_id IN (${placeIdsOfUser}))`
 
+// qc and export assignments: a project's row (subproject_id NULL), or a
+// subproject's, which carries its project too (38_assignmentProjectId.sql).
+// A subproject's row syncs with its subproject only: a member of the project
+// who lacks that subproject would get a row whose parent never arrives.
+const assignmentScope = `project_id IN (${projectIdsOfUser}) AND (subproject_id IS NULL OR subproject_id IN (${subprojectIdsOfUser}))`
+// Until 14 December 2026 these shapes read by project alone, and the
+// browsers and companions in the field still ask for that clause: the auth
+// check accepts it as long as it is listed (legacyWheres). Remove it once no
+// client asks for it — after a companion release that carries the new one.
+const assignmentScopeBefore = `project_id IN (${projectIdsOfUser})`
+
 // A vector layer can use a WFS service that belongs to another project. A
 // user who cannot see that project gets neither the service nor its project,
 // and pglite rejects the layer for its missing parent (the whole sync stops
@@ -46,7 +57,9 @@ const vectorLayerIdsOfUser = `SELECT vector_layer_id FROM vector_layers WHERE ${
 const auditColumns = ['created_at', 'updated_at', 'updated_by']
 
 /**
- * @typedef {{ where?: string, columns?: string[], primaryKey: string[] }} ShapeDefinition
+ * `legacyWheres`: where clauses the auth check still accepts besides `where`,
+ * for clients from before a shape was narrowed. The clients ask for `where`.
+ * @typedef {{ where?: string, legacyWheres?: string[], columns?: string[], primaryKey: string[] }} ShapeDefinition
  */
 
 /** @type {Record<string, ShapeDefinition>} */
@@ -785,18 +798,24 @@ export const shapeDefinitions = {
     primaryKey: ['qcs_id'],
   },
   qc_assignments: {
-    where: `project_id IN (${projectIdsOfUser})`,
+    where: assignmentScope,
+    legacyWheres: [assignmentScopeBefore],
     primaryKey: ['qc_assignment_id'],
   },
   project_qcs: {
     where: `project_id IN (${projectIdsOfUser})`,
     primaryKey: ['project_qc_id'],
   },
+  project_qc_assignments: {
+    where: assignmentScope,
+    primaryKey: ['project_qc_assignment_id'],
+  },
   exports: {
     primaryKey: ['exports_id'],
   },
   export_assignments: {
-    where: `project_id IN (${projectIdsOfUser})`,
+    where: assignmentScope,
+    legacyWheres: [assignmentScopeBefore],
     primaryKey: ['export_assignment_id'],
   },
   project_exports: {
@@ -804,7 +823,8 @@ export const shapeDefinitions = {
     primaryKey: ['project_exports_id'],
   },
   project_export_assignments: {
-    where: `project_id IN (${projectIdsOfUser})`,
+    where: assignmentScope,
+    legacyWheres: [assignmentScopeBefore],
     primaryKey: ['project_export_assignment_id'],
   },
 }
@@ -848,7 +868,10 @@ export const authorizeShapeRequest = ({ method, forwardedUri, userId }) => {
       return { ok: false, reason: `table ${table} takes no where clause` }
     }
   } else {
-    if (where !== definition.where) {
+    if (
+      where !== definition.where &&
+      !(where !== null && definition.legacyWheres?.includes(where))
+    ) {
       return { ok: false, reason: `where clause for ${table} does not match` }
     }
     if (paramKeys.length !== 1 || paramKeys[0] !== 'params[1]') {

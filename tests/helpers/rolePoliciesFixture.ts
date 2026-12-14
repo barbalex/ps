@@ -33,6 +33,11 @@ export type PolicyFixture = {
   childPlace: string
   /** users beyond the base fixture: an app admin (by claim only), and a writer of one subproject */
   extra: { admin: string; pinned: string }
+  /**
+   * a second subproject of the fixture project, which extra.pinned is not
+   * in, and the key of its row in each qc and export assignment table
+   */
+  sibling: { subproject: string; assignments: Record<string, string> }
   /** the key of the row seeded for a table, scope and level */
   rowId: (table: string, scope: ScopeName, level: Level) => string
   /** every row the fixture seeded */
@@ -200,7 +205,6 @@ export const createRolePoliciesDb = async (): Promise<PolicyFixture> => {
     const definition = shapeDefinitions[table as keyof typeof shapeDefinitions]
     return definition.where
   })
-  tables.push('project_qc_assignments')
 
   const rowIds = new Map<string, string>()
   const rows: PolicyFixture['rows'] = []
@@ -371,6 +375,39 @@ export const createRolePoliciesDb = async (): Promise<PolicyFixture> => {
     )
   }
 
+  // A second subproject of the fixture project, with the general project
+  // roles cascaded into it as the triggers would, and an assignment of each
+  // kind. The member of one subproject (extra.pinned) is not in it: a
+  // subproject's assignment goes with its subproject, not its project.
+  const sibling = {
+    subproject: '71000000-0000-7000-8000-000000000002',
+    assignments: {
+      qc_assignments: '74000000-0000-7000-8000-000000000001',
+      project_qc_assignments: '74000000-0000-7000-8000-000000000002',
+      export_assignments: '74000000-0000-7000-8000-000000000003',
+      project_export_assignments: '74000000-0000-7000-8000-000000000004',
+    },
+  }
+  const ownProjectRow = (table: string) =>
+    rowIds.get([table, own.name, 'project'].join('/'))
+  await db.exec(`
+    INSERT INTO subprojects (subproject_id, project_id, name) VALUES
+      ('${sibling.subproject}', '${ids.project}', 'Sibling Subproject');
+    INSERT INTO subproject_roles (subproject_id, project_user_id, role)
+      SELECT '${sibling.subproject}', pu.project_user_id, pr.role
+      FROM project_roles pr
+      JOIN project_users pu USING (project_user_id)
+      WHERE pr.project_id = '${ids.project}' AND pr.role NOT IN ('read-specific', 'write-specific');
+    INSERT INTO qc_assignments (qc_assignment_id, project_id, subproject_id, qc_id) VALUES
+      ('${sibling.assignments.qc_assignments}', '${ids.project}', '${sibling.subproject}', '${reference.qc_id}');
+    INSERT INTO project_qc_assignments (project_qc_assignment_id, project_id, subproject_id, project_qc_id) VALUES
+      ('${sibling.assignments.project_qc_assignments}', '${ids.project}', '${sibling.subproject}', '${ownProjectRow('project_qcs')}');
+    INSERT INTO export_assignments (export_assignment_id, project_id, subproject_id, exports_id) VALUES
+      ('${sibling.assignments.export_assignments}', '${ids.project}', '${sibling.subproject}', '${reference.exports_id}');
+    INSERT INTO project_export_assignments (project_export_assignment_id, project_id, subproject_id, project_exports_id) VALUES
+      ('${sibling.assignments.project_export_assignments}', '${ids.project}', '${sibling.subproject}', '${ownProjectRow('project_exports')}');
+  `)
+
   // history tables like 05_createHistoryTables.sql makes them, holding a row per live row
   for (const table of tables) {
     if (notSeeded.has(table) || noHistory.has(table)) continue
@@ -403,6 +440,7 @@ export const createRolePoliciesDb = async (): Promise<PolicyFixture> => {
     other,
     childPlace,
     extra,
+    sibling,
     rowId: (table, scope, level) => {
       const id = rowId(table, scope === 'own' ? own : other, level)
       if (!id) throw new Error(`no row seeded: ${table} ${scope} ${level}`)
