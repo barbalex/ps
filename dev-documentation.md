@@ -1709,8 +1709,10 @@ accounts in every local database (see above). `src/sql/accountOwned.sql`
 closes both. Checked by hand on a browser database made from the files of
 0.1.213 and brought up to date by the statements a later run makes now:
 making a root quality control failed before, as on 0.1.214, and worked
-after. Then frontend 0.1.215. The companion's release with it is 0.1.10,
-still to come.
+after. Then frontend 0.1.215, then companion `0.1.10` — built from the
+workflow as it stood committed, the one that had built all three
+installers in a trial run that day; the installers are not signed, for no
+secrets are set.
 
 **Clients on the old schema.** The two shapes deliver every column (they have
 no column list), and a live insert carries the new one. A client whose local
