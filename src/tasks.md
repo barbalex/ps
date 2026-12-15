@@ -82,14 +82,6 @@ To enhance: onboarding advice
 
 ---
 
-settings page:
-
-Abmelden is at the bottom. Directly under 'Konto löschen'. That makes me feel uneasy. Don't want users to mistakenly delete their account.
-
-Also: Abmelden might be used much more often than 'Deine Daten'.
-
-Thus: We should move the 'Abmelden' section above the 'Deine Daten' one.
-
 ---
 
 We need the ability to:
