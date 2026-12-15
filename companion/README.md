@@ -120,10 +120,10 @@ the fifth part went in with it, and are on the home page since the web
 app's 0.1.201 (Installers, Open).
 
 No installer is signed yet. The workflow supports macOS signing and
-notarization once its credentials are configured. For Windows the owner
-has bought a code signing certificate from Certum (15 December 2026); the
-workflow is adapted to it once Certum has issued it (Installers, Open). The
-docs page says what Windows and macOS make of an unsigned installer.
+notarization once its credentials are configured. Windows installers stay
+unsigned for now, by the owner's decision of 15 December 2026 (Installers,
+Open). The docs page says what Windows and macOS make of an unsigned
+installer.
 
 ## Requirements
 
@@ -820,9 +820,8 @@ on 0.1.214, and worked after.
 
 
 **Signing** — macOS signing is built into the workflow and waits for the
-secrets. Windows installers are unsigned until the certificate the owner
-bought from Certum (15 December 2026) is issued and the workflow uses it.
-Currently Windows shows SmartScreen's "unrecognized
+secrets. Windows installers stay unsigned for now (the owner, 15 December
+2026). Currently Windows shows SmartScreen's "unrecognized
 app" (More info → Run anyway); macOS Gatekeeper refuses at first — System
 Settings → Privacy & Security → Open Anyway is the way — and may ask for the
 keychain's password when the companion keeps its key. Where the system offers
@@ -845,9 +844,10 @@ on 7 December 2026 — with `xattr`, for instance:
   nothing, for an Electron without its entitlements dies at once. What was
   read is `signed-macos.txt`, which travels with the installer.
 - **Windows:** the workflow builds the installer unsigned and warns on a
-  release. The owner has bought a code signing certificate from Certum
-  (15 December 2026); how the workflow signs with it is decided once Certum
-  has issued it.
+  release — for now, by the owner's decision of 15 December 2026: Certum's
+  open-source certificate is for software that is not distributed
+  commercially, and the app is a paid service. Signing for Windows takes a
+  certificate without that condition.
 - **A release** needs all three builds. Its notes say what is signed, read
   from the two files; the run warns about unsigned installers.
 - **The code signing policy** —
@@ -1468,9 +1468,8 @@ process the state in words and the bridge (the same two hold it).
   and Mac". Still to do: the agent up by the owner's hand on Windows since.
 - **Signing and notarization**: macOS signing is built into the workflow
   (Installers), waiting for the owner's Apple account and secrets. Windows
-  remains unsigned until the certificate bought from Certum is issued and in
-  use. Not seen yet: a signed build,
-  and by the owner's hand on the Mac and on Windows what a signature changes
+  stays unsigned for now (the owner, 15 December 2026). Not seen yet: a
+  signed build, and by the owner's hand on the Mac what a signature changes
   — Gatekeeper's way, the kept sign-in after the signer changed, and the
   start with the computer on macOS. Gatekeeper's the owner met on 7 December
   2026, on the unsigned dmg: no visual way found on the Mac, the quarantine

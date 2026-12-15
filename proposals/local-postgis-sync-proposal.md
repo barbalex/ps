@@ -1935,9 +1935,9 @@ want one shared instance. Decided for the pilot's release (the owner,
 2026-12-06): Linux on x64 as deb and rpm, macOS on Apple Silicon, and
 Windows on x64 — the machines the owner can test; other architectures
 follow on demand. Decided for signing (the owner, 2026-12-15): macOS signed
-and notarized as the person who develops the companion; Windows with a
-code signing certificate from Certum, which the owner has bought. Until it
-is issued and set up, the Windows installer is unsigned.
+and notarized as the person who develops the companion; Windows unsigned
+for now — Certum's open-source certificate is for software that is not
+distributed commercially, and the app is a paid service.
 
 ## 13. Where the code lives and how it stays current
 
@@ -2054,9 +2054,8 @@ three systems and offers the installers as the run's artifacts — a trial,
 published nowhere —, and a pushed tag `companion-v<version>` makes a
 release with them, `SHA256SUMS` and the update metadata. Since 15 December
 2026 it supports macOS signing with a Developer ID certificate and
-notarization where its secrets are configured. Windows is unsigned until
-the certificate the owner bought from Certum is issued and the workflow
-uses it. The release's notes say what is signed. It ran on 7
+notarization where its secrets are configured. Windows stays unsigned for
+now (§12). The release's notes say what is signed. It ran on 7
 December
 2026 — by hand, then for the tag `companion-v0.1.0`, the first release, a
 pre-release as the five first were. From `companion-v0.1.5` on the releases
@@ -2273,7 +2272,7 @@ result. The estimates are judgments.
   Developer Program joined as an individual. electron-builder
   does macOS's — the identity from `CSC_LINK`, the notarization from an App
   Store Connect key — and the job reads it back on the runner. Windows
-  signing waits for the certificate the owner bought from Certum. Where the
+  stays unsigned for now. Where the
   macOS secrets are not, a build
   is unsigned as before and the release's notes say so. The workflow's first
   trial run, without secrets, built Linux and Windows and failed on macOS —

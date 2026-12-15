@@ -136,7 +136,7 @@ error_reports
 
 Signing
 
-wait for Certum and Apple to provide what is needed to move on
+wait for Apple to provide what is needed to move on (Windows stays unsigned for now)
 
 ---
 
