@@ -82,13 +82,13 @@ To enhance: onboarding advice
 
 ---
 
-Coupled with the ability to export all data of an account is the ability to _import_ it.
+settings page:
 
-Is this only possible on an empty account or can the import add its data to the existing? I _think_ that would be good.
+Abmelden is at the bottom. Directly under 'Konto löschen'. That makes me feel uneasy. Don't want users to mistakenly delete their account.
 
-Hard part: Data migrations. Not sure if that can be handled. Of course tables and columns that were added _since_ the export will receive no data. And tables and columns that were removed since as well (the import should prevent an error and instead inform the user). Does this cover most cases? I realize that this can not cover 100% of cases. The only way to cover them would be to re-install the data model that existed at the export date. Which is not possible for this project. correct? Maybe there is a way to document migrations and run them on the data that is being imported?
+Also: Abmelden might be used much more often than 'Deine Daten'.
 
-A similar problem occurs when someone goes offline, only comes back online after one or multiple migrations and has outstanding operations to sync to the server.
+Thus: We should move the 'Abmelden' section above the 'Deine Daten' one.
 
 ---
 
