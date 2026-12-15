@@ -76,16 +76,22 @@ mac:
   target:
     - target: dmg
       arch: [arm64]
-  # what the first signed build needs: the identity from CSC_LINK, the
-  # notarization from APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD and APPLE_TEAM_ID
-  # — and `notarize: true` (companion/README.md, "The shell")
+  # Signed where the identity is — CSC_LINK and CSC_KEY_PASSWORD —, and
+  # notarized where the App Store Connect key is: APPLE_API_KEY, APPLE_API_KEY_ID
+  # and APPLE_API_ISSUER, which electron-builder reads itself, as it reads the
+  # notarization of a build whose `notarize` is not false. The entitlements
+  # are its own for Electron: nothing of ours (companion/README.md, "Installers")
   hardenedRuntime: true
   gatekeeperAssess: false
+  notarize: true
 
 win:
   target:
     - target: nsis
       arch: [x64]
+  # Nothing of signing here: the workflow hands the finished installer to the
+  # SignPath Foundation, which signs it under its name after the build
+  # (.github/workflows/companion-installers.yml; companion/README.md, "Installers")
 
 # per user, without administrator rights. The uninstaller leaves the local
 # data and the kept sign-in where they are

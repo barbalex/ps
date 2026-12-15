@@ -1,0 +1,30 @@
+<h1>Politique de signature du code</h1>
+<p><em>Dernière mise à jour : 15 décembre 2026</em></p>
+<hr>
+<p>Les installateurs du <strong>PS GIS companion</strong> pour macOS et Windows sont signés avant la publication d&#39;une version. Cette page dit par qui, et comment. Qu&#39;une version soit signée ou non, ses notes le disent sur la <a href="https://github.com/barbalex/ps/releases" target="_blank">page des versions</a>.</p>
+<p>Signature gratuite fournie par <a href="https://signpath.io" target="_blank">SignPath.io</a>, certificat de la <a href="https://signpath.org" target="_blank">SignPath Foundation</a> (« Free code signing provided by SignPath.io, certificate by SignPath Foundation »).</p>
+<h2>Qui signe quoi</h2>
+<ul>
+<li><strong>Windows :</strong> l&#39;installateur est signé par la <a href="https://signpath.org" target="_blank">SignPath Foundation</a>. La Foundation signe gratuitement des projets open source, en son propre nom et non en celui du projet. Elle signe l&#39;installateur lui-même ; les fichiers qu&#39;il installe restent tels que le workflow les a construits.</li>
+<li><strong>macOS :</strong> l&#39;app est signée avec le certificat Developer ID d&#39;Alexander Gabriel et notariée par Apple.</li>
+<li><strong>Linux :</strong> les paquets ne sont pas signés.</li>
+</ul>
+<h2>Comment une signature arrive</h2>
+<ol>
+<li>Une version est un tag dans le <a href="https://github.com/barbalex/ps" target="_blank">dépôt</a>. GitHub Actions en construit les installateurs, sur les propres ordinateurs de GitHub et nulle part ailleurs.</li>
+<li>Le workflow remet l&#39;installateur Windows à la Foundation tel qu&#39;il a été construit. La Foundation vérifie que le fichier vient bien de ce workflow.</li>
+<li>Alexander Gabriel approuve la demande de signature sur signpath.io. Sans cet accord, rien n&#39;est signé et aucune version n&#39;est publiée.</li>
+</ol>
+<h2>Rôles</h2>
+<ul>
+<li><strong>Auteurs</strong>, qui peuvent modifier le code : Alexander Gabriel</li>
+<li><strong>Approbateurs</strong>, qui approuvent chaque demande de signature : Alexander Gabriel</li>
+</ul>
+<p>Toute personne ayant accès au dépôt et au projet de signature utilise l&#39;authentification à deux facteurs.</p>
+<h2>Confidentialité</h2>
+<p>Le compagnon synchronise tes données avec promote-species.app une fois que tu t&#39;es connecté. Ce qu&#39;il enregistre et ce qu&#39;il envoie figure dans la <a href="/docs/privacy-policy" target="_blank">politique de confidentialité</a>.</p>
+<h2>Ce que la signature change pour toi</h2>
+<ul>
+<li><strong>Windows :</strong> pendant quelques jours après une version, Windows peut encore afficher l&#39;avertissement de SmartScreen. Sous <strong>Informations complémentaires</strong>, l&#39;installateur s&#39;exécute quand même.</li>
+<li><strong>macOS :</strong> au premier lancement, macOS demande si tu veux ouvrir le compagnon. Choisis <strong>Ouvrir</strong>.</li>
+</ul>

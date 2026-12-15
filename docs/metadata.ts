@@ -137,6 +137,14 @@ export const docsMeta: DocMeta[] = [
     isTechnical: false,
   },
   {
+    id: 'code-signing-policy',
+    label_de: 'Code-Signatur-Richtlinie',
+    label_en: 'Code signing policy',
+    label_fr: 'Politique de signature du code',
+    label_it: 'Politica di firma del codice',
+    isTechnical: false,
+  },
+  {
     id: 'issues',
     label_de: 'Rückmeldungen und Fehler',
     label_en: 'Feedback and Issues',

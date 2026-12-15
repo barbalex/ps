@@ -1,6 +1,6 @@
 # Geometrien mit dem eigenen GIS bearbeiten
 
-_Zuletzt aktualisiert am 08.12.2026_
+_Zuletzt aktualisiert am 15.12.2026_
 
 ---
 
@@ -18,6 +18,8 @@ Das Programm gibt es für Windows, macOS und Linux. Es braucht weder einen Conta
 | Fedora und openSUSE (x64)            | [ps-gis-companion-linux-x86_64.rpm](https://github.com/barbalex/ps/releases/latest/download/ps-gis-companion-linux-x86_64.rpm) |
 
 Die Links führen immer zur aktuellen Version. Für Macs mit Intel-Prozessor gibt es kein Installationsprogramm. Ältere Versionen und die Prüfsummen aller Dateien (`SHA256SUMS`) stehen auf der [Seite der Veröffentlichungen](https://github.com/barbalex/ps/releases).
+
+Dieses Projekt nutzt die [SignPath Foundation](https://signpath.org) für die Codesignatur. Mehr dazu steht in der [Code-Signatur-Richtlinie](/docs/code-signing-policy).
 
 Der Begleiter informiert dich, wenn es eine neue Version gibt: unten in seinem Fenster, mit dem Link zum Download.
 

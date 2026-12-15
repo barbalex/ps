@@ -2031,5 +2031,7 @@
   "reportDesign.settings": "Paramètres du design",
   "reportDesign.validatedOnly": "Uniquement les fiches validées",
   "publication.validatedOnly": "Uniquement les fiches validées",
-  "publication.validatedOnlyHint": "Si activé, la collection ne fournit aucune ligne encore à valider ou renvoyée. Chaque ligne compte selon son propre état."
+  "publication.validatedOnlyHint": "Si activé, la collection ne fournit aucune ligne encore à valider ou renvoyée. Chaque ligne compte selon son propre état.",
+  "homeOpenSourceCodeSigningPolicy": "La façon dont les installateurs sont signés est décrite dans la {codeSigningPolicy}.",
+  "homeOpenSourceCodeSigningPolicy.codeSigningPolicy": "politique de signature du code"
 }

@@ -1,6 +1,6 @@
 # Edit geometries with your own GIS
 
-_Last updated: 8 December 2026_
+_Last updated: 15 December 2026_
 
 ---
 
@@ -18,6 +18,8 @@ The program exists for Windows, macOS and Linux. It needs neither a container no
 | Fedora and openSUSE (x64)             | [ps-gis-companion-linux-x86_64.rpm](https://github.com/barbalex/ps/releases/latest/download/ps-gis-companion-linux-x86_64.rpm) |
 
 The links always lead to the current version. There is no installer for Macs with an Intel processor. Older versions and the checksums of every file (`SHA256SUMS`) are on the [releases page](https://github.com/barbalex/ps/releases).
+
+This project uses the [SignPath Foundation](https://signpath.org) for code signing. The [code signing policy](/docs/code-signing-policy) says more.
 
 When a new version is available, the companion notifies you at the bottom of its window and provides a download link.
 

@@ -2031,5 +2031,7 @@
   "reportDesign.settings": "Design settings",
   "reportDesign.validatedOnly": "Validated records only",
   "publication.validatedOnly": "Validated records only",
-  "publication.validatedOnlyHint": "If enabled, the collection serves no rows that are still to be validated or were returned. Each row counts by its own state."
+  "publication.validatedOnlyHint": "If enabled, the collection serves no rows that are still to be validated or were returned. Each row counts by its own state.",
+  "homeOpenSourceCodeSigningPolicy": "How the installers are signed is in the {codeSigningPolicy}.",
+  "homeOpenSourceCodeSigningPolicy.codeSigningPolicy": "code signing policy"
 }
