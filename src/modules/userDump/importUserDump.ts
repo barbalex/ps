@@ -3,7 +3,9 @@ import { v7 as uuidv7 } from 'uuid'
 
 import type { QueuedOperation } from '../../store.ts'
 import { applyOperations, type AppliedOperation } from '../applyOperations.ts'
+import { clientOnlyColumns } from '../clientOnlyColumns.ts'
 import type { ExportedMapPreferences } from '../mapPreferencesExport.ts'
+import { VALIDATION_COLUMNS } from '../validationColumns.ts'
 import {
   quoteIdent,
   tableColumns,
@@ -36,18 +38,6 @@ import { UserDumpError } from './UserDumpError.ts'
  */
 
 type Row = Record<string, unknown>
-
-// the server's own on insert: it refuses a discussion that is not restored
-// from the record's history and sets the result anew (rowValidation.sql)
-const VALIDATION_COLUMNS = new Set([
-  'validation_discussion',
-  'validation_state',
-  'validation_comment',
-  'validation_by',
-  'validation_at',
-])
-// the browser's alone; never sent
-const CLIENT_ONLY_COLUMNS = new Set(['search_text'])
 
 const ROOT_DEFINITIONS = [
   { table: 'qcs', id: 'qcs_id', name: 'name_de' },
@@ -274,7 +264,7 @@ export const importUserDump = async ({
         (name) =>
           today.has(name) &&
           !VALIDATION_COLUMNS.has(name) &&
-          !CLIENT_ONLY_COLUMNS.has(name),
+          !clientOnlyColumns.has(name),
       )
     const rows = await tableRows(
       scratch,

@@ -1577,7 +1577,7 @@
   "pdExportDone": "{count} rows from {tables} tables exported (the locally synced data).",
   "pdExportError": "Export failed",
   "pdImportTitle": "Import from SQL dumpfile",
-  "pdImportDesc": "The file must be a project dump exported with this app (.sql). The project is uploaded to the server with its original IDs and attached to the chosen account. Access rights are not imported: you become the owner.",
+  "pdImportDesc": "The file must be a project dump exported with this app (.sql). The project is uploaded to the server with its original IDs and attached to the chosen account. Access rights are not imported: you become the owner. Validations are not carried over either: validated records count as to be validated again.",
   "pdImportHint": "A project with the same ID must not exist yet. The import needs a connection to the server.",
   "pdImportTask": "Importing project {name}",
   "pdImportDoneTitle": "Project uploaded",
@@ -2073,5 +2073,6 @@
   "udImportAction": "Import",
   "pdFormatImportable": "Can be imported again",
   "pdFormatSnapshot": "For other programs, cannot be imported",
-  "importSnapshotFormat": "The file \"{name}\" is a {format} export: a copy for other programs. Only the SQL file (.sql) can be imported."
+  "importSnapshotFormat": "The file \"{name}\" is a {format} export: a copy for other programs. Only the SQL file (.sql) can be imported.",
+  "pdImportValidatedTitle": "Validations not carried over"
 }

@@ -7,6 +7,7 @@ import {
   projectTableWhere,
 } from '../../../scripts/project-dump-tables.mjs'
 import { applyOperations } from '../applyOperations.ts'
+import { VALIDATION_COLUMNS } from '../validationColumns.ts'
 import { tableColumns } from './exportProjectDump.ts'
 import { ProjectDumpError, type ParsedDump } from './parseProjectDump.ts'
 import type { ExportedMapPreferences } from '../mapPreferencesExport.ts'
@@ -22,6 +23,10 @@ export type { ParsedDump, DumpStatement } from './parseProjectDump.ts'
  * like any other. Ids are kept verbatim (restore semantics); the project is
  * attached to the chosen account; access rows (project_users, *_roles) are
  * not imported — the server recreates the owner's and cascades them.
+ *
+ * The validation columns are not sent either (VALIDATION_COLUMNS): the
+ * server sets the result anew on an insert. How many dumped records had a
+ * validation is returned, to be said.
  */
 
 export const ROWS_PER_OPERATION = 250
@@ -38,6 +43,22 @@ export const importedRowCount = (dump: ParsedDump) =>
   dump.statements
     .filter((s) => !ACCESS_TABLES.has(s.table))
     .reduce((sum, s) => sum + s.rows.length, 0)
+
+/** a dumped record with a validation: a result, or a discussion that is not empty */
+const hasValidation = (row: Row) =>
+  row.validation_state != null ||
+  (Array.isArray(row.validation_discussion) &&
+    row.validation_discussion.length > 0)
+
+/**
+ * How many dumped records had a validation. The import does not carry it:
+ * the server sets the result anew, so they count as "to validate" again.
+ */
+export const validatedRecordCount = (dump: ParsedDump) =>
+  dump.statements.reduce(
+    (sum, statement) => sum + statement.rows.filter(hasValidation).length,
+    0,
+  )
 
 /**
  * How many of the imported project's rows have arrived locally — the
@@ -65,13 +86,13 @@ export const countArrivedRows = async (
   return res.rows[0]?.n ?? 0
 }
 // rows the server's insert triggers create on their own (projects and
-// place_levels → vector_layers → vector_layer_displays + layer_presentations,
-// wms_layers → layer_presentations, projects → wms_services and wfs_services,
-// the seeded map providers) with derived ids. They would collide with the
-// dump's rows (unique layer names, duplicate presentations, the same ids for
-// a provider the dumped project already had), so they are removed right
-// before the dump's version of the table goes in; the cascade takes the
-// service layers along
+// place_levels and table_views → vector_layers → vector_layer_displays,
+// projects → the area layer with its presentation and the seeded map
+// providers: wms_services and wfs_services) with derived ids. They would
+// collide with the dump's rows (unique layer names, duplicate presentations,
+// the same ids for a provider the dumped project already had), so they are
+// removed right before the dump's version of the table goes in; the cascade
+// takes the displays and the service layers along
 export const TRIGGER_DERIVED_TABLES = new Set([
   'vector_layers',
   'layer_presentations',
@@ -218,7 +239,7 @@ export const orderByParent = (
   return [...ordered, ...pending]
 }
 
-/** uploads the dump; resolves with the row count, rejects with ProjectDumpError */
+/** uploads the dump; resolves with the row count and how many records had a validation, rejects with ProjectDumpError */
 export const importProjectDump = async ({
   db,
   dump,
@@ -245,7 +266,8 @@ export const importProjectDump = async ({
 
   // rows per table in the canonical FK order (not the file's), columns
   // unknown to this schema version dropped (the server would drop them too,
-  // but silently per row); access rows are never imported
+  // but silently per row), and the validation columns: the server's own on
+  // insert. Access rows are never imported
   const rowsByTable = new Map<string, Row[]>()
   for (const statement of dump.statements) {
     if (ACCESS_TABLES.has(statement.table)) continue
@@ -254,7 +276,9 @@ export const importProjectDump = async ({
         .filter((c) => c.is_generated === 'NEVER')
         .map((c) => c.column_name),
     )
-    const keep = statement.columns.filter((c) => localColumns.has(c))
+    const keep = statement.columns.filter(
+      (c) => localColumns.has(c) && !VALIDATION_COLUMNS.has(c),
+    )
     const rows = statement.rows.map((row) =>
       Object.fromEntries(keep.map((c) => [c, row[c] ?? null])),
     )
@@ -424,5 +448,6 @@ export const importProjectDump = async ({
     projectId: dump.projectId,
     projectName: dump.projectName,
     rowCount: total,
+    validatedRecords: validatedRecordCount(dump),
   }
 }

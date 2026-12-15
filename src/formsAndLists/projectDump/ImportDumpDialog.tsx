@@ -97,7 +97,7 @@ export const ImportDumpDialog = ({
                 formatMessage({
                   id: 'pdImportDesc',
                   defaultMessage:
-                    'Die Datei muss ein mit dieser App exportierter Projekt-Dump sein (.sql). Das Projekt wird mit seinen ursprünglichen IDs auf den Server geladen und dem gewählten Konto zugeordnet. Zugriffsrechte werden nicht übernommen: Sie werden Eigentümer:in.',
+                    'Die Datei muss ein mit dieser App exportierter Projekt-Dump sein (.sql). Das Projekt wird mit seinen ursprünglichen IDs auf den Server geladen und dem gewählten Konto zugeordnet. Zugriffsrechte werden nicht übernommen: Sie werden Eigentümer:in. Prüfungen werden ebenfalls nicht übernommen: Geprüfte Datensätze gelten danach als zu prüfen.',
                 })}
             </p>
             {shownHint !== null && (

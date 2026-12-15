@@ -4,6 +4,7 @@ import {
   projectTables,
   projectTableWhere,
 } from '../../../scripts/project-dump-tables.mjs'
+import { clientOnlyColumns } from '../clientOnlyColumns.ts'
 import {
   mapPreferencesInsertStatements,
   type ExportedMapPreferences,
@@ -20,7 +21,13 @@ import {
  * Valid SQL for psql / scripts/import-project-dump.mjs, and trivially
  * parseable by the in-app import (parseProjectDump) without a SQL parser.
  * Tables follow scripts/project-dump-tables.mjs (FK order); generated
- * columns are left out, geometries are written as hex EWKB text.
+ * columns and the browser's alone are left out, geometries are written as
+ * hex EWKB text.
+ *
+ * The validation columns are in the file: a psql restore keeps them (the
+ * server's rule stands back under electric.syncing). The in-app import
+ * leaves them out (importProjectDump.ts): the server sets the result anew
+ * on an insert.
  */
 export const DUMP_FORMAT_LINE = '-- arten-fördern.app project dump v1'
 export const DUMP_TAG = '$ps_dump$'
@@ -65,10 +72,10 @@ export type DumpProgress = { table: string; rows: number }
 
 /**
  * The rows of a table matching `where` as the dump carries them: every
- * column but the generated ones, geometries as hex EWKB text so that a
- * restore goes through geometry_in (GeoJSON would lose the SRID). The export
- * writes them, and the import of a user data export uploads rows it reads
- * the same way.
+ * column but the generated ones and the browser's alone, geometries as hex
+ * EWKB text so that a restore goes through geometry_in (GeoJSON would lose
+ * the SRID). The export writes them, and the import of a user data export
+ * uploads rows it reads the same way.
  */
 export const tableRows = async (
   db: Pick<PGlite, 'query'>,
@@ -78,28 +85,33 @@ export const tableRows = async (
   // an order for when the rows' sequence matters, as in an upload
   orderBy = '',
 ) => {
-  const plain = columns.filter((c) => c.is_generated === 'NEVER')
-  const generated = columns
-    .filter((c) => c.is_generated !== 'NEVER')
+  const plain = columns.filter(
+    (c) => c.is_generated === 'NEVER' && !clientOnlyColumns.has(c.column_name),
+  )
+  const leftOut = columns
+    .filter(
+      (c) => c.is_generated !== 'NEVER' || clientOnlyColumns.has(c.column_name),
+    )
     .map((c) => c.column_name)
   const geometries = plain
     .filter((c) => c.udt_name === 'geometry')
     .map((c) => c.column_name)
 
-  // to_jsonb(t) minus generated columns; geometries as hex EWKB text so
-  // the restore goes through geometry_in (GeoJSON would lose the SRID)
+  // to_jsonb(t) minus the generated and browser-only columns; geometries as
+  // hex EWKB text so the restore goes through geometry_in (GeoJSON would
+  // lose the SRID)
   const geometryOverrides =
     geometries.length ?
       ` || jsonb_build_object(${geometries
         .map((g) => `'${g}', t.${quoteIdent(g)}::text`)
         .join(', ')})`
     : ''
-  const minusGenerated =
-    generated.length ?
-      ` - ARRAY[${generated.map((g) => `'${g}'`).join(', ')}]::text[]`
+  const minusLeftOut =
+    leftOut.length ?
+      ` - ARRAY[${leftOut.map((g) => `'${g}'`).join(', ')}]::text[]`
     : ''
   const res = await db.query<{ row: Record<string, unknown> }>(
-    `SELECT (to_jsonb(t)${minusGenerated})${geometryOverrides} AS row
+    `SELECT (to_jsonb(t)${minusLeftOut})${geometryOverrides} AS row
      FROM ${quoteIdent(table)} t
      WHERE ${where} ${orderBy}`,
   )
@@ -122,7 +134,10 @@ export const tableDump = async (
   if (!rows.length) return
 
   const columnNames = columns
-    .filter((c) => c.is_generated === 'NEVER')
+    .filter(
+      (c) =>
+        c.is_generated === 'NEVER' && !clientOnlyColumns.has(c.column_name),
+    )
     .map((c) => c.column_name)
   const parts = [`\n-- ${table} (${rows.length} rows)\n`]
   for (let i = 0; i < rows.length; i += ROWS_PER_STATEMENT) {

@@ -7,6 +7,17 @@ import { DUMP_TAG } from './exportProjectDump.ts'
 
 const knownTables = new Set(projectTables.map((entry) => entry.table))
 
+// dumps written before the rename of 11 November 2026 name the table views
+// by their old table name, their key, and the column of place_levels that
+// enables them per level
+const RENAMED_TABLES: Record<string, string> = {
+  filtered_views: 'table_views',
+}
+const RENAMED_COLUMNS: Record<string, Record<string, string>> = {
+  table_views: { filtered_view_id: 'table_view_id' },
+  place_levels: { filtered_views: 'table_views' },
+}
+
 export type DumpStatement = {
   table: string
   columns: string[]
@@ -110,9 +121,10 @@ export const parseProjectDump = (text: string): ParsedDump => {
         `not a project dump of this app: ${trimmed.slice(0, 80)}`,
       )
     }
-    const [, table, columnList, json] = match
-    if (!knownTables.has(table!)) {
-      throw new ProjectDumpError('invalid', `unknown table ${table}`)
+    const [, written, columnList, json] = match
+    const table = RENAMED_TABLES[written!] ?? written!
+    if (!knownTables.has(table)) {
+      throw new ProjectDumpError('invalid', `unknown table ${written}`)
     }
     let rows: unknown
     try {
@@ -123,12 +135,23 @@ export const parseProjectDump = (text: string): ParsedDump => {
     if (!Array.isArray(rows)) {
       throw new ProjectDumpError('invalid', `invalid row data for ${table}`)
     }
+    const renamed = RENAMED_COLUMNS[table]
+    const rename = (column: string) => renamed?.[column] ?? column
     statements.push({
-      table: table!,
+      table,
       columns: columnList!
         .split(',')
-        .map((c) => c.trim().replace(/^"|"$/g, '')),
-      rows: rows as Record<string, unknown>[],
+        .map((c) => rename(c.trim().replace(/^"|"$/g, ''))),
+      rows: (rows as Record<string, unknown>[]).map((row) =>
+        renamed ?
+          Object.fromEntries(
+            Object.entries(row).map(([column, value]) => [
+              rename(column),
+              value,
+            ]),
+          )
+        : row,
+      ),
     })
   }
 

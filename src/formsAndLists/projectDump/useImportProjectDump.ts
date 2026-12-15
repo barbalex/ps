@@ -151,7 +151,8 @@ export const useImportProjectDump = () => {
         { id: 'pdImportTask', defaultMessage: 'Importiere Projekt {name}' },
         { name: dump.projectName ?? '' },
       ),
-      dump.statements.reduce((sum, s) => sum + s.rows.length, 0),
+      // the rows the upload sends; access rows stay out of it
+      importedRowCount(dump),
     )
     try {
       // local edits still queued (typically the delete of the project being
@@ -204,6 +205,25 @@ export const useImportProjectDump = () => {
         intent: 'success',
         duration: 15000,
       })
+      // the server set every result anew: what was validated counts again
+      if (result.validatedRecords) {
+        addNotification({
+          title: formatMessage({
+            id: 'pdImportValidatedTitle',
+            defaultMessage: 'Prüfungen nicht übernommen',
+          }),
+          body: formatMessage(
+            {
+              id: 'udImportValidated',
+              defaultMessage:
+                '{count} geprüfte Datensätze gelten nach dem Import als zu prüfen. Prüfungen werden nicht übernommen.',
+            },
+            { count: result.validatedRecords },
+          ),
+          intent: 'warning',
+          duration: 20000,
+        })
+      }
       // the project arrives with the restarted sync; its form would be
       // empty until then, so stay on the list
       navigate({ to: '/data/projects' })
