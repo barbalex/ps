@@ -45,8 +45,6 @@
 
 ---
 
-Map templates (map_preferences.*) are server-only and not in the export. Minor.
-
 ---
 
 normal ordering of dates: down, thus newest above? Would be helpful once only 'last x' are shown
@@ -137,6 +135,17 @@ error_reports
 ---
 
 ---
+
+Signing
+
+Not started. From a quick search:
+
+- macOS: an Apple Developer Program account (99 USD a year) gives the Developer ID certificate and notarization. The config already keeps the places for its four secrets.
+- Windows: certificates now have to live in hardware or a cloud service, so CI signing needs one:
+  - Azure Artifact Signing (renamed from Trusted Signing in January 2026) is supported directly by electron-builder.
+  - SignPath Foundation is free for open-source projects, but signs under its own name.
+
+Tell me which accounts you want, and I write it up as a plan.
 
 ---
 

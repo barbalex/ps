@@ -11,19 +11,42 @@
 # page's download links depend on that. The five releases before it were
 # pre-releases for the pilot.
 #
-# Unsigned, until the signing accounts exist (companion/README.md, "The
-# shell"). The configuration keeps the places: the identity comes from
-# CSC_LINK, the notarization from APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD and
-# APPLE_TEAM_ID (companion/build/electron-builder.yml).
+# Signed where the secrets are (companion/README.md, "Installers") — the
+# owner's decisions of 15 December 2026:
+#
+# - macOS: signed and notarized, as the person who develops the companion.
+#   electron-builder takes the identity from CSC_LINK and CSC_KEY_PASSWORD,
+#   and the notarization from an App Store Connect key: APPLE_API_KEY,
+#   APPLE_API_KEY_ID and APPLE_API_ISSUER (companion/build/electron-builder.yml).
+#   Where the identity is, a release is signed — or not made.
+# - Windows: signed by the SignPath Foundation, under its name — free for
+#   open-source projects, and every signing waits for the owner's approval on
+#   signpath.io. The workflow hands it the finished installer after the build;
+#   what the installer holds stays as the tool made it. SIGNPATH_API_TOKEN is
+#   the token; SIGNPATH_ORGANIZATION_ID, SIGNPATH_PROJECT_SLUG and
+#   SIGNPATH_SIGNING_POLICY_SLUG are the variables.
+#
+# Where the secrets are not, a build is unsigned as before — so macOS can be
+# signed before the Foundation has answered. A release's notes say it, and the
+# run warns.
 name: Companion installers
 
 on:
   push:
     tags: ['companion-v*']
   workflow_dispatch:
+    inputs:
+      sign-windows:
+        description: >-
+          Hand the Windows installer to the SignPath Foundation, as a release
+          does — it waits for the approval on signpath.io
+        type: boolean
+        default: false
 
 permissions:
   contents: read
+  # SignPath's action reads the run's artifacts
+  actions: read
 
 # as ci.yml: the companion is its own install, and nothing here needs the
 # Electron binary of its package — the packaging tool brings its own copy
@@ -61,13 +84,21 @@ jobs:
   macos:
     name: macOS (Apple Silicon)
     runs-on: macos-latest
-    timeout-minutes: 30
+    # notarization takes minutes
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: companion
     env:
-      # no identity on a trial: the first signed build takes it from CSC_LINK
+      # no identity is looked for in a keychain: the first signed build takes
+      # it from CSC_LINK
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      CSC_LINK: ${{ secrets.CSC_LINK }}
+      CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+      APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+      APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+      # the notarization's key, a .p8 as base64 — a step below writes the file
+      APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -75,23 +106,84 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: companion/package-lock.json
+      # a release built with the identity is signed: where none is found, the
+      # build fails instead of making an unsigned installer
+      - name: A release is signed
+        if: startsWith(github.ref, 'refs/tags/companion-v') && env.CSC_LINK != ''
+        run: echo "FLAGS=-c.forceCodeSigning=true" >> "$GITHUB_ENV"
+      # electron-builder hands APPLE_API_KEY to notarytool --key, which takes
+      # the key's file
+      - name: The notarization's key
+        if: env.APPLE_API_KEY_P8 != ''
+        env:
+          P8: ${{ secrets.APPLE_API_KEY }}
+        run: |
+          printf '%s' "$P8" | base64 --decode > "$RUNNER_TEMP/AuthKey.p8"
+          echo "APPLE_API_KEY=$RUNNER_TEMP/AuthKey.p8" >> "$GITHUB_ENV"
       - run: npm ci
-      - run: npm run dist -- --mac dmg --arm64
+      - run: npm run dist -- --mac dmg --arm64 $FLAGS
+      - name: Signed, and notarized
+        if: env.CSC_LINK != ''
+        run: |
+          app="release/dist/mac-arm64/PS GIS companion.app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          codesign -dv --verbose=4 "$app" 2> "$RUNNER_TEMP/signature.txt"
+          # Gatekeeper's verdict of the app alone
+          spctl --assess --type execute --verbose=4 "$app" 2> "$RUNNER_TEMP/verdict.txt"
+          cat "$RUNNER_TEMP/verdict.txt"
+          grep -q 'source=Notarized Developer ID' "$RUNNER_TEMP/verdict.txt"
+          xcrun stapler validate "$app"
+          {
+            grep '^Authority=Developer ID Application:' "$RUNNER_TEMP/signature.txt"
+            grep '^TeamIdentifier=' "$RUNNER_TEMP/signature.txt"
+            cat "$RUNNER_TEMP/verdict.txt"
+          } > release/dist/signed-macos.txt
+      # an Electron without its entitlements dies at once under the hardened
+      # runtime: the shell must live, and its agent must have written its port.
+      # It speaks to addresses that reach nothing, on a directory of the run's
+      - name: Starts under the hardened runtime
+        if: env.CSC_LINK != ''
+        run: |
+          data="$RUNNER_TEMP/data"
+          PS_DATA_DIR="$data" PS_AUTH_URL=http://127.0.0.1:9 PS_ELECTRIC_URL=http://127.0.0.1:9/v1/shape PS_POSTGREST_URL=http://127.0.0.1:9 PS_APP_ORIGIN=http://127.0.0.1:9 \
+            "release/dist/mac-arm64/PS GIS companion.app/Contents/MacOS/PS GIS companion" > "$RUNNER_TEMP/shell.log" 2>&1 &
+          shell=$!
+          for second in {1..20}; do sleep 1; done
+          if ! kill -0 "$shell" 2>/dev/null; then
+            echo "the shell ended at once:"; cat "$RUNNER_TEMP/shell.log"; exit 1
+          fi
+          if [ ! -f "$data/port" ]; then
+            echo "the agent wrote no port:"; cat "$RUNNER_TEMP/shell.log"; exit 1
+          fi
+          kill "$shell"
+      - name: Not signed
+        if: env.CSC_LINK == ''
+        run: |
+          echo "not signed" > release/dist/signed-macos.txt
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            echo "::warning::a release, and no identity to sign with: the macOS installer is not signed and not notarized. The secrets CSC_LINK, CSC_KEY_PASSWORD, APPLE_API_KEY, APPLE_API_KEY_ID and APPLE_API_ISSUER belong in the repository's settings (companion/README.md, \"Installers\")."
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: installers-macos
           path: |
             companion/release/dist/*.dmg
             companion/release/dist/latest*.yml
+            companion/release/dist/signed-macos.txt
           if-no-files-found: error
 
   windows:
     name: Windows (x64)
     runs-on: windows-latest
-    timeout-minutes: 30
+    # a release hands its installer to the SignPath Foundation, and waits for
+    # the approval on signpath.io
+    timeout-minutes: 120
     defaults:
       run:
         working-directory: companion
+    env:
+      # a release, or a trial that asks for it — and the token is there
+      SIGNPATH: ${{ secrets.SIGNPATH_API_TOKEN != '' && (startsWith(github.ref, 'refs/tags/companion-v') || inputs.sign-windows == true) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -101,12 +193,71 @@ jobs:
           cache-dependency-path: companion/package-lock.json
       - run: npm ci
       - run: npm run dist -- --win nsis --x64
+      - name: Not signed
+        if: env.SIGNPATH != 'true'
+        shell: bash
+        run: |
+          echo "not signed" > release/dist/signed-windows.txt
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            echo "::warning::a release, and nobody to sign it: the Windows installer is not signed. SIGNPATH_API_TOKEN belongs in the repository's secrets, and SIGNPATH_ORGANIZATION_ID, SIGNPATH_PROJECT_SLUG and SIGNPATH_SIGNING_POLICY_SLUG in its variables (companion/README.md, \"Installers\")."
+          fi
+      # what the Foundation's artifact configuration names: the product, and
+      # the version of every build
+      - name: The installer's version information
+        if: env.SIGNPATH == 'true'
+        run: |
+          (Get-Item 'release/dist/ps-gis-companion-win-x64.exe').VersionInfo |
+            Format-List ProductName, FileVersion, ProductVersion, CompanyName, FileDescription
+      # the file itself, not a zip of it: SignPath's artifact configuration
+      # names one file
+      - name: The installer, for the SignPath Foundation
+        id: unsigned
+        if: env.SIGNPATH == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          archive: false
+          path: companion/release/dist/ps-gis-companion-win-x64.exe
+          retention-days: 1
+      # v3.2
+      - name: Signed, after the approval on signpath.io
+        if: env.SIGNPATH == 'true'
+        uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          # ninety minutes; SignPath evaluates at most three re-runs of a build
+          wait-for-completion-timeout-in-seconds: '5400'
+          output-artifact-directory: ${{ github.workspace }}/companion/release/dist/signed
+          skip-decompress: true
+      - name: The signed installer takes the unsigned one's place
+        if: env.SIGNPATH == 'true'
+        run: |
+          $signed = @(Get-ChildItem 'release/dist/signed/*.exe')
+          if ($signed.Count -ne 1) { throw "expected one signed installer, found $($signed.Count)" }
+          $installer = Get-Item 'release/dist/ps-gis-companion-win-x64.exe'
+          $signature = Get-AuthenticodeSignature $signed[0].FullName
+          if ($signature.Status -ne 'Valid') { throw "the signature is $($signature.Status)" }
+          if ($signature.SignerCertificate.Subject -notmatch 'SignPath Foundation') { throw "signed by $($signature.SignerCertificate.Subject)" }
+          Copy-Item $signed[0].FullName $installer.FullName -Force
+          # the signature changed the file: the update metadata follows
+          node scripts/refreshUpdateMetadata.mjs release/dist/latest.yml $installer.FullName
+          if ($LASTEXITCODE -ne 0) { throw 'the update metadata was not written' }
+          @(
+            $signature.SignerCertificate.Subject
+            "timestamped by $($signature.TimeStamperCertificate.Subject)"
+          ) | Set-Content 'release/dist/signed-windows.txt'
+          Get-Content 'release/dist/signed-windows.txt'
       - uses: actions/upload-artifact@v4
         with:
           name: installers-windows
           path: |
             companion/release/dist/*.exe
             companion/release/dist/latest*.yml
+            companion/release/dist/signed-windows.txt
           if-no-files-found: error
 
   release:
@@ -151,6 +302,24 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           version="${TAG#companion-v}"
+          # what the builds wrote of the signature: who signed, or that nobody
+          # did
+          macos="$(head -n 1 installers/signed-macos.txt)"
+          windows="$(head -n 1 installers/signed-windows.txt)"
+          readme="[the companion's README](https://github.com/barbalex/ps/blob/main/companion/README.md#the-shell)"
+          about_macos="the installer for macOS is not signed: what macOS makes of that is in $readme"
+          about_windows="the installer for Windows is not signed: what Windows makes of that is in $readme"
+          if [[ "$macos" == 'Authority=Developer ID Application: '* ]]; then
+            about_macos="the installer for macOS is notarized by Apple, signed as \`${macos#Authority=}\`"
+          fi
+          if [[ "$windows" != 'not signed' ]]; then
+            about_windows="the installer for Windows is signed by the [SignPath Foundation](https://signpath.org), which signs open-source projects under its name — the [code signing policy](https://promote-species.app/docs/code-signing-policy) says more. Windows may still show SmartScreen's warning for some days after a release: under **More info** it runs all the same"
+          fi
+          if [[ "$macos" == 'not signed' && "$windows" == 'not signed' ]]; then
+            signed="The installers are not signed yet: what Windows and macOS make of that is in $readme."
+          else
+            signed="Of the installers for macOS and Windows: $about_macos; $about_windows."
+          fi
           cat > notes.md <<EOF
           The PS GIS companion, version $version.
 
@@ -158,7 +327,7 @@ jobs:
           - macOS (Apple Silicon): \`ps-gis-companion-mac-arm64.dmg\`
           - Linux (x64): \`ps-gis-companion-linux-amd64.deb\` (Debian, Ubuntu) and \`ps-gis-companion-linux-x86_64.rpm\` (Fedora, openSUSE)
 
-          The installers are not signed yet: what Windows and macOS say of that is in [the companion's README](https://github.com/barbalex/ps/blob/main/companion/README.md#the-shell).
+          $signed
 
           \`SHA256SUMS\` holds the checksum of each installer.
           EOF

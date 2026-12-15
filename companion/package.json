@@ -24,8 +24,8 @@
   "dependencies": {
     "@electric-sql/client": "1.5.28",
     "@electric-sql/experimental": "6.0.28",
-    "@electric-sql/pglite": "0.6.1",
-    "@electric-sql/pglite-postgis": "0.3.1",
+    "@electric-sql/pglite": "0.6.3",
+    "@electric-sql/pglite-postgis": "0.3.3",
     "@electric-sql/pglite-socket": "0.3.1",
     "@electric-sql/pglite-sync": "0.7.1"
   },

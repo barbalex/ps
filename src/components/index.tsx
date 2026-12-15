@@ -135,16 +135,28 @@ export const Home = () => {
           </div>
           <div className={styles.card}>
             <h3 className={styles.cardTitle}>
-              <Link to="/docs/$docId" params={{ docId: 'onboard-users' }} target="_blank">
-                <FormattedMessage
-                  id="VP9dXS"
-                  defaultMessage="Einfaches Onboarding"
-                />
-              </Link>
+              <FormattedMessage
+                id="VP9dXS"
+                defaultMessage="Einfaches Onboarding"
+              />
             </h3>
             <FormattedMessage
               id="pTRYGx"
-              defaultMessage="Bereite die Startkarte vor, vergib passende Rollen und begleite neue Mitarbeitende beim ersten Einstieg."
+              defaultMessage="Vergib neuen Mitarbeitenden passende Rollen. Dazu brauchst du lediglich ihre E-Mail-Adresse. Schon kann diese Person ein Gratis-Konto eröffnen und arbeiten. {anleitung}"
+              values={{
+                anleitung: (
+                  <Link
+                    to="/docs/$docId"
+                    params={{ docId: 'onboard-users' }}
+                    target="_blank"
+                  >
+                    <FormattedMessage
+                      id="homeOnboardingGuide"
+                      defaultMessage="Anleitung"
+                    />
+                  </Link>
+                ),
+              }}
             />
           </div>
           <div className={styles.card}>
@@ -464,6 +476,28 @@ export const Home = () => {
                     <FormattedMessage
                       id="yoo7JY.offen"
                       defaultMessage="offen"
+                    />
+                  </a>
+                ),
+              }}
+            />
+            {/* the SignPath Foundation, which signs the Windows installer for
+                free, asks for the policy on the home page — linked by its
+                term (docs/docsMd/code-signing-policy_*.md), on a line of its
+                own as the other cards' second sentences are */}
+            <br />
+            <FormattedMessage
+              id="homeOpenSourceCodeSigningPolicy"
+              defaultMessage="Wie die Installer signiert werden, steht in der {codeSigningPolicy}."
+              values={{
+                codeSigningPolicy: (
+                  <a
+                    href="/docs/code-signing-policy"
+                    target="_blank"
+                  >
+                    <FormattedMessage
+                      id="homeOpenSourceCodeSigningPolicy.codeSigningPolicy"
+                      defaultMessage="Code-Signatur-Richtlinie"
                     />
                   </a>
                 ),
