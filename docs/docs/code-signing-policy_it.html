@@ -1,30 +1,22 @@
 <h1>Politica di firma del codice</h1>
 <p><em>Ultimo aggiornamento: 15 dicembre 2026</em></p>
 <hr>
-<p>I programmi di installazione del <strong>PS GIS companion</strong> per macOS e Windows vengono firmati prima che una versione sia pubblicata. Questa pagina dice da chi e come. Se una versione è firmata, lo dicono le sue note sulla <a href="https://github.com/barbalex/ps/releases" target="_blank">pagina delle release</a>.</p>
-<p>Firma gratuita fornita da <a href="https://signpath.io" target="_blank">SignPath.io</a>, certificato della <a href="https://signpath.org" target="_blank">SignPath Foundation</a> («Free code signing provided by SignPath.io, certificate by SignPath Foundation»).</p>
+<p>Questa pagina descrive la firma del <strong>PS GIS companion</strong>. Le note sulla <a href="https://github.com/barbalex/ps/releases" target="_blank">pagina delle release</a> indicano se ogni versione è firmata.</p>
 <h2>Chi firma cosa</h2>
 <ul>
-<li><strong>Windows:</strong> il programma di installazione è firmato dalla <a href="https://signpath.org" target="_blank">SignPath Foundation</a>. La Foundation firma gratuitamente progetti open source, a proprio nome e non a nome del progetto. Firma il programma di installazione stesso; i file che installa restano come li ha costruiti il workflow.</li>
-<li><strong>macOS:</strong> l&#39;app è firmata con il certificato Developer ID di Alexander Gabriel e notarizzata da Apple.</li>
+<li><strong>Windows:</strong> il programma di installazione non è attualmente firmato.</li>
+<li><strong>macOS:</strong> quando le credenziali sono configurate, il workflow firma l&#39;app con il certificato Developer ID di Alexander Gabriel e la sottopone ad Apple per la notarizzazione. Altrimenti non è firmata.</li>
 <li><strong>Linux:</strong> i pacchetti non sono firmati.</li>
 </ul>
 <h2>Come nasce una firma</h2>
 <ol>
 <li>Una versione è un tag nel <a href="https://github.com/barbalex/ps" target="_blank">repository</a>. GitHub Actions ne costruisce i programmi di installazione, sui computer di GitHub e da nessun&#39;altra parte.</li>
-<li>Il workflow consegna alla Foundation il programma di installazione per Windows così com&#39;è stato costruito. La Foundation verifica che il file venga da questo workflow.</li>
-<li>Alexander Gabriel approva la richiesta di firma su signpath.io. Senza questa approvazione non viene firmato nulla e non viene pubblicata nessuna versione.</li>
+<li>Il workflow indica lo stato della firma nelle note della release.</li>
 </ol>
-<h2>Ruoli</h2>
-<ul>
-<li><strong>Autori</strong>, che possono modificare il codice: Alexander Gabriel</li>
-<li><strong>Approvatori</strong>, che approvano ogni richiesta di firma: Alexander Gabriel</li>
-</ul>
-<p>Chiunque abbia accesso al repository e al progetto di firma usa l&#39;autenticazione a due fattori.</p>
 <h2>Privacy</h2>
 <p>Il compagno sincronizza i tuoi dati con promote-species.app dopo che hai effettuato l&#39;accesso. Ciò che memorizza e ciò che invia è scritto nell&#39;<a href="/docs/privacy-policy" target="_blank">informativa sulla privacy</a>.</p>
 <h2>Cosa significa la firma per te</h2>
 <ul>
-<li><strong>Windows:</strong> per alcuni giorni dopo una versione, Windows può ancora mostrare l&#39;avviso di SmartScreen. Sotto <strong>Altre informazioni</strong> il programma di installazione si esegue comunque.</li>
-<li><strong>macOS:</strong> al primo avvio, macOS chiede se vuoi aprire il compagno. Scegli <strong>Apri</strong>.</li>
+<li><strong>Windows:</strong> SmartScreen può avvisare che il programma di installazione non è firmato. Sotto <strong>Ulteriori informazioni</strong> puoi scegliere <strong>Esegui comunque</strong>.</li>
+<li><strong>macOS:</strong> Gatekeeper può bloccare un&#39;app non firmata; vedi le <a href="/docs/desktop-gis" target="_blank">istruzioni di installazione</a>.</li>
 </ul>

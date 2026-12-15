@@ -52,7 +52,7 @@ const refresh = (...args: string[]) => run(process.execPath, [script, ...args])
 describe('the update metadata of a signed installer', () => {
   it("says the signed file — its digest and its size — where the tool said the unsigned one's", async () => {
     const { installer, metadata } = await built()
-    // the SignPath Foundation signs the finished installer, after the build
+    // a signature can change the finished installer after the build
     const signed = Buffer.concat([
       Buffer.from('the installer, as the tool made it'),
       Buffer.from(' — and its signature'),
