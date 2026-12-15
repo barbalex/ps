@@ -1659,6 +1659,31 @@ docker exec -i ps_db psql -X -v ON_ERROR_STOP=1 -1 -U postgres -d ps \
   < backend/db/init/12_writePermissionTriggers.sql
 ```
 
+**Applied to production on 15 December 2026**, after the owner's
+authorization: both parts as one bundle, in one transaction with a
+five-second lock timeout and a two-minute statement timeout. A dump first
+(`/root/ps-release-20261215-account-owned-qcs-exports/before.dump`), then a
+rehearsal on a restored copy in a scratch database of the server's own
+cluster. The copy matched production, definition for definition and row for
+row. The bundle added the 33 objects the column and the rule are — the
+column on `qcs` and `exports`, on their history tables with every partition
+and on pg_partman's two templates; the two indexes and foreign keys with
+their constraint triggers; the function and its two triggers — and
+redefined nothing: applying the file whole left the 25 functions and 43
+triggers it already carried as they were. No row changed. On the copy the
+rule held through `apply_operations` as `app_user`, with production's own
+account and its user without one, in 68 checks — the cases of
+`tests/accountOwnedDefinitions.test.ts`, the by-hand write and the
+account's deletion; a second run of the bundle changed nothing; and a
+partition pg_partman made for 2031 carried the column. Production's end
+state matched the copy's, all 16,728 definitions. PostgREST reloaded its
+schema on the notification; Electric dropped the two old shapes and built
+them anew at the next request, a full read of 101 and 5 rows. Then frontend
+0.1.214; no backend deploy, the merge having changed init files only. The
+scratch database was dropped; dump, bundle and snapshots stayed in the
+folder. A companion release with the column had not followed at the time
+of writing (0.1.9 predates it).
+
 **Clients on the old schema.** The two shapes deliver every column (they have
 no column list), and a live insert carries the new one. A client whose local
 database lacks it — an open browser tab until it reloads, an installed
