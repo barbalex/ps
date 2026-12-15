@@ -482,6 +482,27 @@ export const Settings = () => {
           />
         </Section>
 
+        {/* above "Deine Daten": used far more often — and a sign-out next to
+            "Konto löschen" invites the wrong click */}
+        <Section
+          title={
+            <FormattedMessage
+              id="logoutAction"
+              defaultMessage="Abmelden"
+            />
+          }
+        >
+          <Button
+            appearance="outline"
+            onClick={onClickLogout}
+          >
+            <FormattedMessage
+              id="logoutAction"
+              defaultMessage="Abmelden"
+            />
+          </Button>
+        </Section>
+
         <Section
           title={
             <FormattedMessage
@@ -511,25 +532,6 @@ export const Settings = () => {
             userId={row.user_id}
             email={row.email}
           />
-        </Section>
-
-        <Section
-          title={
-            <FormattedMessage
-              id="logoutAction"
-              defaultMessage="Abmelden"
-            />
-          }
-        >
-          <Button
-            appearance="outline"
-            onClick={onClickLogout}
-          >
-            <FormattedMessage
-              id="logoutAction"
-              defaultMessage="Abmelden"
-            />
-          </Button>
         </Section>
       </div>
     </div>
