@@ -797,6 +797,29 @@ type checks and shell build passed; the app's 1,498 tests and three
 offline-sync/changed-shape browser tests passed. The shell itself is
 unchanged; its desktop suite was not run.
 
+The tenth is `companion-v0.1.9`, of 14 December 2026: the assignment sync
+shapes and narrowed scopes, released with that day's backend.
+
+The eleventh is `companion-v0.1.10`, of 15 December 2026: root quality
+controls and exports carry the account that made them, so a companion
+applies the root ones made since the web app's 0.1.214. An existing
+database gets the column at its next start — without the key the server
+has, for the companion syncs no account: with it, a row of another account
+would fail at commit and stop the sync (`src/shared/sql/accountOwned.sql`).
+PGlite is 0.6.3 now, postgis for it 0.3.3. That release's installers were
+not signed.
+
+Before release, a persistent scratch database made as `0.1.9` makes one —
+its schema files, its PGlite 0.6.1 — was opened by the new `setupSchema`:
+the existing project and its root quality control stayed, the column was
+on both tables, no key led to accounts, and a row of an account the
+database has not got was written as the sync brings it. The companion's
+548 unit tests, type checks and shell build passed, and the app's 1,532
+tests with the parity between the two. By hand too, a browser database
+made from the files of 0.1.213 and brought up to date by the statements a
+later run makes now: making a root quality control failed on it before, as
+on 0.1.214, and worked after.
+
 **Signing** — built into the workflow on 15 December 2026, by the owner's
 decisions of that day, and waiting for the secrets. No installer is signed
 until they are set, and until then Windows shows SmartScreen's "unrecognized
