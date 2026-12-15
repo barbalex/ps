@@ -82,7 +82,7 @@ We need the ability to export all data of an account. done.
 
 ---
 
-Account form (/data/users/018cf95a-d817-7000-92fa-bb3b2ad59dda/accounts/018cf958-27e2-7000-90d3-59f024d467be) vs setttings (/data/settings): I feel that 'Your data' in settings belongs in the account form. Is there a good reason to leave it in settings?
+Account form (/data/users/018cf95a-d817-7000-92fa-bb3b2ad59dda/accounts/018cf958-27e2-7000-90d3-59f024d467be) vs setttings (/data/settings): I feel that 'Your data' in settings belongs in the account form. Is there a good reason to leave it in settings? If not: lets move it.
 
 ---
 
