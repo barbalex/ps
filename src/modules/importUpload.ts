@@ -11,6 +11,17 @@ import { flushAggregatedUpdates } from './operationAggregation.ts'
  */
 
 /**
+ * A file of another export format of this app — the SQLite and GeoPackage
+ * snapshots: copies for other programs, without a schema, so only the SQL
+ * file comes back through an import. The format's name, to say so; null for
+ * any other file.
+ */
+export const snapshotFormatOf = (file: File): string | null =>
+  /\.(sqlite3?|db)$/i.test(file.name) ? 'SQLite'
+  : /\.gpkg$/i.test(file.name) ? 'GeoPackage'
+  : null
+
+/**
  * Local edits still queued must reach the server before an import —
  * typically the delete of a project that is imported again, else the insert
  * collides. Buffered field edits count too: flush them into the queue so the

@@ -156,13 +156,27 @@ export const DbDump = ({ activeUserId, viewedUserId }: Props) => {
               defaultMessage: 'Exportieren nach:',
             })}
           </MenuGroupHeader>
-          <MenuItem onClick={() => void onClick('sql')}>
+          {/* only the SQL file comes back through "Daten importieren" */}
+          <MenuItem
+            onClick={() => void onClick('sql')}
+            secondaryContent={formatMessage({
+              id: 'pdFormatImportable',
+              defaultMessage: 'Kann wieder importiert werden',
+            })}
+          >
             {formatMessage({
               id: 'dbDump.formatSql',
               defaultMessage: 'SQL-Datei (.sql)',
             })}
           </MenuItem>
-          <MenuItem onClick={() => void onClick('sqlite')}>
+          <MenuItem
+            onClick={() => void onClick('sqlite')}
+            secondaryContent={formatMessage({
+              id: 'pdFormatSnapshot',
+              defaultMessage:
+                'Für andere Programme, kann nicht importiert werden',
+            })}
+          >
             {formatMessage({
               id: 'dbDump.formatSqlite',
               defaultMessage: 'SQLite-Datenbank (.sqlite)',

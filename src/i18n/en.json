@@ -2070,5 +2070,8 @@
   "udImportNewAccount": "New account",
   "udImportNoAccount": "You have no account yet. Create one here for the import.",
   "udImportTimes": "Time of change and who changed are set to the import.",
-  "udImportAction": "Import"
+  "udImportAction": "Import",
+  "pdFormatImportable": "Can be imported again",
+  "pdFormatSnapshot": "For other programs, cannot be imported",
+  "importSnapshotFormat": "The file \"{name}\" is a {format} export: a copy for other programs. Only the SQL file (.sql) can be imported."
 }

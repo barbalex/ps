@@ -13,6 +13,7 @@ import {
 import { backgroundTasks } from '../../modules/backgroundTasks.ts'
 import {
   restoreMapPreferencesOnServer,
+  snapshotFormatOf,
   waitForOperationsQueue,
 } from '../../modules/importUpload.ts'
 import {
@@ -46,11 +47,13 @@ export const useImportProjectDump = () => {
   const setChooseAccount = useSetAtom(chooseAccountForProjectAtom)
   const setSyncPaused = useSetAtom(syncPausedAtom)
 
-  const fail = (error: unknown) => {
+  /** with `said`: why, in so many words — else taken from the error */
+  const fail = (error: unknown, said?: string) => {
     const dumpError = error instanceof ProjectDumpError ? error : null
     const name = dumpError?.projectName ?? ''
     const body =
-      dumpError?.reason === 'invalid' ?
+      said ??
+      (dumpError?.reason === 'invalid' ?
         formatMessage({
           id: 'pdImportInvalid',
           defaultMessage: 'Die Datei ist kein Projekt-Dump dieser App.',
@@ -69,7 +72,7 @@ export const useImportProjectDump = () => {
           id: 'pdImportOffline',
           defaultMessage: 'Der Import benötigt eine Verbindung zum Server.',
         })
-      : (error as Error).message
+      : (error as Error).message)
     addNotification({
       title: formatMessage({
         id: 'pdImportError',
@@ -213,6 +216,22 @@ export const useImportProjectDump = () => {
   }
 
   const importFile = async (file: File) => {
+    // the other export formats of this app: said before anything is read
+    const snapshot = snapshotFormatOf(file)
+    if (snapshot) {
+      fail(
+        new Error(`${file.name}: a ${snapshot} snapshot`),
+        formatMessage(
+          {
+            id: 'importSnapshotFormat',
+            defaultMessage:
+              'Die Datei «{name}» ist ein {format}-Export: eine Kopie für andere Programme. Importiert werden kann nur die SQL-Datei (.sql).',
+          },
+          { name: file.name, format: snapshot },
+        ),
+      )
+      return
+    }
     let dump: ParsedDump
     try {
       dump = parseProjectDump(await file.text())

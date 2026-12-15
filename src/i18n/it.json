@@ -2074,5 +2074,8 @@
   "udImportNewAccount": "Nuovo conto",
   "udImportNoAccount": "Non hai ancora un conto. Creane uno qui per l'importazione.",
   "udImportTimes": "Data di modifica e autore vengono impostati sull'importazione.",
-  "udImportAction": "Importa"
+  "udImportAction": "Importa",
+  "pdFormatImportable": "Può essere importato di nuovo",
+  "pdFormatSnapshot": "Per altri programmi, non può essere importato",
+  "importSnapshotFormat": "Il file «{name}» è un'esportazione {format}: una copia per altri programmi. Può essere importato solo il file SQL (.sql)."
 }

@@ -1593,6 +1593,13 @@ new one — with the file's ids. Nothing is written locally: the rows go up
 through `apply_operations` as a project dump's do, and the sync brings them
 down.
 
+Only the SQL file is read. The SQLite file is a snapshot for other programs
+— a fixed list of tables, types as text, no schema of its day — so it
+cannot be brought up to today's model; the export menus of the account and
+of a project say at each entry whether it can be imported again, and an
+import that is given such a file says why it does not read it
+(`snapshotFormatOf` in `src/modules/importUpload.ts`).
+
 - **Checked first, in a database of the import's own** (`scratchDb.ts`,
   `src/user-dump-scratch-worker.ts`): the file holds the schema sources of
   its day, so it is loaded into an in-memory PGlite with PostGIS, in a worker

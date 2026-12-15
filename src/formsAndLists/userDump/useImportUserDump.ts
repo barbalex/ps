@@ -13,6 +13,7 @@ import {
 import { backgroundTasks } from '../../modules/backgroundTasks.ts'
 import {
   restoreMapPreferencesOnServer,
+  snapshotFormatOf,
   waitForOperationsQueue,
 } from '../../modules/importUpload.ts'
 import { notifyAllLiveTables } from '../../modules/gateLiveNotifyTriggers.ts'
@@ -63,10 +64,12 @@ export const useImportUserDump = () => {
   const [checked, setChecked] = useState<CheckedUserDump | null>(null)
   const [accounts, setAccounts] = useState<Account[]>([])
 
-  const fail = (error: unknown) => {
+  /** with `said`: why, in so many words — else taken from the error */
+  const fail = (error: unknown, said?: string) => {
     const dumpError = error instanceof UserDumpError ? error : null
     const body =
-      dumpError?.reason === 'invalid' ?
+      said ??
+      (dumpError?.reason === 'invalid' ?
         formatMessage({
           id: 'udImportInvalid',
           defaultMessage: 'Die Datei ist kein Datenexport dieser App.',
@@ -85,7 +88,7 @@ export const useImportUserDump = () => {
           },
           { step: dumpError.message },
         )
-      : (error as Error).message
+      : (error as Error).message)
     addNotification({
       title: formatMessage({
         id: 'udImportError',
@@ -105,6 +108,22 @@ export const useImportUserDump = () => {
   // date, then compared with today's model and with what the browser has;
   // the result is shown before anything is written
   const checkFile = async (file: File) => {
+    // the other export format of this app: said before anything is read
+    const snapshot = snapshotFormatOf(file)
+    if (snapshot) {
+      fail(
+        new Error(`${file.name}: a ${snapshot} snapshot`),
+        formatMessage(
+          {
+            id: 'importSnapshotFormat',
+            defaultMessage:
+              'Die Datei «{name}» ist ein {format}-Export: eine Kopie für andere Programme. Importiert werden kann nur die SQL-Datei (.sql).',
+          },
+          { name: file.name, format: snapshot },
+        ),
+      )
+      return
+    }
     const taskId = 'import-user-dump-check'
     backgroundTasks.add(
       taskId,

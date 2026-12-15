@@ -85,9 +85,7 @@ test('a user data export is imported by another user, into a new account, once',
     await exportButton.click()
     const [download] = await Promise.all([
       page.waitForEvent('download', { timeout: 120_000 }),
-      page
-        .getByRole('menuitem', { name: 'SQL file (.sql)', exact: true })
-        .click(),
+      page.getByRole('menuitem', { name: /^SQL file \(\.sql\)/ }).click(),
     ])
     expect(download.suggestedFilename()).toBe('arten-foerdern-owned.sql')
     const file = testInfo.outputPath('export.sql')
