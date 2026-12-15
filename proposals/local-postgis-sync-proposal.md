@@ -1934,7 +1934,11 @@ datasets and offline retention policies are needed; whether organizations
 want one shared instance. Decided for the pilot's release (the owner,
 2026-12-06): Linux on x64 as deb and rpm, macOS on Apple Silicon, and
 Windows on x64 — the machines the owner can test; other architectures
-follow on demand.
+follow on demand. Decided for signing (the owner, 2026-12-15): macOS signed
+and notarized as the person who develops the companion; Windows signed by
+the SignPath Foundation, under its name, after the owner's approval of
+every signing. Still open: whether the app's own files inside the Windows
+installer are signed too — one more approval per release.
 
 ## 13. Where the code lives and how it stays current
 
@@ -2041,15 +2045,21 @@ tests — without Electron's binary (`ELECTRON_SKIP_BINARY_DOWNLOAD`), which
 nothing there launches. It runs always, not only on changes under
 `companion/`: its `postinstall` runs the repository's patch, and the files
 mirrored into the folder come from everywhere in the app. The shell's own
-check stays local, as e2e does: it needs the dev stack and a desktop. Signed
-installers come from tags only (§14).
+check stays local, as e2e does: it needs the dev stack and a desktop. The
+installers are signed where their workflow's secrets are, on a tag and on a
+trial alike (below).
 
 The installers have a workflow of their own since part 4
 (`.github/workflows/companion-installers.yml`): a manual run builds on the
 three systems and offers the installers as the run's artifacts — a trial,
 published nowhere —, and a pushed tag `companion-v<version>` makes a
-release with them, `SHA256SUMS` and the update metadata. Until the signing
-accounts exist, the tag's installers are unsigned. It ran on 7 December
+release with them, `SHA256SUMS` and the update metadata. Since 15 December
+2026 it signs where its secrets are: on macOS with a Developer ID
+certificate and notarization, on Windows through the SignPath Foundation —
+handed the finished installer after the build, after the owner's approval
+on signpath.io, which the Windows job waits for. Until the secrets exist
+the installers are unsigned, and the release's notes say so. It ran on 7
+December
 2026 — by hand, then for the tag `companion-v0.1.0`, the first release, a
 pre-release as the five first were. From `companion-v0.1.5` on the releases
 are regular, by the owner's decision of 8 December 2026: the first of them
@@ -2259,6 +2269,22 @@ result. The estimates are judgments.
 
 ## History
 
+- **2026-12-15: signing built into the installers' workflow** — no
+  installer signed yet. The owner's decisions of the day: on macOS signed
+  and notarized as the person who develops the companion, the Apple
+  Developer Program joined as an individual; on Windows signed by the
+  SignPath Foundation, which signs open-source projects for free under its
+  name, and only after the owner's approval on signpath.io. electron-builder
+  does macOS's — the identity from `CSC_LINK`, the notarization from an App
+  Store Connect key — and the job reads it back on the runner; SignPath's
+  does Windows's, handed the finished installer after the build (the files
+  it installs stay as the tool made them), so a release waits for the
+  approval and is made only after both. Where the secrets are not, a build
+  is unsigned as before and the release's notes say so. The Foundation asks
+  for a code signing policy on the project's home page: a docs page in four
+  languages, linked from the card _Open Source_ and from the companion's
+  page. The accounts and the secrets are the owner's to make, and a signed
+  build was run by nobody yet (companion/README.md, "Installers").
 - **2026-12-08, the afternoon: the first regular release, `companion-v0.1.5`,
   and the page and the tile in.** By the owner's word that the companion is
   regular: the installers' workflow publishes without `--prerelease`, and
