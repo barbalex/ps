@@ -267,6 +267,7 @@ Conceptually: reader (`read-*`) < writer (`write-*`) < designer (`design`) < own
 - Only triggers set owner roles; users cannot
 - The database enforces the roles for everything that reaches it as `app_user`: writes by the write-permission triggers (the precise rules, the readable `42501`) and, as a second gate, by row-level policies; reads through PostgREST by row-level policies alone. Permission denied (42501) reverts client-side
 - The database policies deliver the same rows the sync shapes do — keep the two together
+- Root quality controls and exports (`qcs`, `exports`) have an owner: a row made through the app belongs to the creator's account (`account_id`; `enforce_account_owned_definition` in `12_writePermissionTriggers.sql`, said in advance by `checkWritePermission`), is exported with it and goes when it goes. Reading and assigning stay open — no policy, no `where`, so installed companions are unaffected; a row without an account is the installation's. Their seed files run under `electric.syncing`, without which a fresh database does not build (dev-documentation.md, “Whose a root quality control or export is”)
 
 **Implementation:**
 
