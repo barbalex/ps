@@ -21,6 +21,7 @@ import {
   applyOperationsRpcEnabled,
   APPLY_OPERATIONS_BATCH_SIZE,
 } from './applyOperations.ts'
+import { rebuildOperations, type RebuildReport } from './rebuildQueuedOperations.ts'
 import { revertOperation } from './revertOperation.ts'
 import { restoreServerValidation } from './validationBase.ts'
 import { removeOperation } from './removeOperation.ts'
@@ -43,13 +44,18 @@ const STUCK_AFTER_FAILURES = 3
 const failureCounts = new Map<string, number>()
 const stuckNotified = new Set<string>()
 
+const countFailure = (operation: QueuedOperation) => {
+  const count = (failureCounts.get(operation.id) ?? 0) + 1
+  failureCounts.set(operation.id, count)
+  return count
+}
+
 const noteFailedOperation = (
   operation: QueuedOperation,
   detail: string,
   path: 'batch' | 'one-by-one',
+  count = countFailure(operation),
 ) => {
-  const count = (failureCounts.get(operation.id) ?? 0) + 1
-  failureCounts.set(operation.id, count)
   if (count < STUCK_AFTER_FAILURES || stuckNotified.has(operation.id)) return
   stuckNotified.add(operation.id)
   store.set(addNotificationAtom, {
@@ -65,10 +71,179 @@ const noteFailedOperation = (
   )
 }
 
+/**
+ * An error that waiting does not change: a value the schema refuses (22),
+ * one that breaks an integrity constraint (23), a column, table or function
+ * that does not exist (42). Sent again, it fails again — so an operation
+ * refused so three times in a row leaves the queue, and is said so once.
+ * Not after the first time: a row can fail while the insert of its parent
+ * in the same batch failed for a reason that passes.
+ */
+const isFinalRefusal = (sqlstate: string | undefined) =>
+  /^(22|23|42)[0-9A-Z]{3}(?::|$)/.test(sqlstate ?? '')
+
+// A request the server refuses as a whole — a fault outside the per-operation
+// savepoints — leaves its batch queued, and the batch is always the oldest
+// fifty: nothing behind it moves. Counted like an operation, and said once.
+let batchRefusals = 0
+let batchNotified = false
+
+// The queue outlives an app update: once per session, before the first send,
+// it is brought to the schema of this version (rebuildQueuedOperations.ts).
+let queueFitsSchema = false
+
+// reset the module state between tests
+export const __resetObserveOperationsForTests = () => {
+  failureCounts.clear()
+  stuckNotified.clear()
+  batchRefusals = 0
+  batchNotified = false
+  queueFitsSchema = false
+  isProcessing = false
+}
+
 const finishOperation = (operation: QueuedOperation) => {
   failureCounts.delete(operation.id)
   stuckNotified.delete(operation.id)
   removeOperation(operation)
+}
+
+/** "table (operation)" per entry — the first few, a toast is read at a glance */
+const listed = (entries: { table: string; operation: string }[]) =>
+  entries
+    .slice(0, 5)
+    .map(({ table, operation }) => `${table} (${operation})`)
+    .join(', ') + (entries.length > 5 ? ', …' : '')
+
+/**
+ * The queue brought to the local schema, written back by id over the queue
+ * as it is by then: an operation removed meanwhile stays removed, one queued
+ * meanwhile stays as it is. Without a database: nothing to check against.
+ */
+const rebuildQueue = async (): Promise<RebuildReport> => {
+  const db = store.get(pgliteDbAtom)
+  const before = store.get(operationsQueueAtom)
+  if (!db || !before.length) return { removed: [], reduced: [] }
+
+  const { operations, changed, report } = await rebuildOperations(db, before)
+  if (changed) {
+    const fittedById = new Map(
+      operations.map((operation) => [operation.id, operation]),
+    )
+    const seen = new Set(before.map((operation) => operation.id))
+    store.set(
+      operationsQueueAtom,
+      store.get(operationsQueueAtom).flatMap((operation) => {
+        if (!seen.has(operation.id)) return [operation]
+        const fitted = fittedById.get(operation.id)
+        return fitted ? [fitted] : []
+      }),
+    )
+  }
+  return report
+}
+
+const notifyRebuilt = ({ removed, reduced }: RebuildReport) => {
+  const intl = store.get(intlAtom)
+  const body = [
+    removed.length &&
+      (intl?.formatMessage(
+        {
+          id: 'qoRebuiltRemoved',
+          defaultMessage:
+            '{count, plural, one {Eine ausstehende Änderung konnte} other {# ausstehende Änderungen konnten}} nach dem App-Update nicht mehr synchronisiert werden und {count, plural, one {wurde} other {wurden}} aus der Warteschlange entfernt: {list}. Bitte nimm sie erneut vor.',
+        },
+        { count: removed.length, list: listed(removed) },
+      ) ??
+        `${removed.length} pending change(s) could not be synced after the app update and were removed from the queue: ${listed(removed)}. Please redo them.`),
+    reduced.length &&
+      (intl?.formatMessage(
+        {
+          id: 'qoRebuiltReduced',
+          defaultMessage:
+            '{count, plural, one {Eine ausstehende Änderung wurde} other {# ausstehende Änderungen wurden}} nach dem App-Update ohne {count, plural, one {ein Feld} other {Felder}} synchronisiert, {count, plural, one {das} other {die}} es nicht mehr gibt: {list}.',
+        },
+        { count: reduced.length, list: listed(reduced) },
+      ) ??
+        `${reduced.length} pending change(s) were synced after the app update without a field that no longer exists: ${listed(reduced)}.`),
+  ]
+    .filter(Boolean)
+    .join(' ')
+  store.set(addNotificationAtom, {
+    intent: removed.length ? 'error' : 'warning',
+    duration: 30000,
+    title:
+      intl?.formatMessage({
+        id: 'qoRebuiltTitle',
+        defaultMessage: 'Ausstehende Änderungen nach dem App-Update',
+      }) ?? 'Pending changes after the app update',
+    body,
+  })
+}
+
+const notifyRefusedForGood = (operations: QueuedOperation[]) => {
+  const intl = store.get(intlAtom)
+  const list = listed(operations)
+  store.set(addNotificationAtom, {
+    intent: 'error',
+    duration: 30000,
+    title:
+      intl?.formatMessage({
+        id: 'qoRefusedTitle',
+        defaultMessage: 'Änderungen werden nicht mehr synchronisiert',
+      }) ?? 'Changes no longer syncing',
+    body:
+      intl?.formatMessage(
+        {
+          id: 'qoRefusedBody',
+          defaultMessage:
+            '{count, plural, one {Eine Änderung wurde} other {# Änderungen wurden}} dreimal vom Server abgelehnt, mit einem Fehler, den erneutes Senden nicht behebt. {count, plural, one {Sie wurde} other {Sie wurden}} aus der Warteschlange entfernt: {list}. Bitte nimm sie erneut vor.',
+        },
+        { count: operations.length, list },
+      ) ??
+      `${operations.length} change(s) were refused by the server three times, with an error that sending again does not fix. They were removed from the queue: ${list}. Please redo them.`,
+  })
+}
+
+const noteRefusedBatch = (detail: string) => {
+  batchRefusals++
+  if (batchRefusals < STUCK_AFTER_FAILURES || batchNotified) return
+  batchNotified = true
+  const intl = store.get(intlAtom)
+  store.set(addNotificationAtom, {
+    intent: 'error',
+    duration: 30000,
+    title:
+      intl?.formatMessage({
+        id: 'qoBatchStuckTitle',
+        defaultMessage: 'Änderungen werden nicht gesendet',
+      }) ?? 'Changes are not being sent',
+    body:
+      intl?.formatMessage(
+        {
+          id: 'qoBatchStuckBody',
+          defaultMessage:
+            'Der Server hat eine Gruppe ausstehender Änderungen dreimal als Ganzes abgelehnt: {detail}. Sie wird weiter versucht – sieh unter „Ausstehende Operationen“ in der Kopfzeile nach.',
+        },
+        { detail },
+      ) ??
+      `The server refused a batch of pending changes three times as a whole: ${detail}. It keeps being tried — check "Queued operations" via the header badge.`,
+  })
+}
+
+/** once per session, before the queue's first send; a failure must not hold the queue back */
+const fitQueueToSchema = async () => {
+  isProcessing = true
+  try {
+    const report = await rebuildQueue()
+    if (report.removed.length || report.reduced.length) notifyRebuilt(report)
+  } catch (error) {
+    // the queue goes up as it is, as before this existed
+    console.error('observeOperations, fitting the queue to the schema:', error)
+  } finally {
+    queueFitsSchema = true
+    isProcessing = false
+  }
 }
 
 export const observeOperations = () =>
@@ -90,9 +265,17 @@ export const observeOperations = () =>
       if (!get(postgrestClientAtom)) return
 
       const online = get(shortTermOnlineAtom)
-      const operations = get(operationsQueueAtom)
       if (!online) return
-      if (!operations.length) return
+      if (!get(operationsQueueAtom).length) return
+
+      // the queue outlives an app update: once per session, before the first
+      // send, it is brought to the schema of this version
+      if (!queueFitsSchema) {
+        await fitQueueToSchema()
+        if (!store.get(operationsQueueAtom).length) return
+      }
+      // as it is now: the rebuild may have changed it
+      const operations = store.get(operationsQueueAtom)
 
       if (applyOperationsRpcEnabled()) {
         return await processBatch(operations)
@@ -146,11 +329,14 @@ const processBatch = async (operations: QueuedOperation[]) => {
     }
     // network or server error: the whole batch stays queued for the retry tick
     console.error('observeOperations, error applying operation batch:', error)
+    noteRefusedBatch(err?.message ?? String(error))
     return
   }
+  batchRefusals = 0
   isProcessing = false
 
   let staleDecisions = 0
+  const refusedForGood: QueuedOperation[] = []
   for (let index = 0; index < batch.length; index++) {
     const operation = batch[index]!
     const result = results[index]!
@@ -279,6 +465,19 @@ const processBatch = async (operations: QueuedOperation[]) => {
           })
           await revertOperation(operation)
           finishOperation(operation)
+        } else if (isFinalRefusal(detail)) {
+          // refused for good: from the third time on the operation leaves
+          // the queue — after the batch, with one word for all of them
+          const count = countFailure(operation)
+          console.error(
+            `observeOperations, operation refused for good (attempt ${count}):`,
+            operation,
+            detail,
+          )
+          if (count >= STUCK_AFTER_FAILURES) {
+            refusedForGood.push(operation)
+            finishOperation(operation)
+          }
         } else {
           // unknown error: keep the operation queued; the retry tick
           // re-sends it (and only it — later operations were applied).
@@ -291,6 +490,7 @@ const processBatch = async (operations: QueuedOperation[]) => {
     }
   }
   if (staleDecisions) notifyStaleDecisions(staleDecisions)
+  if (refusedForGood.length) notifyRefusedForGood(refusedForGood)
 }
 
 const notifyStaleDecisions = (count: number) => {
@@ -413,12 +613,26 @@ const processOneByOne = async (operations: QueuedOperation[]) => {
     }
 
     // if network error: return, setting shortTermOnline false
+    const count = countFailure(firstOperation)
+    if (isFinalRefusal(err?.code)) {
+      // refused for good: from the third time on it leaves the queue
+      if (count >= STUCK_AFTER_FAILURES) {
+        notifyRefusedForGood([firstOperation])
+        return finishOperation(firstOperation)
+      }
+      return console.error(
+        `observeOperations, operation refused for good (attempt ${count}, one-by-one):`,
+        firstOperation,
+        err?.code,
+      )
+    }
     // else: unknown error — the operation stays queued and the retry tick
     // re-sends it. Tell the user once it keeps failing
     noteFailedOperation(
       firstOperation,
       err?.message ?? 'unknown error',
       'one-by-one',
+      count,
     )
     return
   }

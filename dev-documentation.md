@@ -121,6 +121,65 @@ Tests: `tests/applyOperations.test.ts` (real schema + permission triggers,
 statuses, isolation, injection guard); e2e `offline-sync.spec.ts` runs the
 whole path through the real stack.
 
+## Write Path: Queued Operations Across an App Update
+
+The queue (`operationsQueueAtom`, localStorage) and the edit buffer outlive
+an app update — the update replaces the page without a look at the queue. An
+operation queued by the previous version names the schema of that version,
+while `SqlInitializer` brings the local database to the new one. Sent as
+written:
+
+| Queued before the update | `apply_operations` answers | Without the rebuild |
+|---|---|---|
+| a renamed table | `rejected` — unknown table | dropped with a toast; the local row never reaches the server |
+| a renamed column in the draft | the column is dropped silently, `applied` | the edit is lost, and the result says success |
+| no draft column left, a filter column gone | `error` 22023 / 42703 | sent again every 10 s, forever |
+| a column the update made required is missing | `error` 23502 | the same |
+
+So, once per session and before the queue's first send, `observeOperations`
+brings the queue to the local schema (`src/modules/rebuildQueuedOperations.ts`):
+
+- Names go through the renames the schema has lived through
+  (`src/modules/schemaRenames.ts` — the same list reads old dumps), and only
+  where the catalog agrees: the old name is gone, the new one is there.
+- The table, the row's key, the columns a filter compares and the keys of the
+  draft are checked against `information_schema.columns`. A key that is not a
+  column goes; a generated one goes without being counted (the server leaves
+  those out by design); a browser-only one stays (`toPayload` strips it).
+- An operation left with nothing to apply is removed: an unknown table, a key
+  or filter column that is gone, a draft without a column.
+- `prev` is renamed too, so that a revert addresses real columns.
+- The values stay as the user made them. An operation is not made anew from
+  the local row: that would send fields nobody touched.
+
+The result is written back by id, over the queue as it is by then. One
+notification says what was removed, and what went up without a field.
+Nothing is reverted: a removed operation leaves its local change, as a
+`rejected` one does.
+
+**Reported once instead of retried forever.** An `error` whose SQLSTATE
+waiting does not change — class 22 (data), 23 (integrity), 42 (undefined
+column, table or function) — removes its operation from the third refusal on,
+with one notification per batch. Not after the first: a row can fail while
+the insert of its parent in the same batch failed for a reason that passes.
+Other errors keep being retried, with the one toast they had. A request the
+server refuses as a whole (a fault outside the per-operation savepoints)
+keeps its batch — always the oldest fifty, so nothing behind it moves — and
+is said once from the third refusal on.
+
+This runs in the observer and not in `SqlInitializer`: a toast raised during
+initialization runs out of its time before the toaster mounts, and the
+observer is the one place where the queue leaves the browser. The observer
+mounts only after the schema statements (`AuthAndDb.tsx`), so nothing is sent
+before the local database is current. The desktop companion needs none of it:
+its outbox holds geometries by table name.
+
+Tests: `tests/rebuildQueuedOperations.test.ts` (a database on the old names,
+the heal, the rebuild, then the real `apply_operations`) and
+`tests/observeOperations.test.ts` (the status handling, the threshold, the
+write-back); e2e `queued-operations-after-update.spec.ts` seeds a queue of the
+previous version and watches it arrive.
+
 ## Sync Commands
 
 ### Sync files
