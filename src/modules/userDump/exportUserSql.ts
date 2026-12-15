@@ -11,24 +11,36 @@ import { exportableTables, pruneToOwnedData } from './ownedData.ts'
 
 export const DUMP_FORMAT_LINE = '-- arten-fördern.app user data dump v1'
 
-// what a new local database is created from, in the order SqlInitializer
-// creates it (createTables.sql manages its own transaction)
-const schemaSources = [
+// what a new local database is created from: SqlInitializer's first run,
+// statement by statement, without the postgis extension (the file creates
+// the extensions itself). A test keeps the two equal: the file restores
+// into the schema of its day, and the import of such a file
+// (importUserDump.ts) brings that schema up to date with the statements the
+// initializer runs on a database that exists
+export const schemaSources = [
   'immutableDate',
   'createTables',
+  'accountOwned',
   'numericFieldSettings',
   'fieldFollowups',
   'fieldSortItems',
+  'apfloraValueFields',
   'projectArea',
   'ownVectorLayers',
   'triggers',
-  'projectAreaLayer',
-  'writeAccessHelpers',
+  'placeRoleInheritance',
+  'labelRecipes',
+  'rowOrder',
   'rowValidation',
+  'projectAreaLayer',
+  'mapProviders',
+  'writeAccessHelpers',
   'triggersUpdatedAt',
   'searchText',
+  'validationUnsyncedVersions',
   'syncIgnoreDuplicateInsertTriggers',
   'syncReplaceStaleUniqueRows',
+  'syncParkOrphanedRows',
 ]
 
 const schema = async () => {

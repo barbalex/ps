@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import * as fluentUiReactComponents from '@fluentui/react-components'
 const {
   Dialog,
@@ -17,12 +17,31 @@ interface Props {
   open: boolean
   onClose: () => void
   onFileSelected: (file: File) => void
+  /** another import's words; the project dump's where left out */
+  title?: ReactNode
+  description?: ReactNode
+  /** the project dump's hint where left out; none at all: null */
+  hint?: ReactNode | null
 }
 
-export const ImportDumpDialog = ({ open, onClose, onFileSelected }: Props) => {
+const projectHint = {
+  id: 'pdImportHint',
+  defaultMessage:
+    'Ein Projekt mit derselben ID darf noch nicht existieren. Der Import benötigt eine Verbindung zum Server.',
+}
+
+export const ImportDumpDialog = ({
+  open,
+  onClose,
+  onFileSelected,
+  title,
+  description,
+  hint,
+}: Props) => {
   const { formatMessage } = useIntl()
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [isDragging, setIsDragging] = useState(false)
+  const shownHint = hint === undefined ? formatMessage(projectHint) : hint
 
   const handleFile = (file: File | undefined) => {
     if (!file) return
@@ -66,26 +85,24 @@ export const ImportDumpDialog = ({ open, onClose, onFileSelected }: Props) => {
       <DialogSurface>
         <DialogBody>
           <DialogTitle>
-            {formatMessage({
-              id: 'pdImportTitle',
-              defaultMessage: 'Aus SQL-Dumpdatei importieren',
-            })}
+            {title ??
+              formatMessage({
+                id: 'pdImportTitle',
+                defaultMessage: 'Aus SQL-Dumpdatei importieren',
+              })}
           </DialogTitle>
           <DialogContent>
             <p className={styles.description}>
-              {formatMessage({
-                id: 'pdImportDesc',
-                defaultMessage:
-                  'Die Datei muss ein mit dieser App exportierter Projekt-Dump sein (.sql). Das Projekt wird mit seinen ursprünglichen IDs auf den Server geladen und dem gewählten Konto zugeordnet. Zugriffsrechte werden nicht übernommen: Sie werden Eigentümer:in.',
-              })}
+              {description ??
+                formatMessage({
+                  id: 'pdImportDesc',
+                  defaultMessage:
+                    'Die Datei muss ein mit dieser App exportierter Projekt-Dump sein (.sql). Das Projekt wird mit seinen ursprünglichen IDs auf den Server geladen und dem gewählten Konto zugeordnet. Zugriffsrechte werden nicht übernommen: Sie werden Eigentümer:in.',
+                })}
             </p>
-            <p className={styles.description}>
-              {formatMessage({
-                id: 'pdImportHint',
-                defaultMessage:
-                  'Ein Projekt mit derselben ID darf noch nicht existieren. Der Import benötigt eine Verbindung zum Server.',
-              })}
-            </p>
+            {shownHint !== null && (
+              <p className={styles.description}>{shownHint}</p>
+            )}
             <input
               type="file"
               accept=".sql"

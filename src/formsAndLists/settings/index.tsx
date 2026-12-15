@@ -24,6 +24,7 @@ import {
 import { useSession } from '../../modules/authClient.ts'
 import { getValueFromChange } from '../../modules/getValueFromChange.ts'
 import { DbDump } from '../appStates/DbDump.tsx'
+import { ImportUserDumpButton } from '../userDump/ImportUserDumpButton.tsx'
 import { DeleteAccountDialog } from './DeleteAccountDialog.tsx'
 import { DesktopCompanions } from './DesktopCompanions.tsx'
 import {
@@ -481,36 +482,8 @@ export const Settings = () => {
           />
         </Section>
 
-        <Section
-          title={
-            <FormattedMessage
-              id="settings.data.title"
-              defaultMessage="Deine Daten"
-            />
-          }
-        >
-          <DbDump
-            activeUserId={currentUserId}
-            viewedUserId={currentUserId}
-          />
-          <Button
-            appearance="outline"
-            className={dangerStyles.dangerOutline}
-            onClick={() => setDeleteAccountOpen(true)}
-          >
-            <FormattedMessage
-              id="deleteAccountBtn"
-              defaultMessage="Konto löschen"
-            />
-          </Button>
-          <DeleteAccountDialog
-            open={deleteAccountOpen}
-            onClose={() => setDeleteAccountOpen(false)}
-            userId={row.user_id}
-            email={row.email}
-          />
-        </Section>
-
+        {/* above "Deine Daten": used far more often — and a sign-out next to
+            "Konto löschen" invites the wrong click */}
         <Section
           title={
             <FormattedMessage
@@ -528,6 +501,37 @@ export const Settings = () => {
               defaultMessage="Abmelden"
             />
           </Button>
+        </Section>
+
+        <Section
+          title={
+            <FormattedMessage
+              id="settings.data.title"
+              defaultMessage="Deine Daten"
+            />
+          }
+        >
+          <DbDump
+            activeUserId={currentUserId}
+            viewedUserId={currentUserId}
+          />
+          <ImportUserDumpButton />
+          <Button
+            appearance="outline"
+            className={dangerStyles.dangerOutline}
+            onClick={() => setDeleteAccountOpen(true)}
+          >
+            <FormattedMessage
+              id="deleteAccountBtn"
+              defaultMessage="Konto löschen"
+            />
+          </Button>
+          <DeleteAccountDialog
+            open={deleteAccountOpen}
+            onClose={() => setDeleteAccountOpen(false)}
+            userId={row.user_id}
+            email={row.email}
+          />
         </Section>
       </div>
     </div>

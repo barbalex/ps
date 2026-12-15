@@ -1,0 +1,40 @@
+.surface {
+  max-width: 640px;
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.paragraph {
+  margin: 0;
+  font-size: 14px;
+}
+
+.list {
+  margin: 0;
+  padding-left: 20px;
+  font-size: 14px;
+}
+
+.error {
+  color: var(--colorStatusDangerForeground1);
+}
+
+.account {
+  margin-top: 8px;
+}
+
+.accountChoice {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.hint {
+  margin: 0;
+  font-size: 13px;
+  color: var(--colorNeutralForeground3);
+}

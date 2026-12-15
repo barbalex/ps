@@ -2,13 +2,15 @@ import type { PGlite } from '@electric-sql/pglite'
 
 import { quoteIdent } from '../projectDump/exportProjectDump.ts'
 
-// better-auth's tables: sessions, tokens, passkeys, e-mail codes
+// login internals: better-auth's tables (sessions, tokens, passkeys, e-mail
+// codes) and the signed-in desktop companions, with their credential hashes
 const loginTables = [
   'auth_sessions',
   'auth_accounts',
   'auth_passkeys',
   'auth_two_factors',
   'auth_verifications',
+  'auth_desktop_devices',
 ]
 
 /**

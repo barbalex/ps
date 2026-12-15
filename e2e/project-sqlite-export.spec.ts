@@ -42,14 +42,12 @@ test('download relational SQLite and multi-layer GeoPackage snapshots for one pr
       .getByRole('button', { name: 'Export project', exact: true })
       .click()
     await expect(
-      page.getByRole('menuitem', { name: 'SQL dumpfile', exact: true }),
+      page.getByRole('menuitem', { name: /^SQL dumpfile/ }),
     ).toBeVisible()
     await expect(page.getByText('Export to:', { exact: true })).toBeVisible()
     const [download] = await Promise.all([
       page.waitForEvent('download', { timeout: 45_000 }),
-      page
-        .getByRole('menuitem', { name: 'SQLite (.sqlite)', exact: true })
-        .click(),
+      page.getByRole('menuitem', { name: /^SQLite \(\.sqlite\)/ }).click(),
     ])
     expect(download.suggestedFilename()).toMatch(/^SQLite_test_.*\.sqlite$/)
     const path = testInfo.outputPath('project.sqlite')
@@ -87,9 +85,7 @@ test('download relational SQLite and multi-layer GeoPackage snapshots for one pr
       .click()
     const [gpkgDownload] = await Promise.all([
       page.waitForEvent('download', { timeout: 45_000 }),
-      page
-        .getByRole('menuitem', { name: 'GeoPackage (.gpkg)', exact: true })
-        .click(),
+      page.getByRole('menuitem', { name: /^GeoPackage \(\.gpkg\)/ }).click(),
     ])
     expect(gpkgDownload.suggestedFilename()).toMatch(/^SQLite_test_.*\.gpkg$/)
     const gpkgPath = testInfo.outputPath('project.gpkg')
