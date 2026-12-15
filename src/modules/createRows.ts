@@ -32,17 +32,26 @@ const getPresetData = async ({
   return data
 }
 
-export const createProject = async (account_id?: string) => {
-  const db = store.get(pgliteDbAtom)!
-  const userId = store.get(userIdAtom)
-
-  let resolvedAccountId = account_id
-  if (!resolvedAccountId) {
-    const accountRes = await db.query<{ account_id: string }>(
+// The account a new row of the user's own gets when none is named: their
+// first. A project, a root quality control and a root export start in it — on
+// the server too (enforce_account_owned_definition picks the same one for a
+// quality control or export that arrives without an account)
+const firstAccountOfUser = async (userId: string | null) => {
+  const res = await store
+    .get(pgliteDbAtom)!
+    .query<{ account_id: string }>(
       `SELECT account_id FROM accounts WHERE user_id = $1 LIMIT 1`,
       [userId],
     )
-    resolvedAccountId = accountRes?.rows?.[0]?.account_id
+  return res?.rows?.[0]?.account_id
+}
+
+export const createProject = async (account_id?: string) => {
+  const db = store.get(pgliteDbAtom)!
+
+  let resolvedAccountId = account_id
+  if (!resolvedAccountId) {
+    resolvedAccountId = await firstAccountOfUser(store.get(userIdAtom))
   }
   if (!resolvedAccountId) {
     throw new Error('NO_ACCOUNT')
@@ -2186,15 +2195,22 @@ export const createObservation = ({
   data,
 })
 
+// A root quality control belongs to an account: it is exported with it and
+// goes when it goes. The local row carries the account at once; the server's
+// enforce_account_owned_definition stamps a row that arrives without one
 export const createQc = async () => {
   const db = store.get(pgliteDbAtom)!
+  const account_id = await firstAccountOfUser(store.get(userIdAtom))
   const qcs_id = uuidv7()
-  await db.query(`insert into qcs (qcs_id) values ($1)`, [qcs_id])
+  await db.query(`insert into qcs (qcs_id, account_id) values ($1, $2)`, [
+    qcs_id,
+    account_id ?? null,
+  ])
 
   store.set(addOperationAtom, {
     table: 'qcs',
     operation: 'insert',
-    draft: { qcs_id },
+    draft: account_id ? { qcs_id, account_id } : { qcs_id },
   })
 
   return qcs_id
@@ -2420,15 +2436,20 @@ export const createProjectExportAssignmentForProjectExport = async ({
   return project_export_assignment_id
 }
 
+// A root export belongs to an account, as a root quality control does
 export const createExport = async () => {
   const db = store.get(pgliteDbAtom)!
+  const account_id = await firstAccountOfUser(store.get(userIdAtom))
   const exports_id = uuidv7()
-  await db.query(`insert into exports (exports_id) values ($1)`, [exports_id])
+  await db.query(
+    `insert into exports (exports_id, account_id) values ($1, $2)`,
+    [exports_id, account_id ?? null],
+  )
 
   store.set(addOperationAtom, {
     table: 'exports',
     operation: 'insert',
-    draft: { exports_id },
+    draft: account_id ? { exports_id, account_id } : { exports_id },
   })
 
   return exports_id

@@ -119,6 +119,21 @@ beforeAll(async () => {
       VALUES ('${foreign.subproject}', '${foreign.project}', 'Foreign Subproject');
     INSERT INTO places (place_id, subproject_id, level)
       VALUES ('${foreign.place}', '${foreign.subproject}', 1);
+
+    -- root quality controls and exports: the installation's (no account), the
+    -- writer's own and the other account's, each activated at the root level
+    INSERT INTO qcs (qcs_id, name_de, account_id) VALUES
+      ('71000000-0000-7000-8000-000000000001', 'Installation QC', NULL),
+      ('71000000-0000-7000-8000-000000000002', 'Owned QC', '${source.ids.account}'),
+      ('71000000-0000-7000-8000-000000000003', 'Foreign QC', '${foreign.account}');
+    INSERT INTO qc_assignments (qc_assignment_id, qc_id) VALUES
+      ('73000000-0000-7000-8000-000000000001', '71000000-0000-7000-8000-000000000001'),
+      ('73000000-0000-7000-8000-000000000002', '71000000-0000-7000-8000-000000000002'),
+      ('73000000-0000-7000-8000-000000000003', '71000000-0000-7000-8000-000000000003');
+    INSERT INTO exports (exports_id, name_de, account_id) VALUES
+      ('72000000-0000-7000-8000-000000000001', 'Installation export', NULL),
+      ('72000000-0000-7000-8000-000000000002', 'Owned export', '${source.ids.account}'),
+      ('72000000-0000-7000-8000-000000000003', 'Foreign export', '${foreign.account}');
   `)
   ownMembership = (
     await source.db.query<{ project_user_id: string }>(
@@ -179,6 +194,32 @@ describe('owned data of a user', () => {
           await column(tx, `SELECT count(*)::int AS v FROM ${table}`),
         ).toEqual([0])
       }
+      await tx.rollback()
+    })
+  })
+
+  it("keeps the installation's and the user's own root quality controls and exports, not another account's", async () => {
+    await source.db.transaction(async (tx) => {
+      await pruneToOwnedData(tx, me)
+      // the other account's went with the account, as its projects and fields
+      // do; their root activations went with them
+      for (const [table, kind] of [
+        ['qcs', 'QC'],
+        ['exports', 'export'],
+      ] as const) {
+        expect(
+          await column(
+            tx,
+            `SELECT name_de AS v FROM ${table} ORDER BY name_de`,
+          ),
+        ).toEqual([`Installation ${kind}`, `Owned ${kind}`])
+      }
+      expect(
+        await column(
+          tx,
+          `SELECT q.name_de AS v FROM qc_assignments a JOIN qcs q ON q.qcs_id = a.qc_id ORDER BY q.name_de`,
+        ),
+      ).toEqual(['Installation QC', 'Owned QC'])
       await tx.rollback()
     })
   })
@@ -252,6 +293,14 @@ describe('user data export', () => {
       ).toEqual([
         [ownMembership, own.project, JSON.stringify(preferences[0]!.initial)],
       ])
+      // a root quality control keeps the account that made it; the other
+      // account's is not in the file
+      expect(
+        rows('SELECT name_de, account_id FROM qcs ORDER BY name_de'),
+      ).toEqual([
+        ['Installation QC', null],
+        ['Owned QC', source.ids.account],
+      ])
       // foreign keys between the tables are declared
       expect(
         rows(`SELECT "table" FROM pragma_foreign_key_list('places')`),
@@ -290,10 +339,16 @@ describe('user data export', () => {
     expect(sql).toContain('INSERT INTO map_preferences.templates')
     expect(sql).toContain('INSERT INTO map_preferences.starting_views')
     expect(sql).toContain("O''Brien")
+    expect(sql).toContain('INSERT INTO "qcs" (')
+    expect(sql).toContain('Owned QC')
+    expect(sql).toContain('INSERT INTO "exports" (')
+    expect(sql).toContain('Installation export')
     for (const other of [
       'reader@example.com',
       'designer@example.com',
       'Foreign Project',
+      'Foreign QC',
+      'Foreign export',
       'session-token',
       'secret-hash',
       'INSERT INTO "auth_sessions"',
@@ -343,6 +398,16 @@ describe('user data export', () => {
         project_user_id: ownMembership,
         view: preferences[0]!.initial,
       })
+      // the root quality controls came after the account they name
+      expect(
+        await column(target, 'SELECT name_de AS v FROM qcs ORDER BY 1'),
+      ).toEqual(['Installation QC', 'Owned QC'])
+      expect(
+        await column(
+          target,
+          `SELECT account_id AS v FROM qcs WHERE name_de = 'Owned QC'`,
+        ),
+      ).toEqual([source.ids.account])
       // the geometry kept its SRID, the generated label is back
       const geom = await target.query(
         `SELECT ST_SRID(geometry)::int AS srid,

@@ -37,7 +37,8 @@ function hasPermission(
   return ROLE_ORDER.indexOf(role) >= ROLE_ORDER.indexOf(min)
 }
 
-// Tables where no role check is needed: user-owned data, global reference data
+// Tables where no role check is needed: user-owned data, global reference data.
+// qcs and exports have an owner since 2026-12: see checkAccountOwnedDefinition
 const SKIP_TABLES = new Set([
   'users',
   'accounts',
@@ -265,7 +266,12 @@ export async function checkWritePermission(
       validation_comment: null,
     })
   }
-  if (SKIP_TABLES.has(table)) return { allowed: true }
+  if (SKIP_TABLES.has(table)) {
+    if (table === 'qcs' || table === 'exports') {
+      return checkAccountOwnedDefinition(db, userId, table, row)
+    }
+    return { allowed: true }
+  }
 
   if (operation === 'update' && draft) {
     const keys = Object.keys(draft)
@@ -562,4 +568,32 @@ async function checkPlaces(
     allowed: hasPermission(subRole) || hasPermission(projRole),
     userRole: subRole ?? projRole,
   }
+}
+
+// Mirrors the backend's enforce_account_owned_definition: a root quality
+// control or export with an account is its owner's to change; one without an
+// account is the installation's and everybody's. A row that names neither its
+// account nor its id (an edit carries the changed columns only) is left to the
+// backend, like the other partial rows
+async function checkAccountOwnedDefinition(
+  db: QueryableDb,
+  userId: string,
+  table: 'qcs' | 'exports',
+  row: RowData,
+): Promise<{ allowed: boolean; userRole?: string }> {
+  const idName = table === 'qcs' ? 'qcs_id' : 'exports_id'
+  let accountId = row.account_id as string | null | undefined
+  if (!accountId && row[idName]) {
+    const res = await db.query<{ account_id: string | null }>(
+      `SELECT account_id FROM ${table} WHERE ${idName} = $1`,
+      [row[idName]],
+    )
+    accountId = res.rows[0]?.account_id
+  }
+  if (!accountId) return { allowed: true }
+  const res = await db.query<{ allowed: boolean }>(
+    `SELECT EXISTS(SELECT 1 FROM accounts WHERE account_id = $2 AND user_id = $1) AS allowed`,
+    [userId, accountId],
+  )
+  return { allowed: Boolean(res.rows[0]?.allowed) }
 }

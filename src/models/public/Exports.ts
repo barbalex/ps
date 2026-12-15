@@ -1,4 +1,5 @@
 import type { default as ExportsLevelEnum } from './ExportsLevelEnum.ts';
+import type { AccountsAccountId } from './Accounts.ts';
 
 /** Identifier type for public.exports */
 export type ExportsExportsId = string & { __brand: 'public.exports' };
@@ -29,6 +30,9 @@ export default interface Exports {
 
   /** Describe the query so that an ai agent can build the sql. */
   description: string | null;
+
+  /** The account that made this export through the app: it is exported with that account and goes when the account goes. NULL: the installation's, as the seeds are. */
+  account_id: AccountsAccountId | null;
 
   /** System period maintained by temporal_tables for auditing and historic queries. */
   sys_period: string;
@@ -69,6 +73,9 @@ export interface ExportsInitializer {
   /** Describe the query so that an ai agent can build the sql. */
   description?: string | null;
 
+  /** The account that made this export through the app: it is exported with that account and goes when the account goes. NULL: the installation's, as the seeds are. */
+  account_id?: AccountsAccountId | null;
+
   /** System period maintained by temporal_tables for auditing and historic queries. */
   sys_period: string;
 
@@ -107,6 +114,9 @@ export interface ExportsMutator {
 
   /** Describe the query so that an ai agent can build the sql. */
   description?: string | null;
+
+  /** The account that made this export through the app: it is exported with that account and goes when the account goes. NULL: the installation's, as the seeds are. */
+  account_id?: AccountsAccountId | null;
 
   /** System period maintained by temporal_tables for auditing and historic queries. */
   sys_period?: string;

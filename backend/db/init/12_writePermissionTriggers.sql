@@ -17,6 +17,8 @@
 --   project_users/*_roles .. design or own (only triggers set 'own')
 --   projects INSERT ..........  only the owner of the target account
 --   subprojects INSERT .......  design or own on the parent project
+--   qcs, exports .............  an account's row is its owner's; the
+--                                installation's (no account) is everybody's
 -- ─────────────────────────────────────────────────────────────────────────────
 
 -- ─── Helper: extract user_id from PostgREST JWT ──────────────────────────────
@@ -1048,3 +1050,84 @@ BEFORE INSERT OR UPDATE OR DELETE ON export_assignments
 FOR EACH ROW
 WHEN (pg_trigger_depth() < 1)
 EXECUTE FUNCTION enforce_multilevel_write();
+
+-- ─── Root quality controls and exports: whose they are ────────────────────────
+
+-- qcs and exports carry no policy (reference data stays open,
+-- 31_rolePolicies.sql): every signed-in user reads them all and assigns them
+-- to projects, as before. The account_id adds the owner: a row made through
+-- the API belongs to an account, so that it is exported with it
+-- (src/modules/userDump/ownedData.ts) and goes when the account goes (the
+-- foreign key cascades). A row without an account is the installation's, as
+-- the seeds are — which run under electric.syncing.
+-- INSERT: a row that names no account gets the caller's first one, the account
+--         createProject picks too. One that names an account needs its owner
+-- UPDATE, DELETE: an account's row is its owner's to change; the
+--         installation's is everybody's, as before. A row keeps its account
+-- For tables with an account_id column and no project: qcs, exports.
+CREATE OR REPLACE FUNCTION enforce_account_owned_definition()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = public, pg_temp AS $$
+DECLARE
+  v_user_id uuid;
+  v_account_id uuid;
+BEGIN
+  IF is_electric_sync() THEN
+    RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+  END IF;
+
+  v_user_id := get_jwt_user_id();
+  IF v_user_id IS NULL THEN
+    RAISE EXCEPTION 'Authentication required'
+      USING ERRCODE = '42501',
+      HINT = 'A valid session is required to modify data';
+  END IF;
+
+  v_account_id := CASE WHEN TG_OP = 'DELETE' THEN OLD.account_id ELSE NEW.account_id END;
+
+  IF TG_OP = 'INSERT' AND v_account_id IS NULL THEN
+    -- the installation's row when the caller has no account, as before
+    SELECT account_id INTO v_account_id
+    FROM accounts
+    WHERE user_id = v_user_id
+    LIMIT 1;
+    NEW.account_id := v_account_id;
+  END IF;
+
+  IF TG_OP = 'UPDATE' AND NEW.account_id IS DISTINCT FROM OLD.account_id THEN
+    RAISE EXCEPTION 'Insufficient permissions: a root quality control or export keeps its account'
+      USING ERRCODE = '42501',
+            DETAIL  = format('table=%s operation=UPDATE account_id=%s -> %s', TG_TABLE_NAME, OLD.account_id, NEW.account_id),
+            HINT    = 'Only the owner of its account changes a root quality control or export; the installation''s own, without an account, may be changed by everyone';
+  END IF;
+
+  IF v_account_id IS NULL THEN
+    RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM accounts
+    WHERE account_id = v_account_id
+      AND user_id = v_user_id
+  ) THEN
+    RAISE EXCEPTION 'Insufficient permissions: a root quality control or export is its account''s to change'
+      USING ERRCODE = '42501',
+            DETAIL  = format('table=%s operation=%s account_id=%s', TG_TABLE_NAME, TG_OP, v_account_id),
+            HINT    = 'Only the owner of its account changes a root quality control or export; the installation''s own, without an account, may be changed by everyone';
+  END IF;
+
+  RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+END;
+$$;
+
+CREATE OR REPLACE TRIGGER enforce_account_owned_definition_trigger
+BEFORE INSERT OR UPDATE OR DELETE ON qcs
+FOR EACH ROW
+WHEN (pg_trigger_depth() < 1)
+EXECUTE FUNCTION enforce_account_owned_definition();
+
+CREATE OR REPLACE TRIGGER enforce_account_owned_definition_trigger
+BEFORE INSERT OR UPDATE OR DELETE ON exports
+FOR EACH ROW
+WHEN (pg_trigger_depth() < 1)
+EXECUTE FUNCTION enforce_account_owned_definition();
