@@ -1,6 +1,11 @@
 -- qcs: quality controls for data
 -- Generated from seed-data/qcs.csv
 -- Run `node backend/db/generate_qcs_sql.mjs` from project root to regenerate after editing the CSV.
+-- The installation's own, without an account. Under electric.syncing the
+-- write-permission trigger stands back, so the file runs wherever it is applied.
+
+BEGIN;
+SET LOCAL electric.syncing TO 'true';
 
 INSERT INTO qcs (name_de, name_en, name_fr, name_it, level, filter_by_year, sql)
 VALUES
@@ -784,3 +789,5 @@ ON CONFLICT (name_de) DO UPDATE SET
   level          = EXCLUDED.level,
   filter_by_year = EXCLUDED.filter_by_year;
   -- NOTE: sql is intentionally excluded from ON CONFLICT — it is user-edited and must not be overwritten by CSV regeneration.
+
+COMMIT;

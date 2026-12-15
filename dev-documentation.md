@@ -1546,7 +1546,10 @@ same rows: the user's **owned data** of the local database
   accounts and projects with them (the foreign keys cascade); projects
   without an account go too. The kept projects lose their other
   collaborators: their directory rows and, by cascade, their roles. Global
-  catalogs (field types, widgets, crs, qcs, exports, messages) stay. The
+  catalogs (field types, widgets, crs, messages) stay. The root quality
+  controls and exports the user's accounts made are part of the export, the
+  installation's stay and other accounts' go with their accounts (see
+  “Whose a root quality control or export is”). The
   login tables (`auth_*`) go entirely, the user's own rows included:
   sessions, tokens, passkeys and e-mail codes are of no use in a file that
   gets passed around. `exportableTables()` lists what is exported: the public
@@ -1576,6 +1579,96 @@ same rows: the user's **owned data** of the local database
   which only exists in the worker; and `@electric-sql/pglite-tools` 0.5.x
   hands libpq's 8 KiB write chunks to the database one by one, so a longer
   statement (pg_dump's for `spatial_ref_sys`) hangs the thread.
+- **Not in it, by decision (12 December 2026):** the rows' history — the
+  `*_history` tables, which the owner does not want in it — and the contents
+  of files, which are at Uploadcare. The rows keep their `url` and `uuid`;
+  the contents are for a download of its own, told apart by `file_id`.
+
+### Whose a root quality control or export is
+
+Decision, 12 December 2026. `qcs` and `exports` carry an `account_id`
+(`04_createTables.sql`; nullable, `ON DELETE CASCADE`). It gives the rows an
+owner — they are exported with the account and go when it goes — without
+taking anything from anybody:
+
+- **A row made through the app belongs to an account.** The browser writes the
+  user's first account into the local row and the queued insert (`createQc`,
+  `createExport` in `createRows.ts`: the account `createProject` picks too).
+  On the server `enforce_account_owned_definition`
+  (`12_writePermissionTriggers.sql`, server-only) stamps a row that arrives
+  without an account — an older browser tab makes one — and refuses a row
+  that names an account the caller does not own. A user without an account
+  makes the installation's row, as before.
+- **An account's row is its owner's to change and delete, and it keeps its
+  account.** The installation's — no account — stays everybody's, as before.
+  The browser's `checkWritePermission` says the same up front where it can
+  (`checkAccountOwnedDefinition`); an edit that carries neither the account
+  nor the row's id is left to the server, like the other partial rows.
+- **Reading and assigning are not changed.** The two tables carry no policy
+  and their shapes have no `where`: every signed-in user syncs and reads all
+  of them and assigns them to projects. Making an account's rows private
+  means giving their shapes a `where`. The companions in the field ask for
+  these two without any clause, which `legacyWheres` does not cover (it
+  lists older clauses, for clients that ask with one), so they would end at
+  “Update needed” until a companion release — a decision of its own, to
+  take together with the root activations (`qc_assignments` and
+  `export_assignments` without a project), which are still everybody's.
+- **Export and deletion.** The owned-data export keeps the user's accounts'
+  rows and the installation's (see above). Deleting an account takes its rows
+  — the foreign key cascades and the rule stands back for it — and with a row
+  its assignments, in whose project soever.
+- **Seeds.** `09_seedQcs.sql` and `13_seedExports.sql` are the installation's
+  and run under `electric.syncing`, where the rule stands back. Their
+  generators write that wrapper, so the files run wherever they are applied:
+  `13` runs after `12` in the init chain, and without the wrapper a fresh
+  database would not build. A root quality control or export for every
+  account goes into those CSVs, not through the app.
+  `37_fixSeededUserQueries.sql` repairs them under the flag too. It changes
+  rows only on an existing server, so a fresh database never met the rule
+  there — only a test that starts from the old rows does.
+- **By hand on the server.** `psql` as `postgres` speaks for no user, so the
+  rule refuses with `42501` until `SET electric.syncing TO 'true'` comes
+  first — as on every table the write-permission triggers protect.
+
+Tests: `tests/accountOwnedDefinitions.test.ts` (the rule through
+`apply_operations`, the seeds and the repair file past it, the browser's
+side) and `tests/userDump.test.ts` (the export).
+
+**An existing database** gets the column and the rule by hand, once — the
+init scripts do not run on a volume that has data. The browser databases
+heal themselves (`createTables.sql` carries the same statements). Rehearsed
+on a database built without the column: afterwards the history partitions
+and pg_partman's templates carry it too.
+
+```bash
+docker exec -i ps_db psql -X -v ON_ERROR_STOP=1 -1 -U postgres -d ps <<'SQL'
+ALTER TABLE qcs ADD COLUMN IF NOT EXISTS account_id uuid DEFAULT NULL
+  REFERENCES accounts(account_id) ON DELETE CASCADE ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED;
+CREATE INDEX IF NOT EXISTS qcs_account_id_idx ON qcs USING btree(account_id);
+ALTER TABLE qcs_history ADD COLUMN IF NOT EXISTS account_id uuid;
+ALTER TABLE partman.template_public_qcs_history ADD COLUMN IF NOT EXISTS account_id uuid;
+ALTER TABLE exports ADD COLUMN IF NOT EXISTS account_id uuid DEFAULT NULL
+  REFERENCES accounts(account_id) ON DELETE CASCADE ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED;
+CREATE INDEX IF NOT EXISTS exports_account_id_idx ON exports USING btree(account_id);
+ALTER TABLE exports_history ADD COLUMN IF NOT EXISTS account_id uuid;
+ALTER TABLE partman.template_public_exports_history ADD COLUMN IF NOT EXISTS account_id uuid;
+NOTIFY pgrst, 'reload schema';
+SQL
+# the rule: the file is CREATE OR REPLACE throughout and applies again
+docker exec -i ps_db psql -X -v ON_ERROR_STOP=1 -1 -U postgres -d ps \
+  < backend/db/init/12_writePermissionTriggers.sql
+```
+
+**Clients on the old schema.** The two shapes deliver every column (they have
+no column list), and a live insert carries the new one. A client whose local
+database lacks it — an open browser tab until it reloads, an installed
+companion until a release carries the schema — cannot apply a root quality
+control or export created from then on, and its sync stops on that message.
+Edits arrive without the column (Electric sends the changed columns),
+deletions only the id, and a first sync drops what the local table lacks
+(`ps:json-column-list`). So apply the column and deploy the app together, and
+let a companion release follow before anybody creates a root quality control
+or export. The same holds for every shape without a column list.
 
 ## Known limitations (v1)
 
@@ -3109,7 +3202,10 @@ by replication and sees no policy.
   a row in the caller's write or read scope.
 - Reference data (`field_types`, `widget_types`, `widgets_for_fields`,
   `crs`, `qcs`, `exports`) has no policy: readable and writable by any
-  signed-in user, as before. `qcs_name_update_qc_assignments_label_trigger`
+  signed-in user, as before. `qcs` and `exports` have had an owner since
+  12 December 2026 — a write-permission trigger, not a policy (“Whose a root
+  quality control or export is”); reading stays open.
+  `qcs_name_update_qc_assignments_label_trigger`
   and `exports_name_update_export_assignments_label_trigger` propagate a
   renamed row's label only into projects the caller can read.
 - The four qc and export assignment tables are read as their shapes deliver

@@ -2280,7 +2280,11 @@ result. The estimates are judgments.
   does Windows's, handed the finished installer after the build (the files
   it installs stay as the tool made them), so a release waits for the
   approval and is made only after both. Where the secrets are not, a build
-  is unsigned as before and the release's notes say so. The Foundation asks
+  is unsigned as before and the release's notes say so. The workflow's first
+  trial run, without secrets, built Linux and Windows and failed on macOS —
+  a missing secret is empty in a job's `env`, and electron-builder takes an
+  empty `CSC_LINK` for a set one —; fixed the same day, and the second built
+  all three. The Foundation asks
   for a code signing policy on the project's home page: a docs page in four
   languages, linked from the card _Open Source_ and from the companion's
   page. The accounts and the secrets are the owner's to make, and a signed

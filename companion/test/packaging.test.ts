@@ -266,9 +266,28 @@ describe('the release (.github/workflows/companion-installers.yml)', () => {
     }
     // nothing is looked for in a keychain: the identity comes from CSC_LINK
     expect(workflow).toContain("CSC_IDENTITY_AUTO_DISCOVERY: 'false'")
+    // a secret that does not exist is empty in a job's env — and
+    // electron-builder takes an empty CSC_LINK for a set one: the trial run of
+    // 15 December 2026 failed so, with "… not a file". So the secrets come
+    // under names of their own, and a step hands them on where they are
+    expect(workflow).not.toMatch(/^\s*CSC_LINK: \$\{\{/m)
+    expect(workflow).not.toMatch(/^\s*APPLE_API_KEY_ID: \$\{\{/m)
+    for (const handed of [
+      'echo "CSC_LINK=$CSC_LINK_SECRET"',
+      'echo "CSC_KEY_PASSWORD=$CSC_KEY_PASSWORD_SECRET"',
+      'echo "APPLE_API_KEY_ID=$APPLE_API_KEY_ID_SECRET"',
+      'echo "APPLE_API_ISSUER=$APPLE_API_ISSUER_SECRET"',
+      'echo "APPLE_API_KEY=$RUNNER_TEMP/AuthKey.p8"',
+    ]) {
+      expect(workflow).toContain(handed)
+    }
+    // handed on where the identity is, and nowhere else
+    expect(workflow).toMatch(
+      /if: env\.CSC_LINK_SECRET != ''\s*\n\s+run: \|\s*\n\s+\{\s*\n\s+echo "CSC_LINK=\$CSC_LINK_SECRET"/,
+    )
     // a release built with the identity is signed — or fails
     expect(workflow).toMatch(
-      /refs\/tags\/companion-v'\) && env\.CSC_LINK != ''\s*\n\s+run: echo "FLAGS=-c\.forceCodeSigning=true"/,
+      /refs\/tags\/companion-v'\) && env\.CSC_LINK_SECRET != ''\s*\n\s+run: echo "FLAGS=-c\.forceCodeSigning=true"/,
     )
     // read back: the signature, Gatekeeper's verdict, the staple — and a start
     // under the hardened runtime, where an Electron without its entitlements

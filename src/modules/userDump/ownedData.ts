@@ -75,10 +75,16 @@ export const exportableTables = async (tx: Pick<PGlite, 'query'>) => {
  * Other users' rows go first and take their accounts and projects with them
  * (the foreign keys cascade); projects without an account go too. The kept
  * projects lose their other collaborators: their directory rows and, by
- * cascade, their roles. Global catalogs (field types, widgets, crs, qcs,
- * exports, messages) are not anybody's data and stay. The login tables go
- * entirely, the user's own rows included: an export is passed around, and
- * sessions, tokens, passkeys and e-mail codes are of no use in it.
+ * cascade, their roles.
+ *
+ * A root quality control or export made through the app carries the account
+ * that made it (qcs.account_id, exports.account_id) and goes with that
+ * account, as its fields do; the user's own are part of the export. The ones
+ * without an account are the installation's, as the seeds are, and stay.
+ * Global catalogs (field types, widgets, crs, messages) are not anybody's
+ * data and stay. The login tables go entirely, the user's own rows included:
+ * an export is passed around, and sessions, tokens, passkeys and e-mail codes
+ * are of no use in it.
  *
  * The deletions are real. The caller rolls the transaction back and keeps
  * every other statement out of it until then — db.transaction does that;

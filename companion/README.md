@@ -846,6 +846,14 @@ on 7 December 2026 — with `xattr`, for instance:
   the Foundation asks of a download page, that the project uses it for code
   signing. It names the roles — Author and Approver, the owner — and what
   the signature means.
+- **Two trial runs, without secrets** (15 December 2026, by hand from `main`;
+  a manual run publishes nothing). The first built Linux and Windows as
+  before, and failed on macOS: a secret that does not exist is _empty_ in a
+  job's `env`, and electron-builder takes an empty `CSC_LINK` for a set one —
+  `⨯ …/companion not a file`. So the secrets come under names of their own
+  (`CSC_LINK_SECRET`, …), and a step hands them to electron-builder under
+  theirs where the identity is; `test/packaging.test.ts` holds it. The second
+  built all three, each with its file saying _not signed_ beside it.
 - Not seen yet, for the accounts are the owner's to make: a signed build on
   either runner; SignPath's acceptance of the project; and by the owner's
   hand on the Mac and on Windows what a signature changes — Gatekeeper's

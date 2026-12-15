@@ -21,6 +21,8 @@ export default interface QcsHistory {
 
   sql: string | null;
 
+  account_id: string | null;
+
   /** System period written by temporal_tables. lower(sys_period) is when the row version became current, upper(sys_period) when it stopped being current. */
   sys_period: string;
 
@@ -54,6 +56,8 @@ export interface QcsHistoryInitializer {
 
   sql?: string | null;
 
+  account_id?: string | null;
+
   /** System period written by temporal_tables. lower(sys_period) is when the row version became current, upper(sys_period) when it stopped being current. */
   sys_period: string;
 
@@ -86,6 +90,8 @@ export interface QcsHistoryMutator {
   filter_by_year?: boolean | null;
 
   sql?: string | null;
+
+  account_id?: string | null;
 
   /** System period written by temporal_tables. lower(sys_period) is when the row version became current, upper(sys_period) when it stopped being current. */
   sys_period?: string;
