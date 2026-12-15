@@ -154,11 +154,34 @@ export const ExportDumpButton = ({ projectId }: Props) => {
               defaultMessage: 'Exportieren nach:',
             })}
           </MenuGroupHeader>
-          <MenuItem onClick={() => void onClick('sql')}>{sqlTitle}</MenuItem>
-          <MenuItem onClick={() => void onClick('sqlite')}>
+          {/* only the SQL file comes back through the project import */}
+          <MenuItem
+            onClick={() => void onClick('sql')}
+            secondaryContent={formatMessage({
+              id: 'pdFormatImportable',
+              defaultMessage: 'Kann wieder importiert werden',
+            })}
+          >
+            {sqlTitle}
+          </MenuItem>
+          <MenuItem
+            onClick={() => void onClick('sqlite')}
+            secondaryContent={formatMessage({
+              id: 'pdFormatSnapshot',
+              defaultMessage:
+                'Für andere Programme, kann nicht importiert werden',
+            })}
+          >
             SQLite (.sqlite)
           </MenuItem>
-          <MenuItem onClick={() => void onClick('gpkg')}>
+          <MenuItem
+            onClick={() => void onClick('gpkg')}
+            secondaryContent={formatMessage({
+              id: 'pdFormatSnapshot',
+              defaultMessage:
+                'Für andere Programme, kann nicht importiert werden',
+            })}
+          >
             GeoPackage (.gpkg)
           </MenuItem>
         </MenuList>

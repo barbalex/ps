@@ -4,28 +4,18 @@ _Last updated: 15 December 2026_
 
 ---
 
-The installers of the **PS GIS companion** for macOS and Windows are signed before a release is published. This page says by whom, and how. Whether a release is signed is said in its notes on the [releases page](https://github.com/barbalex/ps/releases).
-
-Free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+This page describes signing of the **PS GIS companion**. The notes on the [releases page](https://github.com/barbalex/ps/releases) say whether each release is signed.
 
 ## Who signs what
 
-- **Windows:** the installer is signed by the [SignPath Foundation](https://signpath.org). The Foundation signs open-source projects for free, under its own name — not under the project's. It signs the installer itself; the files it installs stay as the workflow built them.
-- **macOS:** the app is signed with the Developer ID certificate of Alexander Gabriel and notarized by Apple.
+- **Windows:** the installer is currently unsigned.
+- **macOS:** the workflow signs the app with Alexander Gabriel's Developer ID certificate and submits it to Apple for notarization when the signing credentials are configured. Otherwise it is unsigned.
 - **Linux:** the packages are not signed.
 
 ## How a signing comes about
 
 1. A release is a tag in the [repository](https://github.com/barbalex/ps). GitHub Actions builds the installers from it, on GitHub's own computers and nowhere else.
-2. The workflow hands the Windows installer to the Foundation as it was built. The Foundation checks that the file comes from this workflow.
-3. Alexander Gabriel approves the signing request on signpath.io. Without the approval nothing is signed, and no release is made.
-
-## Roles
-
-- **Authors**, who may change the code: Alexander Gabriel
-- **Approvers**, who approve every signing request: Alexander Gabriel
-
-Everyone with access to the repository and to the signing project uses two-factor authentication.
+2. The workflow reports the signing status in the release notes.
 
 ## Privacy
 
@@ -33,5 +23,5 @@ The companion synchronizes your data with promote-species.app once you have sign
 
 ## What the signature means for you
 
-- **Windows:** for some days after a release, Windows may still show the SmartScreen warning. Under **More info** the installer runs all the same.
-- **macOS:** at the first start, macOS asks whether you want to open the companion. Choose **Open**.
+- **Windows:** SmartScreen may warn about the unsigned installer. Under **More info**, you can choose **Run anyway**.
+- **macOS:** Gatekeeper may block an unsigned app; see the [installation instructions](/docs/desktop-gis).

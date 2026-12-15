@@ -8,10 +8,8 @@ import process from 'node:process'
  * is signed.
  *
  * The packaging tool writes `latest.yml` of the installer it made, for
- * electron-updater: the file's size and its digest. The SignPath Foundation
- * signs the finished installer — after the build, under its name
- * (.github/workflows/companion-installers.yml) —, and the signature changes
- * the file:
+ * electron-updater: the file's size and its digest. If an installer is signed
+ * after the build, the signature changes the file:
  *
  *   node scripts/refreshUpdateMetadata.mjs <latest.yml> <installer>
  *

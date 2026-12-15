@@ -78,18 +78,17 @@ To enhance: onboarding advice
 
 ---
 
-We need the ability to export all data of an account. done.
+---
 
 ---
 
-Account form (/data/users/018cf95a-d817-7000-92fa-bb3b2ad59dda/accounts/018cf958-27e2-7000-90d3-59f024d467be) vs setttings (/data/settings): I feel that 'Your data' in settings belongs in the account form. Is there a good reason to leave it in settings?
+settings page:
 
----
+Abmelden is at the bottom. Directly under 'Konto löschen'. That makes me feel uneasy. Don't want users to mistakenly delete their account.
 
-Coupled with the ability to export all data of an account is the ability to _import_ it.
-Is this only possible on an empty account or can the import add its data to the existing? I _think_ that would be good.
+Also: Abmelden might be used much more often than 'Deine Daten'.
 
-Hard part: Data migrations. Not sure if that can be handled. Of course tables and columns that were added _since_ the export will receive no data. And tables and columns that were removed since as well (the import should prevent an error and instead inform the user). Does this cover most cases? I realize that this can not cover 100% of cases. The only way to cover them would be to re-install the data model that existed at the export date. Which is not possible for this project. correct? Maybe there is a way to document migrations and run them on the data that is being imported?
+Thus: We should move the 'Abmelden' section above the 'Deine Daten' one.
 
 ---
 
@@ -137,7 +136,7 @@ error_reports
 
 Signing
 
-wait for SignPath and Apple to provide what is needed to move on
+wait for Apple to provide what is needed to move on (Windows stays unsigned for now)
 
 ---
 

@@ -7,14 +7,15 @@ import {
   userIdAtom,
   addNotificationAtom,
   chooseAccountForProjectAtom,
-  operationsQueueAtom,
   postgrestClientAtom,
-  store,
   syncPausedAtom,
 } from '../../store.ts'
 import { backgroundTasks } from '../../modules/backgroundTasks.ts'
-import { requirePostgrestToken } from '../../modules/fetchPostgrestToken.ts'
-import { flushAggregatedUpdates } from '../../modules/operationAggregation.ts'
+import {
+  restoreMapPreferencesOnServer,
+  snapshotFormatOf,
+  waitForOperationsQueue,
+} from '../../modules/importUpload.ts'
 import {
   countArrivedRows,
   importedRowCount,
@@ -46,11 +47,13 @@ export const useImportProjectDump = () => {
   const setChooseAccount = useSetAtom(chooseAccountForProjectAtom)
   const setSyncPaused = useSetAtom(syncPausedAtom)
 
-  const fail = (error: unknown) => {
+  /** with `said`: why, in so many words — else taken from the error */
+  const fail = (error: unknown, said?: string) => {
     const dumpError = error instanceof ProjectDumpError ? error : null
     const name = dumpError?.projectName ?? ''
     const body =
-      dumpError?.reason === 'invalid' ?
+      said ??
+      (dumpError?.reason === 'invalid' ?
         formatMessage({
           id: 'pdImportInvalid',
           defaultMessage: 'Die Datei ist kein Projekt-Dump dieser App.',
@@ -69,7 +72,7 @@ export const useImportProjectDump = () => {
           id: 'pdImportOffline',
           defaultMessage: 'Der Import benötigt eine Verbindung zum Server.',
         })
-      : (error as Error).message
+      : (error as Error).message)
     addNotification({
       title: formatMessage({
         id: 'pdImportError',
@@ -148,21 +151,13 @@ export const useImportProjectDump = () => {
         { id: 'pdImportTask', defaultMessage: 'Importiere Projekt {name}' },
         { name: dump.projectName ?? '' },
       ),
-      dump.statements.reduce((sum, s) => sum + s.rows.length, 0),
+      // the rows the upload sends; access rows stay out of it
+      importedRowCount(dump),
     )
     try {
       // local edits still queued (typically the delete of the project being
-      // re-imported) must reach the server first, else the insert collides;
-      // buffered field edits count too — flush them into the queue so the
-      // wait below drains them as well
-      flushAggregatedUpdates()
-      const queueStart = Date.now()
-      while (
-        store.get(operationsQueueAtom).length &&
-        Date.now() - queueStart < 120_000
-      ) {
-        await new Promise((r) => setTimeout(r, 500))
-      }
+      // re-imported) must reach the server first, else the insert collides
+      await waitForOperationsQueue()
       // the upload is a flood of inserts across every FK level; streamed
       // back live they would arrive child-before-parent (see syncPausedAtom).
       // Paused, the staged restart afterwards catches up in FK order
@@ -179,22 +174,13 @@ export const useImportProjectDump = () => {
           db,
           dump,
           accountId,
-          restoreMapPreferences: async (projectId, preferences) => {
-            if (!postgrestClient || !userId) {
-              throw new Error(
-                'Cannot restore map preferences without a session',
-              )
-            }
-            const token = await requirePostgrestToken(userId)
-            const { error } = await postgrestClient
-              .rpc('restore_project_map_preferences', {
-                p_project_id: projectId,
-                p_current: preferences.current,
-                p_initial: preferences.initial,
-              })
-              .setHeader('Authorization', `Bearer ${token}`)
-            if (error) throw new Error(error.message)
-          },
+          restoreMapPreferences: (projectId, preferences) =>
+            restoreMapPreferencesOnServer(
+              postgrestClient,
+              userId,
+              projectId,
+              preferences,
+            ),
           onProgress: ({ rows }) =>
             backgroundTasks.updateProgress(taskId, rows),
         })
@@ -219,6 +205,25 @@ export const useImportProjectDump = () => {
         intent: 'success',
         duration: 15000,
       })
+      // the server set every result anew: what was validated counts again
+      if (result.validatedRecords) {
+        addNotification({
+          title: formatMessage({
+            id: 'pdImportValidatedTitle',
+            defaultMessage: 'Prüfungen nicht übernommen',
+          }),
+          body: formatMessage(
+            {
+              id: 'udImportValidated',
+              defaultMessage:
+                '{count} geprüfte Datensätze gelten nach dem Import als zu prüfen. Prüfungen werden nicht übernommen.',
+            },
+            { count: result.validatedRecords },
+          ),
+          intent: 'warning',
+          duration: 20000,
+        })
+      }
       // the project arrives with the restarted sync; its form would be
       // empty until then, so stay on the list
       navigate({ to: '/data/projects' })
@@ -231,6 +236,22 @@ export const useImportProjectDump = () => {
   }
 
   const importFile = async (file: File) => {
+    // the other export formats of this app: said before anything is read
+    const snapshot = snapshotFormatOf(file)
+    if (snapshot) {
+      fail(
+        new Error(`${file.name}: a ${snapshot} snapshot`),
+        formatMessage(
+          {
+            id: 'importSnapshotFormat',
+            defaultMessage:
+              'Die Datei «{name}» ist ein {format}-Export: eine Kopie für andere Programme. Importiert werden kann nur die SQL-Datei (.sql).',
+          },
+          { name: file.name, format: snapshot },
+        ),
+      )
+      return
+    }
     let dump: ParsedDump
     try {
       dump = parseProjectDump(await file.text())

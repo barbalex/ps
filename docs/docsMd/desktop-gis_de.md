@@ -19,7 +19,7 @@ Das Programm gibt es für Windows, macOS und Linux. Es braucht weder einen Conta
 
 Die Links führen immer zur aktuellen Version. Für Macs mit Intel-Prozessor gibt es kein Installationsprogramm. Ältere Versionen und die Prüfsummen aller Dateien (`SHA256SUMS`) stehen auf der [Seite der Veröffentlichungen](https://github.com/barbalex/ps/releases).
 
-Dieses Projekt nutzt die [SignPath Foundation](https://signpath.org) für die Codesignatur. Mehr dazu steht in der [Code-Signatur-Richtlinie](/docs/code-signing-policy).
+Mehr zur Signatur steht in der [Code-Signatur-Richtlinie](/docs/code-signing-policy).
 
 Der Begleiter informiert dich, wenn es eine neue Version gibt: unten in seinem Fenster, mit dem Link zum Download.
 

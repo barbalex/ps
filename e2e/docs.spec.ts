@@ -320,8 +320,6 @@ test('the tile on the home page leads to the page, in a tab of its own', async (
 test('the code signing policy is listed, opens, and is linked from the home page and the GIS page', async ({
   page,
 }) => {
-  // the SignPath Foundation, which signs the Windows installer for free, asks
-  // for the policy on the home page, under its term
   const policy = 'Code-Signatur-Richtlinie'
   await page.goto('/')
   const link = page.getByRole('link', { name: policy, exact: true })
@@ -332,13 +330,7 @@ test('the code signing policy is listed, opens, and is linked from the home page
   await expect(popup).toHaveURL(/\/docs\/code-signing-policy$/)
   const doc = popup.locator('.doc')
   await expect(doc.getByRole('heading', { level: 1 })).toHaveText(policy)
-  // the Foundation's sentence, with its two links
-  await expect(
-    doc.getByRole('link', { name: 'SignPath.io' }).first(),
-  ).toHaveAttribute('href', 'https://signpath.io')
-  await expect(
-    doc.getByRole('link', { name: 'SignPath Foundation' }).first(),
-  ).toHaveAttribute('href', 'https://signpath.org')
+  await expect(doc).toContainText('Der Windows-Installer ist derzeit unsigniert.')
 
   // listed with the documents
   await page.goto('/docs')
@@ -346,17 +338,9 @@ test('the code signing policy is listed, opens, and is linked from the home page
   await expect(page).toHaveURL(/\/docs\/code-signing-policy$/)
   await expectCurrentRow(page, policy, LIGHT)
 
-  // and reached from the page that hands the installers out — which says,
-  // as the Foundation asks of a download page, that the project uses it for
-  // code signing
+  // and reached from the page that offers the installers
   await page.goto('/docs/desktop-gis')
   const gis = page.locator('.doc')
-  await expect(
-    gis.getByRole('link', { name: 'SignPath Foundation' }),
-  ).toHaveAttribute('href', 'https://signpath.org')
-  await expect(gis).toContainText(
-    'Dieses Projekt nutzt die SignPath Foundation für die Codesignatur.',
-  )
   await expect(
     gis.getByRole('link', { name: policy, exact: true }),
   ).toHaveAttribute('href', '/docs/code-signing-policy')

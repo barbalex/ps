@@ -2,6 +2,7 @@ import { projectTables } from '../../../scripts/project-dump-tables.mjs'
 import { mapView, type ProjectMapView } from '../projectMapTemplate.ts'
 import type { ExportedMapPreferences } from '../mapPreferencesExport.ts'
 import { DUMP_TAG } from './exportProjectDump.ts'
+import { RENAMED_COLUMNS, RENAMED_TABLES } from '../schemaRenames.ts'
 
 /** parsing of the dump format written by exportProjectDump.ts; no app deps */
 
@@ -31,21 +32,22 @@ export class ProjectDumpError extends Error {
 }
 
 const escapedTag = DUMP_TAG.replaceAll('$', '\\$')
-const statementPattern = new RegExp(
+export const statementPattern = new RegExp(
   `^INSERT INTO "([a-z_]+)" \\(([^)]+)\\) SELECT [^$]+ FROM jsonb_populate_recordset\\(NULL::"\\1", ${escapedTag}(.*)${escapedTag}::jsonb\\)`,
 )
 
 const uuid = '[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}'
-const mapTemplatePattern = new RegExp(
+export const mapTemplatePattern = new RegExp(
   `^INSERT INTO map_preferences\\.templates \\(project_id, view\\) VALUES \\('(${uuid})', '((?:''|[^'])*)'::jsonb\\) ON CONFLICT \\(project_id\\) DO UPDATE SET view = EXCLUDED\\.view;$`,
   'i',
 )
-const mapStartingViewPattern = new RegExp(
+export const mapStartingViewPattern = new RegExp(
   `^INSERT INTO map_preferences\\.starting_views \\(project_user_id, project_id, view\\) VALUES \\('(${uuid})', '(${uuid})', '((?:''|[^'])*)'::jsonb\\) ON CONFLICT \\(project_user_id\\) DO UPDATE SET project_id = EXCLUDED\\.project_id, view = EXCLUDED\\.view;$`,
   'i',
 )
 
-const parseMapView = (value: string, table: string): ProjectMapView => {
+/** one of the two views as the file carries it; not for this app if it does not read */
+export const parseMapView = (value: string, table: string): ProjectMapView => {
   try {
     return mapView.assert(JSON.parse(value.replaceAll("''", "'")))
   } catch {
@@ -109,9 +111,10 @@ export const parseProjectDump = (text: string): ParsedDump => {
         `not a project dump of this app: ${trimmed.slice(0, 80)}`,
       )
     }
-    const [, table, columnList, json] = match
-    if (!knownTables.has(table!)) {
-      throw new ProjectDumpError('invalid', `unknown table ${table}`)
+    const [, written, columnList, json] = match
+    const table = RENAMED_TABLES[written!] ?? written!
+    if (!knownTables.has(table)) {
+      throw new ProjectDumpError('invalid', `unknown table ${written}`)
     }
     let rows: unknown
     try {
@@ -122,12 +125,23 @@ export const parseProjectDump = (text: string): ParsedDump => {
     if (!Array.isArray(rows)) {
       throw new ProjectDumpError('invalid', `invalid row data for ${table}`)
     }
+    const renamed = RENAMED_COLUMNS[table]
+    const rename = (column: string) => renamed?.[column] ?? column
     statements.push({
-      table: table!,
+      table,
       columns: columnList!
         .split(',')
-        .map((c) => c.trim().replace(/^"|"$/g, '')),
-      rows: rows as Record<string, unknown>[],
+        .map((c) => rename(c.trim().replace(/^"|"$/g, ''))),
+      rows: (rows as Record<string, unknown>[]).map((row) =>
+        renamed ?
+          Object.fromEntries(
+            Object.entries(row).map(([column, value]) => [
+              rename(column),
+              value,
+            ]),
+          )
+        : row,
+      ),
     })
   }
 

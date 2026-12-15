@@ -4,6 +4,7 @@ import {
   projectTables,
   projectTableWhere,
 } from '../../../scripts/project-dump-tables.mjs'
+import { clientOnlyColumns } from '../clientOnlyColumns.ts'
 import {
   mapPreferencesInsertStatements,
   type ExportedMapPreferences,
@@ -20,7 +21,13 @@ import {
  * Valid SQL for psql / scripts/import-project-dump.mjs, and trivially
  * parseable by the in-app import (parseProjectDump) without a SQL parser.
  * Tables follow scripts/project-dump-tables.mjs (FK order); generated
- * columns are left out, geometries are written as hex EWKB text.
+ * columns and the browser's alone are left out, geometries are written as
+ * hex EWKB text.
+ *
+ * The validation columns are in the file: a psql restore keeps them (the
+ * server's rule stands back under electric.syncing). The in-app import
+ * leaves them out (importProjectDump.ts): the server sets the result anew
+ * on an insert.
  */
 export const DUMP_FORMAT_LINE = '-- arten-fördern.app project dump v1'
 export const DUMP_TAG = '$ps_dump$'
@@ -64,6 +71,54 @@ export const dumpStatement = (
 export type DumpProgress = { table: string; rows: number }
 
 /**
+ * The rows of a table matching `where` as the dump carries them: every
+ * column but the generated ones and the browser's alone, geometries as hex
+ * EWKB text so that a restore goes through geometry_in (GeoJSON would lose
+ * the SRID). The export writes them, and the import of a user data export
+ * uploads rows it reads the same way.
+ */
+export const tableRows = async (
+  db: Pick<PGlite, 'query'>,
+  table: string,
+  columns: DumpColumn[],
+  where: string,
+  // an order for when the rows' sequence matters, as in an upload
+  orderBy = '',
+) => {
+  const plain = columns.filter(
+    (c) => c.is_generated === 'NEVER' && !clientOnlyColumns.has(c.column_name),
+  )
+  const leftOut = columns
+    .filter(
+      (c) => c.is_generated !== 'NEVER' || clientOnlyColumns.has(c.column_name),
+    )
+    .map((c) => c.column_name)
+  const geometries = plain
+    .filter((c) => c.udt_name === 'geometry')
+    .map((c) => c.column_name)
+
+  // to_jsonb(t) minus the generated and browser-only columns; geometries as
+  // hex EWKB text so the restore goes through geometry_in (GeoJSON would
+  // lose the SRID)
+  const geometryOverrides =
+    geometries.length ?
+      ` || jsonb_build_object(${geometries
+        .map((g) => `'${g}', t.${quoteIdent(g)}::text`)
+        .join(', ')})`
+    : ''
+  const minusLeftOut =
+    leftOut.length ?
+      ` - ARRAY[${leftOut.map((g) => `'${g}'`).join(', ')}]::text[]`
+    : ''
+  const res = await db.query<{ row: Record<string, unknown> }>(
+    `SELECT (to_jsonb(t)${minusLeftOut})${geometryOverrides} AS row
+     FROM ${quoteIdent(table)} t
+     WHERE ${where} ${orderBy}`,
+  )
+  return res.rows.map((r) => r.row)
+}
+
+/**
  * The rows of `table` matching `where` as dump statements: a `-- table (n
  * rows)` line, then one statement per chunk of rows. Undefined for a table
  * this schema version does not know and for one without matching rows.
@@ -75,40 +130,21 @@ export const tableDump = async (
 ) => {
   const columns = await tableColumns(db, table)
   if (!columns.length) return // table unknown to this schema version
-  const plain = columns.filter((c) => c.is_generated === 'NEVER')
-  const generated = columns
-    .filter((c) => c.is_generated !== 'NEVER')
-    .map((c) => c.column_name)
-  const geometries = plain
-    .filter((c) => c.udt_name === 'geometry')
-    .map((c) => c.column_name)
+  const rows = await tableRows(db, table, columns, where)
+  if (!rows.length) return
 
-  // to_jsonb(t) minus generated columns; geometries as hex EWKB text so
-  // the restore goes through geometry_in (GeoJSON would lose the SRID)
-  const geometryOverrides =
-    geometries.length ?
-      ` || jsonb_build_object(${geometries
-        .map((g) => `'${g}', t.${quoteIdent(g)}::text`)
-        .join(', ')})`
-    : ''
-  const minusGenerated =
-    generated.length ?
-      ` - ARRAY[${generated.map((g) => `'${g}'`).join(', ')}]::text[]`
-    : ''
-  const res = await db.query<{ row: Record<string, unknown> }>(
-    `SELECT (to_jsonb(t)${minusGenerated})${geometryOverrides} AS row
-     FROM ${quoteIdent(table)} t
-     WHERE ${where}`,
-  )
-  if (!res.rows.length) return
-
-  const columnNames = plain.map((c) => c.column_name)
-  const parts = [`\n-- ${table} (${res.rows.length} rows)\n`]
-  for (let i = 0; i < res.rows.length; i += ROWS_PER_STATEMENT) {
-    const chunk = res.rows.slice(i, i + ROWS_PER_STATEMENT).map((r) => r.row)
+  const columnNames = columns
+    .filter(
+      (c) =>
+        c.is_generated === 'NEVER' && !clientOnlyColumns.has(c.column_name),
+    )
+    .map((c) => c.column_name)
+  const parts = [`\n-- ${table} (${rows.length} rows)\n`]
+  for (let i = 0; i < rows.length; i += ROWS_PER_STATEMENT) {
+    const chunk = rows.slice(i, i + ROWS_PER_STATEMENT)
     parts.push(`${dumpStatement(table, columnNames, chunk)}\n`)
   }
-  return { parts, rows: res.rows.length }
+  return { parts, rows: rows.length }
 }
 
 /**

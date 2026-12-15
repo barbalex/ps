@@ -121,6 +121,65 @@ Tests: `tests/applyOperations.test.ts` (real schema + permission triggers,
 statuses, isolation, injection guard); e2e `offline-sync.spec.ts` runs the
 whole path through the real stack.
 
+## Write Path: Queued Operations Across an App Update
+
+The queue (`operationsQueueAtom`, localStorage) and the edit buffer outlive
+an app update — the update replaces the page without a look at the queue. An
+operation queued by the previous version names the schema of that version,
+while `SqlInitializer` brings the local database to the new one. Sent as
+written:
+
+| Queued before the update | `apply_operations` answers | Without the rebuild |
+|---|---|---|
+| a renamed table | `rejected` — unknown table | dropped with a toast; the local row never reaches the server |
+| a renamed column in the draft | the column is dropped silently, `applied` | the edit is lost, and the result says success |
+| no draft column left, a filter column gone | `error` 22023 / 42703 | sent again every 10 s, forever |
+| a column the update made required is missing | `error` 23502 | the same |
+
+So, once per session and before the queue's first send, `observeOperations`
+brings the queue to the local schema (`src/modules/rebuildQueuedOperations.ts`):
+
+- Names go through the renames the schema has lived through
+  (`src/modules/schemaRenames.ts` — the same list reads old dumps), and only
+  where the catalog agrees: the old name is gone, the new one is there.
+- The table, the row's key, the columns a filter compares and the keys of the
+  draft are checked against `information_schema.columns`. A key that is not a
+  column goes; a generated one goes without being counted (the server leaves
+  those out by design); a browser-only one stays (`toPayload` strips it).
+- An operation left with nothing to apply is removed: an unknown table, a key
+  or filter column that is gone, a draft without a column.
+- `prev` is renamed too, so that a revert addresses real columns.
+- The values stay as the user made them. An operation is not made anew from
+  the local row: that would send fields nobody touched.
+
+The result is written back by id, over the queue as it is by then. One
+notification says what was removed, and what went up without a field.
+Nothing is reverted: a removed operation leaves its local change, as a
+`rejected` one does.
+
+**Reported once instead of retried forever.** An `error` whose SQLSTATE
+waiting does not change — class 22 (data), 23 (integrity), 42 (undefined
+column, table or function) — removes its operation from the third refusal on,
+with one notification per batch. Not after the first: a row can fail while
+the insert of its parent in the same batch failed for a reason that passes.
+Other errors keep being retried, with the one toast they had. A request the
+server refuses as a whole (a fault outside the per-operation savepoints)
+keeps its batch — always the oldest fifty, so nothing behind it moves — and
+is said once from the third refusal on.
+
+This runs in the observer and not in `SqlInitializer`: a toast raised during
+initialization runs out of its time before the toaster mounts, and the
+observer is the one place where the queue leaves the browser. The observer
+mounts only after the schema statements (`AuthAndDb.tsx`), so nothing is sent
+before the local database is current. The desktop companion needs none of it:
+its outbox holds geometries by table name.
+
+Tests: `tests/rebuildQueuedOperations.test.ts` (a database on the old names,
+the heal, the rebuild, then the real `apply_operations`) and
+`tests/observeOperations.test.ts` (the status handling, the threshold, the
+write-back); e2e `queued-operations-after-update.spec.ts` seeds a queue of the
+previous version and watches it arrive.
+
 ## Sync Commands
 
 ### Sync files
@@ -1485,7 +1544,15 @@ or to restore a deleted project — with its original ids.
 - **Table list:** `scripts/project-dump-tables.mjs` (`projectTables` in FK
   order, `projectTableWhere()` builds each table's project scope). Access
   rows (`project_users`, `*_roles`) are part of a dump; history tables,
-  global catalogs and account-scoped fields are not.
+  global catalogs and account-scoped fields are not. A test keeps the list
+  equal to the schema's project tables — every table with a `project_id`
+  and every table under one through a single-column foreign key — and
+  parents before children (`tests/projectDump.test.ts`): a new project
+  table goes into the list, or the test fails by its name. Until 15
+  December 2026 the list still named `table_views` `filtered_views` (so
+  table views were skipped without a word), lacked `field_groups`,
+  `form_designs`, `tile_layers` and `vector_layer_publications`, and kept
+  the layers of table views out; a dump written then has none of them.
 - **SQLite snapshot:** project header → “Export project” → “SQLite (.sqlite)”
   downloads a database for analysis in SQLite tools, not for in-app restore.
   It uses the same project tables and local row scope as the SQL dump, including
@@ -1508,25 +1575,41 @@ or to restore a deleted project — with its original ids.
   locally synced rows (`src/modules/projectDump/exportProjectDump.ts`) as one
   `INSERT … SELECT … FROM jsonb_populate_recordset(NULL::table, $ps_dump$[…]$ps_dump$)`
   statement per table chunk — valid SQL _and_ parseable without a SQL
-  parser (`parseProjectDump.ts`). The projects list has no import/export controls;
-  use the restore script below. The underlying in-app import implementation
+  parser (`parseProjectDump.ts`). Generated columns and the browser's own
+  columns (`search_text`: the server has none) are not written, so a file
+  restores through `psql` as well. A file written before the rename of 11
+  November 2026 (`filtered_views`, `filtered_view_id`,
+  `place_levels.filtered_views`) is read as today's names. The projects
+  list offers the import (“Aus SQL-Dumpdatei importieren”), the project
+  header the export. The underlying in-app import implementation
   uploads the rows to the server through `apply_operations` in FK order
   (`importProjectDump.ts`): the project row first (attached to the chosen
   account; the owner trigger grants the importer the `own` role), then
   chunks of 250 rows; access rows are skipped, the cascade triggers recreate
   them. Rows the project insert's triggers make on their own — the own
-  layers and their presentations, the seeded map providers (§21) — are
+  layers, among them the one made when a table view arrives, and the
+  seeded map providers (§21) — are
   removed right before the dump's version of their table goes in, so the
   dump's rows replace them (`TRIGGER_DERIVED_TABLES`). Nothing is written
   locally — Electric streams the project down. A
   project with the same id must not exist; on any server failure the
   partially imported project is deleted again.
+- **Validations:** the file keeps the validation columns, and a `psql`
+  restore keeps them (the server's rule stands back under
+  `electric.syncing`). The in-app import sends none of them
+  (`src/modules/validationColumns.ts`): the server refuses a discussion
+  that is not restored from the record's history and sets the result anew
+  on an insert, so the records count as “to validate” again. The dialog
+  says so beforehand; a notice after the import says how many records it
+  concerns, when the dump had validated ones.
 - **Scripts (dev backend, pg_dump format):** `npm run project:dump <projectId> <file>`
   and `npm run project:import:dump <file> <projectId>` — the import also
   accepts files written by the app.
 
 Known limits: `apply_operations` stamps `created_at`/`updated_at` with the
-import time; the in-app import does not read pg_dump-format files. After a
+import time; the in-app import does not read pg_dump-format files and
+carries no validation results — they count as “to validate” again (the
+`psql` restore keeps them). After a
 large import Electric needs minutes before the data streams to clients: it
 evaluates every uploaded row against all ~60 subquery shapes (the apflora
 project, 250k rows, took ~7 min end to end; a cold client sync of the
@@ -1534,9 +1617,9 @@ same data takes ~1 min). The importing tab pauses its shape streams during
 the upload (`syncPausedAtom`), otherwise the rows would arrive
 child-before-parent across stages and abort the applies.
 
-### User data export (own profile)
+### User data export (settings)
 
-Own profile → “Daten” → “Alle Daten herunterladen” offers two files with the
+Settings → “Deine Daten” → “Alle Daten herunterladen” offers two files with the
 same rows: the user's **owned data** of the local database
 (`src/modules/userDump/`).
 
@@ -1583,6 +1666,76 @@ same rows: the user's **owned data** of the local database
   `*_history` tables, which the owner does not want in it — and the contents
   of files, which are at Uploadcare. The rows keep their `url` and `uuid`;
   the contents are for a download of its own, told apart by `file_id`.
+
+### User data import (SQL file)
+
+Settings → “Deine Daten” → “Daten importieren” reads the SQL export back in
+(`src/modules/userDump/`, `src/formsAndLists/userDump/`). It **adds** to what
+is there: everything goes into one chosen account — one of the user's or a
+new one — with the file's ids. Nothing is written locally: the rows go up
+through `apply_operations` as a project dump's do, and the sync brings them
+down.
+
+Only the SQL file is read. The SQLite file is a snapshot for other programs
+— a fixed list of tables, types as text, no schema of its day — so it
+cannot be brought up to today's model; the export menus of the account and
+of a project say at each entry whether it can be imported again, and an
+import that is given such a file says why it does not read it
+(`snapshotFormatOf` in `src/modules/importUpload.ts`).
+
+- **Checked first, in a database of the import's own** (`scratchDb.ts`,
+  `src/user-dump-scratch-worker.ts`): the file holds the schema sources of
+  its day, so it is loaded into an in-memory PGlite with PostGIS, in a worker
+  of its own — a unique election id keeps it apart from the synced database's
+  worker. `parseUserDump.ts` splits the schema from the rows and lets only
+  known statements through. Then the statements `SqlInitializer` runs on an
+  **existing** database are run on it (`upgradeSteps.ts`): an export of any
+  age arrives at today's model before a row is read — renames, backfills,
+  new columns, the same heals. A step that fails ends the import before
+  anything is written.
+- **The report** (`importPreflight.ts`): the catalogs of the file's database
+  and of the browser's are compared. A table or column today's model no
+  longer has stays out, with its row and value counts said; a column that did
+  not exist at export time stays empty; a column whose type changed, or a
+  required one the file has no values for, blocks the import. What is there
+  already — a project, a root quality control or export, an account-level
+  field the browser has by its id — is removed from the file's database and
+  reported; its foreign keys are made `ON DELETE CASCADE` for that, so a
+  project's rows go with it. Then what is never imported goes too: `users`,
+  `accounts`, messages, the login and access tables, the installation's
+  quality controls and exports, root activations without a project, and rows
+  that reference a catalog row the server has not got. The dialog shows all
+  of it with the account to import into; with nothing left it says so and
+  offers no import.
+- **The upload** (`importUserDump.ts`): the tables in foreign-key order taken
+  from the catalog (`importOrder.ts`), not from a list, so a table added
+  later is not forgotten. The account's root quality controls and exports
+  first, one per operation; then the projects, one per operation, under the
+  chosen account (the owner trigger gives the importer the `own` role); then
+  every other table in chunks of 250 rows, 4 operations per request; then
+  what pointed at a table later in the order (a project's default units);
+  then the map preferences per project. A `duplicate` on a definition or a
+  project — the server has it, though the browser has not — leaves that one
+  out and is reported; the file's database takes its rows along, so nothing
+  of it is uploaded into the server's row. Validation columns are never sent:
+  the server refuses a discussion on insert and sets the result anew
+  (`rowValidation.sql`). Any other server failure removes everything the
+  import had made; a marker in `localStorage` (`ps-user-dump-import-pending`)
+  lets `InterruptedImportCleanup` do that after a reload or a tab close.
+- **Tests:** `tests/userDumpImport.test.ts` — the upload against the real
+  `apply_operations`, with the write-permission triggers loaded — and
+  `e2e/user-data-import.spec.ts`. Two wiring tests keep the lists equal to
+  the initializer's: the export's schema sources to its first run
+  (`tests/userDump.test.ts`), the import's upgrade steps to its
+  existing-database branch.
+
+Known limits: times become the import time and “changed by” the importing
+person; validation results are not imported — the report counts the records
+that count as “to validate” again — and discussions are dropped; access
+roles are not imported, the importer becomes owner; the file contents stay at
+Uploadcare; the browser has to be online; a large file takes long, as it is
+held in memory a second time, and the sync afterwards needs minutes, as after
+a project dump's.
 
 ### Whose a root quality control or export is
 
@@ -1700,6 +1853,20 @@ scratch database was dropped; dump, bundle and snapshots stayed in the
 folder. A companion release with the column had not followed at the time
 of writing (0.1.9 predates it).
 
+**Found afterwards, the same day.** 0.1.214 could not make a root quality
+control or export on a browser database made before the column:
+`createTables.sql` runs on a first run only, and the lists for a later run
+did not have it — the tests had started from fresh databases. And the key
+`createTables.sql` gives the column would have held back the rows of other
+accounts in every local database (see above). `src/sql/accountOwned.sql`
+closes both. Checked by hand on a browser database made from the files of
+0.1.213 and brought up to date by the statements a later run makes now:
+making a root quality control failed before, as on 0.1.214, and worked
+after. Then frontend 0.1.215, then companion `0.1.10` — built from the
+workflow as it stood committed, the one that had built all three
+installers in a trial run that day; the installers are not signed, for no
+secrets are set.
+
 **Clients on the old schema.** The two shapes deliver every column (they have
 no column list), and a live insert carries the new one. A client whose local
 database lacks it — an open browser tab until it reloads, an installed
@@ -1717,7 +1884,7 @@ or export. The same holds for every shape without a column list.
   actions/places)
 - the view editor edits the first condition of the filter only (single field +
   value); more complex filters can be set via SQL/seed
-- no history-compare UI for `filtered_views` itself (history rows are tracked
+- no history-compare UI for `table_views` itself (history rows are tracked
   and retained, only the compare form is missing)
 - maps: a view gets an own vector layer per place level it is enabled on
   (section 9) — a view on `subprojects` gets none

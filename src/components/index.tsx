@@ -481,10 +481,6 @@ export const Home = () => {
                 ),
               }}
             />
-            {/* the SignPath Foundation, which signs the Windows installer for
-                free, asks for the policy on the home page — linked by its
-                term (docs/docsMd/code-signing-policy_*.md), on a line of its
-                own as the other cards' second sentences are */}
             <br />
             <FormattedMessage
               id="homeOpenSourceCodeSigningPolicy"

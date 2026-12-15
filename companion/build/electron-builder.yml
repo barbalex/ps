@@ -89,9 +89,7 @@ win:
   target:
     - target: nsis
       arch: [x64]
-  # Nothing of signing here: the workflow hands the finished installer to the
-  # SignPath Foundation, which signs it under its name after the build
-  # (.github/workflows/companion-installers.yml; companion/README.md, "Installers")
+  # Windows installers are currently unsigned.
 
 # per user, without administrator rights. The uninstaller leaves the local
 # data and the kept sign-in where they are

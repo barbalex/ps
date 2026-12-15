@@ -19,7 +19,7 @@ The program exists for Windows, macOS and Linux. It needs neither a container no
 
 The links always lead to the current version. There is no installer for Macs with an Intel processor. Older versions and the checksums of every file (`SHA256SUMS`) are on the [releases page](https://github.com/barbalex/ps/releases).
 
-This project uses the [SignPath Foundation](https://signpath.org) for code signing. The [code signing policy](/docs/code-signing-policy) says more.
+The [code signing policy](/docs/code-signing-policy) says more about signing.
 
 When a new version is available, the companion notifies you at the bottom of its window and provides a download link.
 

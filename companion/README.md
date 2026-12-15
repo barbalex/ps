@@ -119,13 +119,11 @@ someone is signed in and there is a tray. The page and the tile built for
 the fifth part went in with it, and are on the home page since the web
 app's 0.1.201 (Installers, Open).
 
-No installer is signed yet. Signing is built into the workflow, by the
-owner's decisions of 15 December 2026 — on macOS a Developer ID certificate
-and notarization, as the person who develops the companion; on Windows the
-SignPath Foundation, which signs open-source projects under its name —, and
-waits for the accounts and the secrets, which are the owner's to make
-(Installers, Open). Until then the docs page says what Windows and macOS
-make of an unsigned installer.
+No installer is signed yet. The workflow supports macOS signing and
+notarization once its credentials are configured. Windows installers stay
+unsigned for now, by the owner's decision of 15 December 2026 (Installers,
+Open). The docs page says what Windows and macOS make of an unsigned
+installer.
 
 ## Requirements
 
@@ -797,9 +795,33 @@ type checks and shell build passed; the app's 1,498 tests and three
 offline-sync/changed-shape browser tests passed. The shell itself is
 unchanged; its desktop suite was not run.
 
-**Signing** — built into the workflow on 15 December 2026, by the owner's
-decisions of that day, and waiting for the secrets. No installer is signed
-until they are set, and until then Windows shows SmartScreen's "unrecognized
+The tenth is `companion-v0.1.9`, of 14 December 2026: the assignment sync
+shapes and narrowed scopes, released with that day's backend.
+
+The eleventh is `companion-v0.1.10`, of 15 December 2026: root quality
+controls and exports carry the account that made them, so a companion
+applies the root ones made since the web app's 0.1.214. An existing
+database gets the column at its next start — without the key the server
+has, for the companion syncs no account: with it, a row of another account
+would fail at commit and stop the sync (`src/shared/sql/accountOwned.sql`).
+PGlite is 0.6.3 now, postgis for it 0.3.3. That release's installers were
+not signed.
+
+Before release, a persistent scratch database made as `0.1.9` makes one —
+its schema files, its PGlite 0.6.1 — was opened by the new `setupSchema`:
+the existing project and its root quality control stayed, the column was
+on both tables, no key led to accounts, and a row of an account the
+database has not got was written as the sync brings it. The companion's
+548 unit tests, type checks and shell build passed, and the app's 1,532
+tests with the parity between the two. By hand too, a browser database
+made from the files of 0.1.213 and brought up to date by the statements a
+later run makes now: making a root quality control failed on it before, as
+on 0.1.214, and worked after.
+
+
+**Signing** — macOS signing is built into the workflow and waits for the
+secrets. Windows installers stay unsigned for now (the owner, 15 December
+2026). Currently Windows shows SmartScreen's "unrecognized
 app" (More info → Run anyway); macOS Gatekeeper refuses at first — System
 Settings → Privacy & Security → Open Anyway is the way — and may ask for the
 keychain's password when the companion keeps its key. Where the system offers
@@ -821,31 +843,18 @@ on 7 December 2026 — with `xattr`, for instance:
   hardened runtime, on a directory of the run's and addresses that reach
   nothing, for an Electron without its entitlements dies at once. What was
   read is `signed-macos.txt`, which travels with the installer.
-- **Windows: signed by the [SignPath Foundation](https://signpath.org)** —
-  free for open-source projects, under its name, and every signing waits for
-  the owner's approval on signpath.io. electron-builder signs nothing there:
-  after the build the job offers the installer as it is
-  (`actions/upload-artifact`, `archive: false`), SignPath's action submits it
-  and waits — ninety minutes —, and what comes back is read before it takes
-  the unsigned one's place: `Get-AuthenticodeSignature` saying _Valid_, and
-  SignPath Foundation as the signer. The signature changes the file, so
-  `scripts/refreshUpdateMetadata.mjs` writes its size and its `sha512` into
-  `latest.yml`. Only the installer is signed: the files it installs stay as
-  the tool made them. `SIGNPATH_API_TOKEN` is the secret;
-  `SIGNPATH_ORGANIZATION_ID`, `SIGNPATH_PROJECT_SLUG` and
-  `SIGNPATH_SIGNING_POLICY_SLUG` are the repository's variables. A trial run
-  asks for it with the input _Sign the Windows installer_.
-- **A release** is made only after both: the Windows job waits for the
-  approval, and the release job needs the three. Its notes say what is
-  signed, read from the two files — or, where the secrets are not, that the
-  installers are not signed; the run warns of it then.
-- **The code signing policy is the Foundation's condition** —
+- **Windows:** the workflow builds the installer unsigned and warns on a
+  release — for now, by the owner's decision of 15 December 2026: Certum's
+  open-source certificate is for software that is not distributed
+  commercially, and the app is a paid service. Signing for Windows takes a
+  certificate without that condition.
+- **A release** needs all three builds. Its notes say what is signed, read
+  from the two files; the run warns about unsigned installers.
+- **The code signing policy** —
   `docs/docsMd/code-signing-policy_*.md` in the web app, at
   `/docs/code-signing-policy`: linked from the home page's card _Open
-  Source_ under that term, and from the companion's page — which says, as
-  the Foundation asks of a download page, that the project uses it for code
-  signing. It names the roles — Author and Approver, the owner — and what
-  the signature means.
+  Source_ under that term, and from the companion's page. It describes the
+  current signing status.
 - **Two trial runs, without secrets** (15 December 2026, by hand from `main`;
   a manual run publishes nothing). The first built Linux and Windows as
   before, and failed on macOS: a secret that does not exist is _empty_ in a
@@ -854,13 +863,9 @@ on 7 December 2026 — with `xattr`, for instance:
   (`CSC_LINK_SECRET`, …), and a step hands them to electron-builder under
   theirs where the identity is; `test/packaging.test.ts` holds it. The second
   built all three, each with its file saying _not signed_ beside it.
-- Not seen yet, for the accounts are the owner's to make: a signed build on
-  either runner; SignPath's acceptance of the project; and by the owner's
-  hand on the Mac and on Windows what a signature changes — Gatekeeper's
-  _Open_ at the first start, the kept sign-in after the signer changed (a
-  keychain prompt, or "sign in again"), and the start with the computer on
-  macOS, which may take now. Windows may show SmartScreen's warning for some
-  days after a release, signed or not: reputation is built per file.
+- Not yet tested: a signed and notarized macOS release on the Mac, including
+  Gatekeeper, the kept sign-in, and start with the computer. Windows remains
+  unsigned; SmartScreen may show a warning for its installer.
 
 ## Connect a GIS
 
@@ -1461,13 +1466,10 @@ process the state in words and the bridge (the same two hold it).
   22:38, the agent listening 1.9 seconds after the start, 0.1.1's layers
   dropped and a subproject's made —, and on the Mac: "works fine on Linux
   and Mac". Still to do: the agent up by the owner's hand on Windows since.
-- **Signing and notarization**: built into the workflow on 15 December 2026
-  (Installers) — on macOS as the person who develops the companion, on
-  Windows by the SignPath Foundation —, and waiting for the owner's accounts
-  and secrets: the Apple Developer Program, enrolled as an individual; the
-  Foundation's acceptance of the project, which asks for the SignPath GitHub
-  App and the policy page. Not seen yet: a signed build on either runner,
-  and by the owner's hand on the Mac and on Windows what a signature changes
+- **Signing and notarization**: macOS signing is built into the workflow
+  (Installers), waiting for the owner's Apple account and secrets. Windows
+  stays unsigned for now (the owner, 15 December 2026). Not seen yet: a
+  signed build, and by the owner's hand on the Mac what a signature changes
   — Gatekeeper's way, the kept sign-in after the signer changed, and the
   start with the computer on macOS. Gatekeeper's the owner met on 7 December
   2026, on the unsigned dmg: no visual way found on the Mac, the quarantine

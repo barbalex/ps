@@ -305,59 +305,24 @@ describe('the release (.github/workflows/companion-installers.yml)', () => {
     expect(workflow).toContain('release/dist/signed-macos.txt')
   })
 
-  it("hands the Windows installer to the SignPath Foundation, which signs it under its name after the owner's approval", () => {
-    // electron-builder signs nothing on Windows: the Foundation signs the
-    // finished installer
+  it('builds Windows unsigned and records that for the release notes', () => {
     const win = block(read('build', 'electron-builder.yml'), 'win')
     const uncommented = win
       .split('\n')
       .filter((line) => !/^\s*#/.test(line))
       .join('\n')
     expect(uncommented).not.toMatch(/sign|certificate/i)
-    // pinned to a commit, for it holds the token
     expect(workflow).toContain(
-      'signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b',
+      'echo "not signed" > release/dist/signed-windows.txt',
     )
-    expect(workflow).toContain('secrets.SIGNPATH_API_TOKEN')
-    for (const variable of [
-      'SIGNPATH_ORGANIZATION_ID',
-      'SIGNPATH_PROJECT_SLUG',
-      'SIGNPATH_SIGNING_POLICY_SLUG',
-    ]) {
-      expect(workflow).toContain(`vars.${variable}`)
-    }
-    // a release hands the installer over — and a trial that asks for it
-    expect(workflow).toContain(
-      "startsWith(github.ref, 'refs/tags/companion-v') || inputs.sign-windows == true",
-    )
-    // the file itself, not a zip of it
-    expect(workflow).toContain('archive: false')
-    expect(workflow).toContain('skip-decompress: true')
-    // every signing waits for the approval on signpath.io
-    expect(workflow).toContain('wait-for-completion: true')
-    expect(workflow).toContain('wait-for-completion-timeout-in-seconds')
-    // what comes back is read before it takes the installer's place
-    expect(workflow).toContain('Get-AuthenticodeSignature')
-    expect(workflow).toContain("'SignPath Foundation'")
-    // the signature changes the file: the update metadata follows
-    expect(workflow).toContain('scripts/refreshUpdateMetadata.mjs')
-    expect(workflow).toContain('release/dist/signed-windows.txt')
-    // SignPath's action reads the run's artifacts
-    expect(workflow).toMatch(
-      /permissions:\s*\n\s*contents: read\s*\n(?:\s*#[^\n]*\n)*\s*actions: read/,
-    )
+    expect(workflow).toContain('the Windows installer is not signed')
+    expect(workflow).not.toContain('sign-windows:')
   })
 
   it('says in its notes what is signed — read from what the builds wrote', () => {
     expect(workflow).toContain('The installers are not signed yet')
     expect(workflow).toContain('notarized by Apple')
-    expect(workflow).toContain('[SignPath Foundation](https://signpath.org)')
-    // the Foundation asks for it: the policy, on the site
-    expect(workflow).toContain(
-      '[code signing policy](https://promote-species.app/docs/code-signing-policy)',
-    )
-    // signed or not, Windows may warn for some days: reputation is built per file
-    expect(workflow).toContain('SmartScreen')
+    expect(workflow).toContain('the installer for Windows is not signed')
     // where a release is not signed, the run says so
     expect(workflow).toContain('::warning::a release')
   })
