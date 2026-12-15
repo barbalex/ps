@@ -2,21 +2,11 @@ import { projectTables } from '../../../scripts/project-dump-tables.mjs'
 import { mapView, type ProjectMapView } from '../projectMapTemplate.ts'
 import type { ExportedMapPreferences } from '../mapPreferencesExport.ts'
 import { DUMP_TAG } from './exportProjectDump.ts'
+import { RENAMED_COLUMNS, RENAMED_TABLES } from '../schemaRenames.ts'
 
 /** parsing of the dump format written by exportProjectDump.ts; no app deps */
 
 const knownTables = new Set(projectTables.map((entry) => entry.table))
-
-// dumps written before the rename of 11 November 2026 name the table views
-// by their old table name, their key, and the column of place_levels that
-// enables them per level
-const RENAMED_TABLES: Record<string, string> = {
-  filtered_views: 'table_views',
-}
-const RENAMED_COLUMNS: Record<string, Record<string, string>> = {
-  table_views: { filtered_view_id: 'table_view_id' },
-  place_levels: { filtered_views: 'table_views' },
-}
 
 export type DumpStatement = {
   table: string
