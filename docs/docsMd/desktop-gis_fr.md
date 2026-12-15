@@ -1,6 +1,6 @@
 # Modifier les géométries avec ton propre SIG
 
-_Dernière mise à jour : 8 décembre 2026_
+_Dernière mise à jour : 15 décembre 2026_
 
 ---
 
@@ -18,6 +18,8 @@ Le programme existe pour Windows, macOS et Linux. Il ne demande ni conteneur ni 
 | Fedora et openSUSE (x64)                      | [ps-gis-companion-linux-x86_64.rpm](https://github.com/barbalex/ps/releases/latest/download/ps-gis-companion-linux-x86_64.rpm) |
 
 Les liens mènent toujours à la version actuelle. Il n'y a pas d'installateur pour les Mac à processeur Intel. Les versions plus anciennes et les sommes de contrôle de tous les fichiers (`SHA256SUMS`) se trouvent sur la [page des versions](https://github.com/barbalex/ps/releases).
+
+La façon dont les installateurs sont signés est décrite dans la [politique de signature du code](/docs/code-signing-policy).
 
 Le compagnon te signale toute nouvelle version en bas de sa fenêtre, avec un lien de téléchargement.
 

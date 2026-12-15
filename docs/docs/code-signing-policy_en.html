@@ -1,0 +1,30 @@
+<h1>Code signing policy</h1>
+<p><em>Last updated: 15 December 2026</em></p>
+<hr>
+<p>The installers of the <strong>PS GIS companion</strong> for macOS and Windows are signed before a release is published. This page says by whom, and how. Whether a release is signed is said in its notes on the <a href="https://github.com/barbalex/ps/releases" target="_blank">releases page</a>.</p>
+<p>Free code signing provided by <a href="https://signpath.io" target="_blank">SignPath.io</a>, certificate by <a href="https://signpath.org" target="_blank">SignPath Foundation</a>.</p>
+<h2>Who signs what</h2>
+<ul>
+<li><strong>Windows:</strong> the installer is signed by the <a href="https://signpath.org" target="_blank">SignPath Foundation</a>. The Foundation signs open-source projects for free, under its own name — not under the project&#39;s. It signs the installer itself; the files it installs stay as the workflow built them.</li>
+<li><strong>macOS:</strong> the app is signed with the Developer ID certificate of Alexander Gabriel and notarized by Apple.</li>
+<li><strong>Linux:</strong> the packages are not signed.</li>
+</ul>
+<h2>How a signing comes about</h2>
+<ol>
+<li>A release is a tag in the <a href="https://github.com/barbalex/ps" target="_blank">repository</a>. GitHub Actions builds the installers from it, on GitHub&#39;s own computers and nowhere else.</li>
+<li>The workflow hands the Windows installer to the Foundation as it was built. The Foundation checks that the file comes from this workflow.</li>
+<li>Alexander Gabriel approves the signing request on signpath.io. Without the approval nothing is signed, and no release is made.</li>
+</ol>
+<h2>Roles</h2>
+<ul>
+<li><strong>Authors</strong>, who may change the code: Alexander Gabriel</li>
+<li><strong>Approvers</strong>, who approve every signing request: Alexander Gabriel</li>
+</ul>
+<p>Everyone with access to the repository and to the signing project uses two-factor authentication.</p>
+<h2>Privacy</h2>
+<p>The companion synchronizes your data with promote-species.app once you have signed in. What it stores, and what it sends, is in the <a href="/docs/privacy-policy" target="_blank">privacy policy</a>.</p>
+<h2>What the signature means for you</h2>
+<ul>
+<li><strong>Windows:</strong> for some days after a release, Windows may still show the SmartScreen warning. Under <strong>More info</strong> the installer runs all the same.</li>
+<li><strong>macOS:</strong> at the first start, macOS asks whether you want to open the companion. Choose <strong>Open</strong>.</li>
+</ul>

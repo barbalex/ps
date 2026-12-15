@@ -1,6 +1,6 @@
 # Modificare le geometrie con il proprio GIS
 
-_Ultimo aggiornamento: 8 dicembre 2026_
+_Ultimo aggiornamento: 15 dicembre 2026_
 
 ---
 
@@ -18,6 +18,8 @@ Il programma esiste per Windows, macOS e Linux. Non richiede né un container n�
 | Fedora e openSUSE (x64)                    | [ps-gis-companion-linux-x86_64.rpm](https://github.com/barbalex/ps/releases/latest/download/ps-gis-companion-linux-x86_64.rpm) |
 
 I link portano sempre alla versione attuale. Non c'è un programma di installazione per i Mac con processore Intel. Le versioni precedenti e le somme di controllo di tutti i file (`SHA256SUMS`) si trovano sulla [pagina delle release](https://github.com/barbalex/ps/releases).
+
+Come sono firmati i programmi di installazione è scritto nella [politica di firma del codice](/docs/code-signing-policy).
 
 Quando è disponibile una nuova versione, il compagno ti avvisa in fondo alla finestra e mostra il link per scaricarla.
 

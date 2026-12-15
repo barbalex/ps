@@ -317,6 +317,42 @@ test('the tile on the home page leads to the page, in a tab of its own', async (
   await expectCurrentRow(popup, desktopGisTitle, LIGHT)
 })
 
+test('the code signing policy is listed, opens, and is linked from the home page and the GIS page', async ({
+  page,
+}) => {
+  // the SignPath Foundation, which signs the Windows installer for free, asks
+  // for the policy on the home page, under its term
+  const policy = 'Code-Signatur-Richtlinie'
+  await page.goto('/')
+  const link = page.getByRole('link', { name: policy, exact: true })
+  await expect(link).toHaveAttribute('href', '/docs/code-signing-policy')
+  const popupPromise = page.waitForEvent('popup')
+  await link.click()
+  const popup = await popupPromise
+  await expect(popup).toHaveURL(/\/docs\/code-signing-policy$/)
+  const doc = popup.locator('.doc')
+  await expect(doc.getByRole('heading', { level: 1 })).toHaveText(policy)
+  // the Foundation's sentence, with its two links
+  await expect(
+    doc.getByRole('link', { name: 'SignPath.io' }).first(),
+  ).toHaveAttribute('href', 'https://signpath.io')
+  await expect(
+    doc.getByRole('link', { name: 'SignPath Foundation' }).first(),
+  ).toHaveAttribute('href', 'https://signpath.org')
+
+  // listed with the documents
+  await page.goto('/docs')
+  await rowFace(page, policy).click()
+  await expect(page).toHaveURL(/\/docs\/code-signing-policy$/)
+  await expectCurrentRow(page, policy, LIGHT)
+
+  // and reached from the page that hands the installers out
+  await page.goto('/docs/desktop-gis')
+  await expect(
+    page.locator('.doc').getByRole('link', { name: policy, exact: true }),
+  ).toHaveAttribute('href', '/docs/code-signing-policy')
+})
+
 test('on a phone the way back is the arrow alone, beside the home link', async ({
   page,
 }) => {

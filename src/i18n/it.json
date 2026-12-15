@@ -2035,5 +2035,7 @@
   "reportDesign.settings": "Impostazioni del design",
   "reportDesign.validatedOnly": "Solo dati validati",
   "publication.validatedOnly": "Solo dati validati",
-  "publication.validatedOnlyHint": "Se attivato, la collezione non fornisce righe ancora da validare o restituite. Ogni riga conta secondo il proprio stato."
+  "publication.validatedOnlyHint": "Se attivato, la collezione non fornisce righe ancora da validare o restituite. Ogni riga conta secondo il proprio stato.",
+  "homeOpenSourceCodeSigningPolicy": "Come sono firmati i programmi di installazione è scritto nella {codeSigningPolicy}.",
+  "homeOpenSourceCodeSigningPolicy.codeSigningPolicy": "politica di firma del codice"
 }

@@ -1,0 +1,30 @@
+<h1>Code-Signatur-Richtlinie</h1>
+<p><em>Zuletzt aktualisiert am 15.12.2026</em></p>
+<hr>
+<p>Die Installer des <strong>PS GIS companion</strong> für macOS und Windows werden signiert, bevor ein Release erscheint. Diese Seite sagt, von wem und wie. Ob ein Release signiert ist, sagt er in seinen Notizen auf der <a href="https://github.com/barbalex/ps/releases" target="_blank">Seite der Veröffentlichungen</a>.</p>
+<p>Kostenlose Codesignatur bereitgestellt von <a href="https://signpath.io" target="_blank">SignPath.io</a>, Zertifikat von der <a href="https://signpath.org" target="_blank">SignPath Foundation</a> («Free code signing provided by SignPath.io, certificate by SignPath Foundation»).</p>
+<h2>Wer was signiert</h2>
+<ul>
+<li><strong>Windows:</strong> Der Installer wird von der <a href="https://signpath.org" target="_blank">SignPath Foundation</a> signiert. Die Foundation signiert Open-Source-Projekte kostenlos – unter ihrem eigenen Namen, nicht unter dem des Projekts. Signiert wird der Installer selbst; die Dateien, die er installiert, bleiben, wie der Workflow sie gebaut hat.</li>
+<li><strong>macOS:</strong> Die App wird mit dem Developer-ID-Zertifikat von Alexander Gabriel signiert und von Apple notarisiert.</li>
+<li><strong>Linux:</strong> Die Pakete werden nicht signiert.</li>
+</ul>
+<h2>Wie eine Signatur zustande kommt</h2>
+<ol>
+<li>Ein Release ist ein Tag im <a href="https://github.com/barbalex/ps" target="_blank">Repository</a>. GitHub Actions baut die Installer daraus – auf den eigenen Computern von GitHub und nirgendwo sonst.</li>
+<li>Der Workflow übergibt der Foundation den Windows-Installer, wie er gebaut wurde. Die Foundation prüft, dass die Datei aus diesem Workflow stammt.</li>
+<li>Alexander Gabriel gibt die Signaturanfrage auf signpath.io frei. Ohne diese Freigabe wird nichts signiert und kein Release gemacht.</li>
+</ol>
+<h2>Rollen</h2>
+<ul>
+<li><strong>Autoren</strong>, die den Code ändern dürfen: Alexander Gabriel</li>
+<li><strong>Freigebende</strong>, die jede Signaturanfrage freigeben: Alexander Gabriel</li>
+</ul>
+<p>Alle mit Zugriff auf das Repository und auf das Signaturprojekt verwenden eine Zwei-Faktor-Authentifizierung.</p>
+<h2>Datenschutz</h2>
+<p>Der Begleiter synchronisiert deine Daten mit promote-species.app, sobald du dich anmeldest. Was er speichert und was er sendet, steht in der <a href="/docs/privacy-policy" target="_blank">Datenschutzerklärung</a>.</p>
+<h2>Was die Signatur für dich bedeutet</h2>
+<ul>
+<li><strong>Windows:</strong> Einige Tage nach einem Release kann Windows die Warnung von SmartScreen noch zeigen. Unter <strong>Weitere Informationen</strong> lässt sich der Installer trotzdem ausführen.</li>
+<li><strong>macOS:</strong> Beim ersten Start fragt macOS, ob du den Begleiter öffnen möchtest. Wähle <strong>Öffnen</strong>.</li>
+</ul>
