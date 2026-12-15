@@ -348,3 +348,213 @@ describe('the browser side of the rule', () => {
     expect(await allowed(ctx.ids.outsider, { name_de: 'Owned QC' })).toBe(true)
   })
 })
+
+describe('the account of root quality controls and exports in a local database', () => {
+  /**
+   * The browser's and the companion's database carry the column without the
+   * key the server has (src/sql/accountOwned.sql): every user syncs every
+   * root quality control and export, and only the accounts of their own
+   * projects — with the key, the parked-rows guard would hold another
+   * user's row back until it dropped it. The file runs on a first run and
+   * on every later one; createTables.sql alone runs on a first run only, so
+   * without it a database made before the column could not make a root
+   * quality control or export any more.
+   */
+  const clientFile = readFileSync(
+    new URL('../src/sql/accountOwned.sql', import.meta.url),
+    'utf8',
+  )
+  const parkedGuard = readFileSync(
+    new URL('../src/sql/syncParkOrphanedRows.sql', import.meta.url),
+    'utf8',
+  )
+  const tables = [
+    { table: 'qcs', idName: 'qcs_id', key: 'qcs_account_id_fkey' },
+    { table: 'exports', idName: 'exports_id', key: 'exports_account_id_fkey' },
+  ] as const
+  // an account this database has not got, as another user's is to everyone else
+  const otherAccount = '60000000-0000-7000-8000-000000000009'
+  const otherQc = '71000000-0000-7000-8000-000000000021'
+  const otherExport = '71000000-0000-7000-8000-000000000022'
+
+  const hasColumn = async (db: Db, table: string) => {
+    const res = await db.query<{ attname: string }>(
+      `SELECT attname FROM pg_attribute
+       WHERE attrelid = $1::regclass AND attname = 'account_id' AND NOT attisdropped`,
+      [table],
+    )
+    return res.rows[0]?.attname === 'account_id'
+  }
+  const keysTo = async (db: Db, table: string) => {
+    const res = await db.query<{ conname: string }>(
+      `SELECT conname FROM pg_constraint
+       WHERE conrelid = $1::regclass AND contype = 'f' AND confrelid = 'accounts'::regclass`,
+      [table],
+    )
+    return res.rows.map((row) => row.conname)
+  }
+  // what the sync brings: another account's root quality control and export
+  const arrive = async (db: Db) =>
+    db.exec(`
+      BEGIN;
+      SET LOCAL electric.syncing = true;
+      INSERT INTO qcs (qcs_id, name_de, account_id)
+        VALUES ('${otherQc}', 'Another account''s QC', '${otherAccount}');
+      INSERT INTO exports (exports_id, name_de, account_id)
+        VALUES ('${otherExport}', 'Another account''s Export', '${otherAccount}');
+      COMMIT;
+    `)
+  const arrived = async (db: Db) => {
+    const res = await db.query<{ table_name: string }>(
+      `SELECT table_name FROM _ps_sync_parked ORDER BY 1`,
+    )
+    const parked = res.rows.map((row) => row.table_name)
+    const rows = await db.query<{ n: number }>(
+      `SELECT ((SELECT count(*) FROM qcs WHERE qcs_id = '${otherQc}')
+          + (SELECT count(*) FROM exports WHERE exports_id = '${otherExport}'))::int AS n`,
+    )
+    return { parked, written: rows.rows[0]?.n }
+  }
+
+  it('gets the column, on a database made before it had it — and makes a root quality control on it', async () => {
+    // a database of a browser or a companion before 15 December 2026
+    const ctx = await createTestDb()
+    try {
+      await ctx.db.exec(`
+        ALTER TABLE qcs DROP COLUMN account_id;
+        ALTER TABLE exports DROP COLUMN account_id;
+      `)
+      expect(await hasColumn(ctx.db, 'qcs')).toBe(false)
+
+      await ctx.db.exec(clientFile)
+      for (const { table } of tables) {
+        expect(await hasColumn(ctx.db, table), table).toBe(true)
+        expect(await keysTo(ctx.db, table), table).toEqual([])
+      }
+
+      // what 0.1.214 could not do on such a database
+      store.set(pgliteDbAtom, ctx.db)
+      store.set(userIdAtom, ctx.ids.writer)
+      store.set(operationsQueueAtom, [])
+      const qcsId = await createQc()
+      const exportsId = await createExport()
+      for (const [table, idName, id] of [
+        ['qcs', 'qcs_id', qcsId],
+        ['exports', 'exports_id', exportsId],
+      ] as const) {
+        const res = await ctx.db.query<{ account_id: string }>(
+          `SELECT account_id FROM ${table} WHERE ${idName} = $1`,
+          [id],
+        )
+        expect(res.rows[0]?.account_id).toBe(ctx.ids.account)
+      }
+    } finally {
+      await ctx.db.close()
+    }
+  })
+
+  it('takes the key from a database that got it on a first run, and leaves the column', async () => {
+    // createTables.sql gives the column with the server's key
+    const ctx = await createTestDb()
+    try {
+      for (const { table, key } of tables) {
+        expect(await keysTo(ctx.db, table), table).toEqual([key])
+      }
+      await ctx.db.exec(clientFile)
+      for (const { table } of tables) {
+        expect(await keysTo(ctx.db, table), table).toEqual([])
+        expect(await hasColumn(ctx.db, table), table).toBe(true)
+      }
+      // it runs again at every start
+      await ctx.db.exec(clientFile)
+      expect(await keysTo(ctx.db, 'qcs')).toEqual([])
+    } finally {
+      await ctx.db.close()
+    }
+  })
+
+  it('writes another account’s row as the sync brings it, where the key would hold it back', async () => {
+    // with the key, as a first run of createTables.sql alone makes it: the
+    // parked-rows guard keeps the rows for an account that never arrives
+    const withKey = await createTestDb()
+    try {
+      await withKey.db.exec(parkedGuard)
+      await arrive(withKey.db)
+      expect(await arrived(withKey.db)).toEqual({
+        parked: ['exports', 'qcs'],
+        written: 0,
+      })
+    } finally {
+      await withKey.db.close()
+    }
+
+    // the browser’s and the companion’s database: the file, then the guard,
+    // which is made from the catalog’s keys
+    const client = await createTestDb()
+    try {
+      await client.db.exec(clientFile)
+      await client.db.exec(parkedGuard)
+      await arrive(client.db)
+      expect(await arrived(client.db)).toEqual({ parked: [], written: 2 })
+    } finally {
+      await client.db.close()
+    }
+  })
+
+  it('runs on a first run and on a later one, in the browser and in the companion', () => {
+    // by name, where the two would otherwise drift: the lists are the
+    // companionParity test’s
+    const browser = readFileSync(
+      new URL('../src/components/SqlInitializer.tsx', import.meta.url),
+      'utf8',
+    )
+    const runs = (branch: string) =>
+      (branch.match(/exec\(accountOwnedSql, 'accountOwned\.sql'\)/g) ?? [])
+        .length
+    const firstRun = browser.slice(
+      browser.indexOf('// need to create functions, tables and triggers'),
+    )
+    const later = browser.slice(
+      browser.indexOf('// heal existing local databases'),
+      browser.indexOf('// need to create functions, tables and triggers'),
+    )
+    expect(runs(firstRun)).toBe(1)
+    expect(runs(later)).toBe(1)
+    // where it matters: after createTables.sql, which gives the key on a
+    // first run, and before the parked-rows guard, which is made from the
+    // keys the catalog has then
+    const at = (text: string, call: string) => text.indexOf(call)
+    expect(at(firstRun, 'exec(createTablesSql,')).toBeGreaterThan(-1)
+    expect(at(firstRun, 'exec(accountOwnedSql,')).toBeGreaterThan(
+      at(firstRun, 'exec(createTablesSql,'),
+    )
+    expect(at(firstRun, 'syncParkOrphanedRowsSql,')).toBeGreaterThan(
+      at(firstRun, 'exec(accountOwnedSql,'),
+    )
+    expect(at(later, 'syncParkOrphanedRowsSql,')).toBeGreaterThan(
+      at(later, 'exec(accountOwnedSql,'),
+    )
+    // its source is loaded, and is part of the stamp that decides whether a
+    // later run runs at all: four names — loaded, in the stamp, run twice
+    expect(browser.match(/\baccountOwnedSql\b/g)).toHaveLength(4)
+
+    const companion = readFileSync(
+      new URL('../companion/src/agent/database.ts', import.meta.url),
+      'utf8',
+    )
+    expect(companion).toMatch(/'createTables\.sql',\s*'accountOwned\.sql',/)
+    expect(companion).toMatch(
+      /setupSchema[\s\S]*hasSchema\(db\)[\s\S]*'accountOwned\.sql'[\s\S]*return 'exists'/,
+    )
+    // the mirror delivered it
+    expect(
+      readFileSync(
+        new URL(
+          '../companion/src/shared/sql/accountOwned.sql',
+          import.meta.url,
+        ),
+        'utf8',
+      ),
+    ).toBe(clientFile)
+  })
+})

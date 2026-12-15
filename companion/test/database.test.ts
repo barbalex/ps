@@ -5,6 +5,7 @@ import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
+import { asSync } from './helpers.ts'
 import {
   firstRunSql,
   hasSchema,
@@ -83,6 +84,61 @@ describe('the local database', () => {
     `)
     const kept = await db.query(`SELECT 1 FROM project_qc_assignments`)
     expect(kept.rows).toHaveLength(2)
+    await db.close()
+  })
+
+  it('gives an older database the account of root quality controls and exports, without a key', async () => {
+    const db = await openDatabase()
+    const keys = async () => {
+      const { rows } = await db.query<{ conname: string }>(
+        `SELECT conname FROM pg_constraint
+         WHERE contype = 'f' AND confrelid = 'accounts'::regclass
+           AND conrelid IN ('qcs'::regclass, 'exports'::regclass)
+         ORDER BY 1`,
+      )
+      return rows.map((row) => row.conname)
+    }
+    // a first run makes no key: the companion syncs no account, so a row of
+    // an account the database has not got must not fail at commit
+    expect(await setupSchema(db)).toBe('created')
+    expect(await keys()).toEqual([])
+
+    // a database of a companion before 15 December 2026: no account on
+    // either table
+    await db.exec(`
+      ALTER TABLE qcs DROP COLUMN account_id;
+      ALTER TABLE exports DROP COLUMN account_id;
+    `)
+    expect(await setupSchema(db)).toBe('exists')
+    for (const table of ['qcs', 'exports']) {
+      const { rows } = await db.query<{ attname: string; type: string }>(
+        `SELECT a.attname, format_type(a.atttypid, a.atttypmod) AS type
+         FROM pg_attribute a
+         WHERE a.attrelid = $1::regclass AND a.attname = 'account_id'`,
+        [table],
+      )
+      expect(rows, table).toEqual([{ attname: 'account_id', type: 'uuid' }])
+    }
+    expect(await keys()).toEqual([])
+
+    // as the sync brings them: another account's root quality control and
+    // export — written, not parked and dropped, nor failed at commit
+    const other = '10000000-0000-7000-8000-000000000012'
+    await asSync(db, `
+      INSERT INTO qcs (qcs_id, name_de, account_id)
+        VALUES ('10000000-0000-7000-8000-000000000011', 'another account''s QC', '${other}');
+      INSERT INTO exports (exports_id, name_de, account_id)
+        VALUES ('10000000-0000-7000-8000-000000000013', 'another account''s export', '${other}');
+    `)
+    const parked = await db.query<{ table_name: string }>(
+      'SELECT table_name FROM _ps_sync_parked',
+    )
+    expect(parked.rows).toEqual([])
+    const written = await db.query<{ n: number }>(
+      `SELECT ((SELECT count(*) FROM qcs WHERE account_id = '${other}')
+          + (SELECT count(*) FROM exports WHERE account_id = '${other}'))::int AS n`,
+    )
+    expect(written.rows).toEqual([{ n: 2 }])
     await db.close()
   })
 

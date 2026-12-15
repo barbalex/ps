@@ -667,6 +667,7 @@ export const SqlInitializer = () => {
           validationUnsyncedVersionsSql,
           immutableDateSql,
           createTablesSql,
+          accountOwnedSql,
           numericFieldSettingsSql,
           fieldFollowupsSql,
           fieldSortItemsSql,
@@ -700,6 +701,7 @@ export const SqlInitializer = () => {
           ),
           import(`../sql/immutableDate.sql?raw`).then((m) => m.default),
           import(`../sql/createTables.sql?raw`).then((m) => m.default),
+          import(`../sql/accountOwned.sql?raw`).then((m) => m.default),
           import(`../sql/numericFieldSettings.sql?raw`).then((m) => m.default),
           import(`../sql/fieldFollowups.sql?raw`).then((m) => m.default),
           import(`../sql/fieldSortItems.sql?raw`).then((m) => m.default),
@@ -733,6 +735,7 @@ export const SqlInitializer = () => {
             validationUnsyncedVersionsSql,
             immutableDateSql,
             createTablesSql,
+            accountOwnedSql,
             numericFieldSettingsSql,
             fieldFollowupsSql,
             fieldSortItemsSql,
@@ -865,6 +868,11 @@ export const SqlInitializer = () => {
           // guards: it adds a foreign key, and the parked-rows guard is
           // generated from the catalog
           await exec(ownVectorLayersSql, 'ownVectorLayers.sql')
+          // gives a database made before it the account of root quality
+          // controls and exports, without the key createTables.sql gives a
+          // first run. Before the sync guards: the parked-rows guard is
+          // generated from the catalog's keys
+          await exec(accountOwnedSql, 'accountOwned.sql')
           await exec(
             healExistingDbSql,
             'healExistingDbSql (duplicate-guard triggers et al)',
@@ -929,6 +937,10 @@ export const SqlInitializer = () => {
           'postgis extension',
         )
         await exec(createTablesSql, 'createTables.sql')
+        // takes the key of the account of root quality controls and exports:
+        // before the sync guards, which the parked-rows one is generated
+        // from the catalog's keys after
+        await exec(accountOwnedSql, 'accountOwned.sql')
         await exec(numericFieldSettingsSql, 'numericFieldSettings.sql')
         await exec(fieldFollowupsSql, 'fieldFollowups.sql')
         await exec(fieldSortItemsSql, 'fieldSortItems.sql')

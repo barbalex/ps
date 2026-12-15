@@ -1613,6 +1613,21 @@ taking anything from anybody:
   “Update needed” until a companion release — a decision of its own, to
   take together with the root activations (`qc_assignments` and
   `export_assignments` without a project), which are still everybody's.
+- **A browser's and a companion's database carry the column without the
+  key.** `src/sql/accountOwned.sql` (client only, mirrored into the
+  companion) gives it to every local database and takes the key
+  `createTables.sql` makes on a first run. It runs on a first run and on
+  every later one — `SqlInitializer`, and the companion's `setupSchema`;
+  `createTables.sql` runs on a first run only —, after `createTables.sql`
+  and before `syncParkOrphanedRows.sql`, which is made from the keys the
+  catalog has then. Why no key: every user syncs every root quality control
+  and export, and the accounts shape brings each user their own account and
+  those of the projects they see; the companion syncs no account. With the
+  key the parked-rows guard would hold another user's row back and drop it
+  after five seconds — and where the guard does not know the key, the apply
+  fails at commit and the sync stops for good. The server's key does what a
+  local one could not: it takes the rows with the account, and the sync
+  brings the deletion.
 - **Export and deletion.** The owned-data export keeps the user's accounts'
   rows and the installation's (see above). Deleting an account takes its rows
   — the foreign key cascades and the rule stands back for it — and with a row
@@ -1634,11 +1649,12 @@ Tests: `tests/accountOwnedDefinitions.test.ts` (the rule through
 `apply_operations`, the seeds and the repair file past it, the browser's
 side) and `tests/userDump.test.ts` (the export).
 
-**An existing database** gets the column and the rule by hand, once — the
-init scripts do not run on a volume that has data. The browser databases
-heal themselves (`createTables.sql` carries the same statements). Rehearsed
-on a database built without the column: afterwards the history partitions
-and pg_partman's templates carry it too.
+**An existing server** gets the column and the rule by hand, once — the
+init scripts do not run on a volume that has data. The browser's and the
+companion's databases get the column from `src/sql/accountOwned.sql`, on a
+first run and on every later one. Rehearsed on a server database built
+without the column: afterwards the history partitions and pg_partman's
+templates carry it too.
 
 ```bash
 docker exec -i ps_db psql -X -v ON_ERROR_STOP=1 -1 -U postgres -d ps <<'SQL'
