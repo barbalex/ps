@@ -48,7 +48,7 @@
 ---
 
 normal ordering of dates: down, thus newest above? Would be helpful once only 'last x' are shown
-I guess we should have the ability to design ordering.
+I guess we should have the ability to design ordering: designers should be able to choose newest top or oldest top.
 
 Places where this is relevant:
 
