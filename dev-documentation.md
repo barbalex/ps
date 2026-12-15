@@ -1534,9 +1534,9 @@ same data takes ~1 min). The importing tab pauses its shape streams during
 the upload (`syncPausedAtom`), otherwise the rows would arrive
 child-before-parent across stages and abort the applies.
 
-### User data export (own profile)
+### User data export (settings)
 
-Own profile → “Daten” → “Alle Daten herunterladen” offers two files with the
+Settings → “Deine Daten” → “Alle Daten herunterladen” offers two files with the
 same rows: the user's **owned data** of the local database
 (`src/modules/userDump/`).
 
@@ -1583,6 +1583,69 @@ same rows: the user's **owned data** of the local database
   `*_history` tables, which the owner does not want in it — and the contents
   of files, which are at Uploadcare. The rows keep their `url` and `uuid`;
   the contents are for a download of its own, told apart by `file_id`.
+
+### User data import (SQL file)
+
+Settings → “Deine Daten” → “Daten importieren” reads the SQL export back in
+(`src/modules/userDump/`, `src/formsAndLists/userDump/`). It **adds** to what
+is there: everything goes into one chosen account — one of the user's or a
+new one — with the file's ids. Nothing is written locally: the rows go up
+through `apply_operations` as a project dump's do, and the sync brings them
+down.
+
+- **Checked first, in a database of the import's own** (`scratchDb.ts`,
+  `src/user-dump-scratch-worker.ts`): the file holds the schema sources of
+  its day, so it is loaded into an in-memory PGlite with PostGIS, in a worker
+  of its own — a unique election id keeps it apart from the synced database's
+  worker. `parseUserDump.ts` splits the schema from the rows and lets only
+  known statements through. Then the statements `SqlInitializer` runs on an
+  **existing** database are run on it (`upgradeSteps.ts`): an export of any
+  age arrives at today's model before a row is read — renames, backfills,
+  new columns, the same heals. A step that fails ends the import before
+  anything is written.
+- **The report** (`importPreflight.ts`): the catalogs of the file's database
+  and of the browser's are compared. A table or column today's model no
+  longer has stays out, with its row and value counts said; a column that did
+  not exist at export time stays empty; a column whose type changed, or a
+  required one the file has no values for, blocks the import. What is there
+  already — a project, a root quality control or export, an account-level
+  field the browser has by its id — is removed from the file's database and
+  reported; its foreign keys are made `ON DELETE CASCADE` for that, so a
+  project's rows go with it. Then what is never imported goes too: `users`,
+  `accounts`, messages, the login and access tables, the installation's
+  quality controls and exports, root activations without a project, and rows
+  that reference a catalog row the server has not got. The dialog shows all
+  of it with the account to import into; with nothing left it says so and
+  offers no import.
+- **The upload** (`importUserDump.ts`): the tables in foreign-key order taken
+  from the catalog (`importOrder.ts`), not from a list, so a table added
+  later is not forgotten. The account's root quality controls and exports
+  first, one per operation; then the projects, one per operation, under the
+  chosen account (the owner trigger gives the importer the `own` role); then
+  every other table in chunks of 250 rows, 4 operations per request; then
+  what pointed at a table later in the order (a project's default units);
+  then the map preferences per project. A `duplicate` on a definition or a
+  project — the server has it, though the browser has not — leaves that one
+  out and is reported; the file's database takes its rows along, so nothing
+  of it is uploaded into the server's row. Validation columns are never sent:
+  the server refuses a discussion on insert and sets the result anew
+  (`rowValidation.sql`). Any other server failure removes everything the
+  import had made; a marker in `localStorage` (`ps-user-dump-import-pending`)
+  lets `InterruptedImportCleanup` do that after a reload or a tab close.
+- **Tests:** `tests/userDumpImport.test.ts` — the upload against the real
+  `apply_operations`, with the write-permission triggers loaded — and
+  `e2e/user-data-import.spec.ts`. Two wiring tests keep the lists equal to
+  the initializer's: the export's schema sources to its first run
+  (`tests/userDump.test.ts`), the import's upgrade steps to its
+  existing-database branch.
+
+Known limits: times become the import time and “changed by” the importing
+person; validation results are not imported — the report counts the records
+that count as “to validate” again — and discussions are dropped; access
+roles are not imported, the importer becomes owner; the file contents stay at
+Uploadcare; the browser has to be online; a large file takes long, as it is
+held in memory a second time, and the sync afterwards needs minutes, as after
+a project dump's.
 
 ### Whose a root quality control or export is
 

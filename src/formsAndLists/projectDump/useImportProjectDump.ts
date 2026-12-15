@@ -7,14 +7,14 @@ import {
   userIdAtom,
   addNotificationAtom,
   chooseAccountForProjectAtom,
-  operationsQueueAtom,
   postgrestClientAtom,
-  store,
   syncPausedAtom,
 } from '../../store.ts'
 import { backgroundTasks } from '../../modules/backgroundTasks.ts'
-import { requirePostgrestToken } from '../../modules/fetchPostgrestToken.ts'
-import { flushAggregatedUpdates } from '../../modules/operationAggregation.ts'
+import {
+  restoreMapPreferencesOnServer,
+  waitForOperationsQueue,
+} from '../../modules/importUpload.ts'
 import {
   countArrivedRows,
   importedRowCount,
@@ -152,17 +152,8 @@ export const useImportProjectDump = () => {
     )
     try {
       // local edits still queued (typically the delete of the project being
-      // re-imported) must reach the server first, else the insert collides;
-      // buffered field edits count too — flush them into the queue so the
-      // wait below drains them as well
-      flushAggregatedUpdates()
-      const queueStart = Date.now()
-      while (
-        store.get(operationsQueueAtom).length &&
-        Date.now() - queueStart < 120_000
-      ) {
-        await new Promise((r) => setTimeout(r, 500))
-      }
+      // re-imported) must reach the server first, else the insert collides
+      await waitForOperationsQueue()
       // the upload is a flood of inserts across every FK level; streamed
       // back live they would arrive child-before-parent (see syncPausedAtom).
       // Paused, the staged restart afterwards catches up in FK order
@@ -179,22 +170,13 @@ export const useImportProjectDump = () => {
           db,
           dump,
           accountId,
-          restoreMapPreferences: async (projectId, preferences) => {
-            if (!postgrestClient || !userId) {
-              throw new Error(
-                'Cannot restore map preferences without a session',
-              )
-            }
-            const token = await requirePostgrestToken(userId)
-            const { error } = await postgrestClient
-              .rpc('restore_project_map_preferences', {
-                p_project_id: projectId,
-                p_current: preferences.current,
-                p_initial: preferences.initial,
-              })
-              .setHeader('Authorization', `Bearer ${token}`)
-            if (error) throw new Error(error.message)
-          },
+          restoreMapPreferences: (projectId, preferences) =>
+            restoreMapPreferencesOnServer(
+              postgrestClient,
+              userId,
+              projectId,
+              preferences,
+            ),
           onProgress: ({ rows }) =>
             backgroundTasks.updateProgress(taskId, rows),
         })

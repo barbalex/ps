@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest'
+import { readFileSync } from 'node:fs'
 import { PGlite } from '@electric-sql/pglite'
 import { postgis } from '@electric-sql/pglite-postgis'
 import { unaccent } from '@electric-sql/pglite/contrib/unaccent'
@@ -6,12 +7,14 @@ import { pg_trgm } from '@electric-sql/pglite/contrib/pg_trgm'
 import initSqlJs, { type Database } from 'sql.js'
 
 import { createTestDb, type TestFixture } from './helpers/createTestDb.ts'
+import { firstRunFiles } from './helpers/sqlInitializerSource.ts'
 import { pruneToOwnedData } from '../src/modules/userDump/ownedData.ts'
 import { buildUserSqlite } from '../src/modules/userDump/exportUserSqlite.ts'
 import {
   DUMP_FORMAT_LINE,
   dumpOwnedDataSql,
   ownedDataDump,
+  schemaSources,
 } from '../src/modules/userDump/exportUserSql.ts'
 
 // the export locates sql.js' wasm through Vite's ?url import (a browser
@@ -189,6 +192,7 @@ describe('owned data of a user', () => {
         'auth_sessions',
         'auth_accounts',
         'auth_two_factors',
+        'auth_desktop_devices',
       ]) {
         expect(
           await column(tx, `SELECT count(*)::int AS v FROM ${table}`),
@@ -269,10 +273,12 @@ describe('user data export', () => {
       expect(tables.indexOf('subprojects')).toBeLessThan(
         tables.indexOf('places'),
       )
-      // neither local bookkeeping nor an extension's table
+      // neither local bookkeeping nor an extension's table, nor a login
+      // table — the signed-in companions' among them
       expect(tables).not.toContain('_ps_local_meta')
       expect(tables).not.toContain('spatial_ref_sys')
       expect(tables).not.toContain('auth_sessions')
+      expect(tables).not.toContain('auth_desktop_devices')
 
       const rows = (sql: string) => sqlite.exec(sql)[0]?.values ?? []
       expect(rows('SELECT email FROM users')).toEqual([['writer@example.com']])
@@ -451,4 +457,66 @@ describe('user data export', () => {
       'Invalid user UUID',
     )
   })
+})
+
+// The import of such a file (importUserDump.ts) loads it into a database of
+// its own and brings that up to date with the statements the initializer
+// runs on a database that exists. That works only for a file whose schema is
+// a first run's of its day: every table and column of it, in an order that
+// builds.
+describe('the schema an export embeds', () => {
+  const extensions = { extensions: { postgis, unaccent, pg_trgm } }
+
+  /** a database's tables and columns, with their types */
+  const catalog = (db: PGlite) =>
+    db
+      .query(
+        `SELECT c.relname AS table_name, a.attname AS column_name,
+          format_type(a.atttypid, a.atttypmod) AS type
+         FROM pg_class c
+         JOIN pg_namespace n ON n.oid = c.relnamespace
+         JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0
+           AND NOT a.attisdropped
+         WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p')
+         ORDER BY c.relname, a.attnum`,
+      )
+      .then(({ rows }) => rows)
+
+  /** what SqlInitializer makes of an empty database: its first run */
+  const firstRunDatabase = async () => {
+    const db = await PGlite.create(extensions)
+    for (const file of firstRunFiles()) {
+      const sql =
+        file === 'postgis extension' ?
+          'CREATE EXTENSION IF NOT EXISTS postgis;'
+        : readFileSync(new URL(`../src/sql/${file}`, import.meta.url), 'utf8')
+      await db.exec(sql)
+    }
+    return db
+  }
+
+  it('is the first run, file by file, in its order', () => {
+    // a source is named without its extension, and the postgis extension is
+    // not a source: the file creates the extensions
+    expect(schemaSources.map((source) => `${source}.sql`)).toEqual(
+      firstRunFiles().filter((file) => file !== 'postgis extension'),
+    )
+  })
+
+  it('builds what a first run builds', async () => {
+    const sql = await dumpOwnedDataSql(source.db, me, ownMapPreferences())
+    const [firstRun, restored] = await Promise.all([
+      firstRunDatabase(),
+      PGlite.create(extensions).then(async (db) => {
+        await db.exec(sql)
+        return db
+      }),
+    ])
+    try {
+      expect(await catalog(restored)).toEqual(await catalog(firstRun))
+    } finally {
+      await firstRun.close()
+      await restored.close()
+    }
+  }, 180_000)
 })

@@ -31,21 +31,22 @@ export class ProjectDumpError extends Error {
 }
 
 const escapedTag = DUMP_TAG.replaceAll('$', '\\$')
-const statementPattern = new RegExp(
+export const statementPattern = new RegExp(
   `^INSERT INTO "([a-z_]+)" \\(([^)]+)\\) SELECT [^$]+ FROM jsonb_populate_recordset\\(NULL::"\\1", ${escapedTag}(.*)${escapedTag}::jsonb\\)`,
 )
 
 const uuid = '[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}'
-const mapTemplatePattern = new RegExp(
+export const mapTemplatePattern = new RegExp(
   `^INSERT INTO map_preferences\\.templates \\(project_id, view\\) VALUES \\('(${uuid})', '((?:''|[^'])*)'::jsonb\\) ON CONFLICT \\(project_id\\) DO UPDATE SET view = EXCLUDED\\.view;$`,
   'i',
 )
-const mapStartingViewPattern = new RegExp(
+export const mapStartingViewPattern = new RegExp(
   `^INSERT INTO map_preferences\\.starting_views \\(project_user_id, project_id, view\\) VALUES \\('(${uuid})', '(${uuid})', '((?:''|[^'])*)'::jsonb\\) ON CONFLICT \\(project_user_id\\) DO UPDATE SET project_id = EXCLUDED\\.project_id, view = EXCLUDED\\.view;$`,
   'i',
 )
 
-const parseMapView = (value: string, table: string): ProjectMapView => {
+/** one of the two views as the file carries it; not for this app if it does not read */
+export const parseMapView = (value: string, table: string): ProjectMapView => {
   try {
     return mapView.assert(JSON.parse(value.replaceAll("''", "'")))
   } catch {

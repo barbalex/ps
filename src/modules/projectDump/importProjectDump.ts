@@ -24,9 +24,9 @@ export type { ParsedDump, DumpStatement } from './parseProjectDump.ts'
  * not imported — the server recreates the owner's and cascades them.
  */
 
-const ROWS_PER_OPERATION = 250
-const OPERATIONS_PER_REQUEST = 4
-const ACCESS_TABLES = new Set([
+export const ROWS_PER_OPERATION = 250
+export const OPERATIONS_PER_REQUEST = 4
+export const ACCESS_TABLES = new Set([
   'project_users',
   'project_roles',
   'subproject_roles',
@@ -72,7 +72,7 @@ export const countArrivedRows = async (
 // a provider the dumped project already had), so they are removed right
 // before the dump's version of the table goes in; the cascade takes the
 // service layers along
-const TRIGGER_DERIVED_TABLES = new Set([
+export const TRIGGER_DERIVED_TABLES = new Set([
   'vector_layers',
   'layer_presentations',
   'wms_services',
@@ -138,7 +138,7 @@ const writePendingImport = (pending: PendingImport | null) => {
 
 export const clearPendingImport = () => writePendingImport(null)
 
-const operation = (
+export const operation = (
   table: string,
   kind: 'insert' | 'insertMany',
   draft: Row | Row[],
@@ -183,7 +183,7 @@ const foreignKeys = async (db: Pick<PGlite, 'query'>) => {
   return { forward, self }
 }
 
-const primaryKey = async (db: Pick<PGlite, 'query'>, table: string) => {
+export const primaryKey = async (db: Pick<PGlite, 'query'>, table: string) => {
   const res = await db.query<{ attname: string }>(
     `SELECT a.attname FROM pg_index i
      JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = ANY(i.indkey)
@@ -194,7 +194,11 @@ const primaryKey = async (db: Pick<PGlite, 'query'>, table: string) => {
 }
 
 /** parents before children; rows whose parent is missing come last */
-const orderByParent = (rows: Row[], idColumn: string, parentColumn: string) => {
+export const orderByParent = (
+  rows: Row[],
+  idColumn: string,
+  parentColumn: string,
+) => {
   const byId = new Map(rows.map((row) => [row[idColumn], row]))
   const emitted = new Set<unknown>()
   const ordered: Row[] = []

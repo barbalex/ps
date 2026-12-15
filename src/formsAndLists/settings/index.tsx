@@ -24,6 +24,7 @@ import {
 import { useSession } from '../../modules/authClient.ts'
 import { getValueFromChange } from '../../modules/getValueFromChange.ts'
 import { DbDump } from '../appStates/DbDump.tsx'
+import { ImportUserDumpButton } from '../userDump/ImportUserDumpButton.tsx'
 import { DeleteAccountDialog } from './DeleteAccountDialog.tsx'
 import { DesktopCompanions } from './DesktopCompanions.tsx'
 import {
@@ -493,6 +494,7 @@ export const Settings = () => {
             activeUserId={currentUserId}
             viewedUserId={currentUserId}
           />
+          <ImportUserDumpButton />
           <Button
             appearance="outline"
             className={dangerStyles.dangerOutline}
