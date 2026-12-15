@@ -114,8 +114,6 @@ Electric — "1.8.1: Materializer crashes in Casting.uuid_to_string on move-out 
 
 ---
 
-error_reports
-
 ---
 
 ---
