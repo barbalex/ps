@@ -60,7 +60,6 @@ Places where this is relevant:
 
 To enhance: onboarding advice
 
-- home card
 - /docs/onboard-users
 
 ---
