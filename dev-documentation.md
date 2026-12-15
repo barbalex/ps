@@ -1700,6 +1700,18 @@ scratch database was dropped; dump, bundle and snapshots stayed in the
 folder. A companion release with the column had not followed at the time
 of writing (0.1.9 predates it).
 
+**Found afterwards, the same day.** 0.1.214 could not make a root quality
+control or export on a browser database made before the column:
+`createTables.sql` runs on a first run only, and the lists for a later run
+did not have it — the tests had started from fresh databases. And the key
+`createTables.sql` gives the column would have held back the rows of other
+accounts in every local database (see above). `src/sql/accountOwned.sql`
+closes both. Checked by hand on a browser database made from the files of
+0.1.213 and brought up to date by the statements a later run makes now:
+making a root quality control failed before, as on 0.1.214, and worked
+after. Then frontend 0.1.215. The companion's release with it is 0.1.10,
+still to come.
+
 **Clients on the old schema.** The two shapes deliver every column (they have
 no column list), and a live insert carries the new one. A client whose local
 database lacks it — an open browser tab until it reloads, an installed
