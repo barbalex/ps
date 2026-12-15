@@ -1582,7 +1582,7 @@
   "pdExportDone": "{count} righe da {tables} tabelle esportate (i dati sincronizzati localmente).",
   "pdExportError": "Esportazione non riuscita",
   "pdImportTitle": "Importa da un file dump SQL",
-  "pdImportDesc": "Il file deve essere un dump di progetto esportato con questa app (.sql). Il progetto viene caricato sul server con i suoi ID originali e assegnato all'account scelto. I diritti di accesso non vengono importati: diventerai proprietario/a.",
+  "pdImportDesc": "Il file deve essere un dump di progetto esportato con questa app (.sql). Il progetto viene caricato sul server con i suoi ID originali e assegnato all'account scelto. I diritti di accesso non vengono importati: diventerai proprietario/a. Anche le validazioni non vengono importate: i record validati dovranno essere validati di nuovo.",
   "pdImportHint": "Un progetto con lo stesso ID non deve ancora esistere. L'importazione richiede una connessione al server.",
   "pdImportTask": "Importazione del progetto {name}",
   "pdImportDoneTitle": "Progetto caricato",
@@ -2077,5 +2077,6 @@
   "udImportAction": "Importa",
   "pdFormatImportable": "Può essere importato di nuovo",
   "pdFormatSnapshot": "Per altri programmi, non può essere importato",
-  "importSnapshotFormat": "Il file «{name}» è un'esportazione {format}: una copia per altri programmi. Può essere importato solo il file SQL (.sql)."
+  "importSnapshotFormat": "Il file «{name}» è un'esportazione {format}: una copia per altri programmi. Può essere importato solo il file SQL (.sql).",
+  "pdImportValidatedTitle": "Validazioni non importate"
 }

@@ -1485,7 +1485,15 @@ or to restore a deleted project — with its original ids.
 - **Table list:** `scripts/project-dump-tables.mjs` (`projectTables` in FK
   order, `projectTableWhere()` builds each table's project scope). Access
   rows (`project_users`, `*_roles`) are part of a dump; history tables,
-  global catalogs and account-scoped fields are not.
+  global catalogs and account-scoped fields are not. A test keeps the list
+  equal to the schema's project tables — every table with a `project_id`
+  and every table under one through a single-column foreign key — and
+  parents before children (`tests/projectDump.test.ts`): a new project
+  table goes into the list, or the test fails by its name. Until 15
+  December 2026 the list still named `table_views` `filtered_views` (so
+  table views were skipped without a word), lacked `field_groups`,
+  `form_designs`, `tile_layers` and `vector_layer_publications`, and kept
+  the layers of table views out; a dump written then has none of them.
 - **SQLite snapshot:** project header → “Export project” → “SQLite (.sqlite)”
   downloads a database for analysis in SQLite tools, not for in-app restore.
   It uses the same project tables and local row scope as the SQL dump, including
@@ -1508,25 +1516,41 @@ or to restore a deleted project — with its original ids.
   locally synced rows (`src/modules/projectDump/exportProjectDump.ts`) as one
   `INSERT … SELECT … FROM jsonb_populate_recordset(NULL::table, $ps_dump$[…]$ps_dump$)`
   statement per table chunk — valid SQL _and_ parseable without a SQL
-  parser (`parseProjectDump.ts`). The projects list has no import/export controls;
-  use the restore script below. The underlying in-app import implementation
+  parser (`parseProjectDump.ts`). Generated columns and the browser's own
+  columns (`search_text`: the server has none) are not written, so a file
+  restores through `psql` as well. A file written before the rename of 11
+  November 2026 (`filtered_views`, `filtered_view_id`,
+  `place_levels.filtered_views`) is read as today's names. The projects
+  list offers the import (“Aus SQL-Dumpdatei importieren”), the project
+  header the export. The underlying in-app import implementation
   uploads the rows to the server through `apply_operations` in FK order
   (`importProjectDump.ts`): the project row first (attached to the chosen
   account; the owner trigger grants the importer the `own` role), then
   chunks of 250 rows; access rows are skipped, the cascade triggers recreate
   them. Rows the project insert's triggers make on their own — the own
-  layers and their presentations, the seeded map providers (§21) — are
+  layers, among them the one made when a table view arrives, and the
+  seeded map providers (§21) — are
   removed right before the dump's version of their table goes in, so the
   dump's rows replace them (`TRIGGER_DERIVED_TABLES`). Nothing is written
   locally — Electric streams the project down. A
   project with the same id must not exist; on any server failure the
   partially imported project is deleted again.
+- **Validations:** the file keeps the validation columns, and a `psql`
+  restore keeps them (the server's rule stands back under
+  `electric.syncing`). The in-app import sends none of them
+  (`src/modules/validationColumns.ts`): the server refuses a discussion
+  that is not restored from the record's history and sets the result anew
+  on an insert, so the records count as “to validate” again. The dialog
+  says so beforehand; a notice after the import says how many records it
+  concerns, when the dump had validated ones.
 - **Scripts (dev backend, pg_dump format):** `npm run project:dump <projectId> <file>`
   and `npm run project:import:dump <file> <projectId>` — the import also
   accepts files written by the app.
 
 Known limits: `apply_operations` stamps `created_at`/`updated_at` with the
-import time; the in-app import does not read pg_dump-format files. After a
+import time; the in-app import does not read pg_dump-format files and
+carries no validation results — they count as “to validate” again (the
+`psql` restore keeps them). After a
 large import Electric needs minutes before the data streams to clients: it
 evaluates every uploaded row against all ~60 subquery shapes (the apflora
 project, 250k rows, took ~7 min end to end; a cold client sync of the
@@ -1801,7 +1825,7 @@ or export. The same holds for every shape without a column list.
   actions/places)
 - the view editor edits the first condition of the filter only (single field +
   value); more complex filters can be set via SQL/seed
-- no history-compare UI for `filtered_views` itself (history rows are tracked
+- no history-compare UI for `table_views` itself (history rows are tracked
   and retained, only the compare form is missing)
 - maps: a view gets an own vector layer per place level it is enabled on
   (section 9) — a view on `subprojects` gets none

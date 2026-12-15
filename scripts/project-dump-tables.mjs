@@ -1,9 +1,14 @@
 // The tables a project consists of, in FK-safe order (parents before children):
-// dump-project.mjs builds the dump schema in this order, import-project-dump.mjs
-// relies on it for its single-transaction restore, and the in-app export /
-// import (src/modules/projectDump/) walks the same list against the local
-// database. Tables without a project_id column are scoped through their
-// parent's rows (`parent`: the FK column and the parent table).
+// dump-project.mjs builds the dump schema in this order, and the in-app export
+// / import (src/modules/projectDump/) walks the same list against the local
+// database — each request of an import is its own transaction, so a row may
+// only reference rows uploaded before it. Tables without a project_id column
+// are scoped through their parent's rows (`parent`: the FK column and the
+// parent table).
+//
+// A test keeps this list equal to the schema's project tables
+// (tests/projectDump.test.ts): a table added to the schema goes in here, by
+// name, or that test fails.
 //
 // Deliberately excluded:
 // - global catalogs (users, accounts, auth_*, messages, user_messages,
@@ -13,13 +18,9 @@
 //   the owner's account, not the project
 // - *_history tables — derived; the versioning triggers rebuild them on
 //   future changes
-// `rowsMatching`: SQL on the table's own columns — the rows it matches stay
-// out of a dump. `rowsReferencing`: the same for rows whose `column` names a
-// row of `table` that matches `where`
-const byProject = (table, leaving = {}) => ({
+const byProject = (table) => ({
   table,
   scope: 'project_id',
-  ...leaving,
 })
 const byParent = (table, column, parentTable) => ({
   table,
@@ -32,7 +33,11 @@ export const projectTables = [
   byProject('project_roles'),
   byProject('subprojects'),
   byProject('place_levels'),
-  byProject('filtered_views'),
+  // a view's form design and its layer need the view; a view names the field
+  // group it shows
+  byProject('field_groups'),
+  byProject('table_views'),
+  byProject('form_designs'),
   byProject('lists'),
   byParent('list_values', 'list_id', 'lists'),
   // after lists: units.list_id
@@ -59,8 +64,9 @@ export const projectTables = [
     'place_action_report_id',
     'action_reports',
   ),
-  byParent('subproject_reports', 'subproject_id', 'subprojects'),
+  // a subproject report names its design
   byProject('subproject_report_designs'),
+  byParent('subproject_reports', 'subproject_id', 'subprojects'),
   byProject('project_reports'),
   byProject('project_report_designs'),
   byProject('project_report_subdesigns'),
@@ -74,20 +80,13 @@ export const projectTables = [
   byProject('wms_layers'),
   byProject('wfs_services'),
   byParent('wfs_service_layers', 'wfs_service_id', 'wfs_services'),
-  // A dump has no table views (they are not in this list), and the layer of
-  // a view needs its view (vector_layers.table_view_id references it): such
-  // layers stay out — and with them their presentations; their displays and
-  // geometries go with them, through the parent
-  byProject('vector_layers', { rowsMatching: 'table_view_id IS NOT NULL' }),
+  // a presentation names a tile layer, a vector layer or a wms layer
+  byProject('tile_layers'),
+  byProject('vector_layers'),
   byParent('vector_layer_geoms', 'vector_layer_id', 'vector_layers'),
   byParent('vector_layer_displays', 'vector_layer_id', 'vector_layers'),
-  byProject('layer_presentations', {
-    rowsReferencing: {
-      column: 'vector_layer_id',
-      table: 'vector_layers',
-      where: 'table_view_id IS NOT NULL',
-    },
-  }),
+  byParent('vector_layer_publications', 'vector_layer_id', 'vector_layers'),
+  byProject('layer_presentations'),
   byProject('charts'),
   byParent('chart_subjects', 'chart_id', 'charts'),
   byProject('project_crs'),
@@ -111,24 +110,11 @@ const entryByTable = new Map(projectTables.map((entry) => [entry.table, entry]))
 export const projectTableWhere = (table, projectId, schema) => {
   const entry = entryByTable.get(table)
   if (!entry) throw new Error(`projectTableWhere: unknown table ${table}`)
-  let where
-  if (entry.scope) {
-    where = `${entry.scope} = '${projectId}'`
-  } else {
-    const { column, table: parentTable } = entry.parent
-    const parentRows =
-      schema ?
-        `SELECT ${column} FROM ${schema}.${parentTable}`
-      : `SELECT ${column} FROM ${parentTable} WHERE ${projectTableWhere(parentTable, projectId)}`
-    where = `${column} IN (${parentRows})`
-  }
-  if (entry.rowsMatching) where += ` AND NOT (${entry.rowsMatching})`
-  if (entry.rowsReferencing) {
-    const { column, table: other, where: condition } = entry.rowsReferencing
-    // read from the live table, not the dump schema: that already lacks the
-    // rows. Unqualified, the column is the dumped table's — aliased or not
-    where += ` AND (${column} IS NULL OR ${column} NOT IN (
-      SELECT ${column} FROM public.${other} WHERE ${condition}))`
-  }
-  return where
+  if (entry.scope) return `${entry.scope} = '${projectId}'`
+  const { column, table: parentTable } = entry.parent
+  const parentRows =
+    schema ?
+      `SELECT ${column} FROM ${schema}.${parentTable}`
+    : `SELECT ${column} FROM ${parentTable} WHERE ${projectTableWhere(parentTable, projectId)}`
+  return `${column} IN (${parentRows})`
 }

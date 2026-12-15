@@ -1578,7 +1578,7 @@
   "pdExportDone": "{count} lignes de {tables} tables exportées (les données synchronisées localement).",
   "pdExportError": "L'exportation a échoué",
   "pdImportTitle": "Importer depuis un fichier dump SQL",
-  "pdImportDesc": "Le fichier doit être un dump de projet exporté avec cette application (.sql). Le projet est chargé sur le serveur avec ses identifiants d'origine et rattaché au compte choisi. Les droits d'accès ne sont pas importés: vous en devenez propriétaire.",
+  "pdImportDesc": "Le fichier doit être un dump de projet exporté avec cette application (.sql). Le projet est chargé sur le serveur avec ses identifiants d'origine et rattaché au compte choisi. Les droits d'accès ne sont pas importés : vous en devenez propriétaire. Les validations ne sont pas reprises non plus : les enregistrements validés sont à valider de nouveau.",
   "pdImportHint": "Un projet avec le même identifiant ne doit pas encore exister. L'importation nécessite une connexion au serveur.",
   "pdImportTask": "Importation du projet {name}",
   "pdImportDoneTitle": "Projet téléversé",
@@ -2073,5 +2073,6 @@
   "udImportAction": "Importer",
   "pdFormatImportable": "Peut être réimporté",
   "pdFormatSnapshot": "Pour d'autres logiciels, ne peut pas être réimporté",
-  "importSnapshotFormat": "Le fichier « {name} » est une exportation {format} : une copie pour d'autres logiciels. Seul le fichier SQL (.sql) peut être importé."
+  "importSnapshotFormat": "Le fichier « {name} » est une exportation {format} : une copie pour d'autres logiciels. Seul le fichier SQL (.sql) peut être importé.",
+  "pdImportValidatedTitle": "Validations non reprises"
 }
