@@ -19,7 +19,7 @@ Il programma esiste per Windows, macOS e Linux. Non richiede né un container n�
 
 I link portano sempre alla versione attuale. Non c'è un programma di installazione per i Mac con processore Intel. Le versioni precedenti e le somme di controllo di tutti i file (`SHA256SUMS`) si trovano sulla [pagina delle release](https://github.com/barbalex/ps/releases).
 
-Come sono firmati i programmi di installazione è scritto nella [politica di firma del codice](/docs/code-signing-policy).
+Questo progetto usa la [SignPath Foundation](https://signpath.org) per la firma del codice. La [politica di firma del codice](/docs/code-signing-policy) dice di più.
 
 Quando è disponibile una nuova versione, il compagno ti avvisa in fondo alla finestra e mostra il link per scaricarla.
 

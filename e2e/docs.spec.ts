@@ -346,10 +346,19 @@ test('the code signing policy is listed, opens, and is linked from the home page
   await expect(page).toHaveURL(/\/docs\/code-signing-policy$/)
   await expectCurrentRow(page, policy, LIGHT)
 
-  // and reached from the page that hands the installers out
+  // and reached from the page that hands the installers out — which says,
+  // as the Foundation asks of a download page, that the project uses it for
+  // code signing
   await page.goto('/docs/desktop-gis')
+  const gis = page.locator('.doc')
   await expect(
-    page.locator('.doc').getByRole('link', { name: policy, exact: true }),
+    gis.getByRole('link', { name: 'SignPath Foundation' }),
+  ).toHaveAttribute('href', 'https://signpath.org')
+  await expect(gis).toContainText(
+    'Dieses Projekt nutzt die SignPath Foundation für die Codesignatur.',
+  )
+  await expect(
+    gis.getByRole('link', { name: policy, exact: true }),
   ).toHaveAttribute('href', '/docs/code-signing-policy')
 })
 
