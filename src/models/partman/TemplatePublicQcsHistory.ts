@@ -18,6 +18,8 @@ export default interface TemplatePublicQcsHistory {
 
   sql: string | null;
 
+  account_id: string | null;
+
   sys_period: string;
 
   created_at: Date;
@@ -45,6 +47,8 @@ export interface TemplatePublicQcsHistoryInitializer {
 
   sql?: string | null;
 
+  account_id?: string | null;
+
   sys_period: string;
 
   created_at: Date;
@@ -71,6 +75,8 @@ export interface TemplatePublicQcsHistoryMutator {
   filter_by_year?: boolean | null;
 
   sql?: string | null;
+
+  account_id?: string | null;
 
   sys_period?: string;
 

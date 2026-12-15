@@ -109,6 +109,11 @@ const valueLines = rows
 const sql = `-- exports: general exports available to all projects
 -- Generated from seed-data/exports.csv
 -- Run \`node backend/db/generate_exports_sql.mjs\` from project root to regenerate after editing the CSV.
+-- The installation's own, without an account. Under electric.syncing the
+-- write-permission trigger stands back, so the file runs wherever it is applied.
+
+BEGIN;
+SET LOCAL electric.syncing TO 'true';
 
 INSERT INTO exports (name_de, name_en, name_fr, name_it, level, filter_by_year, base_table, sql, description)
 VALUES
@@ -122,6 +127,8 @@ ON CONFLICT (name_de) DO UPDATE SET
   base_table     = EXCLUDED.base_table,
   description    = EXCLUDED.description;
   -- NOTE: sql is intentionally excluded from ON CONFLICT — it is user-edited and must not be overwritten by CSV regeneration.
+
+COMMIT;
 `
 
 writeFileSync(sqlPath, sql, 'utf-8')

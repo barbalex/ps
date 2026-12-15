@@ -22,6 +22,8 @@ export default interface TemplatePublicExportsHistory {
 
   description: string | null;
 
+  account_id: string | null;
+
   sys_period: string;
 
   created_at: Date;
@@ -53,6 +55,8 @@ export interface TemplatePublicExportsHistoryInitializer {
 
   description?: string | null;
 
+  account_id?: string | null;
+
   sys_period: string;
 
   created_at: Date;
@@ -83,6 +87,8 @@ export interface TemplatePublicExportsHistoryMutator {
   sql?: string | null;
 
   description?: string | null;
+
+  account_id?: string | null;
 
   sys_period?: string;
 

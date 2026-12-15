@@ -2392,6 +2392,7 @@ CREATE TABLE IF NOT EXISTS qcs(
   level qcs_level_enum DEFAULT NULL,
   filter_by_year boolean DEFAULT false,
   sql text DEFAULT NULL,
+  account_id uuid DEFAULT NULL REFERENCES accounts(account_id) ON DELETE CASCADE ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
   sys_period tstzrange DEFAULT NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
@@ -2401,7 +2402,23 @@ CREATE TABLE IF NOT EXISTS qcs(
 
 CREATE INDEX IF NOT EXISTS qcs_name_de_idx ON qcs USING btree(name_de);
 
+-- whose quality control it is (2026-12): a row made through the app belongs to
+-- an account and is exported with it; one without an account is the
+-- installation's, as the seeds are. heal databases created before the schema
+-- caught up, the history table and pg_partman's template with it
+ALTER TABLE qcs
+ADD COLUMN IF NOT EXISTS account_id uuid DEFAULT NULL REFERENCES accounts(account_id) ON DELETE CASCADE ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED;
+
+CREATE INDEX IF NOT EXISTS qcs_account_id_idx ON qcs USING btree(account_id);
+
+ALTER TABLE IF EXISTS qcs_history
+ADD COLUMN IF NOT EXISTS account_id uuid;
+
+ALTER TABLE IF EXISTS partman.template_public_qcs_history
+ADD COLUMN IF NOT EXISTS account_id uuid;
+
 COMMENT ON TABLE qcs IS 'Quality control rules for data validation. No history tracking needed as these are root-level configuration managed by administrators.';
+COMMENT ON COLUMN qcs.account_id IS 'The account that made this quality control through the app: it is exported with that account and goes when the account goes. NULL: the installation''s, as the seeds are.';
 
 --------------------------------------------------------------
 -- qc_assignments
@@ -2496,6 +2513,7 @@ CREATE TABLE IF NOT EXISTS exports(
   base_table text DEFAULT NULL,
   sql text DEFAULT NULL,
   description text DEFAULT NULL,
+  account_id uuid DEFAULT NULL REFERENCES accounts(account_id) ON DELETE CASCADE ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED,
   sys_period tstzrange DEFAULT NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
@@ -2506,7 +2524,23 @@ CREATE TABLE IF NOT EXISTS exports(
 CREATE INDEX IF NOT EXISTS exports_name_de_idx ON exports USING btree(name_de);
 CREATE INDEX IF NOT EXISTS exports_base_table_idx ON exports USING btree(base_table);
 
+-- whose export it is (2026-12), as with qcs: a row made through the app belongs
+-- to an account; one without an account is the installation's. heal databases
+-- created before the schema caught up, the history table and pg_partman's
+-- template with it
+ALTER TABLE exports
+ADD COLUMN IF NOT EXISTS account_id uuid DEFAULT NULL REFERENCES accounts(account_id) ON DELETE CASCADE ON UPDATE CASCADE DEFERRABLE INITIALLY DEFERRED;
+
+CREATE INDEX IF NOT EXISTS exports_account_id_idx ON exports USING btree(account_id);
+
+ALTER TABLE IF EXISTS exports_history
+ADD COLUMN IF NOT EXISTS account_id uuid;
+
+ALTER TABLE IF EXISTS partman.template_public_exports_history
+ADD COLUMN IF NOT EXISTS account_id uuid;
+
 COMMENT ON COLUMN exports.base_table IS 'The main table this export queries. Used to apply the current app filter when running the export.';
+COMMENT ON COLUMN exports.account_id IS 'The account that made this export through the app: it is exported with that account and goes when the account goes. NULL: the installation''s, as the seeds are.';
 
 COMMENT ON TABLE exports IS 'Predefined exports available to all projects if assigned. Created by root administrators.';
 COMMENT ON COLUMN exports.description IS 'Describe the query so that an ai agent can build the sql.';

@@ -31,11 +31,13 @@ describe('a subproject assignment on the server', async () => {
   const { db, ids } = await createRolePoliciesDb()
   await asSuperuser(db)
   await db.exec(migration)
+  // the fixture rows are seeded under the sync flag: qcs has a
+  // write-permission trigger since 2026-12, as subprojects has
   await db.exec(`
+    SET electric.syncing TO 'true';
     INSERT INTO qcs (qcs_id, name_de) VALUES ('${qc}', 'Prüfung');
     INSERT INTO project_qcs (project_qc_id, project_id, name_de)
       VALUES ('${projectQc}', '${ids.project}', 'Projekt-Prüfung');
-    SET electric.syncing TO 'true';
     INSERT INTO subprojects (subproject_id, project_id, name)
       VALUES ('${secondSubproject}', '${ids.project}', 'Second');
     SET electric.syncing TO DEFAULT;

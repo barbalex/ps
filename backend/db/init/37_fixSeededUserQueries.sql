@@ -12,6 +12,10 @@
 -- existing server, as often as needed.
 BEGIN;
 
+-- electric.syncing: the write-permission trigger on qcs and exports asks for
+-- a signed-in user, and this repair runs as the database owner.
+SET LOCAL electric.syncing = 'true';
+
 UPDATE exports
 SET sql = replace(
   sql,

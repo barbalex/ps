@@ -1,0 +1,2 @@
+export interface enforce_account_owned_definition_params {
+}

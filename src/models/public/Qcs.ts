@@ -1,4 +1,5 @@
 import type { default as QcsLevelEnum } from './QcsLevelEnum.ts';
+import type { AccountsAccountId } from './Accounts.ts';
 
 /** Identifier type for public.qcs */
 export type QcsQcsId = string & { __brand: 'public.qcs' };
@@ -23,6 +24,9 @@ export default interface Qcs {
   filter_by_year: boolean | null;
 
   sql: string | null;
+
+  /** The account that made this quality control through the app: it is exported with that account and goes when the account goes. NULL: the installation's, as the seeds are. */
+  account_id: AccountsAccountId | null;
 
   /** System period maintained by temporal_tables for auditing and historic queries. */
   sys_period: string;
@@ -57,6 +61,9 @@ export interface QcsInitializer {
 
   sql?: string | null;
 
+  /** The account that made this quality control through the app: it is exported with that account and goes when the account goes. NULL: the installation's, as the seeds are. */
+  account_id?: AccountsAccountId | null;
+
   /** System period maintained by temporal_tables for auditing and historic queries. */
   sys_period: string;
 
@@ -89,6 +96,9 @@ export interface QcsMutator {
   filter_by_year?: boolean | null;
 
   sql?: string | null;
+
+  /** The account that made this quality control through the app: it is exported with that account and goes when the account goes. NULL: the installation's, as the seeds are. */
+  account_id?: AccountsAccountId | null;
 
   /** System period maintained by temporal_tables for auditing and historic queries. */
   sys_period?: string;
