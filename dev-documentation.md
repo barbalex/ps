@@ -1613,6 +1613,21 @@ taking anything from anybody:
   “Update needed” until a companion release — a decision of its own, to
   take together with the root activations (`qc_assignments` and
   `export_assignments` without a project), which are still everybody's.
+- **A browser's and a companion's database carry the column without the
+  key.** `src/sql/accountOwned.sql` (client only, mirrored into the
+  companion) gives it to every local database and takes the key
+  `createTables.sql` makes on a first run. It runs on a first run and on
+  every later one — `SqlInitializer`, and the companion's `setupSchema`;
+  `createTables.sql` runs on a first run only —, after `createTables.sql`
+  and before `syncParkOrphanedRows.sql`, which is made from the keys the
+  catalog has then. Why no key: every user syncs every root quality control
+  and export, and the accounts shape brings each user their own account and
+  those of the projects they see; the companion syncs no account. With the
+  key the parked-rows guard would hold another user's row back and drop it
+  after five seconds — and where the guard does not know the key, the apply
+  fails at commit and the sync stops for good. The server's key does what a
+  local one could not: it takes the rows with the account, and the sync
+  brings the deletion.
 - **Export and deletion.** The owned-data export keeps the user's accounts'
   rows and the installation's (see above). Deleting an account takes its rows
   — the foreign key cascades and the rule stands back for it — and with a row
@@ -1634,11 +1649,12 @@ Tests: `tests/accountOwnedDefinitions.test.ts` (the rule through
 `apply_operations`, the seeds and the repair file past it, the browser's
 side) and `tests/userDump.test.ts` (the export).
 
-**An existing database** gets the column and the rule by hand, once — the
-init scripts do not run on a volume that has data. The browser databases
-heal themselves (`createTables.sql` carries the same statements). Rehearsed
-on a database built without the column: afterwards the history partitions
-and pg_partman's templates carry it too.
+**An existing server** gets the column and the rule by hand, once — the
+init scripts do not run on a volume that has data. The browser's and the
+companion's databases get the column from `src/sql/accountOwned.sql`, on a
+first run and on every later one. Rehearsed on a server database built
+without the column: afterwards the history partitions and pg_partman's
+templates carry it too.
 
 ```bash
 docker exec -i ps_db psql -X -v ON_ERROR_STOP=1 -1 -U postgres -d ps <<'SQL'
@@ -1658,6 +1674,31 @@ SQL
 docker exec -i ps_db psql -X -v ON_ERROR_STOP=1 -1 -U postgres -d ps \
   < backend/db/init/12_writePermissionTriggers.sql
 ```
+
+**Applied to production on 15 December 2026**, after the owner's
+authorization: both parts as one bundle, in one transaction with a
+five-second lock timeout and a two-minute statement timeout. A dump first
+(`/root/ps-release-20261215-account-owned-qcs-exports/before.dump`), then a
+rehearsal on a restored copy in a scratch database of the server's own
+cluster. The copy matched production, definition for definition and row for
+row. The bundle added the 33 objects the column and the rule are — the
+column on `qcs` and `exports`, on their history tables with every partition
+and on pg_partman's two templates; the two indexes and foreign keys with
+their constraint triggers; the function and its two triggers — and
+redefined nothing: applying the file whole left the 25 functions and 43
+triggers it already carried as they were. No row changed. On the copy the
+rule held through `apply_operations` as `app_user`, with production's own
+account and its user without one, in 68 checks — the cases of
+`tests/accountOwnedDefinitions.test.ts`, the by-hand write and the
+account's deletion; a second run of the bundle changed nothing; and a
+partition pg_partman made for 2031 carried the column. Production's end
+state matched the copy's, all 16,728 definitions. PostgREST reloaded its
+schema on the notification; Electric dropped the two old shapes and built
+them anew at the next request, a full read of 101 and 5 rows. Then frontend
+0.1.214; no backend deploy, the merge having changed init files only. The
+scratch database was dropped; dump, bundle and snapshots stayed in the
+folder. A companion release with the column had not followed at the time
+of writing (0.1.9 predates it).
 
 **Clients on the old schema.** The two shapes deliver every column (they have
 no column list), and a live insert carries the new one. A client whose local

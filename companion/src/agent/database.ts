@@ -19,6 +19,7 @@ export const firstRunSql: readonly string[] = [
   'immutableDate.sql',
   'postgis extension',
   'createTables.sql',
+  'accountOwned.sql',
   'numericFieldSettings.sql',
   'fieldFollowups.sql',
   'fieldSortItems.sql',
@@ -98,6 +99,12 @@ export const setupSchema = async (
     await db.exec(readFileSync(join(sharedDir, 'sql', 'placeRoleInheritance.sql'), 'utf8'))
     await db.exec(readFileSync(join(sharedDir, 'sql', 'rowOrder.sql'), 'utf8'))
     await db.exec(readFileSync(join(sharedDir, 'sql', 'rowValidation.sql'), 'utf8'))
+    // the account of root quality controls and exports, which a database
+    // made before it lacks — without the key, for the companion syncs no
+    // account: a row of another account would fail it at commit
+    await db.exec(
+      readFileSync(join(sharedDir, 'sql', 'accountOwned.sql'), 'utf8'),
+    )
     await db.exec(
       readFileSync(join(sharedDir, 'sql', 'validationUnsyncedVersions.sql'), 'utf8'),
     )
