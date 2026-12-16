@@ -45,3 +45,6 @@ src/routeTree.gen.ts
 # local databases and backups
 test.db
 ps-backup-*.dump
+
+# plans
+.zcode/
