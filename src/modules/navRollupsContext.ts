@@ -52,6 +52,16 @@ export type NavProjectRow = {
   label: string | null
   type: string | null
   places_order_by: unknown
+  // the designed orders of the dated tables (rowOrder.ts)
+  checks_order_by: string | null
+  actions_order_by: string | null
+  goals_order_by: string | null
+  goal_reports_order_by: string | null
+  check_reports_order_by: string | null
+  action_reports_order_by: string | null
+  subproject_reports_order_by: string | null
+  project_reports_order_by: string | null
+  observations_order_by: string | null
   wms_layers: boolean | null
   vector_layers: boolean | null
   project_reports: boolean | null

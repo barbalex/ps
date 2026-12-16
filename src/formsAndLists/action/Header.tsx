@@ -11,6 +11,7 @@ import { Geometry } from '../../components/FormMenu/Geometry.tsx'
 import { HistoryToggleButton } from '../../components/shared/HistoryCompare/HistoryToggleButton.tsx'
 import type { TableRowFilter } from '../../store.ts'
 import { filterStringFromFilter } from '../../modules/filterStringFromFilter.ts'
+import { useProjectOrderRow } from '../../modules/useProjectRowOrder.ts'
 import { useRequestRowDelete } from '../../modules/deleteRow.ts'
 
 export const Header = ({
@@ -59,12 +60,15 @@ export const Header = ({
   const navigate = useNavigate()
 
   const db = usePGlite()
+  // without an order of its own the view takes its project's
+  const project = useProjectOrderRow(projectId)
   const siblings = () => {
     const { sql, params } = viewSiblingQuery(
       'actions',
       tableView,
       viewFilterString,
       (placeId2 ?? placeId)!,
+      project,
     )
     return db.query<{ action_id: string }>(sql, params)
   }

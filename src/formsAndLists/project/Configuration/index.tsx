@@ -17,6 +17,7 @@ import { SectionDescription } from '../../../components/shared/SectionDescriptio
 import { Type } from './Type.tsx'
 import { TableViewsSection } from './TableViewsSection.tsx'
 import { FieldGroupsSection } from './FieldGroupsSection.tsx'
+import { OrderSection } from './OrderSection.tsx'
 import { Loading } from '../../../components/shared/Loading.tsx'
 import { NotFound } from '../../../components/NotFound.tsx'
 import { FormHeader } from '../../../components/FormHeader/index.tsx'
@@ -790,6 +791,12 @@ export const Configuration = ({ from }: { from: string }) => {
             )}
           </SectionLevel2>
         </Section>
+        <OrderSection
+          row={row}
+          subprojectNameSingular={subprojectNameSingular}
+          onChange={onChange}
+          validations={validations}
+        />
         <TableViewsSection projectId={projectId!} />
         <FieldGroupsSection projectId={projectId!} />
         <Section

@@ -10,6 +10,7 @@ import { filterStringFromFilter } from './filterStringFromFilter.ts'
 import { useProjectAreaFilter } from './useProjectAreaFilter.ts'
 import { andFilters } from './projectAreaFilter.ts'
 import { buildNavLabel } from './buildNavLabel.ts'
+import { useProjectOrderRow } from './useProjectRowOrder.ts'
 import { usePlaceValidationCounts } from './usePlaceValidationCounts.ts'
 import { viewListQuery } from './tableViewRowOrder.ts'
 import { treeOpenNodesSetAtom, languageAtom } from '../store.ts'
@@ -102,6 +103,8 @@ export const useTableActionsNavData = ({
   )
   const isFiltered = !!filterString
 
+  // without an order of its own the view takes its project's
+  const project = useProjectOrderRow(projectId)
   const { sql, params } = viewListQuery(
     'actions',
     view,
@@ -109,6 +112,7 @@ export const useTableActionsNavData = ({
     isOpen,
     viewFilterString,
     filterString,
+    project,
   )
   const res = useLiveQuery<NavData[number]>(sql, params)
 

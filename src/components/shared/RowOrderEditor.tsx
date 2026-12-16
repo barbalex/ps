@@ -13,15 +13,31 @@ import styles from './RowOrderEditor.module.css'
 type Props = {
   options: string[][]
   value: string | null
+  /** the order that applies where nothing is designed here: the project's */
   inherited?: string | null
+  /** what an empty selection means where nothing is inherited; default: the row label */
+  emptyHint?: string
+  /** the column the designed order is written to */
+  name?: string
   onChange: FieldChangeHandler
   validation?: { state: 'error'; message: string }
+}
+
+// An inherited order in the designer's words: each field's name and direction
+const describeRowOrder = (raw: string, names: Map<string, string>) => {
+  const fields = parseRowOrder(raw).map(
+    ({ field, descending }) =>
+      `${names.get(field) ?? field.replace(/^(column|data):/, '')} ${descending ? '↓' : '↑'}`,
+  )
+  return fields.length ? fields.join(', ') : raw
 }
 
 export const RowOrderEditor = ({
   options,
   value,
   inherited,
+  emptyHint,
+  name = 'order_by',
   onChange,
   validation,
 }: Props) => {
@@ -29,7 +45,7 @@ export const RowOrderEditor = ({
   const hintId = useId()
   const fields = parseRowOrder(value)
   const save = (next: OrderField[]) =>
-    onChange({ target: { name: 'order_by', type: 'change' } } as never, {
+    onChange({ target: { name, type: 'change' } } as never, {
       value: serializeRowOrder(next),
     })
   const move = (index: number, offset: number) => {
@@ -153,13 +169,14 @@ export const RowOrderEditor = ({
               defaultMessage:
                 'Ohne Auswahl gilt die bisherige Projektsortierung: {fields}.',
             },
-            { fields: inherited },
+            { fields: describeRowOrder(inherited, names) },
           )
-        : formatMessage({
+        : (emptyHint ??
+          formatMessage({
             id: 'rowOrderHint',
             defaultMessage:
               'Ohne Auswahl wird nach der Zeilenbeschriftung sortiert.',
-          })
+          }))
         }
       </Caption1>
       {validation && <div role="alert">{validation.message}</div>}

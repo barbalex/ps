@@ -41,6 +41,8 @@ import { existsSync, readFileSync, writeFileSync } from 'fs'
 import { fileURLToPath } from 'url'
 import { dirname, join, relative, resolve, sep } from 'path'
 
+import { apfloraRowOrder } from './apfloraRowOrder.mjs'
+
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const projectRoot = join(__dirname, '..', '..')
 
@@ -932,6 +934,13 @@ if (applyLater) {
   emit(`SET LOCAL electric.syncing TO 'true';`)
 }
 
+// the project keeps apf2's order of its dated lists (apfloraRowOrder.mjs);
+// 33_apfloraRowOrder.sql gives it to the pinned public seed
+const rowOrderColumns = Object.keys(apfloraRowOrder)
+  .map((table) => `${table}_order_by`)
+  .join(', ')
+const rowOrderValues = Object.values(apfloraRowOrder).map(q).join(', ')
+
 if (target.private) {
   // the owner's account owns the project. Resolved here, when the seed
   // runs: account ids differ per database
@@ -943,20 +952,20 @@ if (target.private) {
   emit(`  END IF;`)
   emit(`END $$;`)
   emit(
-    `INSERT INTO projects(project_id, account_id, name, label, subproject_name_singular, subproject_name_plural, places_label_by)`,
+    `INSERT INTO projects(project_id, account_id, name, label, subproject_name_singular, subproject_name_plural, places_label_by, ${rowOrderColumns})`,
   )
   emit(
-    `  SELECT ${q(PROJECT_ID)}, a.account_id, ${q(target.name)}, ${q(target.name)}, 'Art', 'Arten', 'name'`,
+    `  SELECT ${q(PROJECT_ID)}, a.account_id, ${q(target.name)}, ${q(target.name)}, 'Art', 'Arten', 'name', ${rowOrderValues}`,
   )
   emit(`  FROM accounts a JOIN users u ON u.user_id = a.user_id WHERE lower(u.email) = ${q(ownerEmail)}`)
   emit(`  ON CONFLICT (project_id) DO NOTHING;`)
 } else {
   emit('-- project (owner role for the demo account is set by insert trigger)')
   emit(
-    `INSERT INTO projects(project_id, account_id, name, label, subproject_name_singular, subproject_name_plural, places_label_by) values`,
+    `INSERT INTO projects(project_id, account_id, name, label, subproject_name_singular, subproject_name_plural, places_label_by, ${rowOrderColumns}) values`,
   )
   emit(
-    `  (${q(PROJECT_ID)}, ${q(ACCOUNT_ID)}, ${q(target.name)}, ${q(target.name)}, 'Art', 'Arten', 'name')`,
+    `  (${q(PROJECT_ID)}, ${q(ACCOUNT_ID)}, ${q(target.name)}, ${q(target.name)}, 'Art', 'Arten', 'name', ${rowOrderValues})`,
   )
   emit(`  ON CONFLICT (project_id) DO NOTHING;`)
 }

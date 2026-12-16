@@ -25,7 +25,11 @@ import {
 import { filterStringFromFilter } from '../src/modules/rowFilterSql.mjs'
 import { spatialListQuery } from '../src/modules/spatialListQuery.ts'
 import { viewListQuery } from '../src/modules/tableViewRowOrder.ts'
-import { placeRowOrder } from '../src/modules/rowOrder.ts'
+import {
+  placeRowOrder,
+  projectOrderColumn,
+  projectRowOrder,
+} from '../src/modules/rowOrder.ts'
 
 const scopedRows = async (
   db: PGlite,
@@ -117,14 +121,23 @@ it('scopes goals and reports to their source, including inline reports and retur
       )
       expect(queue).toHaveLength(2)
       expect(queue.every((r) => r.can_validate)).toBe(true)
+      // the list's own order, as its nav data builds it
+      const order = projectRowOrder(table, undefined)
       const source = await db.query<{ id: string }>(
-        `SELECT ${
-          table === 'goals' ? 'goal_id'
-          : table === 'goal_reports' ? 'goal_report_id'
-          : 'subproject_report_id'
-        } AS id
-         FROM ${table} WHERE ${table === 'goal_reports' ? 'goal_id' : 'subproject_id'}=$1 ORDER BY label`,
-        [parent ?? ids.subproject],
+        spatialListQuery({
+          open: true,
+          select: `${
+            table === 'goals' ? 'goal_id'
+            : table === 'goal_reports' ? 'goal_report_id'
+            : 'subproject_report_id'
+          } AS id, label, ${order.sourceColumns.join(', ')}`,
+          from: table,
+          where: `${table === 'goal_reports' ? 'goal_id' : 'subproject_id'}=$1`,
+          filter: '',
+          orderBy: order.sql,
+          listFields: ['id', 'label'],
+        }),
+        [parent ?? ids.subproject, ...order.params],
       )
       expect(queue.map((r) => r.row_id)).toEqual(source.rows.map((r) => r.id))
       expect(validationRecordUrl(queue[0])).toBe(
@@ -177,16 +190,22 @@ it('orders actions to validate like the ordinary actions list, not by UUID', asy
         )
       }
     })
+    // the ordinary actions list's order, as its nav data builds it
+    const order = projectRowOrder('actions', undefined)
     const source = await db.query<{ id: string }>(
       spatialListQuery({
         open: true,
-        select: 'action_id AS id, label',
+        select: `action_id AS id, label, ${order.sourceColumns.join(', ')}`,
         from: 'actions',
         where: 'place_id = $1',
         filter: "validation_state IN ('to_validate', 'returned')",
+        orderBy: order.sql,
+        listFields: ['id', 'label'],
       }),
-      [ids.place],
+      [ids.place, ...order.params],
     )
+    // without a design the newest is on top, and a row without a date last
+    expect(source.rows.map((row) => row.id.slice(-1))).toEqual(['1', '3', '2'])
     const queue = await scopedRows(
       db,
       ids.subproject,
@@ -254,12 +273,28 @@ it.each(['checks', 'actions'] as const)(
           )
         }
       })
-      for (const order of [null, `data:${field},column:date DESC`]) {
-        view.order_by = order
+      for (const [viewOrder, projectOrder, expected] of [
+        // without a design of its own the view shows the newest on top
+        [null, null, ['Z', 'B', 'A', 'C']],
+        // without a design of its own the view takes its project's
+        [null, 'data:title ASC', ['A', 'B', 'C', 'Z']],
+        // a view's own design comes before its project's
+        [
+          `data:${field},column:date DESC`,
+          'data:title ASC',
+          ['Z', 'B', 'A', 'C'],
+        ],
+      ] as const) {
+        view.order_by = viewOrder
         await db.query(
           'UPDATE table_views SET order_by=$1 WHERE table_view_id=$2',
-          [order, viewId],
+          [viewOrder, viewId],
         )
+        await db.query(
+          `UPDATE projects SET ${projectOrderColumn(table)}=$1 WHERE project_id=$2`,
+          [projectOrder, ids.project],
+        )
+        const project = { [projectOrderColumn(table)]: projectOrder }
         const query = viewListQuery(
           table,
           view,
@@ -267,6 +302,7 @@ it.each(['checks', 'actions'] as const)(
           true,
           '',
           filterStringFromFilter(openValidationFilter),
+          project,
         )
         const source = await db.query<{ id: string; label: string }>(
           query.sql,
@@ -282,9 +318,7 @@ it.each(['checks', 'actions'] as const)(
         expect(
           queue.map(({ row_id, label }) => ({ id: row_id, label })),
         ).toEqual(source.rows.map(({ id, label }) => ({ id, label })))
-        expect(queue.map((row) => row.label)).toEqual(
-          order ? ['Z', 'B', 'A', 'C'] : ['A', 'B', 'C', 'Z'],
-        )
+        expect(queue.map((row) => row.label)).toEqual(expected)
       }
     } finally {
       await db.close()
@@ -293,7 +327,7 @@ it.each(['checks', 'actions'] as const)(
   120_000,
 )
 
-it('uses place level ordering and its legacy fallback, and observation label ordering', async () => {
+it('uses place level ordering and its legacy fallback, and shows the newest observation on top', async () => {
   const { db, ids } = await createTestDb()
   try {
     await db.query(
@@ -363,8 +397,9 @@ it('uses place level ordering and its legacy fallback, and observation label ord
     )
     await db.query(
       `INSERT INTO observations (observation_id,observation_import_id,label)
-       VALUES ('00000000-0000-4000-8000-000000000001',$1,'Z'),
-         ('00000000-0000-4000-8000-000000000002',$1,'A')`,
+       VALUES ('00000000-0000-4000-8000-000000000001',$1,'2024.01.01: A'),
+         ('00000000-0000-4000-8000-000000000002',$1,'2026.05.05: Z'),
+         ('00000000-0000-4000-8000-000000000003',$1,null)`,
       [observationImport],
     )
     const queue = await scopedRows(
@@ -374,7 +409,13 @@ it('uses place level ordering and its legacy fallback, and observation label ord
       'observations',
       null,
     )
-    expect(queue.map((row) => row.label)).toEqual(['A', 'Z'])
+    // an observation has no date column: the newest on top by the date its
+    // label starts with, a row without a label last
+    expect(queue.map((row) => row.label)).toEqual([
+      '2026.05.05: Z',
+      '2024.01.01: A',
+      '00000000-0000-4000-8000-000000000003',
+    ])
   } finally {
     await db.close()
   }

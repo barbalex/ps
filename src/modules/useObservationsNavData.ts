@@ -13,6 +13,7 @@ import { useIntl } from 'react-intl'
 
 import { filterStringFromFilter } from './filterStringFromFilter.ts'
 import { buildNavLabel } from './buildNavLabel.ts'
+import { useProjectRowOrder } from './useProjectRowOrder.ts'
 import { treeOpenNodesSetAtom } from '../store.ts'
 
 type Props = {
@@ -100,14 +101,21 @@ export const useObservationsNavData = ({
   // needs to work not only works for urlPath, for all opened paths!
   const isOpen = openNodesSet.has(ownArray.join('/'))
 
+  // the project's designed order (see useProjectRowOrder). The order's
+  // columns come from observations: the join has a label of its own
+  const order = useProjectRowOrder('observations', projectId)
+
   const res = useLiveQuery<NavData[number]>(
     spatialListQuery({
       open: isOpen,
-      select: `o.observation_id AS id, o.label, o.absence AS is_absenz, ${validationEnabled ? `CASE WHEN o.validation_state IN ('to_validate', 'returned') THEN o.validation_state END` : 'NULL'} AS validation_mark`,
+      select: `o.observation_id AS id, o.label, o.absence AS is_absenz, ${validationEnabled ? `CASE WHEN o.validation_state IN ('to_validate', 'returned') THEN o.validation_state END` : 'NULL'} AS validation_mark, ${order.sourceColumns.map((column) => `o.${column}`).join(', ')}`,
       from: 'observations o JOIN observation_imports oi USING (observation_import_id)',
       where: baseFilter,
       filter: filterString,
+      orderBy: order.sql,
+      listFields: ['id', 'label', 'is_absenz', 'validation_mark'],
     }),
+    isOpen ? order.params : [],
   )
 
   const loading = res === undefined

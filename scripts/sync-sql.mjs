@@ -104,6 +104,7 @@ const frontendMappings = [
 const backendDbMappings = [
   ['generate_apflora_seed_sql.mjs', 'generate_apflora_seed_sql.mjs'],
   ['extract_apflora_example.mjs', 'extract_apflora_example.mjs'],
+  ['apfloraRowOrder.mjs', 'apfloraRowOrder.mjs'],
   ['generate_apflora_example_sql.mjs', 'generate_apflora_example_sql.mjs'],
   ['generate_qcs_sql.mjs', 'generate_qcs_sql.mjs'],
   ['generate_exports_sql.mjs', 'generate_exports_sql.mjs'],
