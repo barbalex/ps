@@ -48,13 +48,14 @@
 ---
 
 normal ordering of dates: down, thus newest above? Would be helpful once only 'last x' are shown
-I guess we should have the ability to design ordering: designers should be able to choose newest top or oldest top.
+I guess we should have the ability to design ordering: designers should be able to choose newest top or oldest top. Default would be: newest top.
 
 Places where this is relevant:
 
 - goals
 - observations (to assess, not to assign, assigned)
 - action reports
+- what did I forget?
 
 ---
 
