@@ -488,19 +488,24 @@ database, default `../apf2/backend-dev/db/apflora.backup`, override with
 Pipeline (run from the repo root):
 
 ```bash
-npm run apflora:extract    # apf2 dump -> seed-data/apflora/apf2-example.json
-npm run apflora:generate   # JSON -> backend/db/init/11b_seedApfloraExampleData.sql
-npm run sync-sql
+APF2_SCOPE='single:Abies alba Mill.' APF2_OUT="$PWD/seed-data/apflora/apf2-abies.json" \
+  npm run apflora:extract # apf2 dump -> seed-data/apflora/apf2-abies.json: Abies alba alone
+npm run apflora:generate  # -> backend/db/init/11b_seedApfloraExampleData.sql
+npm run sync-sql          # -> backend-dev/db/init/, which the dev image is built from
 cd backend-dev && docker compose down -v && docker compose up -d --build
 ```
 
 The extracted JSON and the generated SQL file are **local-only** (gitignored):
 they contain unpublished apf2 data, and the apf2 repo/dump is expected to exist
-whenever the import is (re)run. All generated ids are deterministic
-(md5-derived, uuidv7-shaped), making the seed idempotent (`ON CONFLICT DO
-NOTHING`); row-count asserts at the end of the file fail init loudly if
-anything is missing. Clones without these files simply seed without the
-apflora example project.
+whenever the import is (re)run. The dump is in archive format 1.16: the
+`pg_restore` on PATH must be PostgreSQL 17 or newer. All generated ids are
+deterministic (md5-derived, uuidv7-shaped), making the seed idempotent
+(`ON CONFLICT DO NOTHING`); row-count asserts at the end of the file fail init
+loudly if anything is missing. A clone without these files does not skip the
+project: `11c_seedApfloraCharts.sql` references a unit that only `11b` seeds,
+so the init stops at `11c`, and the container restarts on the half-built
+database and reports healthy (CLAUDE.md, "A from-scratch build needs the local
+`11b` seed").
 
 The file must run after `11a_seedApfloraTaxonomies.sql` (it links into the
 seeded DB-TAXREF (2017) taxa) and before `12_writePermissionTriggers.sql`
