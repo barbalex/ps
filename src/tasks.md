@@ -47,7 +47,7 @@
 
 ---
 
-normal ordering of dates: down, thus newest above? Would be helpful once only 'last x' are shown
+Today nav tree nodes / list vies are ordered ascending, thus the oldest date is at the top. Normal ordering of dates: down, thus newest above? Would be helpful once only 'last x' are shown and when many nodes exist, as users will usually work with the newest.
 I guess we should have the ability to design ordering: designers should be able to choose newest top or oldest top. Default would be: newest top.
 
 Places where this is relevant:
