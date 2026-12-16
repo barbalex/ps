@@ -1,10 +1,11 @@
 import { useParams, useNavigate } from '@tanstack/react-router'
-import { usePGlite, useLiveQuery } from '@electric-sql/pglite-react'
+import { useLiveQuery } from '@electric-sql/pglite-react'
 import { useRef, useEffect } from 'react'
 import { useIntl } from 'react-intl'
 
 import { createCheckReport } from '../../modules/createRows.ts'
 import { siblingRecordPath } from '../../modules/siblingRecordPath.ts'
+import { useSiblingRows } from '../../modules/useProjectRowOrder.ts'
 import { FormHeader } from '../../components/FormHeader/index.tsx'
 import { HistoryToggleButton } from '../../components/shared/HistoryCompare/HistoryToggleButton.tsx'
 import { useRequestRowDelete } from '../../modules/deleteRow.ts'
@@ -21,7 +22,8 @@ export const Header = ({
   const requestDelete = useRequestRowDelete()
   const { formatMessage } = useIntl()
 
-  const db = usePGlite()
+  // the check reports in the order their list shows them
+  const siblingRows = useSiblingRows('check_reports', projectId)
 
   // Keep a ref to the current checkReportId so it's always fresh in callbacks
   // without this users can only click toNext or toPrevious once
@@ -38,9 +40,13 @@ export const Header = ({
   )
   const rowCount = (combinedRes?.rows?.[0]?.count as number) ?? 2
 
-  const title = formatMessage({ id: 'bCSwTx', defaultMessage: 'Kontroll-Bericht' })
-  const basePath = placeId2
-    ? `/data/projects/${projectId}/subprojects/${subprojectId}/places/${placeId}/places/${placeId2}/check-reports/${checkReportId}`
+  const title = formatMessage({
+    id: 'bCSwTx',
+    defaultMessage: 'Kontroll-Bericht',
+  })
+  const basePath =
+    placeId2 ?
+      `/data/projects/${projectId}/subprojects/${subprojectId}/places/${placeId}/places/${placeId2}/check-reports/${checkReportId}`
     : `/data/projects/${projectId}/subprojects/${subprojectId}/places/${placeId}/check-reports/${checkReportId}`
 
   const addRow = async () => {
@@ -63,11 +69,10 @@ export const Header = ({
 
   const toNext = async () => {
     try {
-      const res = await db.query(
-        `SELECT place_check_report_id FROM check_reports WHERE place_id = $1 ORDER BY label`,
-        [placeId2 ?? placeId],
-      )
-      const placeReports = res?.rows as { place_check_report_id: string }[]
+      // the list's order (see useSiblingRows)
+      const placeReports = await siblingRows<{
+        place_check_report_id: string
+      }>('place_id = $1', [placeId2 ?? placeId])
       const len = placeReports.length
       const index = placeReports.findIndex(
         (p) => p.place_check_report_id === checkReportIdRef.current,
@@ -87,11 +92,10 @@ export const Header = ({
 
   const toPrevious = async () => {
     try {
-      const res = await db.query(
-        `SELECT place_check_report_id FROM check_reports WHERE place_id = $1 ORDER BY label`,
-        [placeId2 ?? placeId],
-      )
-      const placeReports = res?.rows as { place_check_report_id: string }[]
+      // the list's order (see useSiblingRows)
+      const placeReports = await siblingRows<{
+        place_check_report_id: string
+      }>('place_id = $1', [placeId2 ?? placeId])
       const len = placeReports.length
       const index = placeReports.findIndex(
         (p) => p.place_check_report_id === checkReportIdRef.current,

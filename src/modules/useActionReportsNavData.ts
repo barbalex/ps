@@ -7,6 +7,8 @@ import { useIntl } from 'react-intl'
 import { useUrlFilter } from './useUrlFilter.ts'
 import { filterStringFromFilter } from './filterStringFromFilter.ts'
 import { buildNavLabel } from './buildNavLabel.ts'
+import { useProjectRowOrder } from './useProjectRowOrder.ts'
+import { spatialListQuery } from './spatialListQuery.ts'
 import { treeOpenNodesSetAtom } from '../store.ts'
 import { usePlaceValidationCounts } from './usePlaceValidationCounts.ts'
 import { type ValidationMark, validationMarkSql } from './validationAccess.ts'
@@ -58,34 +60,18 @@ export const useActionReportsNavData = ({
   const filterString = filterStringFromFilter(filter)
   const isFiltered = !!filterString
 
-  const sql =
-    isOpen ?
-      `
-      WITH
-        count_unfiltered AS (SELECT count(*) FROM action_reports WHERE place_id = '${placeId2 ?? placeId}'),
-        count_filtered AS (SELECT count(*) FROM action_reports WHERE place_id = '${placeId2 ?? placeId}' ${isFiltered ? ` AND ${filterString}` : ''})
-      SELECT
-        place_action_report_id AS id,
-        label,
-        ${validationMarkSql('action_reports')} AS validation_mark,
-        count_unfiltered.count AS count_unfiltered,
-        count_filtered.count AS count_filtered
-      FROM action_reports, count_unfiltered, count_filtered
-      WHERE
-        place_id = '${placeId2 ?? placeId}'
-        ${isFiltered ? ` AND ${filterString}` : ''}
-      ORDER BY label
-    `
-    : `
-      WITH
-        count_unfiltered AS (SELECT count(*) FROM action_reports WHERE place_id = '${placeId2 ?? placeId}'),
-        count_filtered AS (SELECT count(*) FROM action_reports WHERE place_id = '${placeId2 ?? placeId}' ${isFiltered ? ` AND ${filterString}` : ''})
-      SELECT
-        count_unfiltered.count AS count_unfiltered,
-        count_filtered.count AS count_filtered
-      FROM count_unfiltered, count_filtered
-    `
-  const res = useLiveQuery(sql)
+  // the project's designed order (see useProjectRowOrder)
+  const order = useProjectRowOrder('action_reports', projectId)
+  const sql = spatialListQuery({
+    open: isOpen,
+    select: `place_action_report_id AS id, label, ${validationMarkSql('action_reports')} AS validation_mark, ${order.sourceColumns.join(', ')}`,
+    from: 'action_reports',
+    where: `place_id = '${placeId2 ?? placeId}'`,
+    filter: filterString,
+    orderBy: order.sql,
+    listFieldsOnly: true,
+  })
+  const res = useLiveQuery(sql, isOpen ? order.params : [])
 
   const loading = res === undefined
   const validationCounts = usePlaceValidationCounts(

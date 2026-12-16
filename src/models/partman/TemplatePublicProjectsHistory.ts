@@ -129,6 +129,22 @@ export default interface TemplatePublicProjectsHistory {
   validate_goal_reports: boolean;
 
   validate_subproject_reports: boolean;
+
+  checks_order_by: string | null;
+
+  actions_order_by: string | null;
+
+  goals_order_by: string | null;
+
+  check_reports_order_by: string | null;
+
+  action_reports_order_by: string | null;
+
+  subproject_reports_order_by: string | null;
+
+  project_reports_order_by: string | null;
+
+  observations_order_by: string | null;
 }
 
 /** Represents the initializer for the table partman.template_public_projects_history */
@@ -264,6 +280,22 @@ export interface TemplatePublicProjectsHistoryInitializer {
 
   /** Default value: false */
   validate_subproject_reports?: boolean;
+
+  checks_order_by?: string | null;
+
+  actions_order_by?: string | null;
+
+  goals_order_by?: string | null;
+
+  check_reports_order_by?: string | null;
+
+  action_reports_order_by?: string | null;
+
+  subproject_reports_order_by?: string | null;
+
+  project_reports_order_by?: string | null;
+
+  observations_order_by?: string | null;
 }
 
 /** Represents the mutator for the table partman.template_public_projects_history */
@@ -395,4 +427,20 @@ export interface TemplatePublicProjectsHistoryMutator {
   validate_goal_reports?: boolean;
 
   validate_subproject_reports?: boolean;
+
+  checks_order_by?: string | null;
+
+  actions_order_by?: string | null;
+
+  goals_order_by?: string | null;
+
+  check_reports_order_by?: string | null;
+
+  action_reports_order_by?: string | null;
+
+  subproject_reports_order_by?: string | null;
+
+  project_reports_order_by?: string | null;
+
+  observations_order_by?: string | null;
 }

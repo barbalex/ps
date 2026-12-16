@@ -7,6 +7,8 @@ import { useIntl } from 'react-intl'
 
 import { filterStringFromFilter } from './filterStringFromFilter.ts'
 import { buildNavLabel } from './buildNavLabel.ts'
+import { useProjectRowOrder } from './useProjectRowOrder.ts'
+import { spatialListQuery } from './spatialListQuery.ts'
 import { treeOpenNodesSetAtom } from '../store.ts'
 import { validationMarkSql, type ValidationMark } from './validationAccess.ts'
 import { useSubprojectValidationCounts } from './useSubprojectValidationCounts.ts'
@@ -55,34 +57,20 @@ export const useGoalsNavData = ({
   const filterString = filterStringFromFilter(filter, 'goals')
   const isFiltered = !!filterString
 
-  const sql =
-    isOpen || forceRows ?
-      `
-      WITH
-        count_unfiltered AS (SELECT count(*) FROM goals WHERE subproject_id = '${subprojectId}'),
-        count_filtered AS (SELECT count(*) FROM goals WHERE subproject_id = '${subprojectId}' ${isFiltered ? ` AND ${filterString}` : ''})
-      SELECT
-        goal_id AS id,
-        label,
-        ${validationMarkSql('goals')} AS validation_mark,
-        count_unfiltered.count AS count_unfiltered,
-        count_filtered.count AS count_filtered
-      FROM goals, count_unfiltered, count_filtered
-      WHERE 
-        goals.subproject_id = '${subprojectId}'
-        ${isFiltered ? ` AND ${filterString}` : ''}
-      ORDER BY label
-    `
-    : `
-      WITH
-        count_unfiltered AS (SELECT count(*) FROM goals WHERE subproject_id = '${subprojectId}'),
-        count_filtered AS (SELECT count(*) FROM goals WHERE subproject_id = '${subprojectId}' ${isFiltered ? ` AND ${filterString}` : ''})
-      SELECT
-        count_unfiltered.count AS count_unfiltered,
-        count_filtered.count AS count_filtered
-      FROM count_unfiltered, count_filtered
-    `
-  const res = useLiveQuery(sql)
+  // the project's designed order (see useProjectRowOrder)
+  const order = useProjectRowOrder('goals', projectId)
+  const open = isOpen || forceRows
+
+  const sql = spatialListQuery({
+    open,
+    select: `goal_id AS id, label, ${validationMarkSql('goals')} AS validation_mark, ${order.sourceColumns.join(', ')}`,
+    from: 'goals',
+    where: `subproject_id = '${subprojectId}'`,
+    filter: filterString,
+    orderBy: order.sql,
+    listFieldsOnly: true,
+  })
+  const res = useLiveQuery(sql, open ? order.params : [])
 
   const loading = res === undefined
 

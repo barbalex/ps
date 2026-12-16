@@ -1,20 +1,28 @@
 import { useParams, useNavigate } from '@tanstack/react-router'
-import { usePGlite } from '@electric-sql/pglite-react'
 import { useRef, useEffect } from 'react'
 
 import { useIntl } from 'react-intl'
 
 import { createGoalReport } from '../../modules/createRows.ts'
+import { useSiblingRows } from '../../modules/useProjectRowOrder.ts'
 import { FormHeader } from '../../components/FormHeader/index.tsx'
 import { HistoryToggleButton } from '../../components/shared/HistoryCompare/HistoryToggleButton.tsx'
 import { useRequestRowDelete } from '../../modules/deleteRow.ts'
 
-export const Header = ({ autoFocusRef }: { autoFocusRef?: React.RefObject<HTMLInputElement | null>; from?: string }) => {
-  const { projectId, subprojectId, goalId, goalReportId } = useParams({ strict: false })
+export const Header = ({
+  autoFocusRef,
+}: {
+  autoFocusRef?: React.RefObject<HTMLInputElement | null>
+  from?: string
+}) => {
+  const { projectId, subprojectId, goalId, goalReportId } = useParams({
+    strict: false,
+  })
   const navigate = useNavigate()
   const requestDelete = useRequestRowDelete()
 
-  const db = usePGlite()
+  // the goal reports in the order their list shows them
+  const siblingRows = useSiblingRows('goal_reports', projectId)
   const { formatMessage } = useIntl()
   const basePath = `/data/projects/${projectId}/subprojects/${subprojectId}/goals/${goalId}/reports/${goalReportId}`
 
@@ -27,7 +35,9 @@ export const Header = ({ autoFocusRef }: { autoFocusRef?: React.RefObject<HTMLIn
 
   const addRow = async () => {
     const id = await createGoalReport({
-      projectId: projectId!,      goalId: goalId!,    })
+      projectId: projectId!,
+      goalId: goalId!,
+    })
     navigate({
       to: `../${id}`,
       params: (prev) => ({ ...prev, goalReportId: id }),
@@ -45,11 +55,11 @@ export const Header = ({ autoFocusRef }: { autoFocusRef?: React.RefObject<HTMLIn
 
   const toNext = async () => {
     try {
-      const res = await db.query(
-        `SELECT goal_report_id FROM goal_reports WHERE goal_id = $1 ORDER BY label`,
+      // the list's order (see useSiblingRows)
+      const goalReports = await siblingRows<{ goal_report_id: string }>(
+        'goal_id = $1',
         [goalId],
       )
-      const goalReports = res?.rows as { goal_report_id: string }[]
       const len = goalReports.length
       const index = goalReports.findIndex(
         (p) => p.goal_report_id === goalReportIdRef.current,
@@ -66,11 +76,11 @@ export const Header = ({ autoFocusRef }: { autoFocusRef?: React.RefObject<HTMLIn
 
   const toPrevious = async () => {
     try {
-      const res = await db.query(
-        `SELECT goal_report_id FROM goal_reports WHERE goal_id = $1 ORDER BY label`,
+      // the list's order (see useSiblingRows)
+      const goalReports = await siblingRows<{ goal_report_id: string }>(
+        'goal_id = $1',
         [goalId],
       )
-      const goalReports = res?.rows as { goal_report_id: string }[]
       const len = goalReports.length
       const index = goalReports.findIndex(
         (p) => p.goal_report_id === goalReportIdRef.current,

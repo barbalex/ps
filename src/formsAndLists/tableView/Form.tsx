@@ -9,9 +9,15 @@ import { TextField } from '../../components/shared/TextField.tsx'
 import { Section } from '../../components/shared/Section.tsx'
 import { SectionDescription } from '../../components/shared/SectionDescription.tsx'
 import { RowPresentationEditor } from '../../components/shared/RowPresentationEditor.tsx'
-import { tableViewTables, tableViewTableLabel, singleRowTableViewTables } from '../../modules/tableViewTables.ts'
+import {
+  tableViewTables,
+  tableViewTableLabel,
+  singleRowTableViewTables,
+} from '../../modules/tableViewTables.ts'
 import { uniqFieldsByName } from '../../modules/fieldTableLabel.ts'
 import { legacyTableViewRecipe } from '../../modules/tableViewLabel.ts'
+import { projectOrderColumn } from '../../modules/rowOrder.ts'
+import { useProjectOrderRow } from '../../modules/useProjectRowOrder.ts'
 import type TableViews from '../../models/public/TableViews.ts'
 import type { TableRowFilter } from '../../store.ts'
 
@@ -35,6 +41,10 @@ export const TableViewForm = ({
   const isSingleRowTable = singleRowTableViewTables.has(
     (row.table_name ?? 'checks') as string,
   )
+  // without an order of its own a view of checks or actions takes its project's
+  const orderTable = row.table_name === 'actions' ? 'actions' : 'checks'
+  const project = useProjectOrderRow(row.project_id ?? undefined)
+  const inheritedOrder = project?.[projectOrderColumn(orderTable)]
 
   return (
     <>
@@ -138,17 +148,17 @@ export const TableViewForm = ({
       >
         <SectionDescription>
           {formatMessage(
-            isSingleRowTable
-              ? {
-                  id: 'kW2xR6',
-                  defaultMessage:
-                    'Optional: eine Feldergruppe wählen (nur diese Spalten zeigen). Leer = alle Spalten.',
-                }
-              : {
-                  id: 'xG8wQ2',
-                  defaultMessage:
-                    'Optional: einen Zeilen-Filter setzen (nur Zeilen, die ihm entsprechen) und/oder eine Feldergruppe wählen (nur diese Spalten zeigen). Beides leer = alle Zeilen und Spalten.',
-                },
+            isSingleRowTable ?
+              {
+                id: 'kW2xR6',
+                defaultMessage:
+                  'Optional: eine Feldergruppe wählen (nur diese Spalten zeigen). Leer = alle Spalten.',
+              }
+            : {
+                id: 'xG8wQ2',
+                defaultMessage:
+                  'Optional: einen Zeilen-Filter setzen (nur Zeilen, die ihm entsprechen) und/oder eine Feldergruppe wählen (nur diese Spalten zeigen). Beides leer = alle Zeilen und Spalten.',
+              },
           )}
         </SectionDescription>
         <Field
@@ -158,30 +168,50 @@ export const TableViewForm = ({
           })}
         >
           <Dropdown
-            value={tableViewTableLabel((row.table_name ?? 'checks') as string, formatMessage)}
+            value={tableViewTableLabel(
+              (row.table_name ?? 'checks') as string,
+              formatMessage,
+            )}
             selectedOptions={[(row.table_name ?? 'checks') as string]}
             disabled
           >
             {tableViewTables.map(({ tableName, label }) => (
-              <Option key={tableName} value={tableName} text={formatMessage(label)}>
+              <Option
+                key={tableName}
+                value={tableName}
+                text={formatMessage(label)}
+              >
                 {formatMessage(label)}
               </Option>
             ))}
           </Dropdown>
         </Field>
-        {!isSingleRowTable && <FilterEditor row={row} onChange={onChange} />}
-        <FieldGroupEditor row={row} onChange={onChange} />
+        {!isSingleRowTable && (
+          <FilterEditor
+            row={row}
+            onChange={onChange}
+          />
+        )}
+        <FieldGroupEditor
+          row={row}
+          onChange={onChange}
+        />
         {!isSingleRowTable && (
           <>
-            {(row.table_name == null || row.table_name === 'checks' || row.table_name === 'actions') && (
+            {(row.table_name == null ||
+              row.table_name === 'checks' ||
+              row.table_name === 'actions') && (
               <RowPresentationEditor
                 projectId={row.project_id}
-                table={row.table_name === 'actions' ? 'actions' : 'checks'}
+                table={orderTable}
                 name="label_recipe"
                 recipe={row.label_recipe ?? legacyTableViewRecipe(row.label_by)}
-                onChange={(event, data) => onChange(event, { value: data?.value ?? [] })}
+                onChange={(event, data) =>
+                  onChange(event, { value: data?.value ?? [] })
+                }
                 validation={validations.label_recipe}
                 orderBy={row.order_by}
+                inheritedOrder={inheritedOrder}
                 onOrderChange={onChange}
                 orderValidation={validations.order_by}
               />
@@ -283,16 +313,19 @@ const FieldGroupEditor = ({
     >
       <Dropdown
         value={
-          selectedGroup
-            ? (selectedGroup.label ?? selectedGroup.field_group_id)
-            : formatMessage({ id: 'yH6fT3', defaultMessage: 'alle Felder' })
+          selectedGroup ?
+            (selectedGroup.label ?? selectedGroup.field_group_id)
+          : formatMessage({ id: 'yH6fT3', defaultMessage: 'alle Felder' })
         }
         onOptionSelect={(_e, data) => {
           setFieldGroupId((data.optionValue ?? '') as string)
         }}
         selectedOptions={selectedGroupId ? [selectedGroupId] : []}
       >
-        <Option value="" text={formatMessage({ id: 'yH6fT3', defaultMessage: 'alle Felder' })}>
+        <Option
+          value=""
+          text={formatMessage({ id: 'yH6fT3', defaultMessage: 'alle Felder' })}
+        >
           {formatMessage({ id: 'yH6fT3', defaultMessage: 'alle Felder' })}
         </Option>
         {fieldGroups.map((g) => (
@@ -398,8 +431,9 @@ const FilterEditor = ({
       !Array.isArray(wrappedValue)
     const rawOperator =
       isOperatorObject && '$ne' in wrappedValue ? '$ne' : '$eq'
-    const rawValue = isOperatorObject
-      ? (wrappedValue as Record<string, unknown>)[rawOperator]
+    const rawValue =
+      isOperatorObject ?
+        (wrappedValue as Record<string, unknown>)[rawOperator]
       : wrappedValue
     return {
       fieldKey: key,
@@ -415,9 +449,9 @@ const FilterEditor = ({
     (fieldKey.startsWith('data.') ? fieldKey.substring(5) : fieldKey)
 
   const resListValues = useLiveQuery(
-    selectedField?.list_id
-      ? `SELECT value_text FROM list_values WHERE list_id = $1 ORDER BY sort NULLS LAST, label, list_value_id`
-      : `SELECT 1 WHERE false`,
+    selectedField?.list_id ?
+      `SELECT value_text FROM list_values WHERE list_id = $1 ORDER BY sort NULLS LAST, label, list_value_id`
+    : `SELECT 1 WHERE false`,
     selectedField?.list_id ? [selectedField.list_id] : [],
   )
   const listValues = (resListValues?.rows ?? []) as {
@@ -429,9 +463,8 @@ const FilterEditor = ({
     newValue: string,
     newOperator: string = operator,
   ) => {
-    const newFilter: TableRowFilter[] = newFieldKey
-      ? [{ [newFieldKey]: { [newOperator]: newValue } }]
-      : []
+    const newFilter: TableRowFilter[] =
+      newFieldKey ? [{ [newFieldKey]: { [newOperator]: newValue } }] : []
     onChange({ target: { name: 'filter', type: 'change' } } as never, {
       value: newFilter,
     })
@@ -455,7 +488,11 @@ const FilterEditor = ({
           selectedOptions={fieldKey ? [fieldKey] : []}
         >
           {fieldOptions.map((option) => (
-            <Option key={option.key} value={option.key} text={option.label}>
+            <Option
+              key={option.key}
+              value={option.key}
+              text={option.label}
+            >
               {option.label}
             </Option>
           ))}
@@ -469,9 +506,9 @@ const FilterEditor = ({
       >
         <Dropdown
           value={
-            operator === '$ne'
-              ? formatMessage({ id: '8iX9wK', defaultMessage: 'ist nicht' })
-              : formatMessage({ id: '9jY0wL', defaultMessage: 'ist' })
+            operator === '$ne' ?
+              formatMessage({ id: '8iX9wK', defaultMessage: 'ist nicht' })
+            : formatMessage({ id: '9jY0wL', defaultMessage: 'ist' })
           }
           onOptionSelect={(_e, data) => {
             setFilter(fieldKey, value, (data.optionValue ?? '$eq') as string)
@@ -479,15 +516,21 @@ const FilterEditor = ({
           selectedOptions={[operator]}
           disabled={!fieldKey}
         >
-          <Option value="$eq" text="ist">
+          <Option
+            value="$eq"
+            text="ist"
+          >
             {formatMessage({ id: '9jY0wL', defaultMessage: 'ist' })}
           </Option>
-          <Option value="$ne" text="ist nicht">
+          <Option
+            value="$ne"
+            text="ist nicht"
+          >
             {formatMessage({ id: '8iX9wK', defaultMessage: 'ist nicht' })}
           </Option>
         </Dropdown>
       </Field>
-      {isValidationState ? (
+      {isValidationState ?
         <Field
           label={formatMessage({
             id: '5fU6wI',
@@ -504,13 +547,17 @@ const FilterEditor = ({
             selectedOptions={value ? [value] : []}
           >
             {validationStates.map((state) => (
-              <Option key={state} value={state} text={stateLabels[state]}>
+              <Option
+                key={state}
+                value={state}
+                text={stateLabels[state]}
+              >
                 {stateLabels[state]}
               </Option>
             ))}
           </Dropdown>
         </Field>
-      ) : selectedField?.list_id ? (
+      : selectedField?.list_id ?
         <Field
           label={formatMessage({
             id: '5fU6wI',
@@ -535,8 +582,7 @@ const FilterEditor = ({
             ))}
           </Dropdown>
         </Field>
-      ) : (
-        <Field
+      : <Field
           label={formatMessage({
             id: '5fU6wI',
             defaultMessage: 'Wert',
@@ -548,7 +594,7 @@ const FilterEditor = ({
             disabled={!fieldKey}
           />
         </Field>
-      )}
+      }
     </>
   )
 }

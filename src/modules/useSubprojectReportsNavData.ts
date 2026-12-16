@@ -7,6 +7,8 @@ import { useIntl } from 'react-intl'
 
 import { filterStringFromFilter } from './filterStringFromFilter.ts'
 import { buildNavLabel } from './buildNavLabel.ts'
+import { useProjectRowOrder } from './useProjectRowOrder.ts'
+import { spatialListQuery } from './spatialListQuery.ts'
 import { treeOpenNodesSetAtom } from '../store.ts'
 import { validationMarkSql, type ValidationMark } from './validationAccess.ts'
 import { useSubprojectValidationCounts } from './useSubprojectValidationCounts.ts'
@@ -61,34 +63,19 @@ export const useSubprojectReportsNavData = ({
   )
   const isFiltered = !!filterString
 
-  const sql =
-    isOpen || forceRows ?
-      `
-      WITH
-        count_unfiltered AS (SELECT count(*) FROM subproject_reports WHERE subproject_id = '${subprojectId}'),
-        count_filtered AS (SELECT count(*) FROM subproject_reports WHERE subproject_id = '${subprojectId}' ${isFiltered ? ` AND ${filterString}` : ''})
-      SELECT
-        subproject_report_id AS id,
-        label,
-        ${validationMarkSql('subproject_reports')} AS validation_mark,
-        count_unfiltered.count AS count_unfiltered,
-        count_filtered.count AS count_filtered
-      FROM subproject_reports, count_unfiltered, count_filtered
-      WHERE
-        subproject_id = '${subprojectId}'
-        ${isFiltered ? ` AND ${filterString}` : ''}
-      ORDER BY label
-    `
-    : `
-      WITH
-        count_unfiltered AS (SELECT count(*) FROM subproject_reports WHERE subproject_id = '${subprojectId}'),
-        count_filtered AS (SELECT count(*) FROM subproject_reports WHERE subproject_id = '${subprojectId}' ${isFiltered ? ` AND ${filterString}` : ''})
-      SELECT
-        count_unfiltered.count AS count_unfiltered,
-        count_filtered.count AS count_filtered
-      FROM count_unfiltered, count_filtered
-    `
-  const res = useLiveQuery(sql)
+  // the project's designed order (see useProjectRowOrder)
+  const order = useProjectRowOrder('subproject_reports', projectId)
+  const open = isOpen || forceRows
+  const sql = spatialListQuery({
+    open,
+    select: `subproject_report_id AS id, label, ${validationMarkSql('subproject_reports')} AS validation_mark, ${order.sourceColumns.join(', ')}`,
+    from: 'subproject_reports',
+    where: `subproject_id = '${subprojectId}'`,
+    filter: filterString,
+    orderBy: order.sql,
+    listFieldsOnly: true,
+  })
+  const res = useLiveQuery(sql, open ? order.params : [])
 
   const loading = res === undefined
 

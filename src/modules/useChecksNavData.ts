@@ -12,6 +12,7 @@ import { useIntl } from 'react-intl'
 import { filterStringFromFilter } from './filterStringFromFilter.ts'
 import { buildNavLabel } from './buildNavLabel.ts'
 import { usePlaceValidationCounts } from './usePlaceValidationCounts.ts'
+import { useProjectRowOrder } from './useProjectRowOrder.ts'
 import { treeOpenNodesSetAtom } from '../store.ts'
 
 type Props = {
@@ -63,14 +64,18 @@ export const useChecksNavData = ({
   )
   const isFiltered = !!filterString
 
+  // the project's designed order (see useProjectRowOrder)
+  const order = useProjectRowOrder('checks', projectId)
   const sql = spatialListQuery({
     open: isOpen,
-    select: `check_id AS id, label, ${validationMarkSql('checks')} AS validation_mark`,
+    select: `check_id AS id, label, ${validationMarkSql('checks')} AS validation_mark, ${order.sourceColumns.join(', ')}`,
     from: 'checks',
     where: `place_id = '${placeId2 ?? placeId}'`,
     filter: filterString,
+    orderBy: order.sql,
+    listFieldsOnly: true,
   })
-  const res = useLiveQuery<NavData[number]>(sql)
+  const res = useLiveQuery<NavData[number]>(sql, isOpen ? order.params : [])
 
   const loading = res === undefined
   const validationCounts = usePlaceValidationCounts(

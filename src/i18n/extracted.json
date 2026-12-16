@@ -3914,6 +3914,21 @@
   "rowOrderInherited": {
     "defaultMessage": "Ohne Auswahl gilt die bisherige Projektsortierung: {fields}."
   },
+  "rowOrderNewestFirst": {
+    "defaultMessage": "Ohne Auswahl ist der neueste Eintrag zuoberst."
+  },
+  "rowOrderObservationLabel": {
+    "defaultMessage": "Label (beginnt mit dem Datum)"
+  },
+  "rowOrderObservations": {
+    "defaultMessage": "Beobachtungen"
+  },
+  "rowOrderSectionHint": {
+    "defaultMessage": "Hier legst du fest, in welcher Reihenfolge die Einträge im Navigationsbaum und in den Listen stehen und wie mit „Weiter“ und „Zurück“ zwischen ihnen gewechselt wird. Standardmässig ist der neueste Eintrag zuoberst. Eine Ansicht von Kontrollen oder Massnahmen hat ihre eigene Reihenfolge."
+  },
+  "rowOrderSectionTitle": {
+    "defaultMessage": "Reihenfolge"
+  },
   "rowOrderSourceDate": {
     "defaultMessage": "Originaldatum (falls importiert)"
   },

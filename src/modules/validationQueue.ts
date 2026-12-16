@@ -10,7 +10,7 @@ import {
   validationScopeMatchesSql,
   type ValidationScopeOrder,
 } from './validationScopes.ts'
-import { placeRowOrder } from './rowOrder.ts'
+import { placeRowOrder, projectRowOrder } from './rowOrder.ts'
 import { tableViewRowOrder } from './tableViewRowOrder.ts'
 
 export type ValidationQueueState = 'open' | 'to_validate' | 'returned'
@@ -153,18 +153,33 @@ export const validationQueueSql = queueSql()
 
 // The queue's six parameters, $7 scope, $8 containing place or goal, $9 current row,
 // then the parameters returned with this query.
+// A dated table's rows as the nav labels them, in the project's order. The
+// queue's parameters start at $10: $1–$9 are the queue's own (queueSql)
+const datedOrder = (
+  table: Exclude<ValidationTable, 'places'>,
+  scope: ValidationScopeOrder,
+) => {
+  const { sql, params, sourceColumns } = projectRowOrder(table, scope, 10)
+  return { label: `${table}.label`, orderBy: sql, params, sourceColumns }
+}
+
 export const validationScopeQueueQuery = (scope: ValidationScopeOrder) => {
   const table = scope.table_name
   const places = placeRowOrder(scope.place_order_by, scope.places_order_by, 10)
+  // The source list's order, as the nav shows it: a view's own design, else
+  // the project's for the table (places: the level's, else the project's),
+  // else the newest first
   const order =
-    scope.view_id && (table === 'checks' || table === 'actions') ?
-      tableViewRowOrder(table, scope, 10)
-    : {
+    table === 'places' ?
+      {
         label: `${table}.label`,
-        orderBy: table === 'places' ? places.sql : 'label',
-        params: table === 'places' ? places.params : [],
-        sourceColumns: table === 'places' ? places.sourceColumns : [],
+        orderBy: places.sql,
+        params: places.params,
+        sourceColumns: places.sourceColumns,
       }
+    : scope.view_id && (table === 'checks' || table === 'actions') ?
+      tableViewRowOrder(table, scope, 10, scope)
+    : datedOrder(table, scope)
   const where =
     table === 'goals' || table === 'subproject_reports' ? 'subproject_id = $1'
     : table === 'goal_reports' ? 'goal_id = $8'

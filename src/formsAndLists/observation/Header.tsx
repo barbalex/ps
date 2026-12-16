@@ -18,6 +18,7 @@ import {
   extentToBoundsWithMargin,
 } from '../../modules/geoQueries.ts'
 import { useUrlPanes } from '../../modules/useUrlPanes.ts'
+import { useSiblingRows } from '../../modules/useProjectRowOrder.ts'
 import {
   mapBoundsAtom,
   addOperationAtom,
@@ -48,15 +49,18 @@ export const Header = ({
   const addOperation = useSetAtom(addOperationAtom)
   const addNotification = useSetAtom(addNotificationAtom)
   const base = `/data/projects/${projectId}/subprojects/${subprojectId}`
-  const basePath = from.includes('observations-to-assess')
-    ? `${base}/observations-to-assess/${observationId}`
-    : from.includes('observations-not-to-assign')
-      ? `${base}/observations-not-to-assign/${observationId}`
-      : placeId2
-        ? `${base}/places/${placeId}/places/${placeId2}/observations/${observationId}`
-        : `${base}/places/${placeId}/observations/${observationId}`
+  const basePath =
+    from.includes('observations-to-assess') ?
+      `${base}/observations-to-assess/${observationId}`
+    : from.includes('observations-not-to-assign') ?
+      `${base}/observations-not-to-assign/${observationId}`
+    : placeId2 ?
+      `${base}/places/${placeId}/places/${placeId2}/observations/${observationId}`
+    : `${base}/places/${placeId}/observations/${observationId}`
 
   const db = usePGlite()
+  // the observations of the place in the order their list shows them
+  const siblingRows = useSiblingRows('observations', projectId)
 
   // Keep a ref to the current observationId so it's always fresh in callbacks
   // without this users can only click toNext or toPrevious once
@@ -67,11 +71,11 @@ export const Header = ({
 
   const toNext = async () => {
     try {
-      const res = await db.query(
-        'SELECT observation_id FROM observations WHERE place_id = $1 ORDER BY label',
+      // the list's order (see useSiblingRows)
+      const observations = await siblingRows<{ observation_id: string }>(
+        'place_id = $1',
         [placeId2 ?? placeId],
       )
-      const observations = res?.rows as { observation_id: string }[]
       const len = observations.length
       const index = observations.findIndex(
         (p) => p.observation_id === observationIdRef.current,
@@ -88,11 +92,11 @@ export const Header = ({
 
   const toPrevious = async () => {
     try {
-      const res = await db.query(
-        'SELECT observation_id FROM observations WHERE place_id = $1 ORDER BY label',
+      // the list's order (see useSiblingRows)
+      const observations = await siblingRows<{ observation_id: string }>(
+        'place_id = $1',
         [placeId2 ?? placeId],
       )
-      const observations = res?.rows as { observation_id: string }[]
       const len = observations.length
       const index = observations.findIndex(
         (p) => p.observation_id === observationIdRef.current,
@@ -225,8 +229,9 @@ export const Header = ({
       onClick={onClickZoomTo}
     />
   )
-  const zoomTooltipContent = hasGeometry
-    ? formatMessage({ id: 'bPlaceZoomTo', defaultMessage: 'zoomen' })
+  const zoomTooltipContent =
+    hasGeometry ?
+      formatMessage({ id: 'bPlaceZoomTo', defaultMessage: 'zoomen' })
     : formatMessage(
         {
           id: 'bDCGHI',

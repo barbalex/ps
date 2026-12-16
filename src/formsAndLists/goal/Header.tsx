@@ -1,20 +1,26 @@
 import { useParams, useNavigate } from '@tanstack/react-router'
-import { usePGlite, useLiveQuery } from '@electric-sql/pglite-react'
+import { useLiveQuery } from '@electric-sql/pglite-react'
 import { useRef, useEffect } from 'react'
 import { useIntl } from 'react-intl'
 
 import { createGoal } from '../../modules/createRows.ts'
+import { useSiblingRows } from '../../modules/useProjectRowOrder.ts'
 import { FormHeader } from '../../components/FormHeader/index.tsx'
 import { HistoryToggleButton } from '../../components/shared/HistoryCompare/HistoryToggleButton.tsx'
 import { useRequestRowDelete } from '../../modules/deleteRow.ts'
 
-export const Header = ({ autoFocusRef }: { autoFocusRef?: React.RefObject<HTMLInputElement | null> }) => {
+export const Header = ({
+  autoFocusRef,
+}: {
+  autoFocusRef?: React.RefObject<HTMLInputElement | null>
+}) => {
   const { projectId, subprojectId, goalId } = useParams({ strict: false })
   const navigate = useNavigate()
   const requestDelete = useRequestRowDelete()
   const { formatMessage } = useIntl()
 
-  const db = usePGlite()
+  // the goals in the order their list shows them
+  const siblingRows = useSiblingRows('goals', projectId)
 
   // Keep a ref to the current goalId so it's always fresh in callbacks
   // without this users can only click toNext or toPrevious once
@@ -36,7 +42,8 @@ export const Header = ({ autoFocusRef }: { autoFocusRef?: React.RefObject<HTMLIn
       WHERE g.goal_id = $1`,
     [goalId ?? null],
   )
-  const goalReportsInGoal = settingsRes?.rows?.[0]?.goal_reports_in_goal !== false
+  const goalReportsInGoal =
+    settingsRes?.rows?.[0]?.goal_reports_in_goal !== false
   const goalBasePath = `/data/projects/${projectId}/subprojects/${subprojectId}/goals/${goalId}`
   const formPath = goalReportsInGoal ? goalBasePath : `${goalBasePath}/goal`
 
@@ -45,10 +52,11 @@ export const Header = ({ autoFocusRef }: { autoFocusRef?: React.RefObject<HTMLIn
       projectId: projectId!,
       subprojectId: subprojectId!,
     })
-   if (!id) return
+    if (!id) return
     navigate({
-      to: goalReportsInGoal
-        ? `/data/projects/${projectId}/subprojects/${subprojectId}/goals/${id}`
+      to:
+        goalReportsInGoal ?
+          `/data/projects/${projectId}/subprojects/${subprojectId}/goals/${id}`
         : `/data/projects/${projectId}/subprojects/${subprojectId}/goals/${id}/goal`,
     })
     autoFocusRef?.current?.focus()
@@ -64,17 +72,18 @@ export const Header = ({ autoFocusRef }: { autoFocusRef?: React.RefObject<HTMLIn
 
   const toNext = async () => {
     try {
-      const res = await db.query(
-        `Select goal_id from goals where subproject_id = $1 ORDER BY label`,
+      // the list's order (see useSiblingRows)
+      const goals = await siblingRows<{ goal_id: string }>(
+        'subproject_id = $1',
         [subprojectId],
       )
-      const goals = res?.rows as { goal_id: string }[]
       const len = goals.length
       const index = goals.findIndex((p) => p.goal_id === goalIdRef.current)
       const next = goals[(index + 1) % len]
       navigate({
-        to: goalReportsInGoal
-          ? `/data/projects/${projectId}/subprojects/${subprojectId}/goals/${next.goal_id}`
+        to:
+          goalReportsInGoal ?
+            `/data/projects/${projectId}/subprojects/${subprojectId}/goals/${next.goal_id}`
           : `/data/projects/${projectId}/subprojects/${subprojectId}/goals/${next.goal_id}/goal`,
       })
     } catch (error) {
@@ -84,17 +93,18 @@ export const Header = ({ autoFocusRef }: { autoFocusRef?: React.RefObject<HTMLIn
 
   const toPrevious = async () => {
     try {
-      const res = await db.query(
-        `Select goal_id from goals where subproject_id = $1 ORDER BY label`,
+      // the list's order (see useSiblingRows)
+      const goals = await siblingRows<{ goal_id: string }>(
+        'subproject_id = $1',
         [subprojectId],
       )
-      const goals = res?.rows as { goal_id: string }[]
       const len = goals.length
       const index = goals.findIndex((p) => p.goal_id === goalIdRef.current)
       const previous = goals[(index + len - 1) % len]
       navigate({
-        to: goalReportsInGoal
-          ? `/data/projects/${projectId}/subprojects/${subprojectId}/goals/${previous.goal_id}`
+        to:
+          goalReportsInGoal ?
+            `/data/projects/${projectId}/subprojects/${subprojectId}/goals/${previous.goal_id}`
           : `/data/projects/${projectId}/subprojects/${subprojectId}/goals/${previous.goal_id}/goal`,
       })
     } catch (error) {
