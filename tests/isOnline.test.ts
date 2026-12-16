@@ -17,18 +17,20 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-it('asks the api for a table, without credentials', async () => {
-  const fetch = answerWith(401)
+it('asks the api what it allows on a table, without credentials', async () => {
+  const fetch = answerWith(200)
   await isOnline()
   const [url, init] = fetch.mock.calls[0]
   expect(url).toBe('http://api.test/projects')
-  expect(init.method).toBe('HEAD')
+  expect(init.method).toBe('OPTIONS')
   expect(init.headers).toBeUndefined()
   expect(init.signal).toBeInstanceOf(AbortSignal)
 })
 
 it('is online on any answer below 500', async () => {
-  answerWith(401)
+  answerWith(200)
+  expect(await isOnline()).toBe(true)
+  answerWith(204)
   expect(await isOnline()).toBe(true)
   answerWith(404)
   expect(await isOnline()).toBe(true)
