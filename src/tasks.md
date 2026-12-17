@@ -29,7 +29,7 @@ Exports: "a jsonb or array value is written as JSON text": we should export ever
 
 Same for:
 
-- ae (from: @e965/xlsx, write-excel-file)
+- ae3 (from: @e965/xlsx, write-excel-file)
 - apf2 (from: write-excel-file)
 - awel-personal-vite (from: exceljs)
 - vermehrung (from: write-excel-file)
