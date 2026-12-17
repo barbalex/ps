@@ -23,10 +23,6 @@
 
 hucre (https://github.com/productdevbook/hucre) vs @e965/xlsx: pros and cons? Should we migrate?
 
-Exports: "a jsonb or array value is written as JSON text": we should export every key value pair as: data_{key} column. Otherwise users can't do anything with this data
-
----
-
 Same for:
 
 - ae3 (from: @e965/xlsx, write-excel-file)
