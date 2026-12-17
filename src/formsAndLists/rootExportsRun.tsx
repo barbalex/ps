@@ -8,10 +8,7 @@ import { useIntl } from 'react-intl'
 import * as fluentUiReactComponents from '@fluentui/react-components'
 
 import { Loading } from '../components/shared/Loading.tsx'
-import {
-  languageAtom,
-  rootExportsRunFilteredCountAtom,
-} from '../store.ts'
+import { languageAtom, rootExportsRunFilteredCountAtom } from '../store.ts'
 import { Dismiss16Regular } from '@fluentui/react-icons'
 import { MdMenuBook } from 'react-icons/md'
 import { useRootExportsRunNavData } from '../modules/useRootExportsRunNavData.ts'
@@ -19,6 +16,7 @@ import { filterStringFromFilter } from '../modules/filterStringFromFilter.ts'
 import { namesValidatedRecords, queryExport } from '../modules/validatedOnly.ts'
 import { useNotifyExportError } from '../modules/useNotifyExportError.ts'
 import { useProjectValidates } from '../modules/useProjectValidates.ts'
+import { downloadSheet, objectsToSheet } from '../modules/spreadsheet.ts'
 import styles from './rootExportsRun.module.css'
 
 import '../form.css'
@@ -89,10 +87,6 @@ async function runAndDownload({
     if (!isNaN(yearNum)) params.push(yearNum)
   }
 
-  // loaded on demand: xlsx is a large bundle and only needed once an
-  // export actually runs
-  const XLSX = await import('@e965/xlsx')
-
   // tables are shadowed by filtered CTEs: the export's SQL reads only the
   // rows of the current app filter and, if asked, validated records — and
   // is refused where it reads a narrowed table around them
@@ -106,35 +100,20 @@ async function runAndDownload({
 
   if (rows.length === 0) return
 
-  const headers = Object.keys(rows[0])
-  const data = [headers, ...rows.map((row) => headers.map((h) => row[h]))]
-
-  const ws = XLSX.utils.aoa_to_sheet(data)
-  const wb = XLSX.utils.book_new()
-  XLSX.utils.book_append_sheet(wb, ws, 'Export')
-
-  const fileName = `${label.replace(/[^a-z0-9äöüÄÖÜ_\- ]/gi, '_')}`
-
-  if (format === 'csv') {
-    const csv = XLSX.utils.sheet_to_csv(ws)
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `${fileName}.csv`
-    a.click()
-    URL.revokeObjectURL(url)
-  } else {
-    const bookType = format === 'ods' ? 'ods' : 'xlsx'
-    XLSX.writeFile(wb, `${fileName}.${format}`, { bookType })
-  }
+  await downloadSheet({
+    rows: objectsToSheet(rows),
+    fileName: label.replace(/[^a-z0-9äöüÄÖÜ_\- ]/gi, '_'),
+    format,
+  })
 }
 
 export const RootExportsRun = () => {
   const { navData } = useRootExportsRunNavData()
   const { formatMessage } = useIntl()
   const [language] = useAtom(languageAtom)
-  const [labelFilter, setLabelFilter] = useStringSearchParam('rootExportsRunLabel')
+  const [labelFilter, setLabelFilter] = useStringSearchParam(
+    'rootExportsRunLabel',
+  )
   const setFilteredCount = useSetAtom(rootExportsRunFilteredCountAtom)
   const db = usePGlite()
   const notifyExportError = useNotifyExportError()

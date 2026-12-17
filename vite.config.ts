@@ -34,8 +34,8 @@ const pkg = JSON.parse(readFileSync('./package.json', 'utf8'))
 const precacheIgnores = [
   'version.json',
   `${markerAssetDir}/**`,
-  'assets/xlsx-*.js',
-  'assets/cpexcel.full-*.js',
+  // the spreadsheet library of the imports and exports (src/modules/spreadsheet.ts)
+  'assets/hucre-*.js',
   // CodeMirror, see src/components/shared/SqlEditorField.tsx
   'assets/SqlEditorFieldEditor-*.js',
   'assets/gdal3WebAssembly-*',
@@ -234,8 +234,8 @@ export default defineConfig({
         // version.json must always come from the network (see
         // emit-version-json above)
         // cold chunks are excluded too (precacheIgnores above): they belong
-        // to lazily loaded features (xlsx import incl. SheetJS legacy
-        // codepage tables, sql editor, vector upload) that most
+        // to lazily loaded features (spreadsheet import and export, sql
+        // editor, vector upload) that most
         // visits never open — and would add megabytes to the first-visit
         // precache (gdal's wasm and data alone are 40 MB). They are
         // runtime-cached (CacheFirst) on first use instead, so offline still
@@ -384,6 +384,10 @@ export default defineConfig({
             // dependency of the app shell. without the group, recharts lands
             // in shared chunks that load with the chart pages
             { name: 'vendor-motion', test: /framer-motion/ },
+            // the spreadsheet library, loaded on demand by
+            // src/modules/spreadsheet.ts: one chunk, under the name the
+            // precache ignores (precacheIgnores)
+            { name: 'hucre', test: /node_modules\/hucre\// },
             { name: 'vendor-pglite', test: /@electric-sql\// },
             {
               name: 'vendor-tanstack',

@@ -10,7 +10,7 @@ import {
 } from '../../store.ts'
 import { setShortTermOnlineFromFetchError } from '../../modules/setShortTermOnlineFromFetchError.ts'
 import { backgroundTasks } from '../../modules/backgroundTasks.ts'
-import { loadXlsx } from '../../modules/loadXlsx.ts'
+import { readSheet, sheetToObjects } from '../../modules/spreadsheet.ts'
 import { applyAbsenceRule } from './3/setAbsence.ts'
 import type ObservationImports from '../../models/public/ObservationImports.ts'
 
@@ -201,22 +201,11 @@ export const replaceObservations = async ({
       const taskId = `import-replace-${observationImport.observation_import_id}`
       let taskStarted = false
       try {
-        const fileAsArrayBuffer = reader.result
-        const { read, utils } = await loadXlsx()
-        const workbook = read(fileAsArrayBuffer, {
-            type: 'array',
-            codepage: 65001,
-            cellText: false,
-            cellDates: true,
-          }),
-          sheetName = workbook.SheetNames[0],
-          worksheet = workbook.Sheets[sheetName]
-        const data = utils
-          .sheet_to_json<Record<string, unknown>>(worksheet)
-          .map((d) => {
-            const { __rowNum__, ...rest } = d
-            return rest
-          })
+        // readAsArrayBuffer was called, so the result is an ArrayBuffer
+        const fileAsArrayBuffer = reader.result as ArrayBuffer
+        const data = sheetToObjects(
+          await readSheet(fileAsArrayBuffer, file.name),
+        )
 
         // Setup proj4 if needed
         await setupProj4(observationImport)
@@ -325,22 +314,11 @@ export const updateAndExtendObservations = async ({
       const taskId = `import-update-${observationImport.observation_import_id}`
       let taskStarted = false
       try {
-        const fileAsArrayBuffer = reader.result
-        const { read, utils } = await loadXlsx()
-        const workbook = read(fileAsArrayBuffer, {
-            type: 'array',
-            codepage: 65001,
-            cellText: false,
-            cellDates: true,
-          }),
-          sheetName = workbook.SheetNames[0],
-          worksheet = workbook.Sheets[sheetName]
-        const data = utils
-          .sheet_to_json<Record<string, unknown>>(worksheet)
-          .map((d) => {
-            const { __rowNum__, ...rest } = d
-            return rest
-          })
+        // readAsArrayBuffer was called, so the result is an ArrayBuffer
+        const fileAsArrayBuffer = reader.result as ArrayBuffer
+        const data = sheetToObjects(
+          await readSheet(fileAsArrayBuffer, file.name),
+        )
 
         // Setup proj4 if needed
         await setupProj4(observationImport)

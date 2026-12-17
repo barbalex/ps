@@ -29,6 +29,7 @@ import {
   type Column,
   type RecordTable,
 } from '../../modules/listRecordImport.ts'
+import { downloadSheet } from '../../modules/spreadsheet.ts'
 import { TooltipButton } from './TooltipButton.tsx'
 
 type Props = {
@@ -253,23 +254,21 @@ function ImportDialog({
             <Button
               disabled={!ready}
               onClick={() =>
-                void run(async () => {
-                  const x = await import('@e965/xlsx')
-                  const book = x.utils.book_new()
-                  x.utils.book_append_sheet(
-                    book,
-                    x.utils.aoa_to_sheet([
+                void run(() =>
+                  downloadSheet({
+                    rows: [
                       columns.map(columnKey),
                       columns.map((c) =>
                         c.choices ?
                           (c.choices[0] ?? '')
                         : (examples[c.type] ?? ''),
                       ),
-                    ]),
-                    table,
-                  )
-                  x.writeFile(book, `${table}.xlsx`)
-                })
+                    ],
+                    fileName: table,
+                    format: 'xlsx',
+                    sheetName: table,
+                  }),
+                )
               }
             >
               {formatMessage({

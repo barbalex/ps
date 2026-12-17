@@ -3,7 +3,7 @@ import { chunkArrayWithMinSize } from '../../modules/chunkArrayWithMinSize.ts'
 import { createObservation } from '../../modules/createRows.ts'
 import { addOperationAtom, store, intlAtom } from '../../store.ts'
 import { backgroundTasks } from '../../modules/backgroundTasks.ts'
-import { loadXlsx } from '../../modules/loadXlsx.ts'
+import { readSheet, sheetToObjects } from '../../modules/spreadsheet.ts'
 import { checkDuplicates } from './checkDuplicates.ts'
 
 export type ProcessDataResult = { success: boolean; message: string }
@@ -104,28 +104,14 @@ export const processData = async ({
 
     reader.onload = async () => {
       try {
-        const fileAsArrayBuffer = reader.result
-        const { read, utils } = await loadXlsx()
-        const workbook = read(fileAsArrayBuffer, {
-            type: 'array',
-            codepage: 65001, // UTF-8
-            cellText: false,
-            cellDates: true,
-          }),
-          sheetName = workbook.SheetNames[0],
-          worksheet = workbook.Sheets[sheetName]
-        const data = utils.sheet_to_json<Record<string, unknown>>(
-          worksheet,
-        ).map((d) => {
-          const { __rowNum__, ...rest } = d
-          return rest
-        })
+        // readAsArrayBuffer was called, so the result is an ArrayBuffer
+        const fileAsArrayBuffer = reader.result as ArrayBuffer
+        const data = sheetToObjects(
+          await readSheet(fileAsArrayBuffer, file.name),
+        )
 
         // Check for duplicates
-        const duplicateCount = await checkDuplicates(
-          db,
-          data,
-        )
+        const duplicateCount = await checkDuplicates(db, data)
 
         if (duplicateCount > 0) {
           // Call the callback to show the dialog
