@@ -7,6 +7,8 @@ import { useIntl } from 'react-intl'
 
 import { filterStringFromFilter } from './filterStringFromFilter.ts'
 import { buildNavLabel } from './buildNavLabel.ts'
+import { useProjectRowOrder } from './useProjectRowOrder.ts'
+import { spatialListQuery } from './spatialListQuery.ts'
 import { treeOpenNodesSetAtom } from '../store.ts'
 
 type Props = {
@@ -39,33 +41,18 @@ export const useProjectReportsNavData = ({ projectId }: Props) => {
   const filterString = filterStringFromFilter(filter)
   const isFiltered = !!filterString
 
-  const sql =
-    isOpen ?
-      `
-      WITH
-        count_unfiltered AS (SELECT count(*) FROM project_reports WHERE project_id = '${projectId}'),
-        count_filtered AS (SELECT count(*) FROM project_reports WHERE project_id = '${projectId}' ${isFiltered ? ` AND ${filterString}` : ''})
-      SELECT
-        project_report_id AS id,
-        label,
-        count_unfiltered.count AS count_unfiltered,
-        count_filtered.count AS count_filtered
-      FROM project_reports, count_unfiltered, count_filtered
-      WHERE
-        project_id = '${projectId}'
-        ${isFiltered ? ` AND ${filterString}` : ''}
-      ORDER BY label
-    `
-    : `
-      WITH
-        count_unfiltered AS (SELECT count(*) FROM project_reports WHERE project_id = '${projectId}'),
-        count_filtered AS (SELECT count(*) FROM project_reports WHERE project_id = '${projectId}' ${isFiltered ? ` AND ${filterString}` : ''})
-      SELECT
-        count_unfiltered.count AS count_unfiltered,
-        count_filtered.count AS count_filtered
-      FROM count_unfiltered, count_filtered
-    `
-  const res = useLiveQuery(sql)
+  // the project's designed order (see useProjectRowOrder)
+  const order = useProjectRowOrder('project_reports', projectId)
+  const sql = spatialListQuery({
+    open: isOpen,
+    select: `project_report_id AS id, label, ${order.sourceColumns.join(', ')}`,
+    from: 'project_reports',
+    where: `project_id = '${projectId}'`,
+    filter: filterString,
+    orderBy: order.sql,
+    listFieldsOnly: true,
+  })
+  const res = useLiveQuery(sql, isOpen ? order.params : [])
 
   const loading = res === undefined
 

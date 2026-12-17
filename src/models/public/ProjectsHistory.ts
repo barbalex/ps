@@ -133,6 +133,22 @@ export default interface ProjectsHistory {
   validate_goal_reports: boolean;
 
   validate_subproject_reports: boolean;
+
+  checks_order_by: string | null;
+
+  actions_order_by: string | null;
+
+  goals_order_by: string | null;
+
+  check_reports_order_by: string | null;
+
+  action_reports_order_by: string | null;
+
+  subproject_reports_order_by: string | null;
+
+  project_reports_order_by: string | null;
+
+  observations_order_by: string | null;
 }
 
 /**
@@ -300,6 +316,22 @@ export interface ProjectsHistoryInitializer {
 
   /** Default value: false */
   validate_subproject_reports?: boolean;
+
+  checks_order_by?: string | null;
+
+  actions_order_by?: string | null;
+
+  goals_order_by?: string | null;
+
+  check_reports_order_by?: string | null;
+
+  action_reports_order_by?: string | null;
+
+  subproject_reports_order_by?: string | null;
+
+  project_reports_order_by?: string | null;
+
+  observations_order_by?: string | null;
 }
 
 /**
@@ -435,4 +467,20 @@ export interface ProjectsHistoryMutator {
   validate_goal_reports?: boolean;
 
   validate_subproject_reports?: boolean;
+
+  checks_order_by?: string | null;
+
+  actions_order_by?: string | null;
+
+  goals_order_by?: string | null;
+
+  check_reports_order_by?: string | null;
+
+  action_reports_order_by?: string | null;
+
+  subproject_reports_order_by?: string | null;
+
+  project_reports_order_by?: string | null;
+
+  observations_order_by?: string | null;
 }

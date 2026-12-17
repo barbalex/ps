@@ -246,6 +246,16 @@ CREATE TABLE IF NOT EXISTS projects(
   goals_label_by text DEFAULT NULL, -- TODO: jsonb array
   goal_reports_label_by text DEFAULT NULL, -- TODO: jsonb array
   goal_reports_order_by text DEFAULT NULL, -- TODO: jsonb array
+  -- the order of the project's dated collections: the fields the designer
+  -- chose (rowOrder.ts), the newest row on top where a column is null
+  checks_order_by text DEFAULT NULL,
+  actions_order_by text DEFAULT NULL,
+  goals_order_by text DEFAULT NULL,
+  check_reports_order_by text DEFAULT NULL,
+  action_reports_order_by text DEFAULT NULL,
+  subproject_reports_order_by text DEFAULT NULL,
+  project_reports_order_by text DEFAULT NULL,
+  observations_order_by text DEFAULT NULL,
   actions_default_unit_id uuid DEFAULT NULL, -- FK to units added below after units table
   checks_default_unit_id uuid DEFAULT NULL, -- FK to units added below after units table
   check_taxa_default_unit_id uuid DEFAULT NULL, -- FK to units added below after units table
@@ -316,6 +326,7 @@ COMMENT ON COLUMN projects.subproject_name_singular IS 'Preset: "Art"';
 COMMENT ON COLUMN projects.subproject_name_plural IS 'Preset: "Arten"';
 COMMENT ON COLUMN projects.places_label_by IS 'Used to label places in lists. Contains an array of names of fields included in the data field (first priority) or table itself. TODO: One or multiple comma separated virtual fields will be added in sqlite and postgresql.';
 COMMENT ON COLUMN projects.places_order_by IS 'Used to order places in lists. Contains an array of names of fields included in the data field (first priority) or table itself. TODO: One or multiple comma separated virtual fields will be added and indexed in sqlite and postgresql. ';
+COMMENT ON COLUMN projects.checks_order_by IS 'The order of the project''s checks in the tree, the lists and the previous/next arrows: comma separated column:<name> or data:<field>, each with optional DESC. Null: the newest on top. A table view''s own order_by comes first. The same for actions_order_by, goals_order_by, goal_reports_order_by, check_reports_order_by, action_reports_order_by, subproject_reports_order_by, project_reports_order_by and observations_order_by.';
 COMMENT ON COLUMN projects.actions_default_unit_id IS 'Default unit for action values.';
 COMMENT ON COLUMN projects.checks_default_unit_id IS 'Default unit for check values. Can be overwritten in checks';
 COMMENT ON COLUMN projects.check_taxa_default_unit_id IS 'Default unit for check taxa values. Can be overwritten in check_taxa';

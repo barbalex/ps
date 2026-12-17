@@ -488,19 +488,24 @@ database, default `../apf2/backend-dev/db/apflora.backup`, override with
 Pipeline (run from the repo root):
 
 ```bash
-npm run apflora:extract    # apf2 dump -> seed-data/apflora/apf2-example.json
-npm run apflora:generate   # JSON -> backend/db/init/11b_seedApfloraExampleData.sql
-npm run sync-sql
+APF2_SCOPE='single:Abies alba Mill.' APF2_OUT="$PWD/seed-data/apflora/apf2-abies.json" \
+  npm run apflora:extract # apf2 dump -> seed-data/apflora/apf2-abies.json: Abies alba alone
+npm run apflora:generate  # -> backend/db/init/11b_seedApfloraExampleData.sql
+npm run sync-sql          # -> backend-dev/db/init/, which the dev image is built from
 cd backend-dev && docker compose down -v && docker compose up -d --build
 ```
 
 The extracted JSON and the generated SQL file are **local-only** (gitignored):
 they contain unpublished apf2 data, and the apf2 repo/dump is expected to exist
-whenever the import is (re)run. All generated ids are deterministic
-(md5-derived, uuidv7-shaped), making the seed idempotent (`ON CONFLICT DO
-NOTHING`); row-count asserts at the end of the file fail init loudly if
-anything is missing. Clones without these files simply seed without the
-apflora example project.
+whenever the import is (re)run. The dump is in archive format 1.16: the
+`pg_restore` on PATH must be PostgreSQL 17 or newer. All generated ids are
+deterministic (md5-derived, uuidv7-shaped), making the seed idempotent
+(`ON CONFLICT DO NOTHING`); row-count asserts at the end of the file fail init
+loudly if anything is missing. A clone without these files does not skip the
+project: `11c_seedApfloraCharts.sql` references a unit that only `11b` seeds,
+so the init stops at `11c`, and the container restarts on the half-built
+database and reports healthy (CLAUDE.md, "A from-scratch build needs the local
+`11b` seed").
 
 The file must run after `11a_seedApfloraTaxonomies.sql` (it links into the
 seeded DB-TAXREF (2017) taxa) and before `12_writePermissionTriggers.sql`
@@ -1209,6 +1214,44 @@ are used (a view combining multiple OR-conditions cannot preset one
 matching value). The view's values win over field presets. A view without
 a filter presets nothing.
 
+## The order of the rows
+
+`compileRowOrder` (`src/modules/rowOrder.ts`) compiles a list's order once
+from what a designer chose — fields with a direction, `column:<name>` for a
+column of the table and `data:<field>` for a designed field
+(`RowOrderEditor`): the chosen terms, then the label, then the id. The nav
+data (tree and list), the previous and next arrows of the form headers
+(`useSiblingRows`) and the validation queue (`validationScopeQueueQuery`)
+all read it, so none of them can drift apart.
+
+- **Places**: the level's `place_levels.order_by`, else the project's
+  `projects.places_order_by`; without both, by label.
+- **A view of checks or actions**: the view's `table_views.order_by`; without
+  one, the project's order for its table.
+- **The dated collections** — checks, actions and their reports, goals, goal
+  reports, subproject and project reports, observations — are ordered on the
+  project: `projects.<table>_order_by`, designed in the section
+  _Reihenfolge_ of the project configuration, one editor per collection the
+  project has.
+
+Where a dated collection is not designed, **the newest row is on top**:
+`date` or `year DESC NULLS LAST`, then label and id, so a row without a date
+is last. Until 16 December 2026 every dated collection sorted by its label,
+the oldest on top, and only messages were newest first. Observations have no
+date column: theirs is the date their label starts with, so `label DESC`. Their
+editor offers that label (`column:label`, either direction) and the fields
+designed for them — where a label does not start with the date, a designer
+orders by such a field instead.
+
+**apflora is the exception.** apf2 orders its dated lists by year and date,
+ascending, and its observations newest first; a project imported from it
+keeps that (`backend/db/apfloraRowOrder.mjs`: the values, and the apf2 hooks
+they follow). The generator writes them into the project row it makes;
+`33_apfloraRowOrder.sql` gives them to the pinned public seed and to imported
+projects that exist already — only where nothing is designed, so a designer's
+order stays. `tests/datedRowOrder.test.ts` holds the three together and walks
+list, arrows and queue for every table, in both orders.
+
 ## How to add table views to a project
 
 1. (optional, for column views) Design mode → project configuration →
@@ -1244,6 +1287,16 @@ ID; a place recipe with no output falls back to the existing project rule.
   and deploy the updated auth shape definitions before the frontend.
   The new clients add the columns to an existing local database before
   syncing; older clients can still request their original column lists.
+- The order of the dated collections (chapter 8, "The order of the rows",
+  16 December 2026) lives in the same two files: `08_rowOrder.sql` now also
+  adds `projects.<table>_order_by` — live table, history, partman template —
+  and `33_apfloraRowOrder.sql` gives the two imported projects apf2's order.
+  Back up, apply both again in that order, then `NOTIFY pgrst, 'reload
+  schema'`, and deploy the frontend after: the `projects` shape has no column
+  list, so a browser gets the columns as the server has them — until then the
+  imported projects show the newest on top too. The companions add the
+  columns from the mirrored `rowOrder.sql` on their next start. Applied to
+  the dev database on 16 December 2026.
 - Label recipes: back up the database, apply `08_labelRecipes.sql` (it adds the
   columns to the live and history tables and partman templates and replaces the
   label triggers), and notify PostgREST to reload its schema. Deploy the updated
@@ -1387,13 +1440,23 @@ Labels follow apflora.ch (`apf2/sql/apflora/createComputedLabels.sql`):
   the year and date of `checks.date` instead. A reimport with the extract
   restores missing source keys where the editable date still matches; a
   database without the extract cannot recover the distinction.
+- The project row keeps apf2's order of the dated lists too
+  (`backend/db/apfloraRowOrder.mjs`; chapter 8, "The order of the rows"):
+  checks by `column:source_year,column:source_date`, actions by
+  `column:date` (a Massnahme's date carries its year), goals and the reports
+  by `column:year`, observations by `datum DESC,autor ASC` — as apf2's
+  `useTpopfeldkontrsNavData`, `useTpopmassnsNavData`, `useZielsOfJahrNavData`,
+  `useApbersNavData` and `useBeob*NavData` order them. Every other project
+  shows the newest row on top.
 - check_taxa (Zaehlungen): `einheit: anzahl`; the counting method is stored
   separately as the configurable `methode` field.
 
 On an existing server apply `08_rowOrder.sql` and then `33_apfloraRowOrder.sql`.
 The latter also runs after the pinned public seed on a fresh install: it updates
 only the imported levels and check views, preserving explicit order settings
-and custom legacy project sorts. No private extract or reseed is required.
+and custom legacy project sorts, and gives the two imported projects apf2's
+order of the dated lists where nothing is designed. No private extract or
+reseed is required.
 
 ### Importing apflora data into the dev backend
 
@@ -3547,10 +3610,12 @@ place; observations use their importing subproject. Each `validation/<table-or-v
 scope constraint, including pending and returned rows. View-specific links keep
 the selected view even when scopes overlap. Next/back navigation retains the
 scope and place in URL search parameters. No duplicate table views are written.
-Scoped queues use the source list's row order too: labels for ordinary
-checks/actions/observations, the level's order (or legacy project fallback) for
-places, and the view's label and configured order for check/action views. The
-shared row-order compilers build both lists. A source row's position is retained
+Scoped queues use the source list's row order too (chapter 8, "The order of
+the rows"): the newest on top for every dated table, or what its project
+designed for it; the level's order (or legacy project fallback) for places;
+and the view's label and order for check/action views — its own, else its
+project's. The shared row-order compiler builds both lists. A source row's
+position is retained
 after validation so *Next* continues in that order even when it leaves the queue.
 Old switch-generated views stay in the database for saved links, but are hidden
 from ordinary tree children; their list hooks recognize the exact original names

@@ -106,6 +106,10 @@ cd backend-dev && docker compose up -d --build  # db, postgrest, electric, auth 
 npm run dev                                     # app on http://localhost:5176
 ```
 
+A fresh clone has no `11b_seedApfloraExampleData.sql` — it is git-ignored (unpublished apf2 data) —
+and a database built without it is half-built. Generate it before the first
+`docker compose up -d --build`: [A from-scratch build needs the local `11b` seed](#catching-up-after-a-pull).
+
 ### Catching Up After a Pull
 
 Run this when returning to the project (e.g. on the notebook) after pulling changes:
@@ -123,10 +127,10 @@ Depending on what the pull changed:
 
 - **`backend/db/init/` changed**: the docker entrypoint runs init scripts only on an empty volume —
   rebuild the dev database from scratch with `cd backend-dev && docker compose down -v && docker
-  compose up -d --build`. This wipes dev data. The init chain already seeds `apflora_example` with
-  Abies alba, as on production; add the private project you test in with `npm run
-  apflora:import:migrated` (requires the local apf2 dump; `--remove` deletes it again, `APF2_JSON`
-  seeds another extract).
+  compose up -d --build`. This wipes dev data. With the local `11b` seed in place (see below) the
+  init chain seeds `apflora_example` with Abies alba, as on production; add the private project you
+  test in with `npm run apflora:import:migrated` (requires the local apf2 dump; `--remove` deletes
+  it again, `APF2_JSON` seeds another extract).
 - **`backend-dev/db/Dockerfile` bumps `PARTMAN_VERSION` (pg_partman)**: `docker compose up -d
   --build` brings the new worker, but the init scripts do not run on an existing volume, so update
   the extension once: `docker exec ps_db psql -U postgres -d ps -c "ALTER EXTENSION pg_partman
@@ -145,6 +149,30 @@ Depending on what the pull changed:
 - Generated files (`src/sql/`, `src/models/`, `docs/docs/`, `src/routeTree.gen.ts`) are committed or
   auto-generated on dev — nothing to regenerate. `npm run hooks:install` is one-time per clone (the
   git config persists) — not needed again.
+
+**A from-scratch build needs the local `11b` seed.**
+`backend-dev/db/init/11b_seedApfloraExampleData.sql` is git-ignored (unpublished apf2 data) and
+exists only where it was generated. `11c_seedApfloraCharts.sql` references a unit that only it
+seeds, so without it the init stops at `11c`: the entrypoint exits, `restart: always` brings `ps_db`
+back on the half-built database ("Skipping initialization"), the healthcheck passes, and the app
+fails on the first column, policy or function the files from `11c` on would have made — a shape
+answering 400, "The following columns are not found on the table". `docker logs ps_db` shows it:
+the last `running /docker-entrypoint-initdb.d/…` line is `11c`, and `select count(*) from
+pg_policies` is 0. Generate the seed before the rebuild:
+
+```bash
+APF2_SCOPE='single:Abies alba Mill.' APF2_OUT="$PWD/seed-data/apflora/apf2-abies.json" npm run apflora:extract
+npm run apflora:generate # apf2-abies.json -> backend/db/init/11b_seedApfloraExampleData.sql
+npm run sync-sql         # -> backend-dev/db/init/, which the dev image is built from
+```
+
+The dump (`../apf2/backend-dev/db/apflora.backup`, or `APF2_DUMP`) is in archive format 1.16: the
+`pg_restore` on PATH must be PostgreSQL 17 or newer (`pg_restore --version`). A database built
+without the seed need not be wiped: generate it, then run the files from `11b` on in the order of
+`docker exec ps_db ls /docker-entrypoint-initdb.d/`, each as the entrypoint does —
+`docker exec ps_db psql -v ON_ERROR_STOP=1 --username postgres --no-psqlrc --dbname ps -f <file>`
+(`11b` copied in, the rest from that directory) — and recreate the Electric container without its
+state volume (`scripts/recreate-electric.mjs`).
 
 ---
 

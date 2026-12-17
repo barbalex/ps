@@ -1,5 +1,5 @@
 import { useParams, useNavigate, useLocation } from '@tanstack/react-router'
-import { usePGlite, useLiveQuery } from '@electric-sql/pglite-react'
+import { useLiveQuery } from '@electric-sql/pglite-react'
 import { useAtom } from 'jotai'
 import * as fluentUiReactComponents from '@fluentui/react-components'
 const { Button } = fluentUiReactComponents
@@ -12,6 +12,7 @@ import { useRef, useEffect } from 'react'
 import { useIntl } from 'react-intl'
 
 import { createSubprojectReport } from '../../modules/createRows.ts'
+import { useSiblingRows } from '../../modules/useProjectRowOrder.ts'
 import { FormHeader } from '../../components/FormHeader/index.tsx'
 import { HistoryToggleButton } from '../../components/shared/HistoryCompare/HistoryToggleButton.tsx'
 import { languageAtom } from '../../store.ts'
@@ -33,7 +34,8 @@ export const Header = ({
   const { formatMessage } = useIntl()
   const [language] = useAtom(languageAtom)
 
-  const db = usePGlite()
+  // the reports in the order their list shows them
+  const siblingRows = useSiblingRows('subproject_reports', projectId)
 
   // Keep a ref to the current subprojectReportId so it's always fresh in callbacks
   // without this users can only click toNext or toPrevious once
@@ -101,11 +103,10 @@ export const Header = ({
 
   const toNext = async () => {
     try {
-      const res = await db.query(
-        `SELECT subproject_report_id FROM subproject_reports WHERE subproject_id = $1 ORDER BY label`,
-        [subprojectId],
-      )
-      const subprojectReports = res?.rows as { subproject_report_id: string }[]
+      // the list's order (see useSiblingRows)
+      const subprojectReports = await siblingRows<{
+        subproject_report_id: string
+      }>('subproject_id = $1', [subprojectId])
       const len = subprojectReports.length
       const index = subprojectReports.findIndex(
         (p) => p.subproject_report_id === subprojectReportIdRef.current,
@@ -125,11 +126,10 @@ export const Header = ({
 
   const toPrevious = async () => {
     try {
-      const res = await db.query(
-        `SELECT subproject_report_id FROM subproject_reports WHERE subproject_id = $1 ORDER BY label`,
-        [subprojectId],
-      )
-      const subprojectReports = res?.rows as { subproject_report_id: string }[]
+      // the list's order (see useSiblingRows)
+      const subprojectReports = await siblingRows<{
+        subproject_report_id: string
+      }>('subproject_id = $1', [subprojectId])
       const len = subprojectReports.length
       const index = subprojectReports.findIndex(
         (p) => p.subproject_report_id === subprojectReportIdRef.current,
@@ -147,52 +147,52 @@ export const Header = ({
     }
   }
 
-  const siblings = isPrintView ? (
-    <>
-      <Button
-        icon={<ArrowLeftRegular />}
-        onClick={onClickBack}
-        title={formatMessage({
-          id: 'bB3EfG',
-          defaultMessage: 'Zurück zum Bericht',
-        })}
-      />
-      <Button
-        icon={<PrintRegular />}
-        onClick={onClickPrint}
-        title={formatMessage({ id: 'bB5IjK', defaultMessage: 'Drucken' })}
-      />
-    </>
-  ) : (
-    <>
-      <HistoryToggleButton
-        historiesPath={`${basePath}/histories`}
-        formPath={basePath}
-        historyTable="subproject_reports_history"
-        rowIdField="subproject_report_id"
-        rowId={subprojectReportId}
-      />
-      <Button
-        icon={<EyeRegular />}
-        onClick={onClickPdf}
-        title={formatMessage({
-          id: 'bB2DeF',
-          defaultMessage: 'Bericht-Vorschau',
-        })}
-      />
-    </>
-  )
+  const siblings =
+    isPrintView ?
+      <>
+        <Button
+          icon={<ArrowLeftRegular />}
+          onClick={onClickBack}
+          title={formatMessage({
+            id: 'bB3EfG',
+            defaultMessage: 'Zurück zum Bericht',
+          })}
+        />
+        <Button
+          icon={<PrintRegular />}
+          onClick={onClickPrint}
+          title={formatMessage({ id: 'bB5IjK', defaultMessage: 'Drucken' })}
+        />
+      </>
+    : <>
+        <HistoryToggleButton
+          historiesPath={`${basePath}/histories`}
+          formPath={basePath}
+          historyTable="subproject_reports_history"
+          rowIdField="subproject_report_id"
+          rowId={subprojectReportId}
+        />
+        <Button
+          icon={<EyeRegular />}
+          onClick={onClickPdf}
+          title={formatMessage({
+            id: 'bB2DeF',
+            defaultMessage: 'Bericht-Vorschau',
+          })}
+        />
+      </>
 
-  const title = isPrintView
-    ? subprojectNameSingular
-      ? `${subprojectNameSingular}-${formatMessage({ id: 'bCGhIj', defaultMessage: 'Bericht Druckvorschau' })}`
+  const title =
+    isPrintView ?
+      subprojectNameSingular ?
+        `${subprojectNameSingular}-${formatMessage({ id: 'bCGhIj', defaultMessage: 'Bericht Druckvorschau' })}`
       : formatMessage({
           id: 'bCHiJk',
           defaultMessage: 'Teilprojekt-Bericht Druckvorschau',
         })
-    : subprojectNameSingular
-      ? `${subprojectNameSingular}-${formatMessage({ id: 'bCFgHi', defaultMessage: 'Bericht' })}`
-      : formatMessage({ id: 'OGDgRl', defaultMessage: 'Teilprojekt-Bericht' })
+    : subprojectNameSingular ?
+      `${subprojectNameSingular}-${formatMessage({ id: 'bCFgHi', defaultMessage: 'Bericht' })}`
+    : formatMessage({ id: 'OGDgRl', defaultMessage: 'Teilprojekt-Bericht' })
 
   return (
     <FormHeader

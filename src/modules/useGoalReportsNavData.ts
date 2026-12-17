@@ -5,6 +5,8 @@ import { isEqual } from 'es-toolkit'
 import { useIntl } from 'react-intl'
 
 import { buildNavLabel } from './buildNavLabel.ts'
+import { useProjectRowOrder } from './useProjectRowOrder.ts'
+import { spatialListQuery } from './spatialListQuery.ts'
 import { treeOpenNodesSetAtom } from '../store.ts'
 import { validationMarkSql, type ValidationMark } from './validationAccess.ts'
 import { useSubprojectValidationCounts } from './useSubprojectValidationCounts.ts'
@@ -35,15 +37,19 @@ export const useGoalReportsNavData = ({
     goalId,
   )
 
+  // the project's designed order (see useProjectRowOrder); $1 is the goal
+  const order = useProjectRowOrder('goal_reports', projectId, 2)
   const res = useLiveQuery<NavData[number]>(
-    `
-      SELECT 
-        goal_report_id AS id, 
-        label, ${validationMarkSql('goal_reports')} AS validation_mark
-      FROM goal_reports 
-      WHERE goal_id = $1 
-      ORDER BY label`,
-    [goalId],
+    spatialListQuery({
+      open: true,
+      select: `goal_report_id AS id, label, ${validationMarkSql('goal_reports')} AS validation_mark, ${order.sourceColumns.join(', ')}`,
+      from: 'goal_reports',
+      where: 'goal_id = $1',
+      filter: '',
+      orderBy: order.sql,
+      listFieldsOnly: true,
+    }),
+    [goalId, ...order.params],
   )
 
   const loading = res === undefined

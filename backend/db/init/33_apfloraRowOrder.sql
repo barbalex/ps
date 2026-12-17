@@ -23,4 +23,20 @@ BEGIN
   ) AS defaults(id, project_id)
   WHERE v.table_view_id = defaults.id AND v.project_id = defaults.project_id
     AND v.table_name = 'checks' AND v.order_by IS NULL;
+
+  -- apf2's order of its dated lists, which a project imported from it keeps
+  -- (backend/db/apfloraRowOrder.mjs; the generator writes the same into the
+  -- project rows it makes). Only where nothing is designed: a designer's
+  -- order stays. On an existing database apply 08_rowOrder.sql first
+  UPDATE projects SET
+    checks_order_by = coalesce(checks_order_by, 'column:source_year,column:source_date'),
+    actions_order_by = coalesce(actions_order_by, 'column:date'),
+    goals_order_by = coalesce(goals_order_by, 'column:year'),
+    goal_reports_order_by = coalesce(goal_reports_order_by, 'column:year'),
+    check_reports_order_by = coalesce(check_reports_order_by, 'column:year'),
+    action_reports_order_by = coalesce(action_reports_order_by, 'column:year'),
+    subproject_reports_order_by = coalesce(subproject_reports_order_by, 'column:year'),
+    project_reports_order_by = coalesce(project_reports_order_by, 'column:year'),
+    observations_order_by = coalesce(observations_order_by, 'datum DESC,autor ASC')
+  WHERE project_id IN ('0195a101-0000-7000-8000-000000000001'::uuid, '0195a101-0000-7000-8000-000000000101'::uuid);
 END $$;

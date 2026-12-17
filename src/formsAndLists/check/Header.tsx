@@ -4,6 +4,7 @@ import { usePGlite, useLiveQuery } from '@electric-sql/pglite-react'
 import { useRef, useEffect } from 'react'
 
 import { filterStringFromFilter } from '../../modules/filterStringFromFilter.ts'
+import { useProjectOrderRow } from '../../modules/useProjectRowOrder.ts'
 import type { TableRowFilter } from '../../store.ts'
 
 import { createCheck } from '../../modules/createRows.ts'
@@ -51,6 +52,8 @@ export const Header = ({
   const navigate = useNavigate()
 
   const db = usePGlite()
+  // without an order of its own the view takes its project's
+  const project = useProjectOrderRow(projectId)
 
   // Keep a ref to the current checkId so it's always fresh in callbacks
   // without this users can only click toNext or toPrevious once
@@ -71,6 +74,7 @@ export const Header = ({
       tableView,
       viewFilterString,
       (placeId2 ?? placeId)!,
+      project,
     )
     return db.query<{ check_id: string }>(sql, params)
   }

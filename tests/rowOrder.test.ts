@@ -5,6 +5,7 @@ import { live } from '@electric-sql/pglite/live'
 import {
   parseRowOrder,
   placeRowOrder,
+  projectOrderColumn,
   serializeRowOrder,
 } from '../src/modules/rowOrder.ts'
 import { spatialListQuery } from '../src/modules/spatialListQuery.ts'
@@ -130,6 +131,11 @@ it.each(['checks', 'actions'] as const)(
         (row) => row[id],
       ),
     ).toEqual([2, 3, 4])
+    // without a design the newest is on top: a newer date first, the rows of
+    // one date by the view's label as in the list, a row without a date last
+    await db.query(
+      `INSERT INTO ${table} VALUES (9, 'place', '2024-06-10', 'M', '{"title":"a"}')`,
+    )
     const fallback = viewSiblingQuery(
       table,
       { ...view, order_by: null },
@@ -140,6 +146,45 @@ it.each(['checks', 'actions'] as const)(
       (await db.query(fallback.sql, fallback.params)).rows.map(
         (row) => row[id],
       ),
-    ).toEqual([1, 3, 4, 2])
+    ).toEqual([9, 1, 2, 3, 4])
+  },
+)
+
+it.each(['checks', 'actions'] as const)(
+  'lets a %s view take its project’s order where it has none of its own',
+  async (table) => {
+    for (const [row, title, date] of [
+      [11, 'b', '2026-01-01'],
+      [12, 'a', '2024-01-01'],
+      [13, 'c', '2025-01-01'],
+      [14, 'd', null],
+    ] as const) {
+      await db.query(
+        `INSERT INTO ${table} VALUES ($1, 'designed', $2, $3, $4)`,
+        [row, date, title, { title }],
+      )
+    }
+    const view = { label_recipe: ['title'], order_by: null as string | null }
+    const project = { [projectOrderColumn(table)]: 'data:title DESC' }
+    const ids = async (viewOrder: string | null, designed = false) => {
+      const query = viewListQuery(
+        table,
+        { ...view, order_by: viewOrder },
+        'designed',
+        true,
+        '',
+        '',
+        designed ? project : undefined,
+      )
+      return (await db.query<{ id: number }>(query.sql, query.params)).rows.map(
+        (row) => row.id,
+      )
+    }
+    // the project's design: by title, descending
+    expect(await ids(null, true)).toEqual([14, 13, 11, 12])
+    // the view's own design comes before its project's
+    expect(await ids('column:date', true)).toEqual([12, 13, 11, 14])
+    // and the newest is on top where neither designs an order
+    expect(await ids(null)).toEqual([11, 13, 12, 14])
   },
 )

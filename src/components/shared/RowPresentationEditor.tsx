@@ -1,10 +1,9 @@
-import { useLiveQuery } from '@electric-sql/pglite-react'
 import { Field } from '@fluentui/react-components'
 import { useIntl } from 'react-intl'
 
-import { uniqFieldsByName } from '../../modules/fieldTableLabel.ts'
 import { LabelCreator, type LabelElement } from './LabelCreator/index.tsx'
 import { RowOrderEditor } from './RowOrderEditor.tsx'
+import { useRowOrderOptions } from './useRowOrderOptions.tsx'
 import type { FieldChangeHandler } from './fieldChange.ts'
 
 type Props = {
@@ -38,75 +37,7 @@ export const RowPresentationEditor = ({
   orderValidation,
 }: Props) => {
   const { formatMessage } = useIntl()
-  const fields = useLiveQuery<{
-    name: string | null
-    field_label: string | null
-  }>(
-    'SELECT name, field_label FROM fields WHERE project_id = $1 AND table_name = $2 AND ($3::integer IS NULL OR level = $3 OR level IS NULL) ORDER BY field_label',
-    [projectId, table, level ?? null],
-  )
-  const builtIn =
-    table === 'places' ?
-      [
-        [
-          'column:place_id',
-          formatMessage({ id: 'labelRecipeId', defaultMessage: 'ID' }),
-        ],
-        [
-          'column:level',
-          formatMessage({ id: 'labelRecipeLevel', defaultMessage: 'Stufe' }),
-        ],
-        [
-          'column:name',
-          formatMessage({
-            id: 'labelRecipeColumnName',
-            defaultMessage: 'Name (Tabellenspalte)',
-          }),
-        ],
-        [
-          'column:since',
-          formatMessage({ id: 'labelRecipeSince', defaultMessage: 'Seit' }),
-        ],
-        [
-          'column:until',
-          formatMessage({ id: 'labelRecipeUntil', defaultMessage: 'Bis' }),
-        ],
-      ]
-    : [
-        [
-          'column:year',
-          formatMessage({ id: 'labelRecipeYear', defaultMessage: 'Jahr' }),
-        ],
-        [
-          'column:date',
-          formatMessage({ id: 'labelRecipeDate', defaultMessage: 'Datum' }),
-        ],
-      ]
-  const custom = uniqFieldsByName(fields?.rows ?? []).map((field) => [
-    `data:${field.name}`,
-    field.field_label ?? field.name!,
-  ])
-  const options = [...builtIn, ...custom]
-  const sortOptions =
-    table === 'checks' ?
-      [
-        ...options,
-        [
-          'column:source_year',
-          formatMessage({
-            id: 'rowOrderSourceYear',
-            defaultMessage: 'Originaljahr (falls importiert)',
-          }),
-        ],
-        [
-          'column:source_date',
-          formatMessage({
-            id: 'rowOrderSourceDate',
-            defaultMessage: 'Originaldatum (falls importiert)',
-          }),
-        ],
-      ]
-    : options
+  const { options, sortOptions } = useRowOrderOptions(projectId, table, level)
 
   return (
     <>
@@ -151,6 +82,15 @@ export const RowPresentationEditor = ({
         inherited={inheritedOrder}
         onChange={onOrderChange}
         validation={orderValidation}
+        // a dated table shows its newest row on top where nothing is designed
+        emptyHint={
+          table === 'places' ? undefined : (
+            formatMessage({
+              id: 'rowOrderNewestFirst',
+              defaultMessage: 'Ohne Auswahl ist der neueste Eintrag zuoberst.',
+            })
+          )
+        }
       />
     </>
   )

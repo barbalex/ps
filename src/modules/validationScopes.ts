@@ -1,3 +1,9 @@
+import {
+  datedTables,
+  projectOrderColumn,
+  type ProjectOrderRow,
+} from './rowOrder.ts'
+
 export type ValidationScope = {
   id: string
   table_name:
@@ -147,13 +153,14 @@ export type ValidationScopeOrder = Pick<
   order_by: unknown
   label_recipe: unknown
   label_by: unknown
-}
+} & ProjectOrderRow
 
 // The nav's three parameters, then $4 scope id.
 export const validationScopeOrderSql = `
   WITH ${validationScopeCtes('$1', '$2', '$3')}
   SELECT scope.table_name, scope.view_id, pl.order_by AS place_order_by,
-    pr.places_order_by, tv.order_by, tv.label_recipe, tv.label_by
+    pr.places_order_by, tv.order_by, tv.label_recipe, tv.label_by,
+    ${datedTables.map((table) => `pr.${projectOrderColumn(table)}`).join(', ')}
   FROM validation_scopes scope
   CROSS JOIN context
   JOIN projects pr ON pr.project_id = context.project_id

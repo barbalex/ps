@@ -108,6 +108,9 @@ export const NavDataProvider = ({ children }: { children: ReactNode }) => {
 
   const resProjects = useLiveQuery<NavProjectRow>(`
     SELECT project_id, label, type, places_order_by, validate_observations,
+      checks_order_by, actions_order_by, goals_order_by, goal_reports_order_by,
+      check_reports_order_by, action_reports_order_by, subproject_reports_order_by,
+      project_reports_order_by, observations_order_by,
       geometry IS NOT NULL AND NOT ST_IsEmpty(geometry) AS has_project_area,
       wms_layers, vector_layers, project_reports, subproject_reports, goals,
       occurrences, taxa, charts, files_active_projects,

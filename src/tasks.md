@@ -47,14 +47,15 @@
 
 ---
 
-normal ordering of dates: down, thus newest above? Would be helpful once only 'last x' are shown
-I guess we should have the ability to design ordering: designers should be able to choose newest top or oldest top.
+Today nav tree nodes / list vies are ordered ascending, thus the oldest date is at the top. Normal ordering of dates: down, thus newest above? Would be helpful once only 'last x' are shown and when many nodes exist, as users will usually work with the newest.
+I guess we should have the ability to design ordering: designers should be able to choose newest top or oldest top. Default would be: newest top.
 
 Places where this is relevant:
 
 - goals
 - observations (to assess, not to assign, assigned)
 - action reports
+- what did I forget?
 
 ---
 
@@ -81,14 +82,6 @@ To enhance: onboarding advice
 ---
 
 ---
-
-settings page:
-
-Abmelden is at the bottom. Directly under 'Konto löschen'. That makes me feel uneasy. Don't want users to mistakenly delete their account.
-
-Also: Abmelden might be used much more often than 'Deine Daten'.
-
-Thus: We should move the 'Abmelden' section above the 'Deine Daten' one.
 
 ---
 
@@ -121,8 +114,6 @@ Electric — "1.8.1: Materializer crashes in Casting.uuid_to_string on move-out 
 ---
 
 ---
-
-error_reports
 
 ---
 
