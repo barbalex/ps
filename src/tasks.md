@@ -25,10 +25,7 @@ hucre (https://github.com/productdevbook/hucre) vs @e965/xlsx: pros and cons? Sh
 
 Same for:
 
-- ae3 (from: @e965/xlsx, write-excel-file)
-- apf2 (from: write-excel-file)
 - awel-personal-vite (from: exceljs)
-- vermehrung (from: write-excel-file)
 
 ---
 
