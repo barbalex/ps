@@ -1,6 +1,6 @@
 # Exports
 
-*Dernière mise à jour: 13 décembre 2026*
+*Dernière mise à jour: 17 décembre 2026*
 
 ---
 
@@ -24,6 +24,8 @@ Tu veux filtrer l'export? Tu peux définir un filtre quelconque sur la table de 
 Dans un projet qui valide des fiches, tu peux aussi cocher **Uniquement les fiches validées**: cette exécution laisse de côté les fiches encore à valider ou renvoyées (voir [Validation](/docs/validation)).
 
 Si tu écris ton propre SQL d’export, nomme les tables sans schéma (`checks`, pas `public.checks`) et pas par une vue. Ce n’est qu’ainsi que le filtre et **Uniquement les fiches validées** s’appliquent. Sinon, l’export ne s’exécute pas et un message nomme les tables.
+
+Une colonne contient un objet JSON, comme `data` dans `observations`? L’export a alors une colonne par clé, nommée d’après les deux: `data_date`, `data_latitude`. Les listes restent telles quelles, en notation JSON. Pour avoir l’objet entier dans une cellule, sélectionne la colonne comme texte: `data::text`.
 
 ## Ouvrir un projet dans QGIS
 

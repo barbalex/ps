@@ -20,7 +20,7 @@ import { filterStringFromFilter } from '../modules/filterStringFromFilter.ts'
 import { namesValidatedRecords, queryExport } from '../modules/validatedOnly.ts'
 import { useNotifyExportError } from '../modules/useNotifyExportError.ts'
 import { useProjectValidates } from '../modules/useProjectValidates.ts'
-import { downloadSheet } from '../modules/spreadsheet.ts'
+import { downloadSheet, objectsToSheet } from '../modules/spreadsheet.ts'
 import styles from './subprojectExportsRun.module.css'
 
 import '../form.css'
@@ -110,10 +110,8 @@ async function runAndDownload({
 
   if (rows.length === 0) return
 
-  const headers = Object.keys(rows[0])
-
   await downloadSheet({
-    rows: [headers, ...rows.map((row) => headers.map((h) => row[h]))],
+    rows: objectsToSheet(rows),
     fileName: label.replace(/[^a-z0-9äöüÄÖÜ_\- ]/gi, '_'),
     format,
   })

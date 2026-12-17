@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 import {
   buildSheetFile,
+  objectsToSheet,
   readSheet,
   sheetToObjects,
 } from '../src/modules/spreadsheet.ts'
@@ -241,6 +242,111 @@ it('numbers repeated names and keeps __proto__ a property', () => {
   expect(Object.getPrototypeOf(first)).toBe(Object.prototype)
   expect(second).toEqual({ name: 'C' })
   expect(({} as Record<string, unknown>).polluted).toBeUndefined()
+})
+
+it('gives a column with a record a column per key', async () => {
+  const date = new Date(Date.UTC(2024, 0, 10))
+  const sheet = objectsToSheet([
+    {
+      observation_id: 'a',
+      date,
+      data: { date: '2024-01-10', lv95_x: 2600000.5, ok: true, tags: [1, 2] },
+    },
+    // a key only a later row has follows the others, where the column stood
+    {
+      observation_id: 'b',
+      data: { date: '2024-01-11', site: { id: 7 }, ok: false },
+    },
+    { observation_id: 'c', data: null },
+    { observation_id: 'd', data: {} },
+  ])
+  const header = [
+    'observation_id',
+    'date',
+    'data_date',
+    'data_lv95_x',
+    'data_ok',
+    'data_tags',
+    'data_site',
+  ]
+  expect(sheet).toEqual([
+    header,
+    ['a', date, '2024-01-10', 2600000.5, true, [1, 2], null],
+    ['b', null, '2024-01-11', null, false, null, { id: 7 }],
+    ['c', null, null, null, null, null, null],
+    ['d', null, null, null, null, null, null],
+  ])
+  // written: a list and a record among the values as their JSON text
+  expect((await buildSheetFile({ rows: sheet, format: 'csv' })).data).toBe(
+    [
+      '\ufeffobservation_id,date,data_date,data_lv95_x,data_ok,data_tags,data_site',
+      'a,2024-01-10,2024-01-10,2600000.5,true,"[1,2]",',
+      'b,,2024-01-11,,false,,"{""id"":7}"',
+      'c,,,,,,',
+      'd,,,,,,',
+    ].join('\r\n'),
+  )
+  for (const format of ['xlsx', 'ods'] as const) {
+    const built = await buildSheetFile({ rows: sheet, format })
+    // read back: the day as midnight on the clock, the rest as it was written
+    expect(
+      await readSheet(built.data as Uint8Array, `x.${format}`),
+      format,
+    ).toEqual([
+      header,
+      [
+        'a',
+        new Date(2024, 0, 10),
+        '2024-01-10',
+        2600000.5,
+        true,
+        '[1,2]',
+        null,
+      ],
+      ['b', null, '2024-01-11', null, false, null, '{"id":7}'],
+      ['c', null, null, null, null, null, null],
+      ['d', null, null, null, null, null, null],
+    ])
+  }
+
+  // where a row has anything else in the column, the column stays for it
+  expect(
+    objectsToSheet([
+      { id: 1, x: { a: 1 } },
+      { id: 2, x: [1, 2] },
+      { id: 3, x: 'text' },
+      { id: 4, x: null },
+    ]),
+  ).toEqual([
+    ['id', 'x', 'x_a'],
+    [1, null, 1],
+    [2, [1, 2], null],
+    [3, 'text', null],
+    [4, null, null],
+  ])
+  // a column no record is in stays, and one only a later row has follows
+  expect(
+    objectsToSheet([
+      { a: null, b: 'x' },
+      { b: 'y', c: new Date(0) },
+    ]),
+  ).toEqual([
+    ['a', 'b', 'c'],
+    [null, 'x', null],
+    [null, 'y', new Date(0)],
+  ])
+  expect(objectsToSheet([])).toEqual([])
+  // a key named __proto__ is a key like any other
+  expect(
+    objectsToSheet([
+      { id: 1, data: JSON.parse('{"__proto__": 1, "k": 2}') },
+      { id: 2, data: { k: 3 } },
+    ]),
+  ).toEqual([
+    ['id', 'data___proto__', 'data_k'],
+    [1, 1, 2],
+    [2, null, 3],
+  ])
 })
 
 it('builds the export files', async () => {

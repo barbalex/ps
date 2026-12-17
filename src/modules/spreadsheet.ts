@@ -64,6 +64,15 @@ const isFile = (bytes: Uint8Array) =>
 const isBlank = (row: readonly (CellValue | undefined)[]) =>
   row.every((cell) => cell === null || cell === undefined || cell === '')
 
+// as long as the widest row: an ods ends a row at its last value
+const withWidth = (rows: CellValue[][]) => {
+  const width = rows.reduce((width, row) => Math.max(width, row.length), 0)
+  return rows.map((row) => [
+    ...row,
+    ...Array<null>(width - row.length).fill(null),
+  ])
+}
+
 // the library reads a date as UTC; the file means it as the time on the clock
 const toWallClock = (date: Date) =>
   new Date(
@@ -113,39 +122,38 @@ export const readSheet = async (
       preserveLeadingZeros: false,
       ...(extension(fileName) === 'tsv' && { delimiter: '\t' }),
     })
-    // as long as the widest row, like the rows of a binary sheet
-    const width = cells.reduce((width, row) => Math.max(width, row.length), 0)
-    return cells
-      .filter((row) => !isBlank(row))
-      .map((row) =>
-        Array.from({ length: width }, (_, column) => {
-          const cell = row[column]
-          return (
+    return withWidth(
+      cells
+        .filter((row) => !isBlank(row))
+        .map((row) =>
+          row.map((cell) =>
             cell === undefined || cell === '' ? null
             : cell instanceof Date ? toWallClock(cell)
-            : cell
-          )
-        }),
-      )
+            : cell,
+          ),
+        ),
+    )
   }
   const sheet = await readFirstSheet(bytes, fileName)
   // xlsx and xlsm tell a failed formula apart from text; the other formats
   // hand its error over as text
   const typed = sheet?.cells
-  return (sheet?.rows ?? [])
-    .map((row, r) =>
-      row.map((value, c) => {
-        if (
-          value === '' ||
-          value === null ||
-          typed?.get(`${r},${c}`)?.type === 'error'
-        )
-          return null
-        if (typeof value === 'string') return errors.has(value) ? null : value
-        return value instanceof Date ? toWallClock(value) : value
-      }),
-    )
-    .filter((row) => !isBlank(row))
+  return withWidth(
+    (sheet?.rows ?? [])
+      .map((row, r) =>
+        row.map((value, c) => {
+          if (
+            value === '' ||
+            value === null ||
+            typed?.get(`${r},${c}`)?.type === 'error'
+          )
+            return null
+          if (typeof value === 'string') return errors.has(value) ? null : value
+          return value instanceof Date ? toWallClock(value) : value
+        }),
+      )
+      .filter((row) => !isBlank(row)),
+  )
 }
 
 /**
@@ -176,6 +184,80 @@ export const sheetToObjects = (
     })
     return object
   })
+}
+
+// what a query hands over for a json column with an object in it — and for
+// nothing else: a geometry comes as its hex text, a file as its bytes
+const isRecord = (value: unknown): value is Record<string, unknown> => {
+  if (typeof value !== 'object' || value === null) return false
+  const prototype = Object.getPrototypeOf(value)
+  return prototype === Object.prototype || prototype === null
+}
+
+/**
+ * Rows of a query as a sheet: the first row names the columns, in the order
+ * of the first row — one that only a later row has follows.
+ *
+ * A column with a record in it (the data of an observation) is a column per
+ * key, named after both — data_date, data_lv95_x —, where the column stood;
+ * a key only a later row has follows there. The column itself stays only
+ * where a row has anything else in it, a list or a single value.
+ */
+export const objectsToSheet = (
+  records: Record<string, unknown>[],
+): unknown[][] => {
+  // the keys of a column's records, in the order they came — null where no
+  // record is in the column; which keys are known already
+  const columns = new Map<string, string[] | null>()
+  const known = new Set<string>()
+  const other = new Set<string>()
+  for (const record of records) {
+    for (const [column, value] of Object.entries(record)) {
+      if (isRecord(value)) {
+        const keys = columns.get(column) ?? []
+        columns.set(column, keys)
+        for (const key of Object.keys(value)) {
+          if (known.has(`${column}\u0000${key}`)) continue
+          known.add(`${column}\u0000${key}`)
+          keys.push(key)
+        }
+      } else {
+        if (!columns.has(column)) columns.set(column, null)
+        if (value !== null && value !== undefined) other.add(column)
+      }
+    }
+  }
+
+  const header: string[] = []
+  const body: unknown[][] = records.map(() => [])
+  const addColumn = (
+    column: string,
+    name: string,
+    cell: (value: unknown) => unknown,
+  ) => {
+    header.push(name)
+    records.forEach((record, row) =>
+      // a column named __proto__ is read as a property only where it is one
+      body[row].push(
+        cell(Object.hasOwn(record, column) ? record[column] : null),
+      ),
+    )
+  }
+  for (const [column, keys] of columns) {
+    if (!keys?.length) {
+      addColumn(column, column, (value) => value)
+      continue
+    }
+    if (other.has(column))
+      addColumn(column, column, (value) => (isRecord(value) ? null : value))
+    for (const key of keys)
+      addColumn(column, `${column}_${key}`, (value) =>
+        isRecord(value) && Object.hasOwn(value, key) ? value[key] : null,
+      )
+  }
+  // no rows, no sheet
+  if (records.length === 0) return []
+  return [header, ...body]
 }
 
 /** the day a date holds in UTC, as yyyy-mm-dd */

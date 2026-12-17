@@ -1,5 +1,5 @@
 <h1>Exports</h1>
-<p><em>Dernière mise à jour: 13 décembre 2026</em></p>
+<p><em>Dernière mise à jour: 17 décembre 2026</em></p>
 <hr>
 <p>Les exports permettent de:</p>
 <ol>
@@ -17,6 +17,7 @@
 <p>Tu veux filtrer l&#39;export? Tu peux définir un filtre quelconque sur la table de base dans le formulaire de filtre, puis l&#39;appliquer lors de l&#39;exécution de l&#39;export.</p>
 <p>Dans un projet qui valide des fiches, tu peux aussi cocher <strong>Uniquement les fiches validées</strong>: cette exécution laisse de côté les fiches encore à valider ou renvoyées (voir <a href="/docs/validation" target="_blank">Validation</a>).</p>
 <p>Si tu écris ton propre SQL d’export, nomme les tables sans schéma (<code>checks</code>, pas <code>public.checks</code>) et pas par une vue. Ce n’est qu’ainsi que le filtre et <strong>Uniquement les fiches validées</strong> s’appliquent. Sinon, l’export ne s’exécute pas et un message nomme les tables.</p>
+<p>Une colonne contient un objet JSON, comme <code>data</code> dans <code>observations</code>? L’export a alors une colonne par clé, nommée d’après les deux: <code>data_date</code>, <code>data_latitude</code>. Les listes restent telles quelles, en notation JSON. Pour avoir l’objet entier dans une cellule, sélectionne la colonne comme texte: <code>data::text</code>.</p>
 <h2>Ouvrir un projet dans QGIS</h2>
 <p>Pour créer une carte, ouvre le projet et choisis <strong>Exporter le projet → GeoPackage (.gpkg)</strong> dans son en-tête. Glisse le fichier téléchargé dans QGIS et sélectionne les couches voulues. Un GeoPackage est une base SQLite qui indique à QGIS les colonnes géométriques et leur système de coordonnées. Aucun export SpatiaLite supplémentaire n’est nécessaire.</p>
 <p>Si tous les lieux sont des points, sélectionne <code>places</code>. Si la table contient plusieurs types de géométrie, choisis les couches correspondantes, par exemple <code>places_points</code> ou <code>places_lines</code>. Utilise <code>place_id</code> pour les joindre aux attributs de <code>places</code>. Les lieux sans géométrie restent dans la table mais ne figurent pas sur la carte.</p>
