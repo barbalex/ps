@@ -1,3 +1,5 @@
+import { readSheetAsText } from './spreadsheet.ts'
+
 export type RecordTable = 'places' | 'subprojects'
 export type Column = {
   name: string
@@ -129,36 +131,8 @@ export function prepareRecords(
   return { rows, errors }
 }
 
-export async function readRecordSheet(file: File) {
-  const x = await import('@e965/xlsx')
-  const text = /\.(csv|tsv)$/i.test(file.name)
-  const workbook = x.read(text ? await file.text() : await file.arrayBuffer(), {
-    type: text ? 'string' : 'array',
-    raw: true,
-    sheets: 0,
-    sheetRows: maxRecords + 2,
-    ...(file.name.toLowerCase().endsWith('.tsv') && { FS: '\t' }),
-    dateNF: 'yyyy-mm-dd',
+// the first sheet as text, every cell trimmed to what a person reads
+export const readRecordSheet = async (file: File) =>
+  readSheetAsText(await file.arrayBuffer(), file.name, {
+    maxRows: maxRecords,
   })
-  const sheet = workbook.Sheets[workbook.SheetNames[0]]
-  if (!sheet?.['!ref']) throw new Error('Empty worksheet')
-  const range = x.utils.decode_range(sheet['!fullref'] || sheet['!ref'])
-  if (range.e.r > maxRecords || range.e.c >= 256)
-    throw new Error('Maximum: 10000 rows × 256 columns')
-  const rows = x.utils.sheet_to_json<string[]>(sheet, {
-    header: 1,
-    raw: false,
-    defval: '',
-    range: 0,
-    blankrows: true,
-  })
-  const headers = Array.from(
-    { length: range.e.c + 1 },
-    (_, i) => rows[0]?.[i]?.trim() ?? '',
-  )
-  if (headers.some((h) => !h) || new Set(headers).size !== headers.length)
-    throw new Error('Column headers must be non-empty and unique')
-  if (!rows.slice(1).some((row) => row.some((cell) => cell.trim())))
-    throw new Error('No data rows')
-  return [headers, ...rows.slice(1)]
-}
