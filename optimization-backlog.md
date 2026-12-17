@@ -141,6 +141,12 @@ project_id` / `GROUP BY subproject_id` with `count(*) FILTER` for filtered
     `cpexcel.full` (171 KB gz, SheetJS legacy codepages) is inside the lazily
     loaded xlsx chunk; dropping it entirely is a product decision (legacy .xls
     imports in non-UTF8 encodings).
+    **2026-12-17 — gone:** SheetJS is replaced by hucre
+    ([src/modules/spreadsheet.ts](src/modules/spreadsheet.ts), the one module every
+    import and export goes through). One lazily loaded chunk, `hucre-*.js`, 348 KB raw /
+    106 KB gz, no codepage tables (xlsx + cpexcel were 935 KB raw / 331 KB gz). The
+    observation import takes xlsx, xlsm, xlsb, xls, ods and text files; the legacy
+    formats of its old accept list are gone with them.
 
 - [x] **7. Jotai details** (branch: `perf/jotai-details`)
   - `operationsQueueAtom` ([store.ts](src/store.ts)) re-serialized the entire write

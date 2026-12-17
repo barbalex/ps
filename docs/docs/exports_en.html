@@ -1,5 +1,5 @@
 <h1>Exports</h1>
-<p><em>Last updated: 13 December 2026</em></p>
+<p><em>Last updated: 17 December 2026</em></p>
 <hr>
 <p>Exports make it possible to:</p>
 <ol>
@@ -17,6 +17,7 @@
 <p>Want to filter the export? You can set any filter on the base table in the filter form and then apply it when running the export.</p>
 <p>In a project that validates records, you can also tick <strong>Validated records only</strong>: that run leaves out records still to validate or returned (see <a href="/docs/validation" target="_blank">Validation</a>).</p>
 <p>If you write your own export SQL, name the tables without a schema (<code>checks</code>, not <code>public.checks</code>) and not through a view. Only then can the filter and <strong>Validated records only</strong> apply. Otherwise the export does not run, and a message names the tables.</p>
+<p>Does a column hold a JSON object, like <code>data</code> in <code>observations</code>? The export then has one column per key, named after both: <code>data_date</code>, <code>data_latitude</code>. Lists stay as they are, in JSON notation. For the whole object in one cell, select the column as text: <code>data::text</code>.</p>
 <h2>Open a project in QGIS</h2>
 <p>For a map, open the project and choose <strong>Export project → GeoPackage (.gpkg)</strong> in its header. Drag the downloaded file into QGIS and select the layers you want. GeoPackage is a SQLite database that tells QGIS which columns contain geometry and which coordinate system they use. No separate SpatiaLite export is needed.</p>
 <p>If all places are points, select <code>places</code>. If the table mixes points, lines and polygons, select the corresponding layers, such as <code>places_points</code> or <code>places_lines</code>. Use <code>place_id</code> to join them to the attributes in <code>places</code>. Records without geometry remain in the table but do not appear on the map.</p>

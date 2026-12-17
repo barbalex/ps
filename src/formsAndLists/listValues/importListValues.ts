@@ -1,7 +1,7 @@
-import type { WorkBook } from '@e965/xlsx'
 import { v7 as uuidv7 } from 'uuid'
 
 import { addOperationAtom, store, pgliteDbAtom } from '../../store.ts'
+import { readSheet } from '../../modules/spreadsheet.ts'
 
 const VALUE_COLUMN: Record<string, string> = {
   integer: 'value_integer',
@@ -9,25 +9,6 @@ const VALUE_COLUMN: Record<string, string> = {
   text: 'value_text',
   date: 'value_date',
   datetime: 'value_datetime',
-}
-
-type XLSXModule = typeof import('@e965/xlsx')
-
-const parseWorkbook = (
-  XLSX: XLSXModule,
-  file: File,
-  buffer: ArrayBuffer,
-): WorkBook => {
-  const ext = file.name.split('.').pop()?.toLowerCase()
-  if (ext === 'tsv') {
-    const text = new TextDecoder().decode(new Uint8Array(buffer))
-    return XLSX.read(text, { type: 'string', FS: '\t', cellDates: true })
-  }
-  if (ext === 'csv') {
-    const text = new TextDecoder().decode(new Uint8Array(buffer))
-    return XLSX.read(text, { type: 'string', cellDates: true })
-  }
-  return XLSX.read(new Uint8Array(buffer), { type: 'array', cellDates: true })
 }
 
 const coerce = (raw: unknown, valueType: string): string | number | null => {
@@ -61,18 +42,9 @@ export const importListValues = async ({
   const col = VALUE_COLUMN[valueType]
   if (!col) return
 
-  // loaded on demand: xlsx is a large bundle and only needed once a
-  // file is actually imported
-  const XLSX = await import('@e965/xlsx')
   const buffer = await file.arrayBuffer()
-  const workbook = parseWorkbook(XLSX, file, buffer)
-  const sheet = workbook.Sheets[workbook.SheetNames[0]]
-  // header: 1 gives raw array-of-arrays; no column header row expected
-  const rows: unknown[][] = XLSX.utils.sheet_to_json(sheet, {
-    header: 1,
-    defval: null,
-    blankrows: false,
-  })
+  // raw array-of-arrays; no column header row expected
+  const rows: unknown[][] = await readSheet(buffer, file.name)
 
   const db = store.get(pgliteDbAtom)!
 

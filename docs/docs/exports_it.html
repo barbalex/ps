@@ -1,5 +1,5 @@
 <h1>Esportazioni</h1>
-<p><em>Ultimo aggiornamento: 13 dicembre 2026</em></p>
+<p><em>Ultimo aggiornamento: 17 dicembre 2026</em></p>
 <hr>
 <p>Le esportazioni consentono di:</p>
 <ol>
@@ -17,6 +17,7 @@
 <p>Vuoi filtrare l&#39;esportazione? Puoi impostare qualsiasi filtro sulla tabella di base nel modulo di filtro e applicarlo durante l&#39;esecuzione dell&#39;esportazione.</p>
 <p>In un progetto che valida dati, puoi anche selezionare <strong>Solo dati validati</strong>: quell&#39;esecuzione tralascia i dati ancora da validare o restituiti (vedi <a href="/docs/validation" target="_blank">Validazione</a>).</p>
 <p>Se scrivi un SQL di esportazione tuo, indica le tabelle senza schema (<code>checks</code>, non <code>public.checks</code>) e non tramite una vista. Solo così il filtro e <strong>Solo dati validati</strong> hanno effetto. Altrimenti l’esportazione non viene eseguita e un messaggio indica le tabelle.</p>
+<p>Una colonna contiene un oggetto JSON, come <code>data</code> in <code>observations</code>? L’esportazione ha allora una colonna per chiave, chiamata con entrambi i nomi: <code>data_date</code>, <code>data_latitude</code>. Le liste restano così come sono, in notazione JSON. Per avere l’intero oggetto in una cella, seleziona la colonna come testo: <code>data::text</code>.</p>
 <h2>Aprire un progetto in QGIS</h2>
 <p>Per creare una mappa, apri il progetto e scegli <strong>Esporta progetto → GeoPackage (.gpkg)</strong> nell’intestazione. Trascina il file scaricato in QGIS e seleziona i layer desiderati. Un GeoPackage è un database SQLite che indica a QGIS le colonne geometriche e il loro sistema di coordinate. Non serve un’esportazione SpatiaLite separata.</p>
 <p>Se tutti i luoghi sono punti, seleziona <code>places</code>. Se la tabella contiene tipi di geometria diversi, scegli i layer corrispondenti, ad esempio <code>places_points</code> o <code>places_lines</code>. Usa <code>place_id</code> per collegarli agli attributi di <code>places</code>. I luoghi senza geometria rimangono nella tabella ma non compaiono sulla mappa.</p>

@@ -1,6 +1,6 @@
 # Exporte
 
-_Zuletzt aktualisiert am 13.12.2026_
+_Zuletzt aktualisiert am 17.12.2026_
 
 ---
 
@@ -24,6 +24,8 @@ Willst du den Export filtern? Du kannst auf der Basis-Tabelle im Filter-Formular
 In einem Projekt, das Datensätze validiert, kannst du ausserdem **Nur validierte Datensätze** wählen: Dieser Lauf lässt Datensätze weg, die noch zu validieren oder zurückgegeben sind (siehe [Validierung](/docs/validation)).
 
 Schreibst du eigenes Export-SQL, nenne die Tabellen ohne Schema (`checks`, nicht `public.checks`) und nicht über eine View. Nur so greifen der Filter und **Nur validierte Datensätze**. Sonst wird der Export nicht ausgeführt, und eine Meldung nennt die Tabellen.
+
+Enthält eine Spalte ein JSON-Objekt, zum Beispiel `data` in `observations`? Dann hat der Export pro Schlüssel eine eigene Spalte, benannt nach beiden: `data_date`, `data_latitude`. Listen bleiben, wie sie sind, in JSON-Schreibweise. Willst du das ganze Objekt in einer Zelle, gib die Spalte als Text aus: `data::text`.
 
 ## Ein Projekt in QGIS öffnen
 

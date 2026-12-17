@@ -1,6 +1,6 @@
 # Esportazioni
 
-*Ultimo aggiornamento: 13 dicembre 2026*
+*Ultimo aggiornamento: 17 dicembre 2026*
 
 ---
 
@@ -24,6 +24,8 @@ Vuoi filtrare l'esportazione? Puoi impostare qualsiasi filtro sulla tabella di b
 In un progetto che valida dati, puoi anche selezionare **Solo dati validati**: quell'esecuzione tralascia i dati ancora da validare o restituiti (vedi [Validazione](/docs/validation)).
 
 Se scrivi un SQL di esportazione tuo, indica le tabelle senza schema (`checks`, non `public.checks`) e non tramite una vista. Solo così il filtro e **Solo dati validati** hanno effetto. Altrimenti l’esportazione non viene eseguita e un messaggio indica le tabelle.
+
+Una colonna contiene un oggetto JSON, come `data` in `observations`? L’esportazione ha allora una colonna per chiave, chiamata con entrambi i nomi: `data_date`, `data_latitude`. Le liste restano così come sono, in notazione JSON. Per avere l’intero oggetto in una cella, seleziona la colonna come testo: `data::text`.
 
 ## Aprire un progetto in QGIS
 

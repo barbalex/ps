@@ -16,6 +16,7 @@ import {
 import { DuplicateWarningDialog } from './DuplicateWarningDialog.tsx'
 import { ResultDialog } from './ResultDialog.tsx'
 import { formatNumber } from '../../modules/formatNumber.ts'
+import { spreadsheetFileTypes } from '../../modules/spreadsheet.ts'
 import type ObservationImports from '../../models/public/ObservationImports.ts'
 import type Observations from '../../models/public/Observations.ts'
 import styles from './1.module.css'
@@ -106,8 +107,7 @@ export const One = ({
     try {
       const fileInput = document.createElement('input')
       fileInput.type = 'file'
-      fileInput.accept =
-        '.xlsx,.xls,.csv,.ods,.xml,.html,.txt,.dif,.sylk,.slk,.prn,.dbf,.wk1,.wk2,.wk3,.wk4,.wks,.xlsb,.xlsm,.xlt,.xltx,.xltm,.xlw'
+      fileInput.accept = spreadsheetFileTypes
       fileInput.onchange = async (e) => {
         const file = (e.target as HTMLInputElement).files?.[0]
         if (file) {
@@ -163,8 +163,7 @@ export const One = ({
     try {
       const fileInput = document.createElement('input')
       fileInput.type = 'file'
-      fileInput.accept =
-        '.xlsx,.xls,.csv,.ods,.xml,.html,.txt,.dif,.sylk,.slk,.prn,.dbf,.wk1,.wk2,.wk3,.wk4,.wks,.xlsb,.xlsm,.xlt,.xltx,.xltm,.xlw'
+      fileInput.accept = spreadsheetFileTypes
       fileInput.onchange = async (e) => {
         const file = (e.target as HTMLInputElement).files?.[0]
         if (file) {
