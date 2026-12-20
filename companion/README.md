@@ -818,6 +818,32 @@ made from the files of 0.1.213 and brought up to date by the statements a
 later run makes now: making a root quality control failed on it before, as
 on 0.1.214, and worked after.
 
+The twelfth is `companion-v0.1.11`, of 20 December 2026: a project's order
+of its dated collections, designed per project since 16 December 2026 —
+nine `*_order_by` columns on `projects`, which an existing database gets at
+its next start (`src/shared/sql/rowOrder.sql`) —, on a fresh database the
+sync's duplicate-insert guard on exactly the tables a sync delivers, and,
+for a checkout's agent on macOS, the sync proxy's root where Caddy keeps
+it (`src/agent/caddy.ts`). The release was needed, not optional: `projects`
+syncs without a column list, so every project row carries the nine since
+the row order reached the server, and a 0.1.10 cannot apply one — made
+fresh on the development stack today, it stopped its first sync at the
+third stage with `column "action_reports_order_by" of relation "projects"
+does not exist` — and an installed 0.1.10, which asks for the same
+shape, fails the same way. A failed apply keeps no offset, so nothing is
+lost: 0.1.11 resumes. The sync library is 0.7.4 now, as the web app's
+0.1.221; the socket's is 0.3.4, Electron 45.7.0, and PGlite 0.6.3 as
+before.
+
+Before release, a persistent scratch database made as `0.1.10` makes one —
+the agent of its tag, its sync libraries 0.7.1 and 0.3.1, its first sync
+stopped at the third stage as above — was opened by the new `setupSchema`,
+on macOS and with no certificate given: `schema: exists`, listening 1.2
+seconds after the start, the nine columns on `projects`, and all seven
+stages applied within eight seconds; 13 layers were made, with the four
+projects and their 1,545 places. The companion's 551 unit tests, type
+checks and shell build passed, and the app's 1,626 tests with the parity
+between the two.
 
 **Signing** — macOS signing is built into the workflow and waits for the
 secrets. Windows installers stay unsigned for now (the owner, 15 December
