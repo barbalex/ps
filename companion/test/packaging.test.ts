@@ -8,8 +8,8 @@ import { newestOf } from '../src/main/update.ts'
 
 /**
  * What the installers are decided to be — build/electron-builder.yml,
- * package.json, .github/workflows/companion-installers.yml and the
- * repository's .gitattributes — held on the text, as
+ * package.json, .github/workflows/companion-installers.yml, the actions every
+ * workflow runs and the repository's .gitattributes — held on the text, as
  * tests/companionParity.test.ts holds the shell's boundaries: these fail by
  * name where a decision is undone, or where the three drift apart.
  */
@@ -264,8 +264,11 @@ describe('the release (.github/workflows/companion-installers.yml)', () => {
     ]) {
       expect(workflow).toContain(`secrets.${secret}`)
     }
-    // nothing is looked for in a keychain: the identity comes from CSC_LINK
-    expect(workflow).toContain("CSC_IDENTITY_AUTO_DISCOVERY: 'false'")
+    // electron-builder finds the identity by itself, in the keychain it makes
+    // of CSC_LINK — and nothing turns that off: with
+    // CSC_IDENTITY_AUTO_DISCOVERY false it signs nothing and says so as a
+    // warning only, as the first build with the secrets did (20 December 2026)
+    expect(workflow).not.toMatch(/^\s*CSC_IDENTITY_AUTO_DISCOVERY:/m)
     // a secret that does not exist is empty in a job's env — and
     // electron-builder takes an empty CSC_LINK for a set one: the trial run of
     // 15 December 2026 failed so, with "… not a file". So the secrets come
@@ -301,8 +304,69 @@ describe('the release (.github/workflows/companion-installers.yml)', () => {
     ]) {
       expect(workflow).toContain(read_)
     }
+    // the agent runs under it too — started by hand, as the script, against
+    // addresses that reach nothing: as far as its sign-in, and it says why
+    // that failed. Its port is no proof: it writes one only once it is signed
+    // in, and on a directory of the run's nobody is (20 December 2026)
+    for (const said of [
+      'ELECTRON_RUN_AS_NODE=1 "$app/Contents/MacOS/PS GIS companion"',
+      '"$app/Contents/Resources/app/src/agent/main.ts"',
+      `grep -qx 'fetch failed' "$RUNNER_TEMP/agent.err"`,
+    ]) {
+      expect(workflow).toContain(said)
+    }
+    expect(workflow).not.toContain('"$data/port"')
     // what was read travels with the installer, and the release says it
     expect(workflow).toContain('release/dist/signed-macos.txt')
+  })
+
+  it('staples the notarization to the app before the installers are made of it', () => {
+    const config = read('build', 'electron-builder.yml')
+    const hook = read('build', 'notarization.mjs')
+    // electron-builder notarizes and never staples. Its afterPack hook runs
+    // after the notarization and before the installers
+    expect(says(config, 'afterPack')).toBe('./build/notarization.mjs')
+    expect(hook).toContain("'stapler', 'staple'")
+    // for macOS alone, and an app that kept Electron's ad-hoc signature — a
+    // build without the secrets — is left alone: it has no ticket
+    expect(hook).toContain("electronPlatformName !== 'darwin'")
+    expect(hook).toContain('Authority=Developer ID Application:')
+    // the hook ships with the repository, not with the app
+    expect(listed(block(config, 'files'))).not.toContain('build/**')
+  })
+
+  it('has the image signed, notarized and stapled too — Gatekeeper refuses one that is not all three', () => {
+    const config = read('build', 'electron-builder.yml')
+    const hook = read('build', 'notarization.mjs')
+    // electron-builder signs an image only when told to, while it holds the
+    // identity; the keychain is gone by its last hook, which has the signed
+    // image notarized — with the key electron-builder notarized the app by —
+    // and stapled. On 20 December 2026 Gatekeeper's assessor rejected an
+    // image that was notarized and stapled, but not signed
+    expect(says(block(config, 'dmg'), 'sign')).toBe('true')
+    expect(says(config, 'afterAllArtifactBuild')).toBe(
+      './build/notarization.mjs',
+    )
+    for (const said of [
+      "'notarytool', 'submit'",
+      'APPLE_API_KEY, APPLE_API_KEY_ID and APPLE_API_ISSUER',
+    ]) {
+      expect(hook).toContain(said)
+    }
+    // an image that kept no signature — a build without the secrets — is
+    // left alone
+    expect(hook.match(/developerIdOf\(artifact\)/g)).toHaveLength(1)
+    // the image was measured before its ticket was in it: the block map goes,
+    // and the metadata is written anew before the job reads the image back
+    expect(hook).toContain('unlink(`${artifact}.blockmap`)')
+    for (const read_ of [
+      'codesign --verify --verbose=2 "$dmg"',
+      'spctl --assess --type open --context context:primary-signature',
+      'xcrun stapler validate "$dmg"',
+      'node scripts/refreshUpdateMetadata.mjs release/dist/latest-mac.yml "$dmg"',
+    ]) {
+      expect(workflow).toContain(read_)
+    }
   })
 
   it('builds Windows unsigned and records that for the release notes', () => {
@@ -325,5 +389,25 @@ describe('the release (.github/workflows/companion-installers.yml)', () => {
     expect(workflow).toContain('the installer for Windows is not signed')
     // where a release is not signed, the run says so
     expect(workflow).toContain('::warning::a release')
+  })
+})
+
+describe('the workflows (.github/workflows)', () => {
+  it('run their actions on Node 24 — a Node 20 one is forced onto it, with a warning on every job', () => {
+    // until 20 December 2026 the four were at their Node 20 majors, v4, and
+    // every run carried a warning for each
+    const node20 = [
+      /actions\/checkout@v[0-4]\b/,
+      /actions\/setup-node@v[0-4]\b/,
+      /actions\/upload-artifact@v[0-4]\b/,
+      /actions\/download-artifact@v[0-4]\b/,
+    ]
+    const workflows = join(root, '.github', 'workflows')
+    for (const file of readdirSync(workflows)) {
+      const text = readFileSync(join(workflows, file), 'utf8')
+      for (const pattern of node20) {
+        expect(text, `${file}: ${pattern.source}`).not.toMatch(pattern)
+      }
+    }
   })
 })

@@ -1,6 +1,6 @@
 # Code-Signatur-Richtlinie
 
-_Zuletzt aktualisiert am 15.12.2026_
+_Zuletzt aktualisiert am 21.12.2026_
 
 ---
 
@@ -9,7 +9,7 @@ Diese Seite beschreibt die Signatur des **PS GIS companion**. Ob ein Release sig
 ## Wer was signiert
 
 - **Windows:** Der Windows-Installer ist derzeit unsigniert.
-- **macOS:** Sind die Zugangsdaten eingerichtet, signiert der Workflow die App mit dem Developer-ID-Zertifikat von Alexander Gabriel und lässt sie von Apple notarisieren. Andernfalls ist sie unsigniert.
+- **macOS:** Seit der Version 0.1.12 (20.12.2026) signiert der Workflow das Installationsprogramm und die App darin mit dem Developer-ID-Zertifikat von Alexander Gabriel und lässt beide von Apple notarisieren. Frühere Versionen sind nicht signiert.
 - **Linux:** Die Pakete werden nicht signiert.
 
 ## Wie eine Signatur zustande kommt
@@ -24,4 +24,4 @@ Der Begleiter synchronisiert deine Daten mit promote-species.app, sobald du dich
 ## Was die Signatur für dich bedeutet
 
 - **Windows:** SmartScreen kann vor dem unsignierten Installer warnen. Unter **Weitere Informationen** kannst du **Trotzdem ausführen** wählen.
-- **macOS:** Gatekeeper kann eine unsignierte App blockieren; siehe die [Installationsanleitung](/docs/desktop-gis).
+- **macOS:** Ein signiertes und notarisiertes Installationsprogramm öffnet Gatekeeper ohne Warnung. Eine Version von vor 0.1.12 ist nicht signiert, sie kann Gatekeeper blockieren; siehe die [Installationsanleitung](/docs/desktop-gis).

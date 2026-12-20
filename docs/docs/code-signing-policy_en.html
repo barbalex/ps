@@ -1,11 +1,11 @@
 <h1>Code signing policy</h1>
-<p><em>Last updated: 15 December 2026</em></p>
+<p><em>Last updated: 21 December 2026</em></p>
 <hr>
 <p>This page describes signing of the <strong>PS GIS companion</strong>. The notes on the <a href="https://github.com/barbalex/ps/releases" target="_blank">releases page</a> say whether each release is signed.</p>
 <h2>Who signs what</h2>
 <ul>
 <li><strong>Windows:</strong> the installer is currently unsigned.</li>
-<li><strong>macOS:</strong> the workflow signs the app with Alexander Gabriel&#39;s Developer ID certificate and submits it to Apple for notarization when the signing credentials are configured. Otherwise it is unsigned.</li>
+<li><strong>macOS:</strong> since version 0.1.12 (20 December 2026), the workflow signs the installer and the app in it with Alexander Gabriel&#39;s Developer ID certificate and submits them to Apple for notarization. Earlier versions are not signed.</li>
 <li><strong>Linux:</strong> the packages are not signed.</li>
 </ul>
 <h2>How a signing comes about</h2>
@@ -18,5 +18,5 @@
 <h2>What the signature means for you</h2>
 <ul>
 <li><strong>Windows:</strong> SmartScreen may warn about the unsigned installer. Under <strong>More info</strong>, you can choose <strong>Run anyway</strong>.</li>
-<li><strong>macOS:</strong> Gatekeeper may block an unsigned app; see the <a href="/docs/desktop-gis" target="_blank">installation instructions</a>.</li>
+<li><strong>macOS:</strong> a signed and notarized installer opens without a warning from Gatekeeper. Gatekeeper may block an earlier version, which is not signed; see the <a href="/docs/desktop-gis" target="_blank">installation instructions</a>.</li>
 </ul>

@@ -128,10 +128,23 @@ export type Sync = {
 /** the errors of a sync, by kind (protocol.ts): what a diagnostics report counts */
 export type ErrorsByKind = Record<ErrorKind, ErrorCount>
 
-/** 409: a shape's handle expired and the client library reads its snapshot anew */
+/**
+ * A shape's handle that expired — 409 —, which the client library mends by
+ * reading the snapshot anew. Known by the status the library's error carries,
+ * as a refusal is (refusalOf) — not by "409" among its words, which are the
+ * request's address: a port or a user's id holding the digits made every
+ * error there, a refusal too, one that was neither told nor counted. And a
+ * snapshot stuck in a loop of 409s is thrown as a 502, to be told.
+ */
+export const isExpiredHandle = (error: unknown): boolean =>
+  typeof error === 'object' &&
+  error !== null &&
+  (error as { status?: unknown }).status === 409
+
+/** the error's words, cut short — null where the client library mends it itself */
 const describe = (error: unknown): string | null => {
+  if (isExpiredHandle(error)) return null
   const text = error instanceof Error ? error.message : String(error)
-  if (text.includes('409') || text.includes('Conflict')) return null
   return text.slice(0, 300)
 }
 

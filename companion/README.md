@@ -10,9 +10,10 @@ around it (a tray, a window, and the agent in a process of its own), the
 desktop sign-in, made in the browser, the window that says what it is for,
 lists the edits one by one, and shows and removes the local data, and the
 installers: deb and rpm for Linux, a dmg for macOS on Apple Silicon and an
-installer for Windows on x64 — made by the repository's workflow, and
-unsigned until the signing secrets are set (Installers); the first release
-is `companion-v0.1.0`, of 7 December 2026, a pre-release as the five first
+installer for Windows on x64 — made by the repository's workflow; from
+`companion-v0.1.12` on the one for macOS is signed, notarized and stapled,
+and the others are unsigned (Installers); the first release is
+`companion-v0.1.0`, of 7 December 2026, a pre-release as the five first
 were.
 
 ## Status
@@ -74,7 +75,7 @@ workflow makes both, a dmg for macOS on Apple Silicon and an installer for
 Windows on x64, and attaches them to a release when a tag
 `companion-v<version>` is pushed — run on 7 December 2026, on the three
 systems; `companion-v0.1.0` is the first release, a pre-release as the five
-first were. None was signed — of signing, below and in Installers. An
+first were. None was signed until the thirteenth (Installers). An
 installed companion differs from a checkout in three things: it speaks to
 the app itself, it keeps its database where the system keeps a user's data,
 and it looks for a newer release — the window says so, with the way to the
@@ -119,8 +120,9 @@ someone is signed in and there is a tray. The page and the tile built for
 the fifth part went in with it, and are on the home page since the web
 app's 0.1.201 (Installers, Open).
 
-No installer is signed yet. The workflow supports macOS signing and
-notarization once its credentials are configured. Windows installers stay
+From `companion-v0.1.12` on, the installer for macOS is signed, notarized
+by Apple and stapled, so that Gatekeeper takes it as it is (Installers); an
+installer from before, it refuses at first. Windows installers stay
 unsigned for now, by the owner's decision of 15 December 2026 (Installers,
 Open). The docs page says what Windows and macOS make of an unsigned
 installer.
@@ -563,6 +565,15 @@ page: the four installers, `SHA256SUMS` and the update metadata. From
 before were pre-releases for the pilot, which do not count as latest: the
 pilot's guides link to the release's page.
 
+**The workflow's actions run on Node 24** (21 December 2026): the four it
+uses — `actions/checkout`, `setup-node`, `upload-artifact` and
+`download-artifact` — are at v7, v7, v7 and v8, as they are in `ci.yml` and
+`deploy-backend.yml`. Until then they were at v4, built for Node 20, which
+GitHub's runners force onto Node 24: every job carried a warning for each.
+`test/packaging.test.ts` refuses a Node 20 major of the four in any workflow
+of the directory. Not yet run with them: this workflow — a manual run
+shows `upload-artifact`, the next tag `download-artifact`.
+
 **The page and the tile went in with the first regular release** (proposal,
 §14). `companion-v0.1.5`, of 8 December 2026, is regular by the owner's
 word, so it counts as "latest": the docs page `desktop-gis` — in the four
@@ -818,13 +829,57 @@ made from the files of 0.1.213 and brought up to date by the statements a
 later run makes now: making a root quality control failed on it before, as
 on 0.1.214, and worked after.
 
+The twelfth is `companion-v0.1.11`, of 20 December 2026: a project's order
+of its dated collections, designed per project since 16 December 2026 —
+nine `*_order_by` columns on `projects`, which an existing database gets at
+its next start (`src/shared/sql/rowOrder.sql`) —, on a fresh database the
+sync's duplicate-insert guard on exactly the tables a sync delivers, and,
+for a checkout's agent on macOS, the sync proxy's root where Caddy keeps
+it (`src/agent/caddy.ts`). The release was needed, not optional: `projects`
+syncs without a column list, so every project row carries the nine since
+the row order reached the server, and a 0.1.10 cannot apply one — made
+fresh on the development stack today, it stopped its first sync at the
+third stage with `column "action_reports_order_by" of relation "projects"
+does not exist` — and an installed 0.1.10, which asks for the same
+shape, fails the same way. A failed apply keeps no offset, so nothing is
+lost: 0.1.11 resumes. The sync library is 0.7.4 now, as the web app's
+0.1.221; the socket's is 0.3.4, Electron 45.7.0, and PGlite 0.6.3 as
+before.
 
-**Signing** — macOS signing is built into the workflow and waits for the
-secrets. Windows installers stay unsigned for now (the owner, 15 December
-2026). Currently Windows shows SmartScreen's "unrecognized
-app" (More info → Run anyway); macOS Gatekeeper refuses at first — System
-Settings → Privacy & Security → Open Anyway is the way — and may ask for the
-keychain's password when the companion keeps its key. Where the system offers
+Before release, a persistent scratch database made as `0.1.10` makes one —
+the agent of its tag, its sync libraries 0.7.1 and 0.3.1, its first sync
+stopped at the third stage as above — was opened by the new `setupSchema`,
+on macOS and with no certificate given: `schema: exists`, listening 1.2
+seconds after the start, the nine columns on `projects`, and all seven
+stages applied within eight seconds; 13 layers were made, with the four
+projects and their 1,545 places. The companion's 551 unit tests, type
+checks and shell build passed, and the app's 1,626 tests with the parity
+between the two.
+
+The thirteenth is `companion-v0.1.12`, of 20 December 2026: the first
+release whose installer for macOS is signed, notarized by Apple and stapled
+— the app, and the image made of it —; and the companion's agent knows an
+expired shape handle by its status (`src/agent/sync.ts`). It had taken an
+error for one as soon as `409` or `Conflict` was among its words, and the
+client library's words are "HTTP Error <status> at <address>": where the
+address held those digits — a port, a user's id —, every error of a stream
+went untold and uncounted, a refusal too: the window said "Update needed",
+and nothing more. The one 409 the library hands on — a snapshot stuck in a
+loop of them —, it throws as a 502, and that one is told. No table changes
+since 0.1.11, and the libraries are the same.
+
+Before this release, the companion's 557 unit tests, type checks and shell
+build passed, and the app's tests of the parity between the two; the signed
+build was tried by hand on the Mac and, on GitHub, twice — the second time
+with the image signed: below.
+
+**Signing** — from `companion-v0.1.12` on, the installer for macOS is
+signed, notarized by Apple and stapled. Windows installers stay unsigned
+for now (the owner, 15 December 2026). Currently Windows shows
+SmartScreen's "unrecognized app" (More info → Run anyway). An installer for
+macOS from before, Gatekeeper refuses at first — System Settings → Privacy &
+Security → Open Anyway is the way —, and macOS may ask for the keychain's
+password when the companion keeps its key. Where the system offers
 no such way, the quarantine can be lifted by hand instead, as the owner's was
 on 7 December 2026 — with `xattr`, for instance:
 `xattr -rd com.apple.quarantine "/Applications/PS GIS companion.app"`.
@@ -835,14 +890,35 @@ on 7 December 2026 — with `xattr`, for instance:
   `APPLE_API_KEY` (the `.p8`, as base64 — a step writes the file, for
   notarytool's `--key` takes one), `APPLE_API_KEY_ID` and
   `APPLE_API_ISSUER` (`build/electron-builder.yml`: `notarize: true`; the
-  entitlements are electron-builder's own for Electron). Where the identity
-  is, a release is signed — `-c.forceCodeSigning=true` on a tag — or not
-  made. After the build the job reads it back: `codesign --verify --deep
---strict`, `spctl --assess --type execute` saying _Notarized Developer ID_,
-  `xcrun stapler validate` — and starts the app for twenty seconds under the
+  entitlements are electron-builder's own for Electron). It finds the
+  identity by itself, in the keychain it makes of `CSC_LINK` — so the job
+  leaves `CSC_IDENTITY_AUTO_DISCOVERY` alone: `false`, electron-builder
+  signs nothing and says so as a warning only —. It notarizes without
+  stapling, and signs an image only when told to (`dmg.sign`): two hooks of
+  ours finish it (`build/notarization.mjs`). `afterPack` staples the ticket
+  to the app before the installer is made of it; `afterAllArtifactBuild`,
+  once everything is made and the keychain is gone, has the signed image
+  notarized — by the same key — and staples its ticket too. For Gatekeeper
+  refuses to open a downloaded image that is not all three: on 20 December
+  2026 its assessor rejected one that was notarized and stapled, but not
+  signed. Where the identity is, a release is
+  signed — `-c.forceCodeSigning=true` on a tag — or not made. The
+  certificate was issued on 20 December 2026 and expires on 19 January
+  2028: a release after that day is not made until a new one is requested
+  and the two signing secrets are replaced. After the
+  build the job reads both back: `codesign --verify --deep --strict`,
+  `spctl --assess --type execute` saying _Notarized Developer ID_, `xcrun
+stapler validate` — and starts the app for twenty seconds under the
   hardened runtime, on a directory of the run's and addresses that reach
-  nothing, for an Electron without its entitlements dies at once. What was
-  read is `signed-macos.txt`, which travels with the installer.
+  nothing, for an Electron without its entitlements dies at once. Its agent
+  is asked for less: nobody is signed in there, and it writes its port only
+  once somebody is — started once by hand, as the script, it has to run as
+  far as its sign-in, and to say why that failed. The image is read back the
+  same way, with `spctl --assess --type open --context
+context:primary-signature`; `latest-mac.yml` is written anew first
+  (`scripts/refreshUpdateMetadata.mjs`), for electron-builder measured the
+  image before its ticket was in it. What was read is `signed-macos.txt`,
+  which travels with the installer.
 - **Windows:** the workflow builds the installer unsigned and warns on a
   release — for now, by the owner's decision of 15 December 2026: Certum's
   open-source certificate is for software that is not distributed
@@ -863,9 +939,54 @@ on 7 December 2026 — with `xattr`, for instance:
   (`CSC_LINK_SECRET`, …), and a step hands them to electron-builder under
   theirs where the identity is; `test/packaging.test.ts` holds it. The second
   built all three, each with its file saying _not signed_ beside it.
-- Not yet tested: a signed and notarized macOS release on the Mac, including
-  Gatekeeper, the kept sign-in, and start with the computer. Windows remains
+- **The first build with the secrets** (20 December 2026, by hand from
+  `main`) came out of the step that builds in 47 seconds, and the job's own
+  check refused its app: `code has no resources but signature indicates they
+must be present`. electron-builder had looked for no identity —
+  `CSC_IDENTITY_AUTO_DISCOVERY` was `false` in the job's `env` —, signed
+  nothing and notarized nothing, and warned where a manual run does not
+  fail. So the job leaves the discovery to electron-builder; and since
+  electron-builder never staples, `afterPack` does. The check of the
+  hardened runtime asked for the agent's port, which nobody signed in can
+  have written: it asks now for the agent's run as far as its sign-in.
+- Tried by hand on the Mac the same day, with the workflow's steps and the
+  same material: built, signed, notarized and stapled in 405 seconds —
+  `codesign --verify --deep --strict`, Gatekeeper's _Notarized Developer ID_
+  and `stapler validate`, on the app and on the app inside the dmg —; the
+  shell lived twenty seconds under the hardened runtime, the agent ran as
+  far as its sign-in, and the signed executable, as Node, ran WebAssembly.
+- **Run 18 on GitHub** (the same evening, by hand from `main`) built all
+  three green with the secrets: the macOS build in 3 min 55 s, the app read
+  back signed, notarized and stapled, the shell and its agent under the
+  hardened runtime — the image then still unsigned, which the check did not
+  ask for yet.
+- **The image**, tried by hand on the Mac the same night, with `dmg.sign`
+  and the two hooks: the build took 640 seconds, and the workflow's two step
+  scripts, taken verbatim from the workflow file, passed — the image valid
+  on disk, accepted by Gatekeeper's assessor as _Notarized Developer ID_,
+  its staple valid, `latest-mac.yml` saying it as it is with its ticket.
+  The assessor says the same of a copy carrying the download flag, and the
+  app inside the mounted image is accepted and stapled.
+- **Run 19 on GitHub** (the same night, by hand from `main`) built all
+  three green with the image signed: the macOS build in 5 min 1 s, the app
+  and the image read back — _Notarized Developer ID_ from the assessor,
+  both staples valid —, and `latest-mac.yml` written anew. Windows remains
   unsigned; SmartScreen may show a warning for its installer.
+- **The release's run, 20 on GitHub** (from the tag, pushed at 23:48 on 20
+  December 2026) built all three green — the macOS job in 6 min 23 s, the
+  Linux one in 2 min 49 s, the Windows one in 1 min 46 s — and published the
+  release at 23:55: the four installers, `SHA256SUMS`, the update metadata
+  and what the builds wrote of their signatures. Its notes say that the
+  installer for macOS is notarized by Apple, signed as
+  `Developer ID Application: Alexander Gabriel (B7NWU4227V)`, and that the
+  one for Windows is not signed. The image, downloaded anew from the release's
+  page: its checksum as `SHA256SUMS` says, `latest-mac.yml` saying it as it
+  is, and with the download flag on it accepted by the assessor as
+  _Notarized Developer ID_ — its staple and the app inside's valid. By the
+  owner's hand that night, on the Mac: downloaded, installed — "works
+  fine" —, and the app in `/Applications` is the release's, by its code
+  directory hash. Not yet seen: the kept sign-in after the signer changed,
+  and start with the computer.
 
 ## Connect a GIS
 
@@ -1466,15 +1587,16 @@ process the state in words and the bridge (the same two hold it).
   22:38, the agent listening 1.9 seconds after the start, 0.1.1's layers
   dropped and a subproject's made —, and on the Mac: "works fine on Linux
   and Mac". Still to do: the agent up by the owner's hand on Windows since.
-- **Signing and notarization**: macOS signing is built into the workflow
-  (Installers), waiting for the owner's Apple account and secrets. Windows
-  stays unsigned for now (the owner, 15 December 2026). Not seen yet: a
-  signed build, and by the owner's hand on the Mac what a signature changes
-  — Gatekeeper's way, the kept sign-in after the signer changed, and the
-  start with the computer on macOS. Gatekeeper's the owner met on 7 December
-  2026, on the unsigned dmg: no visual way found on the Mac, the quarantine
-  lifted by a command; SmartScreen's waits for the first install on
-  Windows.
+- **Signing and notarization**: the installer for macOS is signed,
+  notarized and stapled from `companion-v0.1.12` on (Installers), seen as
+  the workflow's checks see it — on GitHub, and by hand on the Mac. Seen
+  by the owner's hand on the Mac in the night of 20 December 2026: the
+  release's image downloaded, installed, and it "works fine". Not seen
+  yet: the kept sign-in after the signer changed, and the start with the
+  computer on macOS. Gatekeeper's the owner met on 7
+  December 2026, on the unsigned dmg: no visual way found on the Mac, the
+  quarantine lifted by a command; SmartScreen's waits for the first install
+  on Windows. Windows stays unsigned for now (the owner, 15 December 2026).
 - **A newer companion**: with `companion-v0.1.0` published, the main
   process's own check — its module, run by a script here — was run against
   the repository's real releases: it finds nothing newer for 0.1.0, and for

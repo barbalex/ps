@@ -1,11 +1,11 @@
 <h1>Politica di firma del codice</h1>
-<p><em>Ultimo aggiornamento: 15 dicembre 2026</em></p>
+<p><em>Ultimo aggiornamento: 21 dicembre 2026</em></p>
 <hr>
 <p>Questa pagina descrive la firma del <strong>PS GIS companion</strong>. Le note sulla <a href="https://github.com/barbalex/ps/releases" target="_blank">pagina delle release</a> indicano se ogni versione è firmata.</p>
 <h2>Chi firma cosa</h2>
 <ul>
 <li><strong>Windows:</strong> il programma di installazione non è attualmente firmato.</li>
-<li><strong>macOS:</strong> quando le credenziali sono configurate, il workflow firma l&#39;app con il certificato Developer ID di Alexander Gabriel e la sottopone ad Apple per la notarizzazione. Altrimenti non è firmata.</li>
+<li><strong>macOS:</strong> dalla versione 0.1.12 (20 dicembre 2026) il workflow firma il programma di installazione e l&#39;app che contiene con il certificato Developer ID di Alexander Gabriel e li sottopone ad Apple per la notarizzazione. Le versioni precedenti non sono firmate.</li>
 <li><strong>Linux:</strong> i pacchetti non sono firmati.</li>
 </ul>
 <h2>Come nasce una firma</h2>
@@ -18,5 +18,5 @@
 <h2>Cosa significa la firma per te</h2>
 <ul>
 <li><strong>Windows:</strong> SmartScreen può avvisare che il programma di installazione non è firmato. Sotto <strong>Ulteriori informazioni</strong> puoi scegliere <strong>Esegui comunque</strong>.</li>
-<li><strong>macOS:</strong> Gatekeeper può bloccare un&#39;app non firmata; vedi le <a href="/docs/desktop-gis" target="_blank">istruzioni di installazione</a>.</li>
+<li><strong>macOS:</strong> un programma di installazione firmato e notarizzato si apre senza avvisi di Gatekeeper. Una versione precedente alla 0.1.12 non è firmata e Gatekeeper può bloccarla; vedi le <a href="/docs/desktop-gis" target="_blank">istruzioni di installazione</a>.</li>
 </ul>

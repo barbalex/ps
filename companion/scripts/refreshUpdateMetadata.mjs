@@ -4,12 +4,14 @@ import { basename } from 'node:path'
 import process from 'node:process'
 
 /**
- * The update metadata of a Windows installer, written anew for the file as it
- * is signed.
+ * The update metadata of an installer, written anew for the file as it is
+ * after the build changed it.
  *
- * The packaging tool writes `latest.yml` of the installer it made, for
- * electron-updater: the file's size and its digest. If an installer is signed
- * after the build, the signature changes the file:
+ * The packaging tool writes `latest.yml` — on macOS `latest-mac.yml` — of
+ * the installer it made, for electron-updater: the file's size and its
+ * digest. It measures the file before the build's last changes: a signature
+ * given after the build, as a Windows installer's, or the notarization's
+ * ticket stapled to a dmg (build/notarization.mjs), changes the file:
  *
  *   node scripts/refreshUpdateMetadata.mjs <latest.yml> <installer>
  *

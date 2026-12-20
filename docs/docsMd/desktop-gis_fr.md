@@ -1,6 +1,6 @@
 # Modifier les géométries avec ton propre SIG
 
-_Dernière mise à jour : 15 décembre 2026_
+_Dernière mise à jour : 21 décembre 2026_
 
 ---
 
@@ -26,7 +26,7 @@ Le compagnon te signale toute nouvelle version en bas de sa fenêtre, avec un li
 ## Installer
 
 - **Windows :** Lance l'installateur. Il installe le compagnon pour ton compte d'utilisateur, sans droits d'administrateur. Tant que le compagnon n'est pas signé, Windows avertit (SmartScreen) : sous **Informations complémentaires**, tu peux l'exécuter quand même.
-- **macOS :** Ouvre l'image disque et fais glisser « PS GIS companion » dans le dossier « Applications ». Tant que le compagnon n'est pas signé, macOS refuse la première ouverture : dans les Réglages Système, sous **Confidentialité et sécurité**, tu peux choisir **Ouvrir quand même**. macOS peut demander le mot de passe de ton trousseau quand le compagnon y dépose ta connexion.
+- **macOS :** Ouvre l'image disque et fais glisser « PS GIS companion » dans le dossier « Applications ». Depuis la version 0.1.12, l'installateur est signé et notarisé par Apple, et macOS ouvre le compagnon sans avertissement. Les versions antérieures ne sont pas signées : pour elles, macOS refuse la première ouverture ; dans les Réglages Système, sous **Confidentialité et sécurité**, tu peux choisir **Ouvrir quand même**. macOS peut demander le mot de passe de ton trousseau quand le compagnon y dépose ta connexion.
 - **Linux :** Installe le deb (Debian, Ubuntu) ou le rpm (Fedora, openSUSE). Les deux demandent une fois le mot de passe de l'administrateur, parce que leur script d'installation met en place le bac à sable de Chromium. Ensuite, tu lances « PS GIS companion » depuis le menu des applications.
 
 ## Se connecter

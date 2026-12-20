@@ -71,6 +71,15 @@ linux:
 deb:
   packageCategory: science/geography
 
+# electron-builder notarizes and never staples, and signs an image only when
+# told to. Two hooks of ours finish it (build/notarization.mjs): afterPack
+# staples the ticket to the app, after the notarization and before the
+# installers are made of it; afterAllArtifactBuild has the signed image
+# notarized and staples its ticket too — Gatekeeper refuses to open an image
+# that is not both
+afterPack: ./build/notarization.mjs
+afterAllArtifactBuild: ./build/notarization.mjs
+
 mac:
   category: public.app-category.utilities
   target:
@@ -84,6 +93,12 @@ mac:
   hardenedRuntime: true
   gatekeeperAssess: false
   notarize: true
+
+# the image is signed with the app's identity, by electron-builder itself
+# while it holds it — with a secure timestamp, which notarizing takes. So it
+# is signed only where the app was
+dmg:
+  sign: true
 
 win:
   target:

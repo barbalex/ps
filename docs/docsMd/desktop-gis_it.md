@@ -1,6 +1,6 @@
 # Modificare le geometrie con il proprio GIS
 
-_Ultimo aggiornamento: 15 dicembre 2026_
+_Ultimo aggiornamento: 21 dicembre 2026_
 
 ---
 
@@ -26,7 +26,7 @@ Quando è disponibile una nuova versione, il compagno ti avvisa in fondo alla fi
 ## Installare
 
 - **Windows:** Avvia il programma di installazione. Installa il compagno per il tuo account utente, senza diritti di amministratore. Finché il compagno non è firmato, Windows avverte (SmartScreen): sotto **Altre informazioni** puoi eseguirlo comunque.
-- **macOS:** Apri l'immagine del disco e trascina «PS GIS companion» nella cartella Applicazioni. Finché il compagno non è firmato, macOS rifiuta la prima apertura: nelle Impostazioni, sotto **Privacy e sicurezza**, puoi scegliere **Apri comunque**. macOS può chiedere la password del tuo portachiavi quando il compagno vi deposita il tuo accesso.
+- **macOS:** Apri l'immagine del disco e trascina «PS GIS companion» nella cartella Applicazioni. Dalla versione 0.1.12 il programma di installazione è firmato e notarizzato da Apple, e macOS apre il compagno senza avvisi. Le versioni precedenti non sono firmate: per quelle, macOS rifiuta la prima apertura; nelle Impostazioni, sotto **Privacy e sicurezza**, puoi scegliere **Apri comunque**. macOS può chiedere la password del tuo portachiavi quando il compagno vi deposita il tuo accesso.
 - **Linux:** Installa il deb (Debian, Ubuntu) o l'rpm (Fedora, openSUSE). Chiedono entrambi una volta la password dell'amministratore, perché il loro script di installazione prepara la sandbox di Chromium. Poi avvii «PS GIS companion» dal menu delle applicazioni.
 
 ## Accedere

@@ -1,6 +1,6 @@
 # Politica di firma del codice
 
-_Ultimo aggiornamento: 15 dicembre 2026_
+_Ultimo aggiornamento: 21 dicembre 2026_
 
 ---
 
@@ -9,7 +9,7 @@ Questa pagina descrive la firma del **PS GIS companion**. Le note sulla [pagina 
 ## Chi firma cosa
 
 - **Windows:** il programma di installazione non è attualmente firmato.
-- **macOS:** quando le credenziali sono configurate, il workflow firma l'app con il certificato Developer ID di Alexander Gabriel e la sottopone ad Apple per la notarizzazione. Altrimenti non è firmata.
+- **macOS:** dalla versione 0.1.12 (20 dicembre 2026) il workflow firma il programma di installazione e l'app che contiene con il certificato Developer ID di Alexander Gabriel e li sottopone ad Apple per la notarizzazione. Le versioni precedenti non sono firmate.
 - **Linux:** i pacchetti non sono firmati.
 
 ## Come nasce una firma
@@ -24,4 +24,4 @@ Il compagno sincronizza i tuoi dati con promote-species.app dopo che hai effettu
 ## Cosa significa la firma per te
 
 - **Windows:** SmartScreen può avvisare che il programma di installazione non è firmato. Sotto **Ulteriori informazioni** puoi scegliere **Esegui comunque**.
-- **macOS:** Gatekeeper può bloccare un'app non firmata; vedi le [istruzioni di installazione](/docs/desktop-gis).
+- **macOS:** un programma di installazione firmato e notarizzato si apre senza avvisi di Gatekeeper. Una versione precedente alla 0.1.12 non è firmata e Gatekeeper può bloccarla; vedi le [istruzioni di installazione](/docs/desktop-gis).

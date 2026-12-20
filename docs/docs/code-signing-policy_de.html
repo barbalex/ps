@@ -1,11 +1,11 @@
 <h1>Code-Signatur-Richtlinie</h1>
-<p><em>Zuletzt aktualisiert am 15.12.2026</em></p>
+<p><em>Zuletzt aktualisiert am 21.12.2026</em></p>
 <hr>
 <p>Diese Seite beschreibt die Signatur des <strong>PS GIS companion</strong>. Ob ein Release signiert ist, steht in seinen Notizen auf der <a href="https://github.com/barbalex/ps/releases" target="_blank">Seite der Veröffentlichungen</a>.</p>
 <h2>Wer was signiert</h2>
 <ul>
 <li><strong>Windows:</strong> Der Windows-Installer ist derzeit unsigniert.</li>
-<li><strong>macOS:</strong> Sind die Zugangsdaten eingerichtet, signiert der Workflow die App mit dem Developer-ID-Zertifikat von Alexander Gabriel und lässt sie von Apple notarisieren. Andernfalls ist sie unsigniert.</li>
+<li><strong>macOS:</strong> Seit der Version 0.1.12 (20.12.2026) signiert der Workflow das Installationsprogramm und die App darin mit dem Developer-ID-Zertifikat von Alexander Gabriel und lässt beide von Apple notarisieren. Frühere Versionen sind nicht signiert.</li>
 <li><strong>Linux:</strong> Die Pakete werden nicht signiert.</li>
 </ul>
 <h2>Wie eine Signatur zustande kommt</h2>
@@ -18,5 +18,5 @@
 <h2>Was die Signatur für dich bedeutet</h2>
 <ul>
 <li><strong>Windows:</strong> SmartScreen kann vor dem unsignierten Installer warnen. Unter <strong>Weitere Informationen</strong> kannst du <strong>Trotzdem ausführen</strong> wählen.</li>
-<li><strong>macOS:</strong> Gatekeeper kann eine unsignierte App blockieren; siehe die <a href="/docs/desktop-gis" target="_blank">Installationsanleitung</a>.</li>
+<li><strong>macOS:</strong> Ein signiertes und notarisiertes Installationsprogramm öffnet Gatekeeper ohne Warnung. Eine Version von vor 0.1.12 ist nicht signiert, sie kann Gatekeeper blockieren; siehe die <a href="/docs/desktop-gis" target="_blank">Installationsanleitung</a>.</li>
 </ul>

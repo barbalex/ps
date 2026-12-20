@@ -18,7 +18,12 @@
 #   electron-builder takes the identity from CSC_LINK and CSC_KEY_PASSWORD,
 #   and the notarization from an App Store Connect key: APPLE_API_KEY,
 #   APPLE_API_KEY_ID and APPLE_API_ISSUER (companion/build/electron-builder.yml).
-#   Where the identity is, a release is signed — or not made.
+#   It finds the identity by itself, in the keychain it makes of CSC_LINK —
+#   nothing turns that off —. The app and the image are both signed,
+#   notarized and stapled: electron-builder staples nothing, and signs an
+#   image only when told to — two hooks of ours make good on both
+#   (companion/build/notarization.mjs). Where the identity is, a release is
+#   signed — or not made.
 # - Windows: unsigned until a signing solution has been chosen.
 #
 # Where the macOS secrets are not, its build is unsigned. A release's notes
@@ -47,8 +52,8 @@ jobs:
       run:
         working-directory: companion
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -57,7 +62,7 @@ jobs:
       - run: sudo apt-get install -y --no-install-recommends rpm
       - run: npm ci
       - run: npm run dist -- --linux deb rpm
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: installers-linux
           path: |
@@ -75,9 +80,6 @@ jobs:
       run:
         working-directory: companion
     env:
-      # no identity is looked for in a keychain: the first signed build takes
-      # it from CSC_LINK
-      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       # the secrets under names of their own. A secret that does not exist is
       # empty here — and electron-builder takes an empty CSC_LINK for a set
       # one —, so a step below hands them on under their names, where they are
@@ -87,8 +89,8 @@ jobs:
       APPLE_API_KEY_ID_SECRET: ${{ secrets.APPLE_API_KEY_ID }}
       APPLE_API_ISSUER_SECRET: ${{ secrets.APPLE_API_ISSUER }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -102,7 +104,10 @@ jobs:
       # notarization — APPLE_API_KEY, APPLE_API_KEY_ID and APPLE_API_ISSUER.
       # APPLE_API_KEY is a file: electron-builder hands it to notarytool's
       # --key, which takes one. APPLE_API_KEY_SECRET is the key, a .p8 as
-      # base64
+      # base64. The identity itself is not named: electron-builder looks for
+      # it in the keychain it made of CSC_LINK, which the job leaves it to —
+      # CSC_IDENTITY_AUTO_DISCOVERY false had the first build with the secrets
+      # sign nothing, and say so as a warning only (20 December 2026)
       - name: The signing's secrets, for electron-builder
         if: env.CSC_LINK_SECRET != ''
         run: |
@@ -116,10 +121,14 @@ jobs:
           printf '%s' "$APPLE_API_KEY_SECRET" | base64 --decode > "$RUNNER_TEMP/AuthKey.p8"
       - run: npm ci
       - run: npm run dist -- --mac dmg --arm64 $FLAGS
+      # the app and the image, read back. electron-builder measured the image
+      # before the hook stapled the ticket to it: latest-mac.yml is written
+      # anew, for the file as it is now
       - name: Signed, and notarized
         if: env.CSC_LINK_SECRET != ''
         run: |
           app="release/dist/mac-arm64/PS GIS companion.app"
+          dmg="release/dist/ps-gis-companion-mac-arm64.dmg"
           codesign --verify --deep --strict --verbose=2 "$app"
           codesign -dv --verbose=4 "$app" 2> "$RUNNER_TEMP/signature.txt"
           # Gatekeeper's verdict of the app alone
@@ -127,29 +136,54 @@ jobs:
           cat "$RUNNER_TEMP/verdict.txt"
           grep -q 'source=Notarized Developer ID' "$RUNNER_TEMP/verdict.txt"
           xcrun stapler validate "$app"
+          # the image — and Gatekeeper's verdict of the one who opens it
+          codesign --verify --verbose=2 "$dmg"
+          spctl --assess --type open --context context:primary-signature --verbose=4 "$dmg" 2> "$RUNNER_TEMP/image-verdict.txt"
+          cat "$RUNNER_TEMP/image-verdict.txt"
+          grep -q 'source=Notarized Developer ID' "$RUNNER_TEMP/image-verdict.txt"
+          xcrun stapler validate "$dmg"
+          node scripts/refreshUpdateMetadata.mjs release/dist/latest-mac.yml "$dmg"
           {
             grep '^Authority=Developer ID Application:' "$RUNNER_TEMP/signature.txt"
             grep '^TeamIdentifier=' "$RUNNER_TEMP/signature.txt"
             cat "$RUNNER_TEMP/verdict.txt"
+            cat "$RUNNER_TEMP/image-verdict.txt"
           } > release/dist/signed-macos.txt
       # an Electron without its entitlements dies at once under the hardened
-      # runtime: the shell must live, and its agent must have written its port.
-      # It speaks to addresses that reach nothing, on a directory of the run's
+      # runtime: the shell must live. Its agent is not asked for more than that
+      # it runs: on a directory of the run's, with nobody signed in, it asks the
+      # shell for a session, is refused and ends without a word — and writes
+      # its port only once it is signed in. So it is started once by hand, as
+      # the script, against addresses that reach nothing: it has to run as far
+      # as the sign-in, and to say why that failed. Both speak to addresses
+      # that reach nothing, on directories of the run's
       - name: Starts under the hardened runtime
         if: env.CSC_LINK_SECRET != ''
         run: |
-          data="$RUNNER_TEMP/data"
-          PS_DATA_DIR="$data" PS_AUTH_URL=http://127.0.0.1:9 PS_ELECTRIC_URL=http://127.0.0.1:9/v1/shape PS_POSTGREST_URL=http://127.0.0.1:9 PS_APP_ORIGIN=http://127.0.0.1:9 \
-            "release/dist/mac-arm64/PS GIS companion.app/Contents/MacOS/PS GIS companion" > "$RUNNER_TEMP/shell.log" 2>&1 &
+          app="release/dist/mac-arm64/PS GIS companion.app"
+          PS_DATA_DIR="$RUNNER_TEMP/data" PS_AUTH_URL=http://127.0.0.1:9 PS_ELECTRIC_URL=http://127.0.0.1:9/v1/shape PS_POSTGREST_URL=http://127.0.0.1:9 PS_APP_ORIGIN=http://127.0.0.1:9 \
+            "$app/Contents/MacOS/PS GIS companion" > "$RUNNER_TEMP/shell.log" 2>&1 &
           shell=$!
           for second in {1..20}; do sleep 1; done
           if ! kill -0 "$shell" 2>/dev/null; then
             echo "the shell ended at once:"; cat "$RUNNER_TEMP/shell.log"; exit 1
           fi
-          if [ ! -f "$data/port" ]; then
-            echo "the agent wrote no port:"; cat "$RUNNER_TEMP/shell.log"; exit 1
-          fi
           kill "$shell"
+          PS_EMAIL=nobody@example.org PS_PASSWORD=not-a-password PS_AUTH_URL=http://127.0.0.1:9 PS_ELECTRIC_URL=http://127.0.0.1:9/v1/shape PS_POSTGREST_URL=http://127.0.0.1:9 PS_APP_ORIGIN=http://127.0.0.1:9 \
+            ELECTRON_RUN_AS_NODE=1 "$app/Contents/MacOS/PS GIS companion" "$app/Contents/Resources/app/src/agent/main.ts" \
+            --data-dir "$RUNNER_TEMP/agent-data" --port 55499 > "$RUNNER_TEMP/agent.out" 2> "$RUNNER_TEMP/agent.err" &
+          agent=$!
+          for second in {1..30}; do kill -0 "$agent" 2>/dev/null || break; sleep 1; done
+          if kill -0 "$agent" 2>/dev/null; then
+            kill "$agent"; echo "the agent did not end within thirty seconds:"; cat "$RUNNER_TEMP/agent.out" "$RUNNER_TEMP/agent.err"; exit 1
+          fi
+          wait "$agent" && agent_status=0 || agent_status=$?
+          cat "$RUNNER_TEMP/agent.out" "$RUNNER_TEMP/agent.err"
+          # ended by itself, with status 1 and what the unreachable addresses
+          # made of its sign-in — not killed by the runtime, which leaves no word
+          if [ "$agent_status" != 1 ] || ! grep -qx 'fetch failed' "$RUNNER_TEMP/agent.err"; then
+            echo "the agent ended with status $agent_status, before it reached its sign-in"; exit 1
+          fi
       - name: Not signed
         if: env.CSC_LINK_SECRET == ''
         run: |
@@ -157,7 +191,7 @@ jobs:
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then
             echo "::warning::a release, and no identity to sign with: the macOS installer is not signed and not notarized. The secrets CSC_LINK, CSC_KEY_PASSWORD, APPLE_API_KEY, APPLE_API_KEY_ID and APPLE_API_ISSUER belong in the repository's settings (companion/README.md, \"Installers\")."
           fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: installers-macos
           path: |
@@ -174,8 +208,8 @@ jobs:
       run:
         working-directory: companion
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -189,7 +223,7 @@ jobs:
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then
             echo "::warning::the Windows installer is not signed (companion/README.md, \"Installers\")."
           fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: installers-windows
           path: |
@@ -209,11 +243,11 @@ jobs:
       contents: write
 
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: installers-*
           merge-multiple: true
