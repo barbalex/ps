@@ -565,6 +565,15 @@ page: the four installers, `SHA256SUMS` and the update metadata. From
 before were pre-releases for the pilot, which do not count as latest: the
 pilot's guides link to the release's page.
 
+**The workflow's actions run on Node 24** (21 December 2026): the four it
+uses — `actions/checkout`, `setup-node`, `upload-artifact` and
+`download-artifact` — are at v7, v7, v7 and v8, as they are in `ci.yml` and
+`deploy-backend.yml`. Until then they were at v4, built for Node 20, which
+GitHub's runners force onto Node 24: every job carried a warning for each.
+`test/packaging.test.ts` refuses a Node 20 major of the four in any workflow
+of the directory. Not yet run with them: this workflow — a manual run
+shows `upload-artifact`, the next tag `download-artifact`.
+
 **The page and the tile went in with the first regular release** (proposal,
 §14). `companion-v0.1.5`, of 8 December 2026, is regular by the owner's
 word, so it counts as "latest": the docs page `desktop-gis` — in the four
@@ -961,10 +970,23 @@ must be present`. electron-builder had looked for no identity —
 - **Run 19 on GitHub** (the same night, by hand from `main`) built all
   three green with the image signed: the macOS build in 5 min 1 s, the app
   and the image read back — _Notarized Developer ID_ from the assessor,
-  both staples valid —, and `latest-mac.yml` written anew. Not yet tested:
-  a download in a browser, the kept sign-in, and start with the computer.
-  Windows remains unsigned; SmartScreen may show a warning for its
-  installer.
+  both staples valid —, and `latest-mac.yml` written anew. Windows remains
+  unsigned; SmartScreen may show a warning for its installer.
+- **The release's run, 20 on GitHub** (from the tag, pushed at 23:48 on 20
+  December 2026) built all three green — the macOS job in 6 min 23 s, the
+  Linux one in 2 min 49 s, the Windows one in 1 min 46 s — and published the
+  release at 23:55: the four installers, `SHA256SUMS`, the update metadata
+  and what the builds wrote of their signatures. Its notes say that the
+  installer for macOS is notarized by Apple, signed as
+  `Developer ID Application: Alexander Gabriel (B7NWU4227V)`, and that the
+  one for Windows is not signed. The image, downloaded anew from the release's
+  page: its checksum as `SHA256SUMS` says, `latest-mac.yml` saying it as it
+  is, and with the download flag on it accepted by the assessor as
+  _Notarized Developer ID_ — its staple and the app inside's valid. By the
+  owner's hand that night, on the Mac: downloaded, installed — "works
+  fine" —, and the app in `/Applications` is the release's, by its code
+  directory hash. Not yet seen: the kept sign-in after the signer changed,
+  and start with the computer.
 
 ## Connect a GIS
 
@@ -1567,10 +1589,11 @@ process the state in words and the bridge (the same two hold it).
   and Mac". Still to do: the agent up by the owner's hand on Windows since.
 - **Signing and notarization**: the installer for macOS is signed,
   notarized and stapled from `companion-v0.1.12` on (Installers), seen as
-  the workflow's checks see it — on GitHub, and by hand on the Mac. Not
-  seen yet, by the owner's hand on the Mac: what a signature changes —
-  Gatekeeper's way, the kept sign-in after the signer changed, and the
-  start with the computer on macOS. Gatekeeper's the owner met on 7
+  the workflow's checks see it — on GitHub, and by hand on the Mac. Seen
+  by the owner's hand on the Mac in the night of 20 December 2026: the
+  release's image downloaded, installed, and it "works fine". Not seen
+  yet: the kept sign-in after the signer changed, and the start with the
+  computer on macOS. Gatekeeper's the owner met on 7
   December 2026, on the unsigned dmg: no visual way found on the Mac, the
   quarantine lifted by a command; SmartScreen's waits for the first install
   on Windows. Windows stays unsigned for now (the owner, 15 December 2026).
