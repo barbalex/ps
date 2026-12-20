@@ -6,7 +6,12 @@ import {
   asSuperuser,
   getPolicyFixture,
 } from './helpers/rolePoliciesFixture.ts'
-import { projectViewLayers } from '../src/modules/projectMapTemplate.ts'
+import type { Validator } from '../src/modules/validator.ts'
+import {
+  mapView,
+  projectViewLayers,
+  templateState,
+} from '../src/modules/projectMapTemplate.ts'
 
 it('captures only the rendered project stack in draw order, including inactive background tiles', () => {
   const rows = [
@@ -28,6 +33,116 @@ it('captures only the rendered project stack in draw order, including inactive b
     'base',
   ])
   expect(projectViewLayers([], true, rows, background)).toEqual([])
+})
+
+const id = 'a1b2c3d4-e5f6-4789-9abc-def012345678'
+const view = {
+  layers: [id],
+  filter: [{ subproject_id: id }],
+  area: 'inside',
+  bounds: [45, 5, 48, 9],
+}
+
+/** the view without one of its keys, as a browser that kept an older form */
+const without = (key: string) => {
+  const { [key]: _omitted, ...rest } = view
+  return rest
+}
+
+/** read as the same object, or refused with these words */
+const reads = <T>(
+  validator: Validator<T>,
+  kept: unknown[],
+  refused: [unknown, string][],
+) => {
+  for (const value of kept) {
+    expect(validator.allows(value), JSON.stringify(value)).toBe(true)
+    expect(validator.assert(value)).toBe(value)
+  }
+  for (const [value, words] of refused) {
+    expect(validator.allows(value), JSON.stringify(value)).toBe(false)
+    expect(() => validator.assert(value)).toThrow(words)
+  }
+}
+
+// what the arktype schemas read: every key as defined and required, other
+// keys left alone, an array a record, Infinity a number and NaN not one
+it('reads a map view as the schema did: four keys as defined, and whatever else came along', () => {
+  reads(
+    mapView,
+    [
+      view,
+      { ...view, layers: [], filter: [] },
+      { ...view, layers: [id.toUpperCase()] },
+      { ...view, filter: [[1, 2]] },
+      { ...view, bounds: [45, Infinity, 48, 9] },
+      { ...view, kept: true },
+      Object.assign(Object.create(null), view),
+    ],
+    [
+      [null, 'must be an object (was null)'],
+      [without('layers'), 'layers must be an array (was missing)'],
+      [{ ...view, layers: null }, 'layers must be an array (was null)'],
+      [
+        { ...view, layers: ['no id'] },
+        'layers[0] must be a layer id (was "no id")',
+      ],
+      [{ ...view, layers: [1] }, 'layers[0] must be a layer id (was 1)'],
+      [{ ...view, filter: {} }, 'filter must be an array (was an object)'],
+      [{ ...view, filter: [null] }, 'filter[0] must be an object (was null)'],
+      [
+        { ...view, area: 'elsewhere' },
+        'area must be "all", "inside" or "outside" (was "elsewhere")',
+      ],
+      [
+        { ...view, area: 1 },
+        'area must be "all", "inside" or "outside" (was 1)',
+      ],
+      [
+        { ...view, bounds: [45, 5, 48] },
+        'bounds must be exactly length 4 (was 3)',
+      ],
+      [
+        { ...view, bounds: [45, '5', 48, 9] },
+        'bounds[1] must be a number (was "5")',
+      ],
+      [
+        { ...view, bounds: [45, NaN, 48, 9] },
+        'bounds[1] must be a number (was NaN)',
+      ],
+    ],
+  )
+})
+
+it('reads a template state as the schema did: two views or null, and a membership or null', () => {
+  const none = { current: null, initial: null, membership: null }
+  reads(
+    templateState,
+    [
+      none,
+      { current: view, initial: view, membership: id },
+      { ...none, kept: true },
+    ],
+    [
+      [null, 'must be an object (was null)'],
+      [
+        { current: null, initial: null },
+        'membership must be a string or null (was missing)',
+      ],
+      [
+        { ...none, membership: 1 },
+        'membership must be a string or null (was 1)',
+      ],
+      [
+        { ...none, current: undefined },
+        'current must be an object or null (was undefined)',
+      ],
+      [
+        { ...none, current: { ...view, area: 'elsewhere' } },
+        'current.area must be "all", "inside" or "outside" (was "elsewhere")',
+      ],
+    ],
+  )
 })
 
 it('snapshots an invitation, not its first login, and leaves existing members alone', async () => {
