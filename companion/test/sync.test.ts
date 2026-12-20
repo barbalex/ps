@@ -1,8 +1,9 @@
+import { FetchError } from '@electric-sql/client'
 import type { PGlite } from '@electric-sql/pglite'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { openDatabase, setupSchema } from '../src/agent/database.ts'
-import { startSync } from '../src/agent/sync.ts'
+import { isExpiredHandle, startSync } from '../src/agent/sync.ts'
 import {
   keyOf,
   startShapeService,
@@ -159,6 +160,38 @@ describe('a shape the server refuses', () => {
     sync.unsubscribe()
   })
 
+  // The library's words are the request's address, and the user's id is in
+  // it — digits as any other. One holding "409" is no expired handle: taken
+  // for one, the refusal was neither told nor counted
+  it('is told the same where the address holds the digits of an expired handle', async () => {
+    const service = await startShapeService()
+    services.push(service)
+    service.addTable('projects', {})
+    service.refuse('projects')
+    const db = await open()
+    databases.push(db)
+    const told: { message: string; error: unknown }[] = []
+    const refusals: unknown[] = []
+
+    const sync = await startSync(db, {
+      url: service.url,
+      userId: '10000000-0000-7000-8000-00000000c409',
+      token: async () => 'the-token',
+      tables: ['projects'],
+      onError: (message, error) => told.push({ message, error }),
+      onRefused: (refusal) => refusals.push(refusal),
+    })
+
+    expect(await until(() => sync.refused !== null)).toBe(true)
+    expect(refusals).toEqual([{ table: 'projects' }])
+    // the id is in the address the error names, digits and all
+    expect(told).toHaveLength(1)
+    expect(told[0]!.message).toMatch(/^HTTP Error 403 at .*c409/)
+    expect(sync.errors).toBe(1)
+    expect(sync.errorsByKind.refused.count).toBe(1)
+    sync.unsubscribe()
+  })
+
   it('is no refusal when the error is another', async () => {
     const db = await open()
     databases.push(db)
@@ -177,6 +210,78 @@ describe('a shape the server refuses', () => {
     expect(sync.refused).toBeNull()
     expect(refusals).toEqual([])
     sync.unsubscribe()
+  })
+})
+
+// An error of a stream that is no refusal is told once and counted by its
+// kind, and the stream tries again — by the library's words too, which name
+// the request's address
+describe('an error of a stream that is no refusal', () => {
+  it('is told and counted where the address holds the digits of an expired handle', async () => {
+    // no table added: the service knows none, and answers 404
+    const service = await startShapeService()
+    services.push(service)
+    const db = await open()
+    databases.push(db)
+    const told: { message: string; error: unknown }[] = []
+
+    const sync = await startSync(db, {
+      url: service.url,
+      userId: '10000000-0000-7000-8000-00000000c409',
+      token: async () => 'the-token',
+      tables: ['projects'],
+      onError: (message, error) => told.push({ message, error }),
+    })
+
+    expect(await until(() => sync.errors > 0)).toBe(true)
+    expect(sync.refused).toBeNull()
+    expect(told.at(-1)!.message).toMatch(/^HTTP Error 404 at .*c409/)
+    expect((told.at(-1)!.error as { status?: unknown }).status).toBe(404)
+    expect(sync.errorsByKind.refused).toEqual(quiet)
+    expect(sync.errorsByKind.other.count).toBe(sync.errors)
+    expect(sync.lastError).toBe(told.at(-1)!.message)
+    sync.unsubscribe()
+  })
+})
+
+// An expired handle is the library's 409 by the status its error carries —
+// never "409" among the words, which name the request's address
+describe('an expired shape handle', () => {
+  // a port and a user's id, each holding the digits
+  const at =
+    'http://127.0.0.1:40921/v1/shape?table=projects&params%5B1%5D=10000000-0000-7000-8000-00000000c409'
+
+  it('is the library’s 409, by its status', () => {
+    expect(
+      isExpiredHandle(new FetchError(409, undefined, undefined, {}, at)),
+    ).toBe(true)
+    expect(isExpiredHandle({ status: 409 })).toBe(true)
+  })
+
+  it('is not digits in the words of another error', () => {
+    // a refusal
+    expect(
+      isExpiredHandle(
+        new FetchError(403, '{"error":"FORBIDDEN"}', undefined, {}, at),
+      ),
+    ).toBe(false)
+    // the one 409 the library hands on: a snapshot stuck in a loop of them
+    expect(
+      isExpiredHandle(
+        new FetchError(
+          502,
+          undefined,
+          undefined,
+          {},
+          at,
+          'Snapshot request stuck in 409 retry loop after 5 attempts.',
+        ),
+      ),
+    ).toBe(false)
+    // words alone, with no status behind them
+    expect(isExpiredHandle(new Error(`HTTP Error 409 at ${at}`))).toBe(false)
+    expect(isExpiredHandle('409')).toBe(false)
+    expect(isExpiredHandle(null)).toBe(false)
   })
 })
 
