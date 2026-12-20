@@ -8,8 +8,8 @@ import { newestOf } from '../src/main/update.ts'
 
 /**
  * What the installers are decided to be — build/electron-builder.yml,
- * package.json, .github/workflows/companion-installers.yml and the
- * repository's .gitattributes — held on the text, as
+ * package.json, .github/workflows/companion-installers.yml, the actions every
+ * workflow runs and the repository's .gitattributes — held on the text, as
  * tests/companionParity.test.ts holds the shell's boundaries: these fail by
  * name where a decision is undone, or where the three drift apart.
  */
@@ -389,5 +389,25 @@ describe('the release (.github/workflows/companion-installers.yml)', () => {
     expect(workflow).toContain('the installer for Windows is not signed')
     // where a release is not signed, the run says so
     expect(workflow).toContain('::warning::a release')
+  })
+})
+
+describe('the workflows (.github/workflows)', () => {
+  it('run their actions on Node 24 — a Node 20 one is forced onto it, with a warning on every job', () => {
+    // until 20 December 2026 the four were at their Node 20 majors, v4, and
+    // every run carried a warning for each
+    const node20 = [
+      /actions\/checkout@v[0-4]\b/,
+      /actions\/setup-node@v[0-4]\b/,
+      /actions\/upload-artifact@v[0-4]\b/,
+      /actions\/download-artifact@v[0-4]\b/,
+    ]
+    const workflows = join(root, '.github', 'workflows')
+    for (const file of readdirSync(workflows)) {
+      const text = readFileSync(join(workflows, file), 'utf8')
+      for (const pattern of node20) {
+        expect(text, `${file}: ${pattern.source}`).not.toMatch(pattern)
+      }
+    }
   })
 })
