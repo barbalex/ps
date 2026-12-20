@@ -1,10 +1,11 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { startSyncing } from '../src/modules/startSyncing.ts'
 import type { SyncHooks } from '../src/modules/syncMoveOuts.ts'
+import { FetchError } from '@electric-sql/client'
 import { PGlite } from '@electric-sql/pglite'
 
 const { subscribe, set, hooks } = vi.hoisted(() => ({
-  subscribe: vi.fn(async (_options: { onInitialSync: () => void } & SyncHooks) => ({
+  subscribe: vi.fn(async (_options: { onInitialSync: () => void; onError?: (error: unknown) => void } & SyncHooks) => ({
     isUpToDate: true, streams: {}, unsubscribe: vi.fn(),
   })),
   set: vi.fn(),
@@ -30,7 +31,14 @@ vi.mock('../src/store.ts', () => ({
   onlineAtom: 'online', addNotificationAtom: 'notify',
 }))
 vi.mock('../src/modules/constants.ts', () => ({ constants: { getElectricUri: () => '/sync' } }))
-vi.mock('../src/modules/fetchPostgrestToken.ts', () => ({ requirePostgrestToken: async () => 'test' }))
+// only the token is not fetched here: the classifier of its error is the real
+// one, as a stream's error meets it. Its module takes one address from the auth
+// client, which needs a window
+vi.mock('../src/modules/authClient.ts', () => ({ getAuthBaseUrl: () => '/auth' }))
+vi.mock('../src/modules/fetchPostgrestToken.ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../src/modules/fetchPostgrestToken.ts')>()),
+  requirePostgrestToken: async () => 'test',
+}))
 vi.mock('../src/modules/syncErrorRecovery.ts', () => ({ armSyncErrorRecovery: vi.fn(), syncRecovered: vi.fn() }))
 vi.mock('../src/modules/shapeDefinitions.mjs', () => ({
   shapeDefinitions: { checks: { primaryKey: ['check_id'] }, check_taxa: { primaryKey: ['check_taxon_id'] } },
@@ -118,4 +126,35 @@ it('reports the initial sync as applied only once the last stage committed', asy
   subscribe.mock.calls[1][0].onInitialSync() // check_taxa: the last one
   expect(applied()).toEqual([false, true])
   sync!.unsubscribe()
+})
+
+// An error of a stream, as the library hands it on: "HTTP Error <status> at
+// <address>", and the address holds the user's id — digits as any other. An
+// expired handle is the 409 by the status and is left to the library, which
+// reads the snapshot anew; every other error is told, once a session. "409"
+// among the words made one of every error at such an address, and a sync that
+// stalled was not told of
+const at = '/sync?table=checks&params%5B1%5D=10000000-0000-7000-8000-00000000c409'
+const ofAStream: [string, Error, string[]][] = [
+  ['an expired shape handle', new FetchError(409, undefined, undefined, {}, at), []],
+  ['a refusal', new FetchError(403, '{"error":"FORBIDDEN"}', undefined, {}, at), ['notify']],
+  // the one 409 the library hands on: thrown as a 502
+  ['a snapshot stuck in a loop of expired handles', new FetchError(502, undefined, undefined, {}, at, 'Snapshot request stuck in 409 retry loop after 5 attempts.'), ['notify']],
+  // words alone, with no status behind them
+  ['an error that only says 409', new Error(`HTTP Error 409 at ${at}`), ['notify']],
+]
+it.each(ofAStream)('knows %s by the status, not by digits in its words', async (_name, error, atoms) => {
+  const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+  const sync = await startSyncing('user')
+  try {
+    const before = set.mock.calls.length
+    subscribe.mock.calls[0][0].onError!(error)
+    const sets = set.mock.calls.slice(before)
+    expect(sets.map(([atom]) => atom)).toEqual(atoms)
+    // what is told is the notice that live synchronisation stopped
+    for (const [, value] of sets) expect(value).toMatchObject({ intent: 'error', title: 'Synchronisation error' })
+  } finally {
+    sync!.unsubscribe()
+    logged.mockRestore()
+  }
 })

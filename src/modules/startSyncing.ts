@@ -132,7 +132,11 @@ export const startSyncing = async (userId: string) => {
         return
       }
       const errorStr = error?.toString() || ''
-      const is409 = errorStr.includes('409') || errorStr.includes('Conflict')
+      // An expired shape handle is the library's 409, by the status its error
+      // carries — never "409" among its words, which name the request's
+      // address: a user's id holding the digits made every error of a stream
+      // there one, and a sync that stalled was not told of
+      const is409 = (error as { status?: unknown } | null)?.status === 409
 
       if (is409) {
         // 409 = the shape handle is expired; the client library transparently
