@@ -1,11 +1,11 @@
 <h1>Politique de signature du code</h1>
-<p><em>Dernière mise à jour : 15 décembre 2026</em></p>
+<p><em>Dernière mise à jour : 21 décembre 2026</em></p>
 <hr>
 <p>Cette page décrit la signature du <strong>PS GIS companion</strong>. Les notes sur la <a href="https://github.com/barbalex/ps/releases" target="_blank">page des versions</a> indiquent si chaque version est signée.</p>
 <h2>Qui signe quoi</h2>
 <ul>
 <li><strong>Windows :</strong> l&#39;installateur n&#39;est actuellement pas signé.</li>
-<li><strong>macOS :</strong> lorsque les identifiants sont configurés, le workflow signe l&#39;app avec le certificat Developer ID d&#39;Alexander Gabriel et la soumet à Apple pour notarisation. Sinon, elle n&#39;est pas signée.</li>
+<li><strong>macOS :</strong> depuis la version 0.1.12 (20 décembre 2026), le workflow signe l&#39;installateur et l&#39;app qu&#39;il contient avec le certificat Developer ID d&#39;Alexander Gabriel et les soumet à Apple pour notarisation. Les versions antérieures ne sont pas signées.</li>
 <li><strong>Linux :</strong> les paquets ne sont pas signés.</li>
 </ul>
 <h2>Comment une signature arrive</h2>
@@ -18,5 +18,5 @@
 <h2>Ce que la signature change pour toi</h2>
 <ul>
 <li><strong>Windows :</strong> SmartScreen peut avertir que l&#39;installateur n&#39;est pas signé. Sous <strong>Informations complémentaires</strong>, tu peux choisir <strong>Exécuter quand même</strong>.</li>
-<li><strong>macOS :</strong> Gatekeeper peut bloquer une app non signée ; voir les <a href="/docs/desktop-gis" target="_blank">instructions d'installation</a>.</li>
+<li><strong>macOS :</strong> un installateur signé et notarisé s&#39;ouvre sans avertissement de Gatekeeper. Une version antérieure à la 0.1.12 n&#39;est pas signée, Gatekeeper peut la bloquer ; voir les <a href="/docs/desktop-gis" target="_blank">instructions d'installation</a>.</li>
 </ul>

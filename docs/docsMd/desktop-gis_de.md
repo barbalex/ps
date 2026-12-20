@@ -1,6 +1,6 @@
 # Geometrien mit dem eigenen GIS bearbeiten
 
-_Zuletzt aktualisiert am 15.12.2026_
+_Zuletzt aktualisiert am 21.12.2026_
 
 ---
 
@@ -26,7 +26,7 @@ Der Begleiter informiert dich, wenn es eine neue Version gibt: unten in seinem F
 ## Installieren
 
 - **Windows:** Das Installationsprogramm ausführen. Es installiert den Begleiter für dein Benutzerkonto, ohne Administratorrechte. Solange der Begleiter nicht signiert ist, warnt Windows (SmartScreen): Unter **Weitere Informationen** kannst du ihn trotzdem ausführen.
-- **macOS:** Das Disk-Image öffnen und «PS GIS companion» in den Ordner «Programme» ziehen. Solange der Begleiter nicht signiert ist, verweigert macOS das erste Öffnen: In den Systemeinstellungen, unter **Datenschutz & Sicherheit**, kannst du **Trotzdem öffnen** wählen. macOS kann nach dem Passwort deines Schlüsselbunds fragen, wenn der Begleiter deine Anmeldung darin ablegt.
+- **macOS:** Das Disk-Image öffnen und «PS GIS companion» in den Ordner «Programme» ziehen. Seit der Version 0.1.12 ist das Installationsprogramm signiert und von Apple notarisiert, und macOS öffnet den Begleiter ohne Warnung. Ältere Versionen sind nicht signiert: Bei ihnen verweigert macOS das erste Öffnen, und in den Systemeinstellungen, unter **Datenschutz & Sicherheit**, kannst du **Trotzdem öffnen** wählen. macOS kann nach dem Passwort deines Schlüsselbunds fragen, wenn der Begleiter deine Anmeldung darin ablegt.
 - **Linux:** Das deb (Debian, Ubuntu) oder das rpm (Fedora, openSUSE) installieren. Beide fragen einmal nach dem Administratorpasswort, weil ihr Installationsskript die Sandbox von Chromium einrichtet. Danach startest du «PS GIS companion» aus dem Anwendungsmenü.
 
 ## Anmelden

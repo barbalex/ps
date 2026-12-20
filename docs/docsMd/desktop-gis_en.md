@@ -1,6 +1,6 @@
 # Edit geometries with your own GIS
 
-_Last updated: 15 December 2026_
+_Last updated: 21 December 2026_
 
 ---
 
@@ -26,7 +26,7 @@ When a new version is available, the companion notifies you at the bottom of its
 ## Install
 
 - **Windows:** Run the installer. It installs the companion for your user account, without administrator rights. As long as the companion is not signed, Windows warns (SmartScreen): under **More info** you can run it all the same.
-- **macOS:** Open the disk image and drag “PS GIS companion” to the Applications folder. As long as the companion is not signed, macOS refuses the first opening: in the System Settings, under **Privacy & Security**, you can choose **Open Anyway**. macOS may ask for your keychain's password when the companion keeps your sign-in there.
+- **macOS:** Open the disk image and drag “PS GIS companion” to the Applications folder. Since version 0.1.12 the installer is signed and notarized by Apple, and macOS opens the companion without a warning. Earlier versions are not signed: for them, macOS refuses the first opening, and in the System Settings, under **Privacy & Security**, you can choose **Open Anyway**. macOS may ask for your keychain's password when the companion keeps your sign-in there.
 - **Linux:** Install the deb (Debian, Ubuntu) or the rpm (Fedora, openSUSE). Both ask for the administrator password once, because their install script sets up Chromium's sandbox. Then you start “PS GIS companion” from the applications menu.
 
 ## Sign in
