@@ -861,14 +861,23 @@ on 7 December 2026 — with `xattr`, for instance:
   `APPLE_API_KEY` (the `.p8`, as base64 — a step writes the file, for
   notarytool's `--key` takes one), `APPLE_API_KEY_ID` and
   `APPLE_API_ISSUER` (`build/electron-builder.yml`: `notarize: true`; the
-  entitlements are electron-builder's own for Electron). Where the identity
-  is, a release is signed — `-c.forceCodeSigning=true` on a tag — or not
-  made. After the build the job reads it back: `codesign --verify --deep
---strict`, `spctl --assess --type execute` saying _Notarized Developer ID_,
-  `xcrun stapler validate` — and starts the app for twenty seconds under the
+  entitlements are electron-builder's own for Electron). It finds the
+  identity by itself, in the keychain it makes of `CSC_LINK` — so the job
+  leaves `CSC_IDENTITY_AUTO_DISCOVERY` alone: `false`, electron-builder
+  signs nothing and says so as a warning only —, and it notarizes without
+  stapling: `build/afterPack.mjs`, its `afterPack`, staples the ticket to the
+  app before the installer is made of it. Where the identity is, a release is
+  signed — `-c.forceCodeSigning=true` on a tag — or not made. After the
+  build the job reads it back: `codesign --verify --deep --strict`,
+  `spctl --assess --type execute` saying _Notarized Developer ID_, `xcrun
+stapler validate` — and starts the app for twenty seconds under the
   hardened runtime, on a directory of the run's and addresses that reach
-  nothing, for an Electron without its entitlements dies at once. What was
-  read is `signed-macos.txt`, which travels with the installer.
+  nothing, for an Electron without its entitlements dies at once. Its agent
+  is asked for less: nobody is signed in there, and it writes its port only
+  once somebody is — started once by hand, as the script, it has to run as
+  far as its sign-in, and to say why that failed. What was read is
+  `signed-macos.txt`, which travels with the installer. The dmg itself is
+  neither signed nor notarized.
 - **Windows:** the workflow builds the installer unsigned and warns on a
   release — for now, by the owner's decision of 15 December 2026: Certum's
   open-source certificate is for software that is not distributed
@@ -889,9 +898,26 @@ on 7 December 2026 — with `xattr`, for instance:
   (`CSC_LINK_SECRET`, …), and a step hands them to electron-builder under
   theirs where the identity is; `test/packaging.test.ts` holds it. The second
   built all three, each with its file saying _not signed_ beside it.
-- Not yet tested: a signed and notarized macOS release on the Mac, including
-  Gatekeeper, the kept sign-in, and start with the computer. Windows remains
-  unsigned; SmartScreen may show a warning for its installer.
+- **The first build with the secrets** (20 December 2026, by hand from
+  `main`) came out of the step that builds in 47 seconds, and the job's own
+  check refused its app: `code has no resources but signature indicates they
+must be present`. electron-builder had looked for no identity —
+  `CSC_IDENTITY_AUTO_DISCOVERY` was `false` in the job's `env` —, signed
+  nothing and notarized nothing, and warned where a manual run does not
+  fail. So the job leaves the discovery to electron-builder; and since
+  electron-builder never staples, `afterPack` does. The check of the
+  hardened runtime asked for the agent's port, which nobody signed in can
+  have written: it asks now for the agent's run as far as its sign-in.
+- Tried by hand on the Mac the same day, with the workflow's steps and the
+  same material: built, signed, notarized and stapled in 405 seconds —
+  `codesign --verify --deep --strict`, Gatekeeper's _Notarized Developer ID_
+  and `stapler validate`, on the app and on the app inside the dmg —; the
+  shell lived twenty seconds under the hardened runtime, the agent ran as
+  far as its sign-in, and the signed executable, as Node, ran WebAssembly.
+  Not yet tested on GitHub: a run with the secrets. Not yet tested at all:
+  Gatekeeper on a downloaded installer, the kept sign-in, and start with the
+  computer. Windows remains unsigned; SmartScreen may show a warning for its
+  installer.
 
 ## Connect a GIS
 
