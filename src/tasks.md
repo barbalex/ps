@@ -50,9 +50,12 @@ these types of data are forms of observations:
 
 ---
 
+TODO: update /backend/.env:
 Compose warns on every deploy that two variables are unset. OAPIF_READER_PASSWORD in the server's .env contains literal $ characters, which compose drops, so the auth container receives 19 of its 30 characters. It is harmless today because the auth server both sets the role's password from that value and connects with it. Writing $$ in .env would make the file match what is in force. I did not touch the file.
 
 ---
+
+The image itself is unsigned and not notarized. The app inside is fully notarized, but a user opening the downloaded image will probably still meet a Gatekeeper warning there, and the release note "the installer for macOS is notarized by Apple" would not hold for the image. I recommend signing, notarizing and stapling the DMG as well, at the cost of one more notarization round per release. I have not verified what Gatekeeper shows on a real download.
 
 ---
 
