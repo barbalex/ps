@@ -39,11 +39,44 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
+-- The guard sits on every table a sync can deliver a row to: one of public
+-- with a single-column primary key, the history tables apart. Not on the five
+-- such tables no sync delivers, where it could never act: the login tables the
+-- auth server alone writes (auth_passkeys, auth_two_factors,
+-- auth_verifications, auth_desktop_devices) and error_report, which the
+-- browsers send through the api. auth_sessions and auth_accounts are delivered
+-- and keep it. Until 17 December 2026 the loop below asked only for the key,
+-- so a table had the guard or not by the history of a database: a fresh build
+-- made it unless the table came in a later file (error_report), and a table
+-- applied by hand to an existing one never got it (auth_desktop_devices on
+-- production). A run now takes every guard of this kind off first and puts it
+-- back exactly where it belongs, so databases converge. The list is held
+-- against the shapes in tests/syncIgnoreDuplicateInsertTriggers.test.ts.
 DO $$
 DECLARE
+  guard RECORD;
   single_pk_table RECORD;
-  trigger_name TEXT;
 BEGIN
+  FOR guard IN
+    SELECT
+      n.nspname AS schema_name,
+      c.relname AS table_name,
+      t.tgname AS trigger_name
+    FROM pg_trigger t
+    JOIN pg_class c ON c.oid = t.tgrelid
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname = 'public'
+      AND NOT t.tgisinternal
+      AND t.tgname = c.relname || '_sync_ignore_duplicate_insert_trigger'
+  LOOP
+    EXECUTE format(
+      'DROP TRIGGER %I ON %I.%I',
+      guard.trigger_name,
+      guard.schema_name,
+      guard.table_name
+    );
+  END LOOP;
+
   FOR single_pk_table IN
     SELECT
       n.nspname AS schema_name,
@@ -57,6 +90,14 @@ BEGIN
       AND c.relkind = 'r'
       AND array_length(con.conkey, 1) = 1
       AND c.relname NOT LIKE '%_history'
+      -- the tables no sync delivers
+      AND c.relname NOT IN (
+        'auth_passkeys',
+        'auth_two_factors',
+        'auth_verifications',
+        'auth_desktop_devices',
+        'error_report'
+      )
       AND NOT EXISTS (
         SELECT 1
         FROM pg_depend d
@@ -65,18 +106,9 @@ BEGIN
           AND d.deptype = 'e'
       )
   LOOP
-    trigger_name := single_pk_table.table_name || '_sync_ignore_duplicate_insert_trigger';
-
-    EXECUTE format(
-      'DROP TRIGGER IF EXISTS %I ON %I.%I',
-      trigger_name,
-      single_pk_table.schema_name,
-      single_pk_table.table_name
-    );
-
     EXECUTE format(
       'CREATE TRIGGER %I BEFORE INSERT ON %I.%I FOR EACH ROW EXECUTE PROCEDURE sync_ignore_duplicate_insert_single_pk_trigger(%L)',
-      trigger_name,
+      single_pk_table.table_name || '_sync_ignore_duplicate_insert_trigger',
       single_pk_table.schema_name,
       single_pk_table.table_name,
       single_pk_table.pk_column
