@@ -71,6 +71,11 @@ linux:
 deb:
   packageCategory: science/geography
 
+# electron-builder notarizes and never staples: the hook staples the
+# notarization's ticket to the app, after the notarization and before the
+# installers are made of it (build/afterPack.mjs)
+afterPack: ./build/afterPack.mjs
+
 mac:
   category: public.app-category.utilities
   target:
