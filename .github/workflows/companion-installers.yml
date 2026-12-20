@@ -19,9 +19,11 @@
 #   and the notarization from an App Store Connect key: APPLE_API_KEY,
 #   APPLE_API_KEY_ID and APPLE_API_ISSUER (companion/build/electron-builder.yml).
 #   It finds the identity by itself, in the keychain it makes of CSC_LINK —
-#   nothing turns that off —, and staples the notarization to the app before
-#   the installer is made of it (companion/build/afterPack.mjs). Where the
-#   identity is, a release is signed — or not made.
+#   nothing turns that off —. The app and the image are both signed,
+#   notarized and stapled: electron-builder staples nothing, and signs an
+#   image only when told to — two hooks of ours make good on both
+#   (companion/build/notarization.mjs). Where the identity is, a release is
+#   signed — or not made.
 # - Windows: unsigned until a signing solution has been chosen.
 #
 # Where the macOS secrets are not, its build is unsigned. A release's notes
@@ -119,10 +121,14 @@ jobs:
           printf '%s' "$APPLE_API_KEY_SECRET" | base64 --decode > "$RUNNER_TEMP/AuthKey.p8"
       - run: npm ci
       - run: npm run dist -- --mac dmg --arm64 $FLAGS
+      # the app and the image, read back. electron-builder measured the image
+      # before the hook stapled the ticket to it: latest-mac.yml is written
+      # anew, for the file as it is now
       - name: Signed, and notarized
         if: env.CSC_LINK_SECRET != ''
         run: |
           app="release/dist/mac-arm64/PS GIS companion.app"
+          dmg="release/dist/ps-gis-companion-mac-arm64.dmg"
           codesign --verify --deep --strict --verbose=2 "$app"
           codesign -dv --verbose=4 "$app" 2> "$RUNNER_TEMP/signature.txt"
           # Gatekeeper's verdict of the app alone
@@ -130,10 +136,18 @@ jobs:
           cat "$RUNNER_TEMP/verdict.txt"
           grep -q 'source=Notarized Developer ID' "$RUNNER_TEMP/verdict.txt"
           xcrun stapler validate "$app"
+          # the image — and Gatekeeper's verdict of the one who opens it
+          codesign --verify --verbose=2 "$dmg"
+          spctl --assess --type open --context context:primary-signature --verbose=4 "$dmg" 2> "$RUNNER_TEMP/image-verdict.txt"
+          cat "$RUNNER_TEMP/image-verdict.txt"
+          grep -q 'source=Notarized Developer ID' "$RUNNER_TEMP/image-verdict.txt"
+          xcrun stapler validate "$dmg"
+          node scripts/refreshUpdateMetadata.mjs release/dist/latest-mac.yml "$dmg"
           {
             grep '^Authority=Developer ID Application:' "$RUNNER_TEMP/signature.txt"
             grep '^TeamIdentifier=' "$RUNNER_TEMP/signature.txt"
             cat "$RUNNER_TEMP/verdict.txt"
+            cat "$RUNNER_TEMP/image-verdict.txt"
           } > release/dist/signed-macos.txt
       # an Electron without its entitlements dies at once under the hardened
       # runtime: the shell must live. Its agent is not asked for more than that

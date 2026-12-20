@@ -322,10 +322,10 @@ describe('the release (.github/workflows/companion-installers.yml)', () => {
 
   it('staples the notarization to the app before the installers are made of it', () => {
     const config = read('build', 'electron-builder.yml')
-    const hook = read('build', 'afterPack.mjs')
+    const hook = read('build', 'notarization.mjs')
     // electron-builder notarizes and never staples. Its afterPack hook runs
     // after the notarization and before the installers
-    expect(says(config, 'afterPack')).toBe('./build/afterPack.mjs')
+    expect(says(config, 'afterPack')).toBe('./build/notarization.mjs')
     expect(hook).toContain("'stapler', 'staple'")
     // for macOS alone, and an app that kept Electron's ad-hoc signature — a
     // build without the secrets — is left alone: it has no ticket
@@ -333,6 +333,40 @@ describe('the release (.github/workflows/companion-installers.yml)', () => {
     expect(hook).toContain('Authority=Developer ID Application:')
     // the hook ships with the repository, not with the app
     expect(listed(block(config, 'files'))).not.toContain('build/**')
+  })
+
+  it('has the image signed, notarized and stapled too — Gatekeeper refuses one that is not all three', () => {
+    const config = read('build', 'electron-builder.yml')
+    const hook = read('build', 'notarization.mjs')
+    // electron-builder signs an image only when told to, while it holds the
+    // identity; the keychain is gone by its last hook, which has the signed
+    // image notarized — with the key electron-builder notarized the app by —
+    // and stapled. On 20 December 2026 Gatekeeper's assessor rejected an
+    // image that was notarized and stapled, but not signed
+    expect(says(block(config, 'dmg'), 'sign')).toBe('true')
+    expect(says(config, 'afterAllArtifactBuild')).toBe(
+      './build/notarization.mjs',
+    )
+    for (const said of [
+      "'notarytool', 'submit'",
+      'APPLE_API_KEY, APPLE_API_KEY_ID and APPLE_API_ISSUER',
+    ]) {
+      expect(hook).toContain(said)
+    }
+    // an image that kept no signature — a build without the secrets — is
+    // left alone
+    expect(hook.match(/developerIdOf\(artifact\)/g)).toHaveLength(1)
+    // the image was measured before its ticket was in it: the block map goes,
+    // and the metadata is written anew before the job reads the image back
+    expect(hook).toContain('unlink(`${artifact}.blockmap`)')
+    for (const read_ of [
+      'codesign --verify --verbose=2 "$dmg"',
+      'spctl --assess --type open --context context:primary-signature',
+      'xcrun stapler validate "$dmg"',
+      'node scripts/refreshUpdateMetadata.mjs release/dist/latest-mac.yml "$dmg"',
+    ]) {
+      expect(workflow).toContain(read_)
+    }
   })
 
   it('builds Windows unsigned and records that for the release notes', () => {
