@@ -1297,6 +1297,25 @@ ID; a place recipe with no output falls back to the existing project rule.
   imported projects show the newest on top too. The companions add the
   columns from the mirrored `rowOrder.sql` on their next start. Applied to
   the dev database on 16 December 2026.
+- The sync's guard against a replayed insert (17 December 2026):
+  `08_syncIgnoreDuplicateInsertTriggers.sql` puts it on exactly the tables a
+  sync delivers: every table of `public` with a single-column key except five
+  — the login tables the auth server alone writes (`auth_passkeys`,
+  `auth_two_factors`, `auth_verifications`, `auth_desktop_devices`) and
+  `error_report`, which the browsers send through the api. `auth_sessions` and
+  `auth_accounts` are delivered and keep it. Until then the file asked only
+  for the key, so a table had the guard or not by the history of a database: a
+  fresh build made it unless the table came in a later file (`error_report`),
+  and a table applied by hand to an existing one never got it
+  (`auth_desktop_devices` on production). A run now takes every guard of this
+  kind off first and puts it back exactly there, so databases converge.
+  Browsers and companions get the changed file through their later-run lists
+  (`SqlInitializer.tsx`, `companion/src/agent/database.ts`). Re-running it on
+  an existing server database is optional — there the guard never acts — and
+  until it is, production carries it on three of those login tables. The list
+  is held against the shapes in
+  `tests/syncIgnoreDuplicateInsertTriggers.test.ts`. Applied to the dev
+  database on 17 December 2026.
 - Label recipes: back up the database, apply `08_labelRecipes.sql` (it adds the
   columns to the live and history tables and partman templates and replaces the
   label triggers), and notify PostgREST to reload its schema. Deploy the updated
