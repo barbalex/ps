@@ -1,8 +1,8 @@
 import type { PGlite } from '@electric-sql/pglite'
 import type { PostgrestClient } from '@supabase/postgrest-js'
-import { type } from 'arktype'
 
 import { templateState, type ProjectMapView } from './projectMapTemplate.ts'
+import { describe, isObject, validator, type Validator } from './validator.ts'
 
 export type ExportedMapPreferences = {
   projectId: string
@@ -11,7 +11,11 @@ export type ExportedMapPreferences = {
   membership: string | null
 }
 
-const statesByProject = type('Record<string, unknown>')
+// a plain validator instead of an arktype schema (projectMapTemplate.ts)
+const statesByProject: Validator<Record<string, unknown>> = validator(
+  (value) =>
+    isObject(value) ? null : `must be an object (was ${describe(value)})`,
+)
 
 export const readMapPreferencesForExport = async (
   client: PostgrestClient | null,

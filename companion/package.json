@@ -26,23 +26,23 @@
     "@electric-sql/experimental": "6.0.28",
     "@electric-sql/pglite": "0.6.3",
     "@electric-sql/pglite-postgis": "0.3.3",
-    "@electric-sql/pglite-socket": "0.3.1",
-    "@electric-sql/pglite-sync": "0.7.1"
+    "@electric-sql/pglite-socket": "0.3.4",
+    "@electric-sql/pglite-sync": "0.7.4"
   },
   "devDependencies": {
-    "@playwright/test": "1.65.1",
-    "@types/node": "26.6.11",
+    "@playwright/test": "1.66.0",
+    "@types/node": "26.6.12",
     "@types/pg": "8.23.1",
-    "@types/react": "19.3.3",
+    "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
-    "electron": "45.6.1",
+    "electron": "45.7.0",
     "electron-builder": "26.18.0",
     "electron-vite": "6.0.0",
     "pg": "8.23.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "typescript": "7.0.2",
-    "vite": "8.3.8",
+    "vite": "8.4.4",
     "vitest": "5.1.2"
   },
   "overrides": {
