@@ -571,8 +571,11 @@ uses — `actions/checkout`, `setup-node`, `upload-artifact` and
 `deploy-backend.yml`. Until then they were at v4, built for Node 20, which
 GitHub's runners force onto Node 24: every job carried a warning for each.
 `test/packaging.test.ts` refuses a Node 20 major of the four in any workflow
-of the directory. Not yet run with them: this workflow — a manual run
-shows `upload-artifact`, the next tag `download-artifact`.
+of the directory. Seen on GitHub since (21 December 2026): `ci.yml` on the
+push, and run 21 of this workflow by hand from `main` — `checkout`,
+`setup-node` and `upload-artifact` at v7 on every job, with no warning left,
+where run 20 on the old ones carried one on each job. `download-artifact` at
+v8 first runs at the next tag.
 
 **The page and the tile went in with the first regular release** (proposal,
 §14). `companion-v0.1.5`, of 8 December 2026, is regular by the owner's
