@@ -140,7 +140,9 @@ const setup = async () => {
   const again = async (path: 'batch' | 'one-by-one' = 'batch') => {
     const call = calls(path)
     const before = call.mock.calls.length
-    store.set(storeModule.operationsRetryTickAtom, Date.now())
+    // a tick is counted up: two of Date.now() within a millisecond are one
+    // value, told to nobody — the observer does not run, and no request comes
+    store.set(storeModule.operationsRetryTickAtom, (tick) => tick + 1)
     await vi.waitFor(() => expect(call.mock.calls.length).toBe(before + 1))
     await atRest(path)
   }
