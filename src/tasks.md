@@ -55,8 +55,6 @@ Compose warns on every deploy that two variables are unset. OAPIF_READER_PASSWOR
 
 ---
 
-The image itself is unsigned and not notarized. The app inside is fully notarized, but a user opening the downloaded image will probably still meet a Gatekeeper warning there, and the release note "the installer for macOS is notarized by Apple" would not hold for the image. I recommend signing, notarizing and stapling the DMG as well, at the cost of one more notarization round per release. I have not verified what Gatekeeper shows on a real download.
-
 ---
 
 ---
