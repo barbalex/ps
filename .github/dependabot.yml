@@ -5,6 +5,9 @@
 # intentional — Dependabot rewrites the pins, review like any other PR.
 # NB: backend/auth and backend-dev/auth are twins — merge both PRs or
 # copy one lockfile over the other to keep them from drifting.
+# Every entry waits five days after a release before it proposes a version
+# (cooldown), as the manual updates do with `ncu -c 5`; Dependabot's own
+# default is three. This holds for version updates, not security updates.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -12,6 +15,8 @@ updates:
     schedule:
       interval: weekly
       day: monday
+    cooldown:
+      default-days: 5
     open-pull-requests-limit: 5
     groups:
       minor-and-patch:
@@ -23,6 +28,8 @@ updates:
     schedule:
       interval: weekly
       day: monday
+    cooldown:
+      default-days: 5
     groups:
       minor-and-patch:
         update-types:
@@ -33,6 +40,8 @@ updates:
     schedule:
       interval: weekly
       day: monday
+    cooldown:
+      default-days: 5
     groups:
       minor-and-patch:
         update-types:
@@ -43,6 +52,8 @@ updates:
     schedule:
       interval: weekly
       day: monday
+    cooldown:
+      default-days: 5
     groups:
       minor-and-patch:
         update-types:
@@ -53,3 +64,5 @@ updates:
     schedule:
       interval: weekly
       day: monday
+    cooldown:
+      default-days: 5
