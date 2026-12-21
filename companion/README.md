@@ -123,8 +123,9 @@ app's 0.1.201 (Installers, Open).
 From `companion-v0.1.12` on, the installer for macOS is signed, notarized
 by Apple and stapled, so that Gatekeeper takes it as it is (Installers); an
 installer from before, it refuses at first. Windows installers stay
-unsigned for now, by the owner's decision of 15 December 2026 (Installers,
-Open). The docs page says what Windows and macOS make of an unsigned
+unsigned for now, by the owner's decision of 15 December 2026 — and until
+the app has launched and the companion is in regular use (the owner, 21
+December 2026) — (Installers, Open). The docs page says what Windows and macOS make of an unsigned
 installer.
 
 ## Requirements
@@ -926,7 +927,12 @@ context:primary-signature`; `latest-mac.yml` is written anew first
   release — for now, by the owner's decision of 15 December 2026: Certum's
   open-source certificate is for software that is not distributed
   commercially, and the app is a paid service. Signing for Windows takes a
-  certificate without that condition.
+  certificate without that condition. It waits until the app has launched
+  and the companion is in regular use (the owner, 21 December 2026); then
+  most likely Certum's certificate in the cloud, for Gabriel Software is not
+  a registered entity and Microsoft's Artifact Signing validates
+  organisations — the routes read that day are in dev-documentation.md,
+  chapter 26.
 - **A release** needs all three builds. Its notes say what is signed, read
   from the two files; the run warns about unsigned installers.
 - **The code signing policy** —
@@ -1599,7 +1605,9 @@ process the state in words and the bridge (the same two hold it).
   computer on macOS. Gatekeeper's the owner met on 7
   December 2026, on the unsigned dmg: no visual way found on the Mac, the
   quarantine lifted by a command; SmartScreen's waits for the first install
-  on Windows. Windows stays unsigned for now (the owner, 15 December 2026).
+  on Windows. Windows stays unsigned for now (the owner, 15 December 2026),
+  and until the app has launched and the companion is in regular use (the
+  owner, 21 December 2026; dev-documentation.md, chapter 26).
 - **A newer companion**: with `companion-v0.1.0` published, the main
   process's own check — its module, run by a script here — was run against
   the repository's real releases: it finds nothing newer for 0.1.0, and for

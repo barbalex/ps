@@ -3226,7 +3226,8 @@ User docs: `docs/docsMd/ogc-api-features_*.md`.
 For a continuously synchronized local SQL database rather than an online
 feature service, see [the local PostGIS companion proposal](proposals/local-postgis-sync-proposal.md)
 (the agent, the shell and the desktop sign-in are built, from a checkout, and
-the installers — a pilot's, unsigned — since phase B's fourth part; chapter 23).
+the installers since phase B's fourth part — the one for macOS signed since
+`companion-v0.1.12`, the others unsigned; chapters 23 and 26).
 
 ## Where things live
 
@@ -5247,3 +5248,131 @@ files, online and offline, and a look at the precache.
 
 File Viewer was not tried in the app. This is read from its published code,
 types, docs and issue lists.
+
+# 26 Code Signing Of The Companion's Installers (Decisions, 2026-12-15 to 2026-12-21)
+
+**Decision, 21 December 2026: signing for Windows waits.** The installer
+for Windows stays unsigned until the app has launched and the companion is
+in regular use. When it is time, the likely certificate is Certum's
+commercial one, in the cloud: Gabriel Software is not "registered", as the
+owner puts it, and Microsoft's Artifact Signing — the cheapest and the
+easiest of the routes read below — validates organisations, and individuals
+only in the United States and Canada. Nothing is bought and nothing is wired
+into the workflow before then.
+
+## What it is
+
+The installers come from
+[companion-installers.yml](.github/workflows/companion-installers.yml); how,
+is in [companion/README.md](companion/README.md), "Installers".
+
+- **macOS:** signed with the owner's Developer ID certificate, notarized by
+  Apple and stapled — the app and the image — since `companion-v0.1.12`
+  (20 December 2026), so that Gatekeeper opens it. The certificate was
+  issued that day and **expires on 19 January 2028**: a release after that
+  day is not made until it and the two signing secrets are renewed.
+- **Windows:** unsigned. SmartScreen shows its "unrecognised app"; under
+  **More info** a user chooses **Run anyway**. On Windows 11, Smart App
+  Control blocks an unsigned file that has no reputation.
+- **Linux:** the packages are not signed.
+
+What users are told is on the docs page
+[code-signing-policy](docs/docsMd/code-signing-policy_en.md) and on the
+installation page, in the four languages.
+
+## How it came about
+
+- **15 December 2026, the owner:** Windows stays unsigned for now.
+  Certum's open-source certificate is for software that is not distributed
+  commercially, and the app is a paid service; the SignPath Foundation
+  declined the application that day, and its step left the workflow
+  (`7f0974633`).
+- **20 December 2026:** macOS is signed. The owner joined the Apple
+  Developer Program and App Store Connect; the certificate, the
+  notarization key and the workflow's two hooks are the companion's
+  README's to describe.
+- **21 December 2026, the owner:** the decision above, after the routes
+  below were read.
+
+## The routes, read on 21 December 2026
+
+- **Microsoft Artifact Signing** (formerly Trusted Signing) — from $9.99
+  a month. It takes an Azure subscription and a validation of an
+  organisation: a legal entity with a business identifier, a website and
+  two mailboxes on its domain, documents of the last twelve months, and a
+  person verified by ID; 1 to 30 business days. Windows shows a warning,
+  with the publisher's name, until reputation has built.
+- **Certum, code signing in the cloud** — from €209 a year, and Certum's
+  validation. The same warning.
+- **SSL.com, a certificate and its cloud signing** — about $309 a year, and
+  SSL.com's validation. The same warning.
+- **A certificate on a USB token** — about $200 a year, and the token:
+  signing on Windows, by hand, at every release. The same warning.
+- **An EV certificate** — from about $350 a year. The same warning: EV no
+  longer bypasses SmartScreen.
+- **The Microsoft Store** — a free registration, an MSIX package, the
+  Store's review, and updates through the Store. No warning.
+
+Microsoft's $9.99 are from its own documentation, and so is what the
+validation needs. The other figures are a research helper's reading of the
+providers' and resellers' pages that day; none was re-read.
+
+## What no certificate buys
+
+The warning does not go with the signature. Microsoft's page *SmartScreen
+reputation for Windows app developers* (17 August 2026) says that a signed
+app "is flagged as unrecognized until reputation accumulates", which "can
+take several weeks and hundreds of clean installs"; that "EV certificates
+no longer bypass SmartScreen"; and that the simplest way to avoid the
+warnings is the Microsoft Store. What signing does buy: the publisher's
+name in the dialog; a reputation that a new version can inherit, where an
+unsigned file starts from nothing with every release; and an answer to
+Smart App Control.
+
+## What the repository would need
+
+- **For Microsoft's service**, electron-builder 26.18 signs by itself:
+  `win.azureSignOptions` in
+  [electron-builder.yml](companion/build/electron-builder.yml) names the
+  account, the certificate profile and the publisher. It signs in the
+  order that is right — the app's executable, the uninstaller, the
+  installer —, with a trusted timestamp, and measures the installer for
+  `latest.yml` afterwards. It takes a tenant, a client id and a client
+  secret from the environment.
+- **For a certificate of a certificate authority**, `signtoolOptions` takes
+  one from the Windows certificate store or from a file, and `sign` a
+  script of one's own. How Certum's cloud certificate is reached from a
+  build is not researched. The two blocks exclude each other: where both
+  are, the service wins.
+- **Either way**: the secrets under names of their own and a step that
+  hands them on, as the Apple ones are; `-c.forceCodeSigning=true` on a
+  tag; a read-back of the signature by PowerShell's
+  `Get-AuthenticodeSignature`, written to `signed-windows.txt`, which the
+  release notes already read; and the texts that say "not signed":
+  [packaging.test.ts](companion/test/packaging.test.ts), the two docs
+  pages in the four languages, CLAUDE.md and the companion's README.
+
+## When to look again
+
+When the app has launched and the companion is in regular use — the owner's
+word. Then: whether Certum's validation accepts a business that is not
+entered in the commercial register, and what its certificate costs by then;
+whether Microsoft's service takes individuals from Switzerland by then
+([its quickstart](https://learn.microsoft.com/en-us/azure/artifact-signing/quickstart));
+and whether the Microsoft Store is worth a second channel, as the one route
+without a warning.
+
+## Sources
+
+- Microsoft, [Quickstart: Set up Artifact Signing](https://learn.microsoft.com/en-us/azure/artifact-signing/quickstart):
+  who may use it, what the validation needs, how long it takes. Read on
+  21 December 2026.
+- Microsoft, [SmartScreen reputation for Windows app developers](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation):
+  what each kind of certificate shows at first. Read on 21 December 2026.
+- Certum's shop, SSL.com's product pages and resellers' comparisons: the
+  prices, read by a research helper that day.
+- The build tool's configuration schema (app-builder-lib 26.18.0):
+  `azureSignOptions`, `signtoolOptions`, `sign`.
+
+No certificate was bought and no installer for Windows was signed. The
+routes are read from the pages above.
