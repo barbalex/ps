@@ -193,4 +193,22 @@ describe('the restore drill on the notebook', () => {
       expect(fetchBackup).not.toContain(secret)
     }
   })
+
+  it('feeds psql through stdin, drops the scratch database on every path, and leaves stdin alone', () => {
+    // a backslash command such as \gexec cannot share -c with sql
+    expect(fetchBackup).toMatch(/inDevDb\('psql', \[[^\]]+\], sql\)/)
+    expect(fetchBackup).not.toContain("'-c',")
+    expect(fetchBackup).toMatch(
+      /\} finally \{\n {2}step\('dropping the scratch database', dropScratch\(\)\)\n\}/,
+    )
+    // ssh would otherwise take the stdin of whatever runs the drill
+    const sshCalls = fetchBackup.match(/run\('ssh', \[/g) ?? []
+    expect(sshCalls).toHaveLength(1)
+    expect(fetchBackup).toContain("run('ssh', ['-n', '-o', 'BatchMode=yes', ...commandArgs])")
+    expect(fetchBackup).not.toContain("run('ssh', ['-o'")
+  })
+
+  it('is documented in its npm form, which needs the double dash', () => {
+    expect(read('CLAUDE.md')).toContain('`npm run fetchBackup -- --restore`')
+  })
 })
