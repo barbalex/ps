@@ -1463,10 +1463,15 @@ ID; a place recipe with no output falls back to the existing project rule.
   its SQL names and the operator of its bbox filter, the `box3d(box2d)` cast
   of a collection's box included; `partman_user` what its extensions grant
   it — its worker runs with the job monitor off (`pg_partman_bgw.jobmon`) and
-  calls nothing else; `web_anon` nothing, its error report calling no
-  function of its own. An existing database gets the closure only by applying
-  the file again: back up, then the file in one transaction with a lock
-  timeout, as the policies are (chapter 19), after any other init file.
+  calls nothing else — and two functions of `pg_partman` granted by the file:
+  `run_maintenance` calls `partman_safe_obj_name` itself and every partition
+  it makes goes through `inherit_parent_properties`; a fresh install of 5.5.1
+  grants both to the role, a database updated to it does not (production had
+  the owner alone, reachable through PUBLIC only, until the closure was
+  applied there on 22 December 2026); `web_anon` nothing, its error report
+  calling no function of its own. An existing database gets the closure only
+  by applying the file again: back up, then the file in one transaction with
+  a lock timeout, as the policies are (chapter 19), after any other init file.
   `deploy-backend.sh` refuses a database where a routine answers the
   anonymous role, or where a role lost what the closure grants it. Rehearsed
   on the dev database inside a rolled-back transaction only — which found two
