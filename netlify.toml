@@ -36,12 +36,56 @@
 # sync set their own (backend/caddy/Caddyfile), and a future subdomain stays
 # free to choose. The app is not framed anywhere, so framing is refused. Of the
 # policy-controlled features the app only uses geolocation.
+#
+# The CSP stops script execution on injection instead of only refusing to be
+# framed: no 'unsafe-inline' or 'unsafe-eval' for script-src, no script from
+# anywhere but the app's own origin. What the production bundle needs, read
+# from the code (tests/contentSecurityPolicy.test.ts pins this against
+# index.html):
+# - script-src 'self': the bundle and the workers' scripts are same-origin
+#   Vite chunks. 'wasm-unsafe-eval': PGlite, its postgis bundle and the
+#   spreadsheet/GIS wasm engines. The hash: the inline boot script of
+#   index.html (language/theme before first paint; a hash instead of moving
+#   it into a module keeps the shell free of a theme flash — the module would
+#   load after it). A change to that script must update the hash here —
+#   the test fails otherwise.
+# - style-src 'self' 'unsafe-inline': the app styles, the static boot shell
+#   and Fluent's runtime-injected styles are inline; jsdelivr serves the
+#   Uploadcare widget's css-src (Uploader.tsx), cdn.puck.run the Inter
+#   stylesheet the bundled form designer @imports (with its fonts, hence the
+#   same host under font-src).
+# - img-src https: data: blob: — background and project tile layers run on
+#   arbitrary https hosts (tile_layers.url_template), the WMS legends are
+#   inline base64 pngs, downloaded tiles are shown from object URLs
+#   (dev-documentation.md §20).
+# - connect-src https: — the api/sync/auth hosts and Uploadcare are https,
+#   and WMS/WFS services and GetFeatureInfo run on whatever host a project
+#   configures.
+# - media-src https: blob: — audio and video files stream from Uploadcare,
+#   offline from object URLs.
+# - object-src blob: + the Uploadcare delivery hosts: PDFs are a native
+#   <object> (filePreview/index.tsx), online from ucarecdn.com or
+#   <project>.ucarecd.net, offline from an object URL. 'none' would break the
+#   PDF preview.
+# - frame-src — Office files preview through Microsoft's online viewer
+#   (filePreview/Viewer.tsx), and the Uploadcare widget's cloud sources sign
+#   in through social.uploadcare.com in an iframe. The document viewer's
+#   srcDoc iframe needs no entry: about:srcdoc is not fetched.
+# - worker-src 'self' — the PGlite, vector-upload and user-dump workers are
+#   same-origin Vite chunks; the service worker is registered from /sw.js.
+# - base-uri 'none', form-action 'self': no <base> is used, and the two
+#   <form onSubmit> elements are intercepted handlers, never a real
+#   submission (OAuth is a navigation).
+# The map print popup (mapExport.ts) writes its document into an about:blank
+# window, which inherits this policy: its inline <style> is covered by
+# style-src above, its captured image is a data: URL, and its print trigger
+# attaches its listener from the opener instead of an inline attribute.
 [[headers]]
   for = "/*"
   [headers.values]
     Strict-Transport-Security = "max-age=31536000"
     X-Content-Type-Options = "nosniff"
     X-Frame-Options = "DENY"
-    Content-Security-Policy = "frame-ancestors 'none'"
+    Content-Security-Policy = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-yQF6oJOKnZy9J0zo+vwNbciK22I1ao6s0TtmhpSroJY='; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdn.puck.run; img-src https: data: blob:; connect-src https:; font-src 'self' https://cdn.puck.run; media-src https: blob:; object-src blob: https://ucarecdn.com https://*.ucarecd.net; frame-src https://view.officeapps.live.com https://social.uploadcare.com; worker-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
     Referrer-Policy = "strict-origin-when-cross-origin"
     Permissions-Policy = "camera=(), microphone=(), geolocation=(self), payment=(), usb=()"

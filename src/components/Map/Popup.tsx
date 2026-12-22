@@ -44,7 +44,8 @@ export const Popup = ({
           {ld.properties.map(([key, value], index) => (
             <div className={styles.row} key={`${key}/${index}`}>
               <div className={styles.label}>{`${key}:`}</div>
-              <Linkify options={{ target: '_blank' }}>
+              {/* rel keeps the linked page from window.opener access */}
+              <Linkify options={{ target: '_blank', rel: 'noopener noreferrer' }}>
                 <div className={styles.value}>{value}</div>
               </Linkify>
             </div>

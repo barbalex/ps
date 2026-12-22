@@ -102,8 +102,17 @@ export const printMap = async (map: LeafletMap, pageSize: string) => {
       }
     </style>
   </head><body>
-    <img src="${dataUrl}"
-      onload="setTimeout(() => { window.print(); window.close() }, 100)">
+    <img src="${dataUrl}">
   </body></html>`)
   printWindow.document.close()
+  // the print trigger used to be an inline onload attribute; under the app's
+  // Content-Security-Policy (no 'unsafe-inline' for script-src, netlify.toml)
+  // the about:blank popup inherits it, so the listener is attached from here
+  // instead
+  printWindow.document.querySelector('img')?.addEventListener('load', () => {
+    setTimeout(() => {
+      printWindow.print()
+      printWindow.close()
+    }, 100)
+  })
 }
