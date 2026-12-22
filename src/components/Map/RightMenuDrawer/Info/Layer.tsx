@@ -29,7 +29,8 @@ const Properties = ({ properties = [], text, json, html, ownId }: LayerData) => 
         return (
           <Fragment key={`${i}/${key}`}>
             <div className={`${styles.label}${stripe}`}>{key}</div>
-            <Linkify options={{ target: '_blank' }}>
+            {/* rel keeps the linked page from window.opener access */}
+            <Linkify options={{ target: '_blank', rel: 'noopener noreferrer' }}>
               <div className={`${styles.text}${stripe}`}>
                 {value as ReactNode}
               </div>

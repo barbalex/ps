@@ -90,6 +90,28 @@ describe('validation conversations', () => {
           [id],
         )
       ).rows[0].decision
+    // the base is read by a query of the browser's own database, which the
+    // API role never sends the server — so here as the owner, under
+    // whichever role the reply is sent
+    const readBase = async (table: string, row: string) => {
+      const state = (
+        await db.query<{ role: string; claims: string }>(
+          `SELECT current_user::text AS role, session_user::text AS session,
+             current_setting('request.jwt.claims', true) AS claims`,
+        )
+      ).rows[0]
+      await asSuperuser(db)
+      try {
+        return await readValidationBase(db, table, row)
+      } finally {
+        await db.exec('RESET ROLE')
+        await db.query(`SELECT set_config('request.jwt.claims', $1, false)`, [
+          state.claims,
+        ])
+        if (state.role !== state.session)
+          await db.exec(`SET ROLE ${state.role}`)
+      }
+    }
     const reply = async (body: string, resubmit = false) => ({
       table: 'checks',
       rowIdName: 'check_id',
@@ -101,7 +123,7 @@ describe('validation conversations', () => {
         resubmit,
         decision: await decision(),
       },
-      validationBase: await readValidationBase(db, 'checks', id),
+      validationBase: await readBase('checks', id),
     })
     const apply = async (op: unknown) =>
       (

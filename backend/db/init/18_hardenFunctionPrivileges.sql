@@ -25,12 +25,12 @@
 -- file existed. Both places are needed: CREATE OR REPLACE preserves ACLs
 -- but drops SET clauses.
 --
--- Finally removes EXECUTE from PUBLIC on the remaining functions in
--- public: the pg_jobmon/pg_partman utilities 03_extensions.sql installs
--- here were invocable via /rpc by anonymous requests (they fail on table
--- grants, but the surface should not exist; postgres and partman_user
--- keep their explicit grants), and future functions become private by
--- default instead of PUBLIC-executable.
+-- The rest of the anonymous RPC surface — every other function of public,
+-- and those of the other schemas — is closed by
+-- 99_closePublicFunctions.sql, which runs last of the init files. This file
+-- once tried it with a loop over the functions whose default ACL lists
+-- PUBLIC; on PostgreSQL 18 that default lists the owner alone, so the loop
+-- matched nothing that was open.
 
 -- ─── Permission helpers: no anonymous / direct execution ────────────────────
 
@@ -77,32 +77,6 @@ ALTER FUNCTION enforce_subproject_roles_write() SET search_path = public, pg_tem
 ALTER FUNCTION enforce_place_roles_write() SET search_path = public, pg_temp;
 ALTER FUNCTION enforce_multilevel_write() SET search_path = public, pg_temp;
 ALTER FUNCTION sync_scope() SET search_path = public, pg_temp;
-
--- ─── Remaining PUBLIC grants: pg_jobmon/pg_partman utilities ────────────────
--- covers functions with an explicit PUBLIC entry in proacl and functions
--- with NULL proacl (whose default is also PUBLIC)
-
-DO $$
-DECLARE
-  r record;
-BEGIN
-  FOR r IN
-    SELECT format('%I(%s)', p.proname, pg_get_function_identity_arguments(p.oid)) AS signature
-    FROM pg_proc p
-    JOIN pg_namespace n ON n.oid = p.pronamespace
-    WHERE n.nspname = 'public'
-      AND EXISTS (
-        SELECT FROM aclexplode(COALESCE(p.proacl, acldefault('FUNCTION', p.proowner)))
-        WHERE grantee = 0
-      )
-  LOOP
-    EXECUTE format('REVOKE EXECUTE ON FUNCTION public.%s FROM PUBLIC', r.signature);
-  END LOOP;
-END$$;
-
--- ─── Future functions: private by default ───────────────────────────────────
-
-ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
 
 -- refresh PostgREST's schema cache so the closed RPC endpoints disappear
 -- from its function registry immediately (GRANT/REVOKE emit no DDL event)

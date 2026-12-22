@@ -123,8 +123,9 @@ app's 0.1.201 (Installers, Open).
 From `companion-v0.1.12` on, the installer for macOS is signed, notarized
 by Apple and stapled, so that Gatekeeper takes it as it is (Installers); an
 installer from before, it refuses at first. Windows installers stay
-unsigned for now, by the owner's decision of 15 December 2026 (Installers,
-Open). The docs page says what Windows and macOS make of an unsigned
+unsigned for now, by the owner's decision of 15 December 2026 — and until
+the app has launched and the companion is in regular use (the owner, 21
+December 2026) — (Installers, Open). The docs page says what Windows and macOS make of an unsigned
 installer.
 
 ## Requirements
@@ -571,8 +572,11 @@ uses — `actions/checkout`, `setup-node`, `upload-artifact` and
 `deploy-backend.yml`. Until then they were at v4, built for Node 20, which
 GitHub's runners force onto Node 24: every job carried a warning for each.
 `test/packaging.test.ts` refuses a Node 20 major of the four in any workflow
-of the directory. Not yet run with them: this workflow — a manual run
-shows `upload-artifact`, the next tag `download-artifact`.
+of the directory. Seen on GitHub since (21 December 2026): `ci.yml` on the
+push, and run 21 of this workflow by hand from `main` — `checkout`,
+`setup-node` and `upload-artifact` at v7 on every job, with no warning left,
+where run 20 on the old ones carried one on each job. `download-artifact` at
+v8 first runs at the next tag.
 
 **The page and the tile went in with the first regular release** (proposal,
 §14). `companion-v0.1.5`, of 8 December 2026, is regular by the owner's
@@ -923,7 +927,12 @@ context:primary-signature`; `latest-mac.yml` is written anew first
   release — for now, by the owner's decision of 15 December 2026: Certum's
   open-source certificate is for software that is not distributed
   commercially, and the app is a paid service. Signing for Windows takes a
-  certificate without that condition.
+  certificate without that condition. It waits until the app has launched
+  and the companion is in regular use (the owner, 21 December 2026); then
+  most likely Certum's certificate in the cloud, for Gabriel Software is not
+  a registered entity and Microsoft's Artifact Signing validates
+  organisations — the routes read that day are in dev-documentation.md,
+  chapter 26.
 - **A release** needs all three builds. Its notes say what is signed, read
   from the two files; the run warns about unsigned installers.
 - **The code signing policy** —
@@ -1596,7 +1605,9 @@ process the state in words and the bridge (the same two hold it).
   computer on macOS. Gatekeeper's the owner met on 7
   December 2026, on the unsigned dmg: no visual way found on the Mac, the
   quarantine lifted by a command; SmartScreen's waits for the first install
-  on Windows. Windows stays unsigned for now (the owner, 15 December 2026).
+  on Windows. Windows stays unsigned for now (the owner, 15 December 2026),
+  and until the app has launched and the companion is in regular use (the
+  owner, 21 December 2026; dev-documentation.md, chapter 26).
 - **A newer companion**: with `companion-v0.1.0` published, the main
   process's own check — its module, run by a script here — was run against
   the repository's real releases: it finds nothing newer for 0.1.0, and for

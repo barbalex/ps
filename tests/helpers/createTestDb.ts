@@ -83,6 +83,16 @@ export async function createTestDb(
     await db.exec(sql)
   }
 
+  // The browser's updated_at triggers (searchText.sql) compare the old and
+  // the new row column by column, a geometry among them; the server's
+  // triggers compare nothing. The comparison is the browser's alone, and a
+  // database that closes its functions to the anonymous role
+  // (99_closePublicFunctions.sql, as the policy fixture does) would else
+  // refuse the API role an update of a row with a geometry.
+  await db.exec(
+    `GRANT EXECUTE ON FUNCTION geometry_eq(geometry, geometry) TO app_user`,
+  )
+
   const ids = {
     reader: '00000000-0000-7000-8000-000000000001',
     writer: '00000000-0000-7000-8000-000000000002',

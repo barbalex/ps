@@ -1,3 +1,4 @@
+import { attributionHtml } from '../../../modules/attributionHtml.ts'
 import { sourceKeyOfTemplate } from '../../../modules/offlineMaps/tileKeys.ts'
 import type TileLayers from '../../../models/public/TileLayers.ts'
 
@@ -24,7 +25,9 @@ export const TilesLayer = ({ tileLayer, opacity = 1 }: Props) => (
   <OfflineTileLayer
     url={tileLayer.url_template ?? ''}
     sourceKey={sourceKeyOfTemplate(tileLayer.url_template ?? '')}
-    attribution={tileLayer.attribution ?? ''}
+    // the attribution is a member's free text; Leaflet renders it as HTML,
+    // so only what attributionHtml builds may reach it
+    attribution={attributionHtml(tileLayer.attribution)}
     // only forward the optional fields when set: passing subdomains={undefined}
     // overwrites leaflet's 'abc' default and crashes tile urls ({s} has no value)
     {...(tileLayer.subdomains ?

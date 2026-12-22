@@ -1427,6 +1427,59 @@ ID; a place recipe with no output falls back to the existing project rule.
   "partman_user" does not exist` before its scripts: the worker starts on the
   entrypoint's temporary server, and `03_extensions.sql` creates its role; the
   first real run follows with the final server.
+- The delete scope of the policies (22 December 2026): `31_rolePolicies.sql`
+  deletes within the write scope on the thirteen tables without a
+  write-permission trigger — `users`, `accounts`, `messages` and the child
+  tables but `goal_reports` — where a member's delete of another user's row
+  took the login and every project under the user's accounts along. An
+  existing database gets the new policies only by applying the file again:
+  back up, then `31_rolePolicies.sql` in one transaction with a lock timeout,
+  as the policies are (chapter 19). It drops and creates the policies of every
+  scoped table, each under a lock on its table for the moment, so apply it at
+  a quiet moment; `NOTIFY pgrst, 'reload schema'` is its last statement.
+  `deploy-backend.sh` refuses a database where the thirteen delete policies
+  differ from the insert policies' check. Rehearsed on the dev database inside
+  a rolled-back transaction only: both stacks are open until it is applied.
+- The anonymous function surface (22 December 2026):
+  `99_closePublicFunctions.sql` closes every routine of every schema that is
+  not the system's to `web_anon`, and hands back what three roles need.
+  Measured before, on a fresh database and on the production one: 1081
+  routines outside the system schemas answered the anonymous role, 914 of
+  them in `public` — the schema the API exposes — and so were RPCs that
+  needed no JWT: 809 of PostGIS, 39 of dblink and 65 of the app's own, the
+  `SECURITY DEFINER` oracle `user_can_design_project` among them.
+  `18_hardenFunctionPrivileges.sql` had meant to close them with a loop over
+  the functions whose default ACL lists PUBLIC; on PostgreSQL 18.7 that
+  default lists the owner alone, so the loop matched nothing that was open,
+  and both left the file. Its `ALTER DEFAULT PRIVILEGES … REVOKE EXECUTE ON
+  FUNCTIONS` changed nothing there either — no default row appears, and the
+  next function is open — which is why the file is `99_` and has to stay the
+  last of the init files: a function a later file adds is closed when it
+  runs, and a file added to the directory takes a number below 99. What the
+  roles keep: `app_user` every function that runs as its caller and that a
+  write of its evaluates — defaults, generated columns, the label triggers —
+  found by rule, and never a `SECURITY DEFINER` function, which stays with
+  the grant its own file makes; `oapif_reader` the twelve PostGIS functions
+  its SQL names and the operator of its bbox filter, the `box3d(box2d)` cast
+  of a collection's box included; `partman_user` what its extensions grant
+  it — its worker runs with the job monitor off (`pg_partman_bgw.jobmon`) and
+  calls nothing else — and two functions of `pg_partman` granted by the file:
+  `run_maintenance` calls `partman_safe_obj_name` itself and every partition
+  it makes goes through `inherit_parent_properties`; a fresh install of 5.5.1
+  grants both to the role, a database updated to it does not (production had
+  the owner alone, reachable through PUBLIC only, until the closure was
+  applied there on 22 December 2026); `web_anon` nothing, its error report
+  calling no function of its own. An existing database gets the closure only
+  by applying the file again: back up, then the file in one transaction with
+  a lock timeout, as the policies are (chapter 19), after any other init file.
+  `deploy-backend.sh` refuses a database where a routine answers the
+  anonymous role, or where a role lost what the closure grants it. Rehearsed
+  on the dev database inside a rolled-back transaction only — which found two
+  things the first draft lacked, the cast and a starting point of the rule
+  that handed the API role the job monitor's functions.
+  `tests/closedFunctions.test.ts` pins it; the policy fixture closes its
+  database the same way, so every write test of the API role runs under the
+  closure.
 
 ## Apflora example
 
@@ -2550,33 +2603,14 @@ it on the VM next to `deploy-backend.sh`, then:
 Delivery is at-least-once: the watermark file only advances after a
 successful send.
 
-## Nightly backups: none yet (ps is preview-only)
+## Nightly backups
 
-ps currently has NO backup pipeline — production is a preview, and the
-experimental database is rebuilt from scratch rather than backed up. So
-there is no skip decision `error_report` could break today. The full
-design lives in §16; timing and scope of the launch-prep work in §15.
+Since 22 December 2026 production has the nightly backup of apf2, ae3 and vermehrung, ported: the design, the key and the files on the VM are described in CLAUDE.md, "Nightly backups". It uploads once the VM's `/root/backup/rclone.conf` holds the Nextcloud remote — until then every run fails cleanly at its first upload. Two decisions made there are this section's to keep:
 
-WHEN a backup pipeline is introduced, plan for `error_report` from the
-start: if the backup skips unchanged data via a fingerprint over all
-tables (the apf2 approach — `../apf2/backend/db/backup.sh` — per
-table the row count plus an order-independent sum of row hashes, table
-list from the catalog), exclude `error_report` from the fingerprint
-query. Client-error telemetry arrives almost daily without real data
-changing, which would defeat the skip and force a full dump + upload
-every night (the table still lands in the dump itself):
+- `error_report` is excluded from the data fingerprint that decides whether a dump is made at all. Client-error telemetry arrives almost daily without real data changing, which would defeat the skip and force a full dump and upload every night. The table stays in every dump; if a retention for it is ever wanted, cap it in the same cron, e.g. `delete from error_report where created_at < now() - interval '6 months'`.
+- The fingerprint reads its table list from the catalog (every base table of `public`), so tables a later init file adds are covered without a change — the partitions of the history tables too, which are base tables of their own.
 
-```sql
-where n.nspname = 'public'
-  and c.relkind = 'r'
-  and c.relname <> 'error_report'
-```
-
-If the backup dumps unconditionally instead, there is no skip decision to
-break; cap the growth with a retention in the same cron, e.g.
-`delete from error_report where created_at < now() - interval '6 months'`.
-
-Keep the backup script in-repo (like apf2) so this stays reviewable.
+The backup script lives in the repository (`backend/db/backup.sh`), as apf2's does, so it stays reviewable.
 
 # 12 URL State (Search Params)
 
@@ -2862,9 +2896,9 @@ non-interactively with the owner's key.
   `ssh -N -L 15432:127.0.0.1:54321 "$PS_DEPLOY_SERVER"` and point pgAdmin
   at `localhost:15432` with tunneling disabled. pgAdmin's built-in tunnel
   avoids the collision entirely.
-- **This connects as the `postgres` superuser on production, and there is
-  no backup pipeline yet** (see §11) — browse and `SELECT` freely, be
-  deliberate about writes.
+- **This connects as the `postgres` superuser on production, and every
+  changed state of it is in Nextcloud since the nightly backup** (§11) —
+  browse and `SELECT` freely, be deliberate about writes.
 
 # 15 Migration System For Production (Decision, 2026-11-20)
 
@@ -3226,7 +3260,8 @@ User docs: `docs/docsMd/ogc-api-features_*.md`.
 For a continuously synchronized local SQL database rather than an online
 feature service, see [the local PostGIS companion proposal](proposals/local-postgis-sync-proposal.md)
 (the agent, the shell and the desktop sign-in are built, from a checkout, and
-the installers — a pilot's, unsigned — since phase B's fourth part; chapter 23).
+the installers since phase B's fourth part — the one for macOS signed since
+`companion-v0.1.12`, the others unsigned; chapters 23 and 26).
 
 ## Where things live
 
@@ -4844,8 +4879,9 @@ image starts:
    EXECUTE FUNCTION update_updated_at_column();
    ```
 
-4. What `18_hardenFunctionPrivileges.sql` gives a function made before it —
-   a database initialised earlier has not its default:
+4. What `99_closePublicFunctions.sql` gives a function made before it — it
+   runs last of the init files, and a database initialised earlier has not
+   run it:
 
    ```sql
    REVOKE EXECUTE ON FUNCTION public.revoke_desktop_devices_on_password_change() FROM PUBLIC;
@@ -5247,3 +5283,131 @@ files, online and offline, and a look at the precache.
 
 File Viewer was not tried in the app. This is read from its published code,
 types, docs and issue lists.
+
+# 26 Code Signing Of The Companion's Installers (Decisions, 2026-12-15 to 2026-12-21)
+
+**Decision, 21 December 2026: signing for Windows waits.** The installer
+for Windows stays unsigned until the app has launched and the companion is
+in regular use. When it is time, the likely certificate is Certum's
+commercial one, in the cloud: Gabriel Software is not "registered", as the
+owner puts it, and Microsoft's Artifact Signing — the cheapest and the
+easiest of the routes read below — validates organisations, and individuals
+only in the United States and Canada. Nothing is bought and nothing is wired
+into the workflow before then.
+
+## What it is
+
+The installers come from
+[companion-installers.yml](.github/workflows/companion-installers.yml); how,
+is in [companion/README.md](companion/README.md), "Installers".
+
+- **macOS:** signed with the owner's Developer ID certificate, notarized by
+  Apple and stapled — the app and the image — since `companion-v0.1.12`
+  (20 December 2026), so that Gatekeeper opens it. The certificate was
+  issued that day and **expires on 19 January 2028**: a release after that
+  day is not made until it and the two signing secrets are renewed.
+- **Windows:** unsigned. SmartScreen shows its "unrecognised app"; under
+  **More info** a user chooses **Run anyway**. On Windows 11, Smart App
+  Control blocks an unsigned file that has no reputation.
+- **Linux:** the packages are not signed.
+
+What users are told is on the docs page
+[code-signing-policy](docs/docsMd/code-signing-policy_en.md) and on the
+installation page, in the four languages.
+
+## How it came about
+
+- **15 December 2026, the owner:** Windows stays unsigned for now.
+  Certum's open-source certificate is for software that is not distributed
+  commercially, and the app is a paid service; the SignPath Foundation
+  declined the application that day, and its step left the workflow
+  (`7f0974633`).
+- **20 December 2026:** macOS is signed. The owner joined the Apple
+  Developer Program and App Store Connect; the certificate, the
+  notarization key and the workflow's two hooks are the companion's
+  README's to describe.
+- **21 December 2026, the owner:** the decision above, after the routes
+  below were read.
+
+## The routes, read on 21 December 2026
+
+- **Microsoft Artifact Signing** (formerly Trusted Signing) — from $9.99
+  a month. It takes an Azure subscription and a validation of an
+  organisation: a legal entity with a business identifier, a website and
+  two mailboxes on its domain, documents of the last twelve months, and a
+  person verified by ID; 1 to 30 business days. Windows shows a warning,
+  with the publisher's name, until reputation has built.
+- **Certum, code signing in the cloud** — from €209 a year, and Certum's
+  validation. The same warning.
+- **SSL.com, a certificate and its cloud signing** — about $309 a year, and
+  SSL.com's validation. The same warning.
+- **A certificate on a USB token** — about $200 a year, and the token:
+  signing on Windows, by hand, at every release. The same warning.
+- **An EV certificate** — from about $350 a year. The same warning: EV no
+  longer bypasses SmartScreen.
+- **The Microsoft Store** — a free registration, an MSIX package, the
+  Store's review, and updates through the Store. No warning.
+
+Microsoft's $9.99 are from its own documentation, and so is what the
+validation needs. The other figures are a research helper's reading of the
+providers' and resellers' pages that day; none was re-read.
+
+## What no certificate buys
+
+The warning does not go with the signature. Microsoft's page *SmartScreen
+reputation for Windows app developers* (17 August 2026) says that a signed
+app "is flagged as unrecognized until reputation accumulates", which "can
+take several weeks and hundreds of clean installs"; that "EV certificates
+no longer bypass SmartScreen"; and that the simplest way to avoid the
+warnings is the Microsoft Store. What signing does buy: the publisher's
+name in the dialog; a reputation that a new version can inherit, where an
+unsigned file starts from nothing with every release; and an answer to
+Smart App Control.
+
+## What the repository would need
+
+- **For Microsoft's service**, electron-builder 26.18 signs by itself:
+  `win.azureSignOptions` in
+  [electron-builder.yml](companion/build/electron-builder.yml) names the
+  account, the certificate profile and the publisher. It signs in the
+  order that is right — the app's executable, the uninstaller, the
+  installer —, with a trusted timestamp, and measures the installer for
+  `latest.yml` afterwards. It takes a tenant, a client id and a client
+  secret from the environment.
+- **For a certificate of a certificate authority**, `signtoolOptions` takes
+  one from the Windows certificate store or from a file, and `sign` a
+  script of one's own. How Certum's cloud certificate is reached from a
+  build is not researched. The two blocks exclude each other: where both
+  are, the service wins.
+- **Either way**: the secrets under names of their own and a step that
+  hands them on, as the Apple ones are; `-c.forceCodeSigning=true` on a
+  tag; a read-back of the signature by PowerShell's
+  `Get-AuthenticodeSignature`, written to `signed-windows.txt`, which the
+  release notes already read; and the texts that say "not signed":
+  [packaging.test.ts](companion/test/packaging.test.ts), the two docs
+  pages in the four languages, CLAUDE.md and the companion's README.
+
+## When to look again
+
+When the app has launched and the companion is in regular use — the owner's
+word. Then: whether Certum's validation accepts a business that is not
+entered in the commercial register, and what its certificate costs by then;
+whether Microsoft's service takes individuals from Switzerland by then
+([its quickstart](https://learn.microsoft.com/en-us/azure/artifact-signing/quickstart));
+and whether the Microsoft Store is worth a second channel, as the one route
+without a warning.
+
+## Sources
+
+- Microsoft, [Quickstart: Set up Artifact Signing](https://learn.microsoft.com/en-us/azure/artifact-signing/quickstart):
+  who may use it, what the validation needs, how long it takes. Read on
+  21 December 2026.
+- Microsoft, [SmartScreen reputation for Windows app developers](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation):
+  what each kind of certificate shows at first. Read on 21 December 2026.
+- Certum's shop, SSL.com's product pages and resellers' comparisons: the
+  prices, read by a research helper that day.
+- The build tool's configuration schema (app-builder-lib 26.18.0):
+  `azureSignOptions`, `signtoolOptions`, `sign`.
+
+No certificate was bought and no installer for Windows was signed. The
+routes are read from the pages above.
