@@ -112,6 +112,59 @@ describe('authorizeShapeRequest', () => {
     expect(result.ok).toBe(false)
   })
 
+  it('rejects a parameter given more than once', () => {
+    // this check reads the first value of a name, the sync service the last:
+    // so a second table or where was served while this check looked at the
+    // first (22 December 2026)
+    const again = [
+      // a table this check never sees
+      `${shapeUri({ table: 'messages' })}&table=auth_verifications`,
+      // the same, the name spelled encoded
+      `${shapeUri({ table: 'messages' })}&%74able=auth_verifications`,
+      // a where this check never sees, on a table it does
+      `${shapeUri({
+        table: 'users',
+        where: shapeDefinitions.users!.where,
+        params: { '1': userId },
+      })}&where=user_id%20IS%20NOT%20NULL`,
+      // harmless to read, refused alike
+      `${canonical('projects')}&offset=-1`,
+    ]
+    for (const forwardedUri of again) {
+      const result = authorizeShapeRequest({
+        method: 'GET',
+        forwardedUri,
+        userId,
+      })
+      expect(result, forwardedUri).toEqual({
+        ok: false,
+        reason: 'a parameter is given more than once',
+      })
+    }
+  })
+
+  it('rejects a parameter name with brackets', () => {
+    // the sync service reads such a name as a list under the bare one
+    for (const extra of [
+      '&table[]=auth_verifications',
+      '&table[0]=auth_verifications',
+      '&where[]=true',
+      '&columns[]=user_id',
+      '&offset[]=1',
+      '&table[=auth_verifications',
+    ]) {
+      const result = authorizeShapeRequest({
+        method: 'GET',
+        forwardedUri: `${shapeUri({ table: 'messages' })}${extra}`,
+        userId,
+      })
+      expect(result, extra).toEqual({
+        ok: false,
+        reason: 'a parameter name with brackets',
+      })
+    }
+  })
+
   it('rejects a where clause on tables synced without one', () => {
     const result = authorizeShapeRequest({
       method: 'GET',
