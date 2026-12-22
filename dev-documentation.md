@@ -2603,33 +2603,14 @@ it on the VM next to `deploy-backend.sh`, then:
 Delivery is at-least-once: the watermark file only advances after a
 successful send.
 
-## Nightly backups: none yet (ps is preview-only)
+## Nightly backups
 
-ps currently has NO backup pipeline — production is a preview, and the
-experimental database is rebuilt from scratch rather than backed up. So
-there is no skip decision `error_report` could break today. The full
-design lives in §16; timing and scope of the launch-prep work in §15.
+Since 22 December 2026 production has the nightly backup of apf2, ae3 and vermehrung, ported: the design, the key and the files on the VM are described in CLAUDE.md, "Nightly backups". It uploads once the VM's `/root/backup/rclone.conf` holds the Nextcloud remote — until then every run fails cleanly at its first upload. Two decisions made there are this section's to keep:
 
-WHEN a backup pipeline is introduced, plan for `error_report` from the
-start: if the backup skips unchanged data via a fingerprint over all
-tables (the apf2 approach — `../apf2/backend/db/backup.sh` — per
-table the row count plus an order-independent sum of row hashes, table
-list from the catalog), exclude `error_report` from the fingerprint
-query. Client-error telemetry arrives almost daily without real data
-changing, which would defeat the skip and force a full dump + upload
-every night (the table still lands in the dump itself):
+- `error_report` is excluded from the data fingerprint that decides whether a dump is made at all. Client-error telemetry arrives almost daily without real data changing, which would defeat the skip and force a full dump and upload every night. The table stays in every dump; if a retention for it is ever wanted, cap it in the same cron, e.g. `delete from error_report where created_at < now() - interval '6 months'`.
+- The fingerprint reads its table list from the catalog (every base table of `public`), so tables a later init file adds are covered without a change — the partitions of the history tables too, which are base tables of their own.
 
-```sql
-where n.nspname = 'public'
-  and c.relkind = 'r'
-  and c.relname <> 'error_report'
-```
-
-If the backup dumps unconditionally instead, there is no skip decision to
-break; cap the growth with a retention in the same cron, e.g.
-`delete from error_report where created_at < now() - interval '6 months'`.
-
-Keep the backup script in-repo (like apf2) so this stays reviewable.
+The backup script lives in the repository (`backend/db/backup.sh`), as apf2's does, so it stays reviewable.
 
 # 12 URL State (Search Params)
 
@@ -2915,9 +2896,9 @@ non-interactively with the owner's key.
   `ssh -N -L 15432:127.0.0.1:54321 "$PS_DEPLOY_SERVER"` and point pgAdmin
   at `localhost:15432` with tunneling disabled. pgAdmin's built-in tunnel
   avoids the collision entirely.
-- **This connects as the `postgres` superuser on production, and there is
-  no backup pipeline yet** (see §11) — browse and `SELECT` freely, be
-  deliberate about writes.
+- **This connects as the `postgres` superuser on production, and every
+  changed state of it is in Nextcloud since the nightly backup** (§11) —
+  browse and `SELECT` freely, be deliberate about writes.
 
 # 15 Migration System For Production (Decision, 2026-11-20)
 
