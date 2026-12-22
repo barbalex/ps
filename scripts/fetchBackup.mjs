@@ -11,10 +11,12 @@
 // 4. lists the archive with pg_restore — the file is a custom-format dump
 // 5. with --restore: restores it into a scratch database of the dev stack's
 //    Postgres, counts the rows of every table of the public schema, and drops the
-//    database again
+//    database again — on every path, so no copy of production stays on the notebook
 //
 // usage: node scripts/fetchBackup.mjs [--restore] [target]
+//        npm run fetchBackup -- [--restore] [target]
 //   target  where the decrypted dump is left (default: the temporary directory)
+//   npm swallows a flag that does not follow its "--"
 //
 // the archive is read by the ps_db container's own pg_restore and psql (18, the
 // server's version — the pg_restore on this notebook's PATH may be older than
@@ -41,6 +43,8 @@ const run = (command, commandArgs, options = {}) => {
   console.log(`$ ${command} ${commandArgs.join(' ')}`)
   execFileSync(command, commandArgs, { stdio: 'inherit', ...options })
 }
+// -n: none of these reads anything, and without it ssh takes the stdin of whatever runs this script
+const ssh = (commandArgs) => run('ssh', ['-n', '-o', 'BatchMode=yes', ...commandArgs])
 // the value of a line of an env file — read here, never printed
 const valueOf = (file, name) =>
   readFileSync(path.join(root, file), 'utf8')
@@ -51,16 +55,23 @@ const valueOf = (file, name) =>
     .replace(/^["']|["']$/g, '')
 const quiet = (command, commandArgs, options = {}) =>
   spawnSync(command, commandArgs, { encoding: 'utf8', ...options })
-// a client of the dev stack's database container, fed through its stdin
-const inDevDb = (client, clientArgs, input) =>
+// a client of the dev stack's database container, fed through its stdin, which is closed again
+const inDevDb = (client, clientArgs, input = '') =>
   quiet('docker', ['exec', '-i', 'ps_db', client, ...clientArgs], { input })
+// the statements go through stdin: a backslash command such as \gexec cannot share -c with sql
 const psql = (database, sql) =>
-  inDevDb('psql', ['-XAt', '-v', 'ON_ERROR_STOP=1', '-U', 'postgres', '-d', database, '-c', sql])
+  inDevDb('psql', ['-XAt', '-v', 'ON_ERROR_STOP=1', '-U', 'postgres', '-d', database], sql)
+// a failed step ends the script — only where nothing is left to clean up
 const step = (label, result) => {
+  const output = checked(label, result)
+  if (output === null) process.exit(1)
+  return output
+}
+const checked = (label, result) => {
   if (result.status !== 0) {
     console.error(`ERROR: ${label}`)
     process.stdout.write(result.stderr)
-    process.exit(1)
+    return null
   }
   return result.stdout.trim()
 }
@@ -72,21 +83,16 @@ if (!server) {
 }
 
 console.log('creating a backup on the VM (skips if data unchanged)...')
-run('ssh', ['-o', 'BatchMode=yes', server, 'docker exec ps_db bash ./backup.sh'])
+ssh([server, 'docker exec ps_db bash ./backup.sh'])
 
 console.log('copying the encrypted backup out of the container...')
-run('ssh', [
-  '-o',
-  'BatchMode=yes',
-  server,
-  `docker cp ps_db:/sik_data/last.backup.age ${onTheVm}`,
-])
+ssh([server, `docker cp ps_db:/sik_data/last.backup.age ${onTheVm}`])
 const encrypted = `${target}.age`
 try {
   console.log('downloading...')
   run('scp', ['-o', 'BatchMode=yes', '-q', `${server}:${onTheVm}`, encrypted])
 } finally {
-  run('ssh', ['-o', 'BatchMode=yes', server, `rm -f ${onTheVm}`])
+  ssh([server, `rm -f ${onTheVm}`])
 }
 
 if (!existsSync(identity)) {
@@ -142,32 +148,42 @@ step(
   'dropping a scratch database of an earlier drill',
   psql('postgres', `DROP DATABASE IF EXISTS ${scratchDatabase}`),
 )
-step('creating the scratch database', psql('postgres', `CREATE DATABASE ${scratchDatabase}`))
-console.log(`restoring into ${scratchDatabase} of the dev stack's Postgres...`)
-const restored = inDevDb(
-  'pg_restore',
-  ['--no-owner', '--no-privileges', '--exit-on-error', '-U', 'postgres', '-d', scratchDatabase],
-  readFileSync(target),
-)
-if (restored.status !== 0) {
-  console.error('ERROR: pg_restore failed')
-  process.stdout.write(restored.stderr)
-  psql('postgres', `DROP DATABASE IF EXISTS ${scratchDatabase}`)
-  process.exit(1)
+
+// from here on the scratch database exists, maybe: it goes on every path
+const dropScratch = () => psql('postgres', `DROP DATABASE IF EXISTS ${scratchDatabase}`)
+let restored = false
+try {
+  if (checked('creating the scratch database', psql('postgres', `CREATE DATABASE ${scratchDatabase}`)) !== null) {
+    console.log(`restoring into ${scratchDatabase} of the dev stack's Postgres...`)
+    const outcome = inDevDb(
+      'pg_restore',
+      ['--no-owner', '--no-privileges', '--exit-on-error', '-U', 'postgres', '-d', scratchDatabase],
+      readFileSync(target),
+    )
+    if (checked('pg_restore failed', outcome) !== null) {
+      const tables = checked(
+        'counting the restored tables',
+        psql(
+          scratchDatabase,
+          `select format('select %L || '': '' || count(*) from public.%I t;', c.relname, c.relname)
+           from pg_class c join pg_namespace n on n.oid = c.relnamespace
+           where n.nspname = 'public' and c.relkind = 'r' order by c.relname
+           \\gexec`,
+        ),
+      )
+      if (tables !== null) {
+        const lines = tables.split('\n').filter(Boolean)
+        const rows = lines.reduce(
+          (sum, line) => sum + Number(line.slice(line.lastIndexOf(': ') + 2)),
+          0,
+        )
+        console.log(`restored: ${lines.length} tables of the public schema, ${rows} rows in all`)
+        restored = true
+      }
+    }
+  }
+} finally {
+  step('dropping the scratch database', dropScratch())
 }
-const tables = step(
-  'counting the restored tables',
-  psql(
-    scratchDatabase,
-    `select format('select %L || '': '' || count(*) from public.%I t;', c.relname, c.relname)
-     from pg_class c join pg_namespace n on n.oid = c.relnamespace
-     where n.nspname = 'public' and c.relkind = 'r' order by c.relname
-     \\gexec`,
-  ),
-)
-const lines = tables.split('\n').filter(Boolean)
-const rows = lines.reduce((sum, line) => sum + Number(line.slice(line.lastIndexOf(': ') + 2)), 0)
-step('dropping the scratch database', psql('postgres', `DROP DATABASE ${scratchDatabase}`))
-console.log(
-  `restored: ${lines.length} tables of the public schema, ${rows} rows in all — the scratch database is dropped again`,
-)
+console.log('the scratch database is dropped again')
+process.exit(restored ? 0 : 1)
