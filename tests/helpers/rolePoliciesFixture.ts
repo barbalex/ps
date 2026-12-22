@@ -7,10 +7,14 @@ import { createTestDb, type TestFixture } from './createTestDb.ts'
 /**
  * A database with the role policies of backend/db/init/31_rolePolicies.sql:
  * every protected table holds one row per level in the fixture's project and
- * in a second project, live and in a history table.
+ * in a second project, live and in a history table. It ends with every
+ * function closed to the anonymous role, as 99_closePublicFunctions.sql
+ * closes them last on a real backend — so a write of the API role that
+ * needs a function shows it here.
  */
 
 export const POLICY_FILE = '31_rolePolicies.sql'
+export const CLOSURE_FILE = '99_closePublicFunctions.sql'
 
 type Db = TestFixture['db']
 type Level = 'project' | 'subproject' | 'place'
@@ -117,6 +121,20 @@ export const asSuperuser = async (db: Db) => {
   await db.query(`SELECT set_config('request.jwt.claims', '', false)`)
 }
 
+/**
+ * Closes every function to the anonymous role and hands the API role what
+ * its writes evaluate, as the last of the init files does. Run it again
+ * after loading an init file into a database that already had it: a
+ * function made later starts open, on a real backend as here.
+ */
+export const applyFunctionClosure = async (db: Db) =>
+  db.exec(
+    readFileSync(
+      new URL(`../../backend/db/init/${CLOSURE_FILE}`, import.meta.url),
+      'utf8',
+    ),
+  )
+
 const primaryKeyOf = (table: string) =>
   shapeDefinitions[table as keyof typeof shapeDefinitions]?.primaryKey[0] ??
   `${table.replace(/s$/, '')}_id`
@@ -124,8 +142,12 @@ const primaryKeyOf = (table: string) =>
 type Column = { column_name: string; data_type: string }
 
 export const createRolePoliciesDb = async (): Promise<PolicyFixture> => {
+  // the init files in their order: 18 grants the API role get_jwt_user_id(),
+  // which every policy calls, and closes the directory helper to it
   const { db, ids } = await createTestDb([
     '12_writePermissionTriggers.sql',
+    '17_syncScope.sql',
+    '18_hardenFunctionPrivileges.sql',
     '20_importVectorFeatures.sql',
     '26_vectorLayerPublications.sql',
     '27_oapif.sql',
@@ -431,6 +453,7 @@ export const createRolePoliciesDb = async (): Promise<PolicyFixture> => {
       'utf8',
     ),
   )
+  await applyFunctionClosure(db)
   await asSuperuser(db)
 
   return {

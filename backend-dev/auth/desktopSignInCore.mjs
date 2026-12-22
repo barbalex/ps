@@ -367,10 +367,10 @@ export const createDesktopSignInStore = ({
  * would be a credential its writer knows — for any account. 31_rolePolicies.sql
  * withdraws the grant from every auth_* table, but init scripts do not run on
  * existing databases, where the table is applied by hand: so the auth server
- * withdraws it at every start. The trigger function goes with it: functions
- * are public to call unless 18_hardenFunctionPrivileges.sql made them private
- * by default, which a database initialised before it does not have. Fails
- * when the table is not there.
+ * withdraws it at every start. The trigger function goes with it: a function
+ * is public to call until 99_closePublicFunctions.sql runs, last of the init
+ * files, which a database initialised before it has not run. Fails when the
+ * table is not there.
  */
 export const closeDesktopDevicesToApi = async (query) => {
   await query(`REVOKE ALL ON TABLE public.auth_desktop_devices FROM app_user`)
