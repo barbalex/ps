@@ -1427,6 +1427,19 @@ ID; a place recipe with no output falls back to the existing project rule.
   "partman_user" does not exist` before its scripts: the worker starts on the
   entrypoint's temporary server, and `03_extensions.sql` creates its role; the
   first real run follows with the final server.
+- The delete scope of the policies (22 December 2026): `31_rolePolicies.sql`
+  deletes within the write scope on the thirteen tables without a
+  write-permission trigger — `users`, `accounts`, `messages` and the child
+  tables but `goal_reports` — where a member's delete of another user's row
+  took the login and every project under the user's accounts along. An
+  existing database gets the new policies only by applying the file again:
+  back up, then `31_rolePolicies.sql` in one transaction with a lock timeout,
+  as the policies are (chapter 19). It drops and creates the policies of every
+  scoped table, each under a lock on its table for the moment, so apply it at
+  a quiet moment; `NOTIFY pgrst, 'reload schema'` is its last statement.
+  `deploy-backend.sh` refuses a database where the thirteen delete policies
+  differ from the insert policies' check. Rehearsed on the dev database inside
+  a rolled-back transaction only: both stacks are open until it is applied.
 
 ## Apflora example
 

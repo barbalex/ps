@@ -11,8 +11,13 @@
 --   subproject counts only in a project the caller holds a role on, a place
 --   only in a subproject the caller holds a role on ("rights all the way up")
 -- - INSERT, and the new row of an UPDATE: inside the caller's write scope
--- - UPDATE, DELETE: the row is in read scope, so the write-permission
---   triggers still see it and refuse it with their clear 42501
+-- - UPDATE: the row is in read scope, so the write-permission triggers
+--   still see it and refuse it with their clear 42501
+-- - DELETE: the same, except on a table without a write-permission trigger
+--   (users, accounts, messages and the child tables but goal_reports).
+--   Nothing else would refuse a reader the row there, and a deleted user
+--   takes the login and every project under their accounts along: there the
+--   write scope deletes (22 December 2026)
 -- The triggers keep the precise rules (designers create subprojects, only
 -- the account owner creates a project, only triggers set 'own'). The
 -- policies are the second gate, and the only one on reads and on tables
@@ -58,7 +63,9 @@
 -- insert_in_scope, update_in_scope, delete_in_scope ON <table> (and the
 -- oapif_reader policy where this file created it), then
 -- ALTER TABLE <table> DISABLE ROW LEVEL SECURITY; DROP EVENT TRIGGER
--- role_policies_partition_created. Applying this file again is idempotent.
+-- role_policies_partition_created. Applying this file again is idempotent,
+-- and brings the delete policies of an existing database to this state;
+-- deploy-backend.sh refuses one where it has not.
 
 -- ─── Probes (SECURITY DEFINER: a policy runs as app_user) ────────────────────
 
@@ -440,10 +447,11 @@ BEGIN
   -- DROP POLICY IF EXISTS reports every policy a first application skips
   SET LOCAL client_min_messages = warning;
 
-  -- what to protect: table, read scope, write scope
+  -- what to protect: table, read scope, write scope. delete_expr is NULL
+  -- where the read scope deletes (the default), the write scope elsewhere
   CREATE TEMP TABLE role_policy_spec ON COMMIT DROP AS
   SELECT NULL::text AS table_name, NULL::text AS read_expr, NULL::text AS write_expr,
-    false AS history_only
+    false AS history_only, NULL::text AS delete_expr
   WHERE false;
 
   -- tables that carry one scope column
@@ -467,7 +475,8 @@ BEGIN
     ('check_reports', 'place'),
     ('files', 'multilevel'), ('charts', 'multilevel')
   ) AS spec (table_name, level) LOOP
-    INSERT INTO role_policy_spec VALUES (
+    INSERT INTO role_policy_spec (table_name, read_expr, write_expr, history_only)
+    VALUES (
       s.table_name,
       CASE s.level
         WHEN 'project' THEN 'user_reads_project(project_id)'
@@ -500,7 +509,8 @@ BEGIN
     ('action_report_quantities', 'place_action_report_id', 'action_reports'),
     ('chart_subjects', 'chart_id', 'charts')
   ) AS spec (table_name, fk, parent) LOOP
-    INSERT INTO role_policy_spec VALUES (
+    INSERT INTO role_policy_spec (table_name, read_expr, write_expr, history_only)
+    VALUES (
       s.table_name,
       format('user_reads_parent(%L, %I)', s.parent, s.fk),
       format('user_can_write_parent(%L, %I)', s.parent, s.fk),
@@ -508,7 +518,8 @@ BEGIN
   END LOOP;
 
   -- tables with a scope of their own
-  INSERT INTO role_policy_spec VALUES
+  INSERT INTO role_policy_spec (table_name, read_expr, write_expr, history_only)
+    VALUES
     ('projects',
       format('(user_reads_project(project_id) OR %s)', account_owner),
       '(user_owns_account(account_id) OR ' || write || ')', false),
@@ -579,6 +590,15 @@ BEGIN
     ('vector_layer_publications', 'user_reads_vector_layer(vector_layer_id)',
       'user_reads_vector_layer(vector_layer_id)', true);
 
+  -- which tables delete within the write scope (see the header): those
+  -- without a write-permission trigger. goal_reports has one and stays
+  UPDATE role_policy_spec SET delete_expr = write_expr
+  WHERE table_name IN (
+    'users', 'accounts', 'messages',
+    'check_taxa', 'check_quantities', 'action_taxa', 'action_quantities',
+    'check_report_quantities', 'action_report_quantities', 'list_values',
+    'wms_service_layers', 'wfs_service_layers', 'chart_subjects');
+
   FOR s IN SELECT * FROM role_policy_spec LOOP
     -- a fresh database has every table; an older one may lack a new one
     IF NOT s.history_only AND NOT EXISTS (
@@ -616,10 +636,11 @@ BEGIN
                WHEN s.table_name = 'observations' THEN format(' OR (%s AND user_can_validate_observation(observation_import_id))', s.read_expr)
                ELSE '' END);
       -- without a WHERE the SELECT policy is not applied (verified): the
-      -- read scope has to stand here too
+      -- read scope has to stand here too — unless the table deletes within
+      -- its write scope (see the header)
       EXECUTE format(
         'CREATE POLICY delete_in_scope ON public.%I FOR DELETE TO app_user USING (%s)',
-        s.table_name, s.read_expr);
+        s.table_name, coalesce(s.delete_expr, s.read_expr));
     END IF;
 
     IF NOT EXISTS (

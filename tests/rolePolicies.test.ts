@@ -783,6 +783,248 @@ describe('role policies: users, accounts, messages', () => {
       ),
     ).toBeNull()
   })
+
+  it('a member deletes neither another user nor their account: the user and an app admin do', async () => {
+    // every member of a project reads the other members' user rows, and the
+    // account a project is under. A deleted user takes the login and every
+    // project under their accounts along, and no trigger refuses it: the
+    // policy is the only gate (22 December 2026)
+    await asSuperuser(db)
+    await db.exec(`SET electric.syncing TO 'true'`)
+    const victim = randomUUID()
+    const victimsAccount = randomUUID()
+    const victimsProject = randomUUID()
+    await db.query(`INSERT INTO users (user_id, email) VALUES ($1, $2)`, [
+      victim,
+      `${randomUUID()}@example.com`,
+    ])
+    await db.query(
+      `INSERT INTO accounts (account_id, user_id, email, type) VALUES ($1, $2, $3, 'free')`,
+      [victimsAccount, victim, `${randomUUID()}@example.com`],
+    )
+    // a project under that account, which the writer reads
+    await db.query(
+      `INSERT INTO projects (project_id, name, account_id) VALUES ($1, 'Victim', $2)`,
+      [victimsProject, victimsAccount],
+    )
+    await db.query(
+      `INSERT INTO project_users (project_id, email) VALUES ($1, 'writer@example.com')`,
+      [victimsProject],
+    )
+    await db.query(
+      `INSERT INTO project_roles (project_id, project_user_id, role)
+       SELECT $1, project_user_id, 'read-all' FROM project_users
+       WHERE project_id = $1 AND email = 'writer@example.com'`,
+      [victimsProject],
+    )
+    await db.exec(`SET electric.syncing TO DEFAULT`)
+
+    expect(
+      (
+        await run(ids.writer, `SELECT user_id FROM users WHERE user_id = $1`, [
+          victim,
+        ])
+      ).rows.length,
+    ).toBe(1)
+    expect(
+      (
+        await run(
+          ids.writer,
+          `SELECT account_id FROM accounts WHERE account_id = $1`,
+          [victimsAccount],
+        )
+      ).rows.length,
+    ).toBe(1)
+    expect(
+      (await run(ids.writer, `DELETE FROM users WHERE user_id = $1`, [victim]))
+        .affectedRows,
+    ).toBe(0)
+    expect(
+      (
+        await run(ids.writer, `DELETE FROM accounts WHERE account_id = $1`, [
+          victimsAccount,
+        ])
+      ).affectedRows,
+    ).toBe(0)
+    expect(
+      await count(`SELECT count(*)::int AS n FROM users WHERE user_id = $1`, [
+        victim,
+      ]),
+    ).toBe(1)
+    expect(
+      await count(
+        `SELECT count(*)::int AS n FROM projects WHERE project_id = $1`,
+        [victimsProject],
+      ),
+    ).toBe(1)
+
+    // one's own rows, and an app admin's
+    await asSuperuser(db)
+    const mine = randomUUID()
+    const theirs = randomUUID()
+    const myAccount = randomUUID()
+    const theirAccount = randomUUID()
+    await db.query(
+      `INSERT INTO users (user_id, email) VALUES ($1, $3), ($2, $4)`,
+      [
+        mine,
+        theirs,
+        `${randomUUID()}@example.com`,
+        `${randomUUID()}@example.com`,
+      ],
+    )
+    await db.query(
+      `INSERT INTO accounts (account_id, user_id, email, type)
+       VALUES ($1, $2, $3, 'free'), ($4, $5, $6, 'free')`,
+      [
+        myAccount,
+        mine,
+        `${randomUUID()}@example.com`,
+        theirAccount,
+        theirs,
+        `${randomUUID()}@example.com`,
+      ],
+    )
+    expect(
+      (
+        await run(mine, `DELETE FROM accounts WHERE account_id = $1`, [
+          myAccount,
+        ])
+      ).affectedRows,
+    ).toBe(1)
+    expect(
+      (await run(mine, `DELETE FROM users WHERE user_id = $1`, [mine]))
+        .affectedRows,
+    ).toBe(1)
+    expect(
+      await attempt(
+        f.extra.admin,
+        `DELETE FROM accounts WHERE account_id = $1`,
+        [theirAccount],
+        true,
+      ),
+    ).toBeNull()
+    expect(
+      await attempt(
+        f.extra.admin,
+        `DELETE FROM users WHERE user_id = $1`,
+        [theirs],
+        true,
+      ),
+    ).toBeNull()
+    expect(
+      await count(
+        `SELECT count(*)::int AS n FROM users WHERE user_id IN ($1, $2)`,
+        [mine, theirs],
+      ),
+    ).toBe(0)
+    expect(
+      await count(
+        `SELECT count(*)::int AS n FROM accounts WHERE account_id IN ($1, $2)`,
+        [myAccount, theirAccount],
+      ),
+    ).toBe(0)
+  })
+
+  it('messages are deleted by app admins only', async () => {
+    await asSuperuser(db)
+    const message = randomUUID()
+    await db.query(
+      `INSERT INTO messages (message_id, message) VALUES ($1, 'To go')`,
+      [message],
+    )
+    expect(
+      (
+        await run(ids.writer, `DELETE FROM messages WHERE message_id = $1`, [
+          message,
+        ])
+      ).affectedRows,
+    ).toBe(0)
+    expect(
+      await count(
+        `SELECT count(*)::int AS n FROM messages WHERE message_id = $1`,
+        [message],
+      ),
+    ).toBe(1)
+    expect(
+      await attempt(
+        f.extra.admin,
+        `DELETE FROM messages WHERE message_id = $1`,
+        [message],
+        true,
+      ),
+    ).toBeNull()
+    expect(
+      await count(
+        `SELECT count(*)::int AS n FROM messages WHERE message_id = $1`,
+        [message],
+      ),
+    ).toBe(0)
+  })
+
+  it('a reader deletes no child row of a table without a trigger; a writer deletes their own', async () => {
+    // like users and accounts these tables have no write-permission trigger:
+    // their policy is the only gate on a delete too
+    const withoutTrigger = new Set([
+      'check_taxa',
+      'check_quantities',
+      'action_taxa',
+      'action_quantities',
+      'check_report_quantities',
+      'action_report_quantities',
+      'list_values',
+      'wms_service_layers',
+      'wfs_service_layers',
+      'chart_subjects',
+    ])
+    const seeded = f.rows.filter(
+      (row) => withoutTrigger.has(row.table) && row.scope === 'own',
+    )
+    expect(new Set(seeded.map((row) => row.table)).size).toBe(10)
+    for (const { table, id } of seeded) {
+      const key =
+        shapeDefinitions[table as keyof typeof shapeDefinitions].primaryKey[0]
+      expect(
+        (await run(ids.reader, `DELETE FROM ${table} WHERE ${key} = $1`, [id]))
+          .affectedRows,
+        table,
+      ).toBe(0)
+      expect(
+        await count(
+          `SELECT count(*)::int AS n FROM ${table} WHERE ${key} = $1`,
+          [id],
+        ),
+        table,
+      ).toBe(1)
+    }
+
+    // and a writer deletes a child row of their own
+    const check = randomUUID()
+    const taxon = randomUUID()
+    expect(
+      await attempt(
+        ids.writer,
+        `INSERT INTO checks (check_id, place_id) VALUES ($1, $2)`,
+        [check, own.place],
+      ),
+    ).toBeNull()
+    expect(
+      await attempt(
+        ids.writer,
+        `INSERT INTO check_taxa (check_taxon_id, check_id, quantity_numeric) VALUES ($1, $2, 3)`,
+        [taxon, check],
+      ),
+    ).toBeNull()
+    expect(
+      (
+        await run(
+          ids.writer,
+          `DELETE FROM check_taxa WHERE check_taxon_id = $1`,
+          [taxon],
+        )
+      ).affectedRows,
+    ).toBe(1)
+  })
 })
 
 describe('role policies: the OGC API – Features reader role', () => {

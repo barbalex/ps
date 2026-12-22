@@ -89,6 +89,17 @@ if [ "$FROM_SCRATCH" = 0 ]; then
   [[ "$role_guards" = t ]] || { echo 'error: role policies not applied to the database — apply backend/db/init/31_rolePolicies.sql, see CLAUDE.md' >&2; exit 1; }
 fi
 
+# The delete scope of the same file since 22 December 2026. users, accounts,
+# messages and the child tables but goal_reports have no write-permission
+# trigger: there a delete within the read scope took another member's user
+# row, and the cascades removed the login and every project under the user's
+# accounts. On these tables the delete policy has to equal the insert
+# policy's check. An init file does not run on an existing volume.
+if [ "$FROM_SCRATCH" = 0 ]; then
+  delete_guards=$(ssh -n "$SERVER" "docker exec ps_db psql -XAt -v ON_ERROR_STOP=1 -U postgres -d ps -c \"WITH scoped AS (SELECT d.polrelid, pg_get_expr(d.polqual, d.polrelid) AS deletes, pg_get_expr(i.polwithcheck, i.polrelid) AS inserts FROM pg_policy d JOIN pg_class c ON c.oid = d.polrelid JOIN pg_namespace n ON n.oid = c.relnamespace JOIN pg_policy i ON i.polrelid = d.polrelid AND i.polname = 'insert_in_scope' WHERE n.nspname = 'public' AND d.polname = 'delete_in_scope' AND c.relname IN ('users','accounts','messages','check_taxa','check_quantities','action_taxa','action_quantities','check_report_quantities','action_report_quantities','list_values','wms_service_layers','wfs_service_layers','chart_subjects')) SELECT (SELECT count(*) FROM scoped) = 13 AND NOT EXISTS (SELECT 1 FROM scoped WHERE deletes IS DISTINCT FROM inserts)\"")
+  [[ "$delete_guards" = t ]] || { echo 'error: the delete policies of 31_rolePolicies.sql are not applied to the database — a member could delete another user; apply backend/db/init/31_rolePolicies.sql, see CLAUDE.md' >&2; exit 1; }
+fi
+
 # The private apflora_migrated project is the owner's alone until the owner
 # opens it (step 3 of the apflora plan): whoever holds its account, and
 # nobody else, may be in its directory. The shared preview login getting a
