@@ -2,8 +2,9 @@
 // Source: backend/auth/shapeDefinitions.mjs — mirrored by `npm run sync-sql`
 // to backend-dev/auth/ and src/modules/. The auth server's forward_auth check
 // (/auth/electric/check) only lets a shape request through when its table,
-// where clause and columns match an entry here and $1 is the caller's own
-// user id, so the client cannot widen its own sync scope.
+// where clause and columns match an entry here, $1 is the caller's own
+// user id and every parameter is given once, so the client cannot widen its
+// own sync scope.
 //
 // A shape with a columns list delivers exactly those. A column the browser
 // database has that the list does not name never syncs: the browsers keep
@@ -855,6 +856,19 @@ export const authorizeShapeRequest = ({ method, forwardedUri, userId }) => {
   }
 
   const query = parsed.searchParams
+  // Every parameter once, and by a plain name. This check reads the FIRST
+  // value of a repeated name and the sync service serves the LAST (seen
+  // against the running service, 22 December 2026): a second `table` or
+  // `where` was delivered while this check looked at the first. A name in
+  // brackets the service reads as a list under the bare name.
+  const names = [...query.keys()]
+  if (new Set(names).size !== names.length) {
+    return { ok: false, reason: 'a parameter is given more than once' }
+  }
+  if (names.some((name) => /[[\]]/.test(name) && name !== 'params[1]')) {
+    return { ok: false, reason: 'a parameter name with brackets' }
+  }
+
   const table = query.get('table')
   if (!table || !Object.hasOwn(shapeDefinitions, table)) {
     return { ok: false, reason: `table ${table ?? '(none)'} not allowed` }
