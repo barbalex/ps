@@ -542,6 +542,8 @@ the download, never as a side effect of viewing.
 | 3003  | Auth server (better-auth)                                      |
 | 54321 | PostgreSQL (not 5432 — must coexist with other local projects) |
 
+**Dev secrets and network exposure.** The dev stack must not run with production's secrets: run `node scripts/dev-secrets.mjs` once per machine (it rotates `PGRST_JWT_SECRET` and `BETTER_AUTH_SECRET` in `backend-dev/.env`, backs the file up, never prints a value), and create separate OAuth apps and a separate Mailgun key for the dev stack. The db and electric publish on loopback only (`tests/devStackBindings.test.ts` pins it; electric runs with `ELECTRIC_INSECURE=true`) — postgrest and auth stay LAN-reachable on purpose, for a phone on `npm run dev-host`, which signs in and syncs against them directly (`src/modules/constants.ts`, `src/modules/authClient.ts`). Never run the dev stack on an untrusted network.
+
 **Dev login:** `test@test.ch` / `test-test-2026` — the dev auth server provisions this preview user automatically and idempotently (email verified, `own` role on every project, so all seeded data is visible). Override via `PREVIEW_TEST_EMAIL` / `PREVIEW_TEST_PASSWORD` in `backend-dev/.env`.
 
 Other dev accounts stop working after the 1-hour email-verification grace period; fix with:
