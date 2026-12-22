@@ -64,7 +64,10 @@ services:
       # projects claiming 3000 (apf2). Ps dev port block: 54321, 3001-3004.
       # Update the reverse_proxy in the Caddyfile and the comment in
       # src/modules/constants.ts when changing this.
-      - 3004:3000
+      # loopback only: electric runs with ELECTRIC_INSECURE=true, so every
+      # client reaches it through caddy (3001), which proxies to localhost —
+      # tests/devStackBindings.test.ts pins this
+      - 127.0.0.1:3004:3000
     restart: always
     # Electric stores shape logs and handles under /app/persistent
     # (ELECTRIC_STORAGE=FAST_FILE, ELECTRIC_PERSISTENT_STATE=FILE by default).

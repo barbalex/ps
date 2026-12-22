@@ -305,7 +305,12 @@ export default defineConfig({
       },
     }),
   ],
-  envPrefix: ['VITE_', 'ELECTRIC_'],
+  // VITE_ only: ELECTRIC_* in the root .env are the electric database's
+  // secrets, and nothing in the app reads them from import.meta.env — the
+  // sync service's address comes from src/modules/constants.ts. With the
+  // prefix listed, any page code that reads one of them would have put it
+  // into the bundle (a production build of 22 December 2026 held none).
+  envPrefix: ['VITE_'],
   optimizeDeps: {
     include: ['sql.js'],
     exclude: ['@electric-sql/pglite', '@electric-sql/pglite-tools'],
