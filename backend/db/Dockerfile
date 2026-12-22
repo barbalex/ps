@@ -51,10 +51,14 @@ RUN wget -q -O pg_partman.tar.gz "https://github.com/pgpartman/pg_partman/archiv
 
 FROM postgis/postgis:18-3.7
 
-# ensure pgxnclient is available in the final build
+# ensure pgxnclient is available in the final build; age and rclone are the
+# nightly backup's (backup.sh): the dump is encrypted inside this container
+# and uploaded to nextcloud from it
 RUN apt-get -qq update \
   && apt-get install -y -qq --no-install-recommends \
   pgxnclient \
+  age \
+  rclone \
   && rm -rf /var/lib/apt/lists/*
 
 # mount SQL files directly into the Postgres containers’ initialization directory
@@ -75,4 +79,8 @@ COPY --from=builder /usr/share/postgresql/18/extension/temporal_tables* /usr/sha
 COPY --from=builder /usr/share/postgresql/18/extension/pg_jobmon* /usr/share/postgresql/18/extension/
 COPY --from=builder /usr/share/postgresql/18/extension/pg_partman* /usr/share/postgresql/18/extension/
 
-
+# the nightly backup and its retention pruning, run inside the container:
+#   docker exec ps_db bash ./backup.sh
+# cron on the VM calls it through /root/backup/backup.sh — see CLAUDE.md (Nightly backups)
+COPY backup.sh prune-backups.sh /
+RUN chmod 0744 /backup.sh /prune-backups.sh

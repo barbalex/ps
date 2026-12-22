@@ -35,6 +35,13 @@ services:
     restart: always
     volumes:
       - pg_data:/var/lib/postgresql
+      # the nightly backup, run inside this container by cron through
+      # /root/backup/backup.sh: its state, the rclone configuration of the
+      # nextcloud upload and the VM's .env for the meta bundle —
+      # see CLAUDE.md (Nightly backups)
+      - sik_data:/sik_data
+      - /root/backup/rclone.conf:/root/.config/rclone/rclone.conf:ro
+      - /root/ps/.env:/backup-env/.env:ro
     networks:
       - network
     healthcheck:
@@ -152,6 +159,7 @@ services:
       - caddy_config:/config
 volumes:
   pg_data:
+  sik_data:
   caddy_data:
   caddy_config:
 networks:

@@ -12,7 +12,9 @@
 #   ./deploy-backend.sh                 # sync + rebuild + restart (data survives)
 #   ./deploy-backend.sh --from-scratch  # additionally wipe the ps_pg_data volume
 #                                       # so all init scripts re-run (data loss!
-#                                       # interactive-only, refused under CI)
+#                                       # interactive-only, refused under CI, and
+#                                       # refused while the database is not backed up)
+#   ./deploy-backend.sh --from-scratch --allow-no-backup   # wipe although it is not
 #   ./deploy-backend.sh --no-cache      # pass --no-cache to docker compose build
 #
 # The remote dir can be overridden for testing:
@@ -21,10 +23,12 @@
 set -euo pipefail
 
 FROM_SCRATCH=0
+ALLOW_NO_BACKUP=0
 NO_CACHE=()
 for arg in "$@"; do
   case "$arg" in
     --from-scratch) FROM_SCRATCH=1 ;;
+    --allow-no-backup) ALLOW_NO_BACKUP=1 ;;
     --no-cache) NO_CACHE+=(--no-cache) ;;
     -h|--help) sed -n '2,/^$/{s/^# \{0,1\}//p}' "$0"; exit 0 ;;
     *) echo "unknown argument: $arg (see --help)" >&2; exit 2 ;;
@@ -40,8 +44,10 @@ fi
 SERVER="${PS_DEPLOY_SERVER:?PS_DEPLOY_SERVER (user@host) must be set — see .deploy-backend.env or .github/workflows/deploy-backend.yml}"
 REMOTE_DIR="${PS_DEPLOY_DIR:-/root/ps}"
 
-# production has no backup pipeline — the destructive mode stays a deliberate,
-# interactive owner action (the read prompt below would abort under CI anyway)
+# the destructive mode stays a deliberate, interactive owner action (the read
+# prompt below would abort under CI anyway) and, since the nightly backup of
+# 22 December 2026, one that needs the database to be backed up — the guard
+# with the prompt below
 if [ "$FROM_SCRATCH" = 1 ] && [ "${CI:-}" = true ]; then
   echo "error: --from-scratch wipes the production database and is interactive-only — run it over SSH, never from CI" >&2
   exit 2
@@ -126,6 +132,16 @@ fi
 echo "==> deploying $(git rev-parse --short HEAD)$(git diff --quiet -- backend/ || echo ' + UNCOMMITTED backend/ changes')"
 
 if [ "$FROM_SCRATCH" = 1 ]; then
+  # The nightly backup (backend/db/backup.sh, run by cron through
+  # /root/backup/backup.sh) uploads every changed state of the database to
+  # nextcloud and keeps the data fingerprint of the last upload in the ps_db
+  # container. Wiping the volume is refused while the database's fingerprint
+  # differs from it — while something in it is not in nextcloud. Run the backup
+  # by hand first (/root/backup/backup.sh on the VM), or pass --allow-no-backup.
+  if [ "$ALLOW_NO_BACKUP" = 0 ]; then
+    backed_up=$(ssh -n "$SERVER" "docker exec ps_db bash -c '[ -f /sik_data/last.fingerprint ] && [ \"\$(bash /backup.sh fingerprint)\" = \"\$(cat /sik_data/last.fingerprint)\" ] && echo t || echo f'")
+    [[ "$backed_up" = t ]] || { echo 'error: the database is not backed up — its data fingerprint differs from the last backup uploaded to nextcloud, or none was ever uploaded; run /root/backup/backup.sh on the VM first, or pass --allow-no-backup' >&2; exit 1; }
+  fi
   read -r -p "--from-scratch wipes the production database volume. Continue? [y/N] " answer
   case "$answer" in
     y|Y|yes|YES) ;;
