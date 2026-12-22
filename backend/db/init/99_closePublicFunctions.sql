@@ -32,7 +32,10 @@
 --   statistics of whatever table it is named.
 -- - partman_user: the functions of pg_partman and pg_jobmon keep the explicit
 --   grants their extensions give the role, and nothing else is taken from it:
---   its background worker runs the maintenance with the job monitor off.
+--   its background worker runs the maintenance with the job monitor off. Two
+--   functions of pg_partman are granted here as well: a database that was
+--   updated to 5.5.1 leaves them to the owner alone where a fresh install
+--   grants them, and the worker's own call reaches both.
 -- - web_anon: nothing. Its one write, the error report, calls no function of
 --   its own.
 --
@@ -131,6 +134,21 @@ BEGIN
   LOOP
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO app_user', f.oid::regprocedure);
   END LOOP;
+END$$;
+
+-- ─── The partition worker: two functions of its extension ──────────────────
+-- pg_partman's run_maintenance calls partman_safe_obj_name itself, and every
+-- partition it makes goes through inherit_parent_properties. A fresh install
+-- of 5.5.1 grants both to partman_user; a database that was updated to it does
+-- not — on production they carried the owner alone until 22 December 2026 and
+-- were reachable through PUBLIC only. Without the extension there is nothing.
+
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_partman') THEN
+    EXECUTE 'GRANT EXECUTE ON FUNCTION partman.inherit_parent_properties(text, text, text, text) TO partman_user';
+    EXECUTE 'GRANT EXECUTE ON FUNCTION partman.partman_safe_obj_name(text) TO partman_user';
+  END IF;
 END$$;
 
 -- ─── The OGC reader: what its SQL names ─────────────────────────────────────

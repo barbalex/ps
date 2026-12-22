@@ -115,9 +115,11 @@ fi
 # a JWT, among them 809 of PostGIS and a SECURITY DEFINER oracle of the app's
 # own. A routine made later starts open on that server as well — the default
 # privileges change nothing — so the file runs last of the init files, and is
-# applied again whenever one was added by hand.
+# applied again whenever one was added by hand. Two functions of pg_partman are
+# among what the partition role keeps: the worker's own call reaches them, and
+# a database that was updated to 5.5.1 leaves them ungranted.
 if [ "$FROM_SCRATCH" = 0 ]; then
-  function_guards=$(ssh -n "$SERVER" "docker exec ps_db psql -XAt -v ON_ERROR_STOP=1 -U postgres -d ps -c \"SELECT NOT EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname NOT LIKE 'pg_%' AND n.nspname <> 'information_schema' AND has_function_privilege('web_anon', p.oid, 'EXECUTE')) AND has_function_privilege('app_user', 'public.immutabledate(date)', 'EXECUTE') AND has_function_privilege('oapif_reader', 'public.st_isempty(geometry)', 'EXECUTE') AND has_function_privilege('partman_user', 'partman.run_maintenance(text,boolean,boolean)', 'EXECUTE')\"")
+  function_guards=$(ssh -n "$SERVER" "docker exec ps_db psql -XAt -v ON_ERROR_STOP=1 -U postgres -d ps -c \"SELECT NOT EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname NOT LIKE 'pg_%' AND n.nspname <> 'information_schema' AND has_function_privilege('web_anon', p.oid, 'EXECUTE')) AND has_function_privilege('app_user', 'public.immutabledate(date)', 'EXECUTE') AND has_function_privilege('oapif_reader', 'public.st_isempty(geometry)', 'EXECUTE') AND has_function_privilege('partman_user', 'partman.run_maintenance(text,boolean,boolean)', 'EXECUTE') AND has_function_privilege('partman_user', 'partman.inherit_parent_properties(text,text,text,text)', 'EXECUTE') AND has_function_privilege('partman_user', 'partman.partman_safe_obj_name(text)', 'EXECUTE')\"")
   [[ "$function_guards" = t ]] || { echo 'error: a routine is executable by the anonymous role, or a role lost what the closure grants it — 99_closePublicFunctions.sql has not been applied to the database; apply backend/db/init/99_closePublicFunctions.sql, see CLAUDE.md' >&2; exit 1; }
 fi
 
