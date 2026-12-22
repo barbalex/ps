@@ -67,7 +67,7 @@ export const Field = ({
     >
       <div className={styles.label}>{label}</div>
       <div className={styles.value}>
-        <Linkify options={{ target: '_blank' }}>
+        <Linkify options={{ target: '_blank', rel: 'noopener noreferrer' }}>
           {value as React.ReactNode}
         </Linkify>
       </div>
