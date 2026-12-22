@@ -840,7 +840,7 @@ describe('the table is the auth server’s alone', () => {
   })
 
   it('and takes the trigger function from the public, which can call every function by default', async () => {
-    // this database has no 18_hardenFunctionPrivileges.sql: the browser's schema
+    // this database has no 99_closePublicFunctions.sql: the browser's schema
     // does not know roles — as a production database initialised before it
     const publicMayExecute = async () =>
       (

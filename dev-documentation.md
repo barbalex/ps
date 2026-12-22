@@ -1440,6 +1440,41 @@ ID; a place recipe with no output falls back to the existing project rule.
   `deploy-backend.sh` refuses a database where the thirteen delete policies
   differ from the insert policies' check. Rehearsed on the dev database inside
   a rolled-back transaction only: both stacks are open until it is applied.
+- The anonymous function surface (22 December 2026):
+  `99_closePublicFunctions.sql` closes every routine of every schema that is
+  not the system's to `web_anon`, and hands back what three roles need.
+  Measured before, on a fresh database and on the production one: 1081
+  routines outside the system schemas answered the anonymous role, 914 of
+  them in `public` — the schema the API exposes — and so were RPCs that
+  needed no JWT: 809 of PostGIS, 39 of dblink and 65 of the app's own, the
+  `SECURITY DEFINER` oracle `user_can_design_project` among them.
+  `18_hardenFunctionPrivileges.sql` had meant to close them with a loop over
+  the functions whose default ACL lists PUBLIC; on PostgreSQL 18.7 that
+  default lists the owner alone, so the loop matched nothing that was open,
+  and both left the file. Its `ALTER DEFAULT PRIVILEGES … REVOKE EXECUTE ON
+  FUNCTIONS` changed nothing there either — no default row appears, and the
+  next function is open — which is why the file is `99_` and has to stay the
+  last of the init files: a function a later file adds is closed when it
+  runs, and a file added to the directory takes a number below 99. What the
+  roles keep: `app_user` every function that runs as its caller and that a
+  write of its evaluates — defaults, generated columns, the label triggers —
+  found by rule, and never a `SECURITY DEFINER` function, which stays with
+  the grant its own file makes; `oapif_reader` the twelve PostGIS functions
+  its SQL names and the operator of its bbox filter, the `box3d(box2d)` cast
+  of a collection's box included; `partman_user` what its extensions grant
+  it — its worker runs with the job monitor off (`pg_partman_bgw.jobmon`) and
+  calls nothing else; `web_anon` nothing, its error report calling no
+  function of its own. An existing database gets the closure only by applying
+  the file again: back up, then the file in one transaction with a lock
+  timeout, as the policies are (chapter 19), after any other init file.
+  `deploy-backend.sh` refuses a database where a routine answers the
+  anonymous role, or where a role lost what the closure grants it. Rehearsed
+  on the dev database inside a rolled-back transaction only — which found two
+  things the first draft lacked, the cast and a starting point of the rule
+  that handed the API role the job monitor's functions.
+  `tests/closedFunctions.test.ts` pins it; the policy fixture closes its
+  database the same way, so every write test of the API role runs under the
+  closure.
 
 ## Apflora example
 
@@ -4858,8 +4893,9 @@ image starts:
    EXECUTE FUNCTION update_updated_at_column();
    ```
 
-4. What `18_hardenFunctionPrivileges.sql` gives a function made before it —
-   a database initialised earlier has not its default:
+4. What `99_closePublicFunctions.sql` gives a function made before it — it
+   runs last of the init files, and a database initialised earlier has not
+   run it:
 
    ```sql
    REVOKE EXECUTE ON FUNCTION public.revoke_desktop_devices_on_password_change() FROM PUBLIC;

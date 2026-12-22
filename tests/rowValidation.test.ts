@@ -929,12 +929,17 @@ describe('row validation', () => {
         ])
       ).rows[0].status
     // Keep an unread place in the same project, not just another project.
-    await asAppUser(db, ids.designer)
+    // As the owner of the database, past the write-permission triggers as a
+    // sync's writes go: the directory helper is closed to the API role on a
+    // real backend, where nobody grants it
+    await asSuperuser(db)
+    await db.exec(`SET electric.syncing TO 'true'`)
     await db.query(
       `DELETE FROM place_roles WHERE place_id = $1 AND project_user_id IN
       (SELECT project_user_id FROM user_project_user_ids($2))`,
       [childPlace, ids.reader],
     )
+    await db.exec(`SET electric.syncing TO 'false'`)
     await asAppUser(db, ids.reader)
     await expect(appoint(true)).rejects.toMatchObject({ code: '42501' })
     await asAppUser(db, ids.designer)
