@@ -2967,9 +2967,10 @@ cutover — not now (see "Why nothing starts now" below).
    `schema_migrations` table, apply step in deploy-backend.sh — rehearsed
    once against the preview production, which is free to test on since it
    is rebuilt anyway. Launch day must not be the runner's first run.
-2. **Backups** (full design in §16; the `error_report` and
-   `auth_desktop_devices` fingerprint exclusions in §11). Start earlier than launch prep if real —
-   non-test — data accumulates in the preview production before then.
+2. **Backups** — done since 22 December 2026, ahead of this list
+   (the reasoning in §16; the `error_report` and
+   `auth_desktop_devices` fingerprint exclusions in §11). Still open
+   from it: the fire drill §16 names, a disaster restore on the VM.
 3. **Seeds split out of** (or env-gated in) **the init path.**
 4. **`--from-scratch` demoted to disaster recovery only** (it basically
    is already).
@@ -2988,24 +2989,28 @@ cutover — not now (see "Why nothing starts now" below).
   would sit untested for months; built as launch prep it is fresh and
   immediately rehearsed.
 
-# 16 Nightly Encrypted Backups (Decision, 2026-11-20)
+# 16 Nightly Encrypted Backups (Decision, 2026-11-20; built 2026-12-22)
 
-**Decision: nightly `pg_dump` on the VM, encrypted with `age` before it
+**Decision: `pg_dump` on the VM, encrypted with `age` before it
 leaves the VM, uploaded to Nextcloud via rclone — the existing
 NAS → Backblaze chain takes it from there.** The pipeline reuses apf2's
 proven shape (fingerprint skip, `pg_dump -Fc -Z9`, rclone —
-`../apf2/backend/db/backup.sh`) and adds what apf2 lacks: encryption at
-the source, a dead-man's-switch alert, and a restore drill that rides on
-the daily dev-db rebuild. Built as launch prep (§15 checklist item 2),
-not now — the preview production is rebuilt from scratch anyway.
+`../apf2/backend/db/backup.sh`) and adds what apf2 lacked at the time:
+encryption at the source, a dead-man's-switch alert, and a restore drill.
+It was planned as launch prep (§15 checklist item 2); the owner had it
+built on 22 December 2026 instead, while the preview production is still
+rebuilt from scratch. How it runs is CLAUDE.md's to say ("Nightly
+backups"), the decisions behind its details are §11's; this chapter
+keeps the reasoning, in the shape that was built.
 
 ## Why encrypted at the source
 
 The live database is plaintext on the VM regardless — encryption is
 about every hop after it: the Nextcloud instance, the NAS, the Backblaze
-account. apf2 currently lands plaintext dumps in Nextcloud; only the
-NAS → Backblaze leg is encrypted. Encrypting at the source protects all
-hops at once, and the same pattern can be retrofitted onto apf2 later.
+account. At the time of the decision apf2 landed plaintext dumps in
+Nextcloud, with only the NAS → Backblaze leg encrypted. Encrypting at
+the source protects all hops at once; apf2 and vermehrung encrypt the
+same way since, with the same key.
 
 ## What gets backed up
 
@@ -3017,8 +3022,8 @@ hops at once, and the same pattern can be retrofitted onto apf2 later.
   (`backend/db/init/`), but the dump is the restore source of truth —
   production roles and data drift from the init files.
 - `pg_dumpall --globals-only` (roles) and the server's `.env` — without
-  `PGRST_JWT_SECRET` etc. a restored database is useless — bundled into
-  the same encrypted archive.
+  `PGRST_JWT_SECRET` etc. a restored database is useless — in a second,
+  small encrypted file, the meta bundle, which every dump uploads first.
 - `caddy_data` (TLS certs): one-time copy or skip — `--from-scratch`
   already keeps the volume, and cert re-issue is not a disaster.
 
@@ -3031,8 +3036,9 @@ dump + upload only when real data changed. The `error_report` and
 
 ## Encryption: age
 
-- One `age` keypair. The **public** key lives on the VM (script or
-  `.env`) — holders can only *create* backups.
+- One `age` keypair. The **public** key lives on the VM, in
+  `backup.sh` — which puts it in git, where it does no harm — so its
+  holders can only *create* backups.
 - The **private** key never touches the VM, Nextcloud or NAS: notebook +
   print/USB. This is what makes the backups ransomware-survivable — a
   wiped or compromised VM cannot decrypt the offsite copies.
@@ -3043,12 +3049,15 @@ dump + upload only when real data changed. The `error_report` and
 
 ## Delivery and retention
 
-- rclone over WebDAV (app password, scoped credentials) into a dedicated
-  Nextcloud folder, e.g. `Backups/ps/`.
-- VM: keep the last ~3 dumps locally for fast restores.
+- rclone over WebDAV into the project's `sik` folder in Nextcloud
+  (`Gabriel Software/projekte/promote species/sik`), where the owner's
+  other backups live too.
+- VM: only the newest dump and its meta bundle stay local, as
+  `last.backup.age` and `last.meta.age` in the `sik_data` volume; the
+  older ones exist in Nextcloud only.
 - Nextcloud folder, pruned by the script: 7 daily + 4 weekly +
-  12 monthly + one per calendar year, kept indefinitely. The yearly
-  backup is the first backup *event* of the year — with the fingerprint
+  12 monthly + the oldest of each calendar year, kept indefinitely. The
+  yearly backup is the first backup *event* of the year — with the fingerprint
   skip that may not be Jan 1, but any change produces a dump, so it
   still contains the complete passed year (a year with zero changes has
   no yearly backup; the previous year's then remains the latest state).
@@ -3062,43 +3071,42 @@ dump + upload only when real data changed. The `error_report` and
 
 ## Monitoring
 
-Dead-man's switch (healthchecks.io, free tier): the script pings a URL
-on success; no ping by the expected time → email. A cron job that
-silently fails is worse than no backup. (apf2's host wrapper
-`../apf2/backend/db/host-backup.sh` only logs to a file — known gap,
-fixed here.)
+Dead-man's switch (healthchecks.io, free tier): the wrapper pings a
+URL on success — a skip because nothing changed counts as success —
+and with `/fail` on an error; no ping by the expected time → email. A
+cron job that silently fails is worse than no backup.
 
-## Restore: the drill is the daily dev rebuild
+## Restore: the drill, and what it leaves open
 
-`npm run dev:reset:from-backup` (to be added next to the scratch
-rebuild):
+`npm run fetchBackup -- --restore` (CLAUDE.md, "Restore drill"):
 
-1. pull the newest `daily-*.age` from Nextcloud (WebDAV creds in the
-   gitignored `backend-dev/.env`, same pattern as today)
-2. decrypt with the age key on the notebook — every run re-proves that
+1. run the backup on the VM — cheap when nothing changed
+2. copy the newest dump out of the container and download it, encrypted
+3. decrypt with the age key on the notebook — every run re-proves that
    *this machine's key* still decrypts *current* backups
-3. `docker compose down -v && up -d --build` — the init scripts create
-   roles, extensions, grants
-4. `pg_restore --clean --if-exists` the dump over the fresh database —
-   roles are cluster-level and survive; schema and data come from the
-   dump. Dev and production build from the same `postgis/postgis:18-3.7`
-   base image, so no version friction
-5. restart the electric container to drop stale shape snapshots (same
-   as the apflora import)
-6. assert a row count on a known table — that assertion *is* the drill
+4. restore it into a scratch database of the dev stack's Postgres —
+   through the `ps_db` container's own `pg_restore` and `psql`, the
+   server's version — count every table of `public`, and drop the
+   database again on every path. That count *is* the drill.
 
-This complements the scratch rebuild, it cannot replace it: a production
-dump carries production's schema, so days with in-flight
-`backend/db/init/` changes need the scratch rebuild. Rule of thumb:
-schema work → scratch rebuild; app logic, real data, or "it's been a
-while" → backup restore. While production is young the two are nearly
-identical; the drill becomes valuable exactly when real data accumulates.
+The dev database itself is left alone. The plan had the drill reset it
+from the backup; that would undo days with in-flight
+`backend/db/init/` changes, since a production dump carries production's
+schema — so the scratch rebuild stays the way to work on the schema,
+and the drill only proves that the backups open. While production is
+young the two are nearly identical; the drill becomes valuable exactly
+when real data accumulates. Dev and production build from the same
+`postgis/postgis:18-3.7` base image, so there is no version friction.
 
-Residual gap: a disaster restore on the VM additionally exercises the
-globals + `.env` path the dev drill skips (init scripts provide the
-roles). Cover with a rare full fire drill (quarterly, and once before
-launch): restore into a scratch compose project on the VM (different
-port), probe, tear down.
+Not rehearsed yet: a disaster restore on the VM. It additionally
+exercises what the drill skips — the globals of the meta bundle and its
+copy of the VM's `.env`, which a new VM needs before anything starts
+(`deploy-backend.sh` refuses without it). The pieces exist: the meta
+bundle decrypts to `globals.sql` and `env`, and the drill proves that the
+dump restores into an empty database of the same image with its policies,
+event triggers and extensions. Cover with a rare full fire drill
+(quarterly, and once before launch): restore into a scratch compose
+project on the VM (different port), probe, tear down.
 
 ## Caveats
 
@@ -3112,26 +3120,38 @@ port), probe, tear down.
 
 ## In-repo layout
 
-deploy-backend.sh already rsyncs all of `backend/` to the VM, so the
-pieces are versioned with the code:
+deploy-backend.sh rsyncs all of `backend/` to the VM, so the pieces are
+versioned with the code:
 
-- `backend/backup/backup.sh` — fingerprint, dump, encrypt, upload,
-  prune, ping
-- the dev-reset script above (restore drill)
-- cron on the VM (apf2 pattern: host wrapper + log file, plus the
-  healthcheck ping), installed once over SSH or idempotently by
-  deploy-backend.sh
-- env additions in the server `.env`: `BACKUP_AGE_PUBLIC_KEY`, WebDAV /
-  rclone config, `HEALTHCHECK_URL`
+- `backend/db/backup.sh` — fingerprint, meta bundle, dump, encrypt,
+  upload, prune
+- `backend/db/prune-backups.sh` — the retention; `--dry-run` previews
+- `backend/db/host-backup.sh` — the cron wrapper with the ping; on the
+  VM `/root/backup/backup.sh` is a symlink to the deployed copy
+- `scripts/fetchBackup.mjs` (`npm run fetchBackup -- --restore`) — the
+  drill
+- `tests/dbBackup.test.ts` pins all of it to the text
 
-## Why nothing starts now
+The container-side scripts are baked into the `ps-db` image
+(`backend/db/Dockerfile`), so a change to them is a backend deploy. On
+the VM, by hand: the cron line, `/root/backup/rclone.conf` (the
+Nextcloud remote, named `nextcloud` — apf2's since 23 December 2026, at
+the owner's word, so one login serves both VMs and has to be changed for
+both or neither) and `/root/backup/healthcheck.env` (the ping URL).
+Nothing backup-related lives in the server's `.env`: the public key is
+in the script, and `deploy-backend.sh` mounts what the container needs.
+It also refuses `--from-scratch` while the database's fingerprint
+differs from the last uploaded one.
 
-- The preview production is rebuilt from scratch; there is no data
-  worth backing up yet — same timing as the migration system (§15):
-  built as launch prep so it is fresh and immediately rehearsed, not
-  sitting untested for months.
-- Exception (§15 checklist item 2): start earlier if real, non-test
-  data accumulates in the preview production before launch.
+## Why it started early
+
+- The plan was launch prep (§15), like the migration system: built late
+  so it would be fresh and immediately rehearsed, not sitting untested
+  for months — with the exception (§15 checklist item 2) of starting
+  earlier if real, non-test data accumulated in the preview production.
+- On 22 December 2026 the owner asked for it anyway — "production is
+  only preview now but better to have it and know it works" — and the
+  first real backup was in Nextcloud that night.
 
 # 17 Global Search
 
