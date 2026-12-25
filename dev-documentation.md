@@ -2605,9 +2605,10 @@ successful send.
 
 ## Nightly backups
 
-Since 22 December 2026 production has the nightly backup of apf2, ae3 and vermehrung, ported: the design, the key and the files on the VM are described in CLAUDE.md, "Nightly backups". It uploads once the VM's `/root/backup/rclone.conf` holds the Nextcloud remote — until then every run fails cleanly at its first upload. Two decisions made there are this section's to keep:
+Since 22 December 2026 production has the nightly backup of apf2, ae3 and vermehrung, ported: the design, the key and the files on the VM are described in CLAUDE.md, "Nightly backups". The VM's `/root/backup/rclone.conf` has held the Nextcloud remote since 23 December 2026 (apf2's, at the owner's word). Three decisions made there are this section's to keep:
 
 - `error_report` is excluded from the data fingerprint that decides whether a dump is made at all. Client-error telemetry arrives almost daily without real data changing, which would defeat the skip and force a full dump and upload every night. The table stays in every dump; if a retention for it is ever wanted, cap it in the same cron, e.g. `delete from error_report where created_at < now() - interval '6 months'`.
+- `auth_desktop_devices` is excluded for the same reason, since 25 December 2026. A desktop companion touches its device row — `last_used_at`, `rotated_at`, the sign-in code and its expiry — whenever it connects: across the backups of 22, 24 and 25 December 2026 it was the only table of `public` that differed (three rows, same count) while no project data had changed, and each such day forced a dump. The table stays in every dump; a device registered on a day with no other change therefore reaches the next backup only with the next real change — after a restore from an older one, that device signs in again.
 - The fingerprint reads its table list from the catalog (every base table of `public`), so tables a later init file adds are covered without a change — the partitions of the history tables too, which are base tables of their own.
 
 The backup script lives in the repository (`backend/db/backup.sh`), as apf2's does, so it stays reviewable.
@@ -2966,8 +2967,8 @@ cutover — not now (see "Why nothing starts now" below).
    `schema_migrations` table, apply step in deploy-backend.sh — rehearsed
    once against the preview production, which is free to test on since it
    is rebuilt anyway. Launch day must not be the runner's first run.
-2. **Backups** (full design in §16; the `error_report` fingerprint
-   exclusion in §11). Start earlier than launch prep if real —
+2. **Backups** (full design in §16; the `error_report` and
+   `auth_desktop_devices` fingerprint exclusions in §11). Start earlier than launch prep if real —
    non-test — data accumulates in the preview production before then.
 3. **Seeds split out of** (or env-gated in) **the init path.**
 4. **`--from-scratch` demoted to disaster recovery only** (it basically
@@ -3025,8 +3026,8 @@ hops at once, and the same pattern can be retrofitted onto apf2 later.
 
 Port apf2's fingerprint (per table the row count plus an
 order-independent sum of row hashes, table list from the catalog):
-dump + upload only when real data changed. The `error_report` exclusion
-is documented in §11.
+dump + upload only when real data changed. The `error_report` and
+`auth_desktop_devices` exclusions are documented in §11.
 
 ## Encryption: age
 

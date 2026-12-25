@@ -41,6 +41,11 @@ SIK_DIR=/sik_data
 # the partitions of the history tables too, which are base tables of their own.
 # error_report is excluded: client-error telemetry changes almost daily
 # without real data changing (it stays in the dump itself).
+# auth_desktop_devices is excluded for the same reason: a desktop companion
+# touches its device row (last_used_at, the sign-in code) whenever it
+# connects — across the backups of 22, 24 and 25 December 2026 it was the
+# only table that differed while no project data had changed (it stays in
+# the dump itself).
 # spatial_ref_sys is excluded: postgis' static reference catalog,
 # big and never changes.
 fingerprint() {
@@ -53,7 +58,7 @@ from pg_class c
 join pg_namespace n on n.oid = c.relnamespace
 where n.nspname = 'public'
   and c.relkind = 'r'
-  and c.relname not in ('error_report', 'spatial_ref_sys')
+  and c.relname not in ('error_report', 'auth_desktop_devices', 'spatial_ref_sys')
 order by c.relname
 \gexec
 EOSQL

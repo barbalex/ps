@@ -86,11 +86,14 @@ describe('the nightly backup scripts', () => {
     expect(backup.match(/from pg_class c/g)).toHaveLength(1)
   })
 
-  it('fingerprints every base table of public from the catalog, but not the two noisy ones', () => {
+  it('fingerprints every base table of public from the catalog, but not the three noisy ones', () => {
     const question = backup.slice(backup.indexOf('fingerprint() {'), backup.indexOf('if [ "${1:-}" = "fingerprint" ]'))
     expect(question).toContain("where n.nspname = 'public'")
     expect(question).toContain("and c.relkind = 'r'")
-    expect(question).toContain("and c.relname not in ('error_report', 'spatial_ref_sys')")
+    // telemetry and the desktop companions' device bookkeeping change without project data changing
+    expect(question).toContain(
+      "and c.relname not in ('error_report', 'auth_desktop_devices', 'spatial_ref_sys')",
+    )
   })
 
   it('encrypts inside the container and uploads only what is encrypted', () => {

@@ -210,7 +210,7 @@ For agent-driven releases, use the [release skill](.github/skills/release/SKILL.
 
 Ported from apf2, ae3 and vermehrung on 22 December 2026, where it has run nightly since November (the full rationale lives in apf2's production notes). Cron on the VM (23:00, root) runs `/root/backup/backup.sh` (the deployed `backend/db/host-backup.sh`) → `backend/db/backup.sh` inside the `ps_db` container:
 
-1. Catalog-generated data fingerprint (per `public` base table the row count plus an order-independent sum of row hashes; `error_report` and `spatial_ref_sys` excluded) — an unchanged fingerprint means no dump.
+1. Catalog-generated data fingerprint (per `public` base table the row count plus an order-independent sum of row hashes; `error_report`, `auth_desktop_devices` and `spatial_ref_sys` excluded — the first two change without project data changing, and stay in every dump) — an unchanged fingerprint means no dump.
 2. Meta bundle: tar of `pg_dumpall --globals-only` (roles with passwords) + the compose `.env` (mounted read-only at `/backup-env/.env`), age-encrypted as `<timestamp>_ps.meta.age` — a lost VM restores self-contained. Uploaded first, as it is small and a dead Nextcloud fails the run before the dump is built.
 3. `pg_dump -Fc -Z9 ps` → age-encrypted as `<timestamp>_ps.backup.age` — the plaintext never leaves the container.
 4. Both uploaded with rclone to the project's `sik` folder in Nextcloud (`nextcloud:Gabriel Software/projekte/promote species/sik`), from where the owner's other backups take them on; only after success are `last.*.age` and the fingerprint replaced in the `sik_data` volume.
