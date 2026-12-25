@@ -5,6 +5,8 @@
 
 ---
 
+The preview password is in ~/.ps-preview-login.txt (notebook)
+
 ---
 
 ---
